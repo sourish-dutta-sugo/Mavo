@@ -26,8 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -330,7 +329,7 @@ fun AdaptiveNavigationRail(
                 shape = ShapeTokens.card,
                 modifier = Modifier.size(DimensionTokens.fabSize)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "New Voucher", tint = BrandColors.aubergineInk)
+                Icon(AppIcons.Add, contentDescription = "New Voucher", tint = BrandColors.aubergineInk)
             }
 
             Spacer(modifier = Modifier.height(LayoutTokens.small))

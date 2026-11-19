@@ -174,9 +174,8 @@ fun TabletDashboardScreen(
 
     val voucherSummary by remember(vouchers, todayStart, firstDayOfMonth) {
         derivedStateOf {
-            var todaySales = 0.0
-            var todayPurchases = 0.0
             var thisMonthSales = 0.0
+            var thisMonthPurchases = 0.0
             var monthlyTaxableSales = 0.0
             var monthlyTaxablePurchases = 0.0
             var gstValue = 0.0
@@ -185,24 +184,22 @@ fun TabletDashboardScreen(
                 gstValue += voucher.cgst + voucher.sgst + voucher.igst
                 when (voucher.type) {
                     "SALE" -> {
-                        if (voucher.date >= todayStart) todaySales += voucher.netAmount
                         if (voucher.date >= firstDayOfMonth) {
                             thisMonthSales += voucher.netAmount
                             monthlyTaxableSales += voucher.taxableAmount
                         }
                     }
                     "PURCHASE" -> {
-                        if (voucher.date >= todayStart) todayPurchases += voucher.netAmount
                         if (voucher.date >= firstDayOfMonth) {
+                            thisMonthPurchases += voucher.netAmount
                             monthlyTaxablePurchases += voucher.taxableAmount
                         }
                     }
                 }
             }
             TabletDashboardVoucherSummary(
-                todaySales = todaySales,
-                todayPurchases = todayPurchases,
                 thisMonthSales = thisMonthSales,
+                thisMonthPurchases = thisMonthPurchases,
                 netProfit = monthlyTaxableSales - monthlyTaxablePurchases,
                 gstValue = gstValue
             )
@@ -369,10 +366,9 @@ fun TabletDashboardScreen(
                 }
 
                 val cardList = buildList {
-                    add(KpiDetails("Today's Sales", Utils.formatIndianCurrency(voucherSummary.todaySales), AppColors.success))
-                    add(KpiDetails("Today's Purchases", Utils.formatIndianCurrency(voucherSummary.todayPurchases), AppColors.error))
-                    add(KpiDetails("This Month's Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.success))
-                    add(KpiDetails("Net Profit (Est.)", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.success else AppColors.error))
+                    add(KpiDetails("Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.success))
+                    add(KpiDetails("Purchase", Utils.formatIndianCurrency(voucherSummary.thisMonthPurchases), AppColors.error))
+                    add(KpiDetails("Profit", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.success else AppColors.error))
                     add(KpiDetails("Receivables", Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable), AppColors.warning))
                     add(KpiDetails("Payables", Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable), AppColors.error))
                     add(KpiDetails("Cash Account", Utils.formatIndianCurrency(balanceSnapshot.cashBalance), Color(0xFF1A5C4B)))
@@ -652,9 +648,8 @@ private fun TabletRecentTransactionsSection(
 
 @Immutable
 private data class TabletDashboardVoucherSummary(
-    val todaySales: Double = 0.0,
-    val todayPurchases: Double = 0.0,
     val thisMonthSales: Double = 0.0,
+    val thisMonthPurchases: Double = 0.0,
     val netProfit: Double = 0.0,
     val gstValue: Double = 0.0
 )
@@ -1182,10 +1177,9 @@ private fun computeTabletAnalyticsSeries(
         val bucketStart = getBucketStart(index)
         val bucketEnd = getBucketEnd(index)
         val value = when (title) {
-            "Today's Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Today's Purchases" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "This Month's Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Net Profit (Est.)" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
+            "Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
+            "Purchase" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
+            "Profit" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
                 vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount }
             "Receivables" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.35
             "Payables" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.32

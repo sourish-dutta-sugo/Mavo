@@ -25,10 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -132,7 +129,7 @@ fun WizardHeader(
     ) {
         if (onBack != null) {
             CircleIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                icon = AppIcons.Back,
                 contentDescription = "Back",
                 onClick = onBack
             )
@@ -150,7 +147,7 @@ fun WizardHeader(
         Spacer(modifier = Modifier.weight(1f))
         if (onClose != null) {
             CircleIconButton(
-                icon = Icons.Default.Close,
+                icon = AppIcons.Close,
                 contentDescription = "Close",
                 onClick = onClose
             )
@@ -288,7 +285,7 @@ fun SearchField(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = AppIcons.Search,
                     contentDescription = "Search",
                     tint = AppColors.textTertiary,
                     modifier = Modifier.size(IconTokens.standard)

@@ -14,10 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Tag
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,7 +61,7 @@ fun HsnSearchDialog(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Outlined.Tag,
+                        imageVector = AppIcons.Tag,
                         contentDescription = null,
                         tint = AppColors.textSecondary
                     )
@@ -77,7 +74,7 @@ fun HsnSearchDialog(
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     CircleIconButton(
-                        icon = Icons.Default.Close,
+                        icon = AppIcons.Close,
                         contentDescription = "Close",
                         onClick = onDismiss,
                         size = 36
@@ -136,7 +133,7 @@ fun HsnSearchDialog(
                                     }
                                     if (result == selectedResult) {
                                         Icon(
-                                            imageVector = Icons.Default.Check,
+                                            imageVector = AppIcons.Check,
                                             contentDescription = "Selected",
                                             tint = AppColors.primary
                                         )

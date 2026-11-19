@@ -15,16 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.People
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
@@ -165,9 +156,8 @@ fun MobileDashboardScreen(
 
     val voucherSummary by remember(vouchers, todayStart, firstDayOfMonth) {
         derivedStateOf {
-            var todaySales = 0.0
-            var todayPurchases = 0.0
             var thisMonthSales = 0.0
+            var thisMonthPurchases = 0.0
             var monthlyTaxableSales = 0.0
             var monthlyTaxablePurchases = 0.0
             var gstValue = 0.0
@@ -176,24 +166,22 @@ fun MobileDashboardScreen(
                 gstValue += voucher.cgst + voucher.sgst + voucher.igst
                 when (voucher.type) {
                     "SALE" -> {
-                        if (voucher.date >= todayStart) todaySales += voucher.netAmount
                         if (voucher.date >= firstDayOfMonth) {
                             thisMonthSales += voucher.netAmount
                             monthlyTaxableSales += voucher.taxableAmount
                         }
                     }
                     "PURCHASE" -> {
-                        if (voucher.date >= todayStart) todayPurchases += voucher.netAmount
                         if (voucher.date >= firstDayOfMonth) {
+                            thisMonthPurchases += voucher.netAmount
                             monthlyTaxablePurchases += voucher.taxableAmount
                         }
                     }
                 }
             }
             MobileDashboardVoucherSummary(
-                todaySales = todaySales,
-                todayPurchases = todayPurchases,
                 thisMonthSales = thisMonthSales,
+                thisMonthPurchases = thisMonthPurchases,
                 netProfit = monthlyTaxableSales - monthlyTaxablePurchases,
                 gstValue = gstValue
             )
@@ -317,7 +305,7 @@ fun MobileDashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Notifications,
+                            imageVector = AppIcons.Notification,
                             contentDescription = "Notifications",
                             tint = AppColors.textOnPrimary,
                             modifier = Modifier.size(20.dp)
@@ -357,10 +345,9 @@ fun MobileDashboardScreen(
                 }
 
                 val cardList = buildList {
-                    add(KpiDetails("Today's Sales", Utils.formatIndianCurrency(voucherSummary.todaySales), AppColors.success))
-                    add(KpiDetails("Today's Purchases", Utils.formatIndianCurrency(voucherSummary.todayPurchases), AppColors.error))
-                    add(KpiDetails("This Month's Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.success))
-                    add(KpiDetails("Net Profit (Est.)", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.success else AppColors.error))
+                    add(KpiDetails("Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.success))
+                    add(KpiDetails("Purchase", Utils.formatIndianCurrency(voucherSummary.thisMonthPurchases), AppColors.error))
+                    add(KpiDetails("Profit", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.success else AppColors.error))
                     add(KpiDetails("Receivables", Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable), AppColors.warning))
                     add(KpiDetails("Payables", Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable), AppColors.error))
                     add(KpiDetails("Cash Account", Utils.formatIndianCurrency(balanceSnapshot.cashBalance), Color(0xFF1A5C4B)))
@@ -461,10 +448,10 @@ fun MobileDashboardScreen(
                                 .padding(horizontal = 8.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            MobileHomeQuickAction("Products", Icons.Outlined.Inventory2, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
-                            MobileHomeQuickAction("Chart of Accounts", Icons.AutoMirrored.Outlined.MenuBook, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
-                            MobileHomeQuickAction("Party Master", Icons.Outlined.People, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
-                            MobileHomeQuickAction("Reports", Icons.AutoMirrored.Filled.Assignment, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
+                            MobileHomeQuickAction("Products", AppIcons.Items, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
+                            MobileHomeQuickAction("Chart of Accounts", AppIcons.BookOpen, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
+                            MobileHomeQuickAction("Party Master", AppIcons.Parties, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
+                            MobileHomeQuickAction("Reports", AppIcons.ClipboardText, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
                         }
                     }
 
@@ -583,9 +570,8 @@ fun MobileDashboardScreen(
 
 @Immutable
 private data class MobileDashboardVoucherSummary(
-    val todaySales: Double = 0.0,
-    val todayPurchases: Double = 0.0,
     val thisMonthSales: Double = 0.0,
+    val thisMonthPurchases: Double = 0.0,
     val netProfit: Double = 0.0,
     val gstValue: Double = 0.0
 )
@@ -801,8 +787,6 @@ private fun MobileKpiAnalyticsPopup(
     }
 
     val currentValue = analyticsSeries.lastOrNull() ?: 0.0
-    val previousValue = analyticsSeries.firstOrNull() ?: 0.0
-    val growth = if (previousValue != 0.0) ((currentValue - previousValue) / previousValue) * 100.0 else 0.0
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -814,160 +798,237 @@ private fun MobileKpiAnalyticsPopup(
         AnalyticsFilter.THIS_QUARTER to "Quarter",
         AnalyticsFilter.THIS_YEAR to "Year"
     )
-    val periodIndex = periods.indexOfFirst { it.first == analyticsFilter }.let { if (it < 0) 2 else it }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
-            .pointerInput(Unit) {
-                detectTapGestures { onDismiss() }
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var tempFilter by remember { mutableStateOf(analyticsFilter) }
+    var showChartDialog by remember { mutableStateOf(false) }
+    var tempChartType by remember { mutableStateOf(chartType) }
+
+    if (showFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showFilterDialog = false },
+            title = { Text("Select Period Filter") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    periods.forEach { (filter, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tempFilter = filter }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = tempFilter == filter,
+                                onClick = { tempFilter = filter }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onFilterChange(tempFilter)
+                    showFilterDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFilterDialog = false }) { Text("Cancel") }
             }
-            .zIndex(100f),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.92f)
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(AppColors.screenBg)
-                .navigationBarsPadding()
-                .pointerInput(Unit) { detectTapGestures { } }
-                .zIndex(101f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        )
+    }
+
+    if (showChartDialog) {
+        AlertDialog(
+            onDismissRequest = { showChartDialog = false },
+            title = { Text("Select Chart Type (Sort)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChartType.entries.forEach { type ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tempChartType = type }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = tempChartType == type,
+                                onClick = { tempChartType = type }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(type.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChartTypeChange(tempChartType)
+                    showChartDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChartDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {},
+        containerColor = AppColors.screenBg,
+        modifier = modifier,
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Metric", fontSize = 13.sp, color = AppColors.textTertiary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         card.title,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
+                        color = AppColors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CircleIconButton(
+                        icon = AppIcons.Close,
+                        contentDescription = "Close",
+                        onClick = onDismiss
                     )
                 }
-                CircleIconButton(
-                    icon = Icons.Default.Close,
-                    contentDescription = "Close",
-                    onClick = onDismiss
-                )
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     Utils.formatIndianCurrency(currentValue),
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
-                Text(
-                    "${if (growth >= 0) "+" else ""}${String.format(Locale.US, "%.1f", growth)}% vs ${analyticsFilter.label.lowercase()}",
-                    fontSize = 15.sp,
-                    color = AppColors.textSecondary
-                )
-            }
-            ChoiceChipRow(
-                options = periods.map { it.second },
-                selectedIndex = periodIndex,
-                onSelect = { onFilterChange(periods[it].first) }
-            )
 
-            ZbCard(contentPadding = 12) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { tempFilter = analyticsFilter; showFilterDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.cardBg),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            if (analyticsSeries.isNotEmpty() && chartType != ChartType.PIE) {
-                                val maxValue = (analyticsSeries.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
-                                val padding = 16f
-                                val chartWidth = size.width - padding * 2
-                                val chartHeight = size.height - padding * 2
+                        Text("Filter: ${analyticsFilter.label}", color = AppColors.textPrimary, fontSize = 12.sp)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { tempChartType = chartType; showChartDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.cardBg),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("Sort: ${chartType.name}", color = AppColors.textPrimary, fontSize = 12.sp)
+                    }
+                }
 
-                                for (i in 0..4) {
-                                    val y = padding + i * (chartHeight / 4f)
-                                    drawLine(AppColors.divider, Offset(padding, y), Offset(size.width - padding, y), 1f)
-                                }
+                ZbCard(contentPadding = 12) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                if (analyticsSeries.isNotEmpty() && chartType != ChartType.PIE) {
+                                    val maxValue = (analyticsSeries.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+                                    val padding = 16f
+                                    val chartWidth = size.width - padding * 2
+                                    val chartHeight = size.height - padding * 2
 
-                                when (chartType) {
-                                    ChartType.LINE -> {
-                                        val points = analyticsSeries.mapIndexed { index, value ->
-                                            val x = padding + index * (chartWidth / (analyticsSeries.size - 1).coerceAtLeast(1).toFloat())
-                                            val y = padding + chartHeight - (value / maxValue * chartHeight).toFloat()
-                                            Offset(x, y)
-                                        }
-                                        if (points.size >= 2) {
-                                            val path = androidx.compose.ui.graphics.Path().apply {
-                                                moveTo(points.first().x, size.height - padding)
-                                                points.forEach { lineTo(it.x, it.y) }
-                                                lineTo(points.last().x, size.height - padding)
-                                                close()
+                                    for (i in 0..4) {
+                                        val y = padding + i * (chartHeight / 4f)
+                                        drawLine(AppColors.divider, Offset(padding, y), Offset(size.width - padding, y), 1f)
+                                    }
+
+                                    when (chartType) {
+                                        ChartType.LINE -> {
+                                            val points = analyticsSeries.mapIndexed { index, value ->
+                                                val x = padding + index * (chartWidth / (analyticsSeries.size - 1).coerceAtLeast(1).toFloat())
+                                                val y = padding + chartHeight - (value / maxValue * chartHeight).toFloat()
+                                                Offset(x, y)
                                             }
-                                            drawPath(
-                                                path,
-                                                brush = Brush.verticalGradient(
-                                                    colors = listOf(card.highlight.copy(alpha = 0.2f), Color.Transparent)
+                                            if (points.size >= 2) {
+                                                val path = androidx.compose.ui.graphics.Path().apply {
+                                                    moveTo(points.first().x, size.height - padding)
+                                                    points.forEach { lineTo(it.x, it.y) }
+                                                    lineTo(points.last().x, size.height - padding)
+                                                    close()
+                                                }
+                                                drawPath(
+                                                    path,
+                                                    brush = Brush.verticalGradient(
+                                                        colors = listOf(card.highlight.copy(alpha = 0.2f), Color.Transparent)
+                                                    )
                                                 )
+                                            }
+                                            points.windowed(2).forEach { (start, end) ->
+                                                drawLine(card.highlight, start, end, 3f)
+                                            }
+                                            points.forEach { point ->
+                                                drawCircle(card.highlight, 5f, point)
+                                                drawCircle(AppColors.cardBg, 3f, point)
+                                            }
+                                        }
+                                        ChartType.BAR -> {
+                                            val barWidth = chartWidth / analyticsSeries.size * 0.6f
+                                            val gap = chartWidth / analyticsSeries.size * 0.4f
+                                            analyticsSeries.forEachIndexed { index, value ->
+                                                val barHeight = (value / maxValue * chartHeight).toFloat()
+                                                val x = padding + index * (chartWidth / analyticsSeries.size) + gap / 2
+                                                val y = padding + chartHeight - barHeight
+                                                drawRoundRect(
+                                                    color = card.highlight,
+                                                    topLeft = Offset(x, y),
+                                                    size = Size(barWidth, barHeight.coerceAtLeast(2f)),
+                                                    cornerRadius = CornerRadius(6f, 6f)
+                                                )
+                                            }
+                                        }
+                                        ChartType.PIE -> {
+                                            val total = analyticsSeries.sum().coerceAtLeast(1.0)
+                                            val centerX = size.width / 2f
+                                            val centerY = size.height / 2f
+                                            val radius = minOf(centerX, centerY) - 20f
+                                            var startAngle = -90f
+                                            val colors = listOf(
+                                                card.highlight,
+                                                AppColors.success,
+                                                AppColors.warning,
+                                                AppColors.error,
+                                                AppColors.gold,
+                                                Color(0xFF1A5C4B)
                                             )
-                                        }
-                                        points.windowed(2).forEach { (start, end) ->
-                                            drawLine(card.highlight, start, end, 3f)
-                                        }
-                                        points.forEach { point ->
-                                            drawCircle(card.highlight, 5f, point)
-                                            drawCircle(AppColors.cardBg, 3f, point)
-                                        }
-                                    }
-                                    ChartType.BAR -> {
-                                        val barWidth = chartWidth / analyticsSeries.size * 0.6f
-                                        val gap = chartWidth / analyticsSeries.size * 0.4f
-                                        analyticsSeries.forEachIndexed { index, value ->
-                                            val barHeight = (value / maxValue * chartHeight).toFloat()
-                                            val x = padding + index * (chartWidth / analyticsSeries.size) + gap / 2
-                                            val y = padding + chartHeight - barHeight
-                                            drawRoundRect(
-                                                color = card.highlight,
-                                                topLeft = Offset(x, y),
-                                                size = Size(barWidth, barHeight.coerceAtLeast(2f)),
-                                                cornerRadius = CornerRadius(6f, 6f)
-                                            )
-                                        }
-                                    }
-                                    ChartType.PIE -> {
-                                        val total = analyticsSeries.sum().coerceAtLeast(1.0)
-                                        val centerX = size.width / 2f
-                                        val centerY = size.height / 2f
-                                        val radius = minOf(centerX, centerY) - 20f
-                                        var startAngle = -90f
-                                        val colors = listOf(
-                                            card.highlight,
-                                            AppColors.success,
-                                            AppColors.warning,
-                                            AppColors.error,
-                                            AppColors.gold,
-                                            Color(0xFF1A5C4B)
-                                        )
-                                        analyticsSeries.forEachIndexed { index, value ->
-                                            val sweep = (value / total * 360f).toFloat()
-                                            drawArc(
-                                                color = colors[index % colors.size],
-                                                startAngle = startAngle,
-                                                sweepAngle = sweep,
-                                                useCenter = true,
-                                                topLeft = Offset(centerX - radius, centerY - radius),
-                                                size = Size(radius * 2, radius * 2)
-                                            )
-                                            startAngle += sweep
+                                            analyticsSeries.forEachIndexed { index, value ->
+                                                val sweep = (value / total * 360f).toFloat()
+                                                drawArc(
+                                                    color = colors[index % colors.size],
+                                                    startAngle = startAngle,
+                                                    sweepAngle = sweep,
+                                                    useCenter = true,
+                                                    topLeft = Offset(centerX - radius, centerY - radius),
+                                                    size = Size(radius * 2, radius * 2)
+                                                )
+                                                startAngle += sweep
+                                            }
                                         }
                                     }
                                 }
@@ -975,49 +1036,29 @@ private fun MobileKpiAnalyticsPopup(
                         }
                     }
                 }
-            }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                    MobileAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                        MobileAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
+                    }
+                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                        MobileAnalyticsStat("Lowest", Utils.formatIndianCurrency(lowestValue))
+                    }
+                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                        MobileAnalyticsStat("Average", Utils.formatIndianCurrency(averageValue))
+                    }
                 }
-                ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                    MobileAnalyticsStat("Lowest", Utils.formatIndianCurrency(lowestValue))
-                }
-                ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                    MobileAnalyticsStat("Average", Utils.formatIndianCurrency(averageValue))
-                }
-            }
 
-            Text("Chart Type", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChartType.entries.forEach { type ->
-                    FilterChip(
-                        selected = chartType == type,
-                        onClick = { onChartTypeChange(type) },
-                        label = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(
-                                    imageVector = when (type) {
-                                        ChartType.LINE -> Icons.AutoMirrored.Filled.ShowChart
-                                        ChartType.BAR -> Icons.Default.BarChart
-                                        ChartType.PIE -> Icons.Default.PieChart
-                                    },
-                                    contentDescription = type.name,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(type.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 11.sp)
-                            }
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AppColors.primary.copy(alpha = 0.12f),
-                            selectedLabelColor = AppColors.primary
-                        )
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    horizontalAlignment = Alignment.End
+                ) {
                 }
             }
         }
-    }
+    )
 }
 
 private fun computeMobileAnalyticsSeries(
@@ -1108,10 +1149,9 @@ private fun computeMobileAnalyticsSeries(
         val bucketStart = getBucketStart(index)
         val bucketEnd = getBucketEnd(index)
         val value = when (title) {
-            "Today's Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Today's Purchases" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "This Month's Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Net Profit (Est.)" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
+            "Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
+            "Purchase" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
+            "Profit" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
                 vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount }
             "Receivables" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.35
             "Payables" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.32

@@ -28,23 +28,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.filled.AccountBalance
-import com.mavo.app.ui.animation.premiumCombinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.filled.Add
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
@@ -165,10 +156,10 @@ private object Routes {
 }
 
 private val topLevelDestinations = listOf(
-    AppNavigationDestination(Routes.Dashboard, "Home", Icons.Outlined.Home),
-    AppNavigationDestination(Routes.Vouchers, "Vouchers", Icons.Outlined.Description),
-    AppNavigationDestination(Routes.Parties, "Parties", Icons.Outlined.People),
-    AppNavigationDestination(Routes.Settings, "More", Icons.Outlined.Settings)
+    AppNavigationDestination(Routes.Dashboard, "Home", AppIcons.Home),
+    AppNavigationDestination(Routes.Vouchers, "Vouchers", AppIcons.Vouchers),
+    AppNavigationDestination(Routes.Parties, "Parties", AppIcons.Parties),
+    AppNavigationDestination(Routes.Settings, "More", AppIcons.Settings)
 )
 
 private fun newVoucherRoute(voucherId: String? = null): String =
@@ -413,7 +404,6 @@ private fun AppContent(
                                     horizontalAlignment = Alignment.End
                                 ) {
                                     if (currentDestination?.route == Routes.Dashboard) {
-                                        var showQuickMenu by remember { mutableStateOf(false) }
                                         Box(
                                             modifier = Modifier.padding(end = 16.dp, bottom = 12.dp)
                                         ) {
@@ -423,64 +413,15 @@ private fun AppContent(
                                                     .clip(CircleShape)
                                                     .background(BrandColors.mangoPunch)
                                                     .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
-                                                    .premiumCombinedClickable(
-                                                        onClick = { navController.navigate(newVoucherRoute()) },
-                                                        onLongClick = { showQuickMenu = true }
-                                                    ),
+                                                    .clickable(onClick = { navController.navigate(newVoucherRoute()) }),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Add,
+                                                    imageVector = AppIcons.Add,
                                                     contentDescription = "New Voucher",
                                                     tint = BrandColors.aubergineInk,
                                                     modifier = Modifier.size(26.dp)
                                                 )
-                                            }
-
-                                            if (showQuickMenu) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomEnd)
-                                                        .padding(end = 0.dp, bottom = 60.dp),
-                                                    horizontalAlignment = Alignment.End,
-                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    DashboardQuickCircularOption(
-                                                        icon = Icons.Outlined.Description,
-                                                        label = "Create Vouchers",
-                                                        onClick = {
-                                                            showQuickMenu = false
-                                                            navController.navigate(newVoucherRoute())
-                                                        }
-                                                    )
-                                                    DashboardQuickCircularOption(
-                                                        icon = Icons.Outlined.People,
-                                                        label = "Create Parties",
-                                                        onClick = {
-                                                            showQuickMenu = false
-                                                            viewModel.setOpenCreateParty(true)
-                                                            navController.navigateToTopLevel(Routes.Parties)
-                                                        }
-                                                    )
-                                                    DashboardQuickCircularOption(
-                                                        icon = Icons.Outlined.Inventory2,
-                                                        label = "Create Product",
-                                                        onClick = {
-                                                            showQuickMenu = false
-                                                            viewModel.setOpenCreateProduct(true)
-                                                            navController.navigate(Routes.Products)
-                                                        }
-                                                    )
-                                                    DashboardQuickCircularOption(
-                                                        icon = Icons.Default.AccountBalance,
-                                                        label = "Create Chart of Accounts",
-                                                        onClick = {
-                                                            showQuickMenu = false
-                                                            viewModel.setOpenCreateLedger(true)
-                                                            navController.navigate(Routes.LedgerBooks)
-                                                        }
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -795,29 +736,5 @@ private fun NavHostController.navigateToTopLevel(route: String) {
         }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-@Composable
-private fun DashboardQuickCircularOption(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(com.mavo.app.ui.theme.Surface.card)
-            .border(1.dp, com.mavo.app.ui.theme.Surface.cardBorder, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = AppColors.primary,
-            modifier = Modifier.size(22.dp)
-        )
     }
 }

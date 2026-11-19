@@ -13,7 +13,7 @@
             #FAF8F5
         </item>
         <item name="windowSplashScreenAnimatedIcon">
-            @drawable/logo_icon
+            @drawable/ic_mavo_logo
         </item>
         <item name="windowSplashScreenIconBackgroundColor">
             @android:color/transparent
