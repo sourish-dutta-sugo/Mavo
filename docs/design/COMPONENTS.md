@@ -4,6 +4,12 @@
 
 ## Shared components
 
+### AppIcons
+
+- **File:** `ui/theme/AppIcons.kt`
+- **Purpose:** Central semantic Phosphor icon repository. Replaces hardcoded Material icons across all screens and components with unified regular/bold Phosphor visual metaphors.
+- **Where used:** Throughout all app UI screens, dialogs, sheets, navigation, and billing
+
 ### GraphPaperBackground
 
 - **File:** `ui/components/GraphPaperBackground.kt`
