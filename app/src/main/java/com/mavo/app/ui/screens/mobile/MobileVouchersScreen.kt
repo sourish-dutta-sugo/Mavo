@@ -142,133 +142,165 @@ fun MobileVouchersScreen(
     }
 
     if (showFilterSheet) {
-        ModalBottomSheet(onDismissRequest = { showFilterSheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AlertDialog(
+            onDismissRequest = { showFilterSheet = false },
+            confirmButton = {},
+            dismissButton = {},
+            title = {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Filter vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Filter vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
                     TextButton(onClick = {
                         pendingFilterState = VoucherFilterState()
                         appliedFilterState = VoucherFilterState()
                         showFilterSheet = false
                     }) { Text("Clear All") }
                 }
-
-                Text("Voucher Type", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    voucherTypeFilterOptions.forEach { type ->
-                        FilterChip(
-                            selected = pendingFilterState.type == type || (pendingFilterState.type == null && type == "ALL"),
-                            onClick = {
-                                pendingFilterState = pendingFilterState.copy(type = if (type == "ALL") null else type)
-                            },
-                            label = { Text(voucherTypeLabel(type)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AppColors.primary,
-                                selectedLabelColor = AppColors.textOnPrimary
+            },
+            text = {
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(scrollState)
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Voucher Type", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        voucherTypeFilterOptions.forEach { type ->
+                            FilterChip(
+                                selected = pendingFilterState.type == type || (pendingFilterState.type == null && type == "ALL"),
+                                onClick = {
+                                    pendingFilterState = pendingFilterState.copy(type = if (type == "ALL") null else type)
+                                },
+                                label = { Text(voucherTypeLabel(type)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AppColors.primary,
+                                    selectedLabelColor = AppColors.textOnPrimary
+                                )
                             )
+                        }
+                    }
+
+                    Text("Date", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { activeDatePicker = "start" }) {
+                            Text(pendingFilterState.startDate?.let { Utils.formatDate(it) } ?: "Start date")
+                        }
+                        OutlinedButton(onClick = { activeDatePicker = "end" }) {
+                            Text(pendingFilterState.endDate?.let { Utils.formatDate(it) } ?: "End date")
+                        }
+                    }
+
+                    Text("Party", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    OutlinedTextField(
+                        value = pendingFilterState.partyName.orEmpty(),
+                        onValueChange = { pendingFilterState = pendingFilterState.copy(partyName = it) },
+                        label = { Text("Party name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Payment Status", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        voucherPaymentStatusOptions.forEach { (value, label) ->
+                            FilterChip(
+                                selected = pendingFilterState.paymentStatus == value,
+                                onClick = { pendingFilterState = pendingFilterState.copy(paymentStatus = if (pendingFilterState.paymentStatus == value) null else value) },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AppColors.primary,
+                                    selectedLabelColor = AppColors.textOnPrimary
+                                )
+                            )
+                        }
+                    }
+
+                    Text("Amount", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = pendingFilterState.minAmount?.toString().orEmpty(),
+                            onValueChange = { value -> pendingFilterState = pendingFilterState.copy(minAmount = value.toDoubleOrNull()) },
+                            label = { Text("Min") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = pendingFilterState.maxAmount?.toString().orEmpty(),
+                            onValueChange = { value -> pendingFilterState = pendingFilterState.copy(maxAmount = value.toDoubleOrNull()) },
+                            label = { Text("Max") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                }
 
-                Text("Date", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { activeDatePicker = "start" }) {
-                        Text(pendingFilterState.startDate?.let { Utils.formatDate(it) } ?: "Start date")
-                    }
-                    OutlinedButton(onClick = { activeDatePicker = "end" }) {
-                        Text(pendingFilterState.endDate?.let { Utils.formatDate(it) } ?: "End date")
-                    }
-                }
-
-                Text("Party", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                OutlinedTextField(
-                    value = pendingFilterState.partyName.orEmpty(),
-                    onValueChange = { pendingFilterState = pendingFilterState.copy(partyName = it) },
-                    label = { Text("Party name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Payment Status", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    voucherPaymentStatusOptions.forEach { (value, label) ->
-                        FilterChip(
-                            selected = pendingFilterState.paymentStatus == value,
-                            onClick = { pendingFilterState = pendingFilterState.copy(paymentStatus = if (pendingFilterState.paymentStatus == value) null else value) },
-                            label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AppColors.primary,
-                                selectedLabelColor = AppColors.textOnPrimary
-                            )
-                        )
-                    }
-                }
-
-                Text("Amount", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Reference", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
                     OutlinedTextField(
-                        value = pendingFilterState.minAmount?.toString().orEmpty(),
-                        onValueChange = { value -> pendingFilterState = pendingFilterState.copy(minAmount = value.toDoubleOrNull()) },
-                        label = { Text("Min") },
+                        value = pendingFilterState.reference.orEmpty(),
+                        onValueChange = { pendingFilterState = pendingFilterState.copy(reference = it) },
+                        label = { Text("Reference no.") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = pendingFilterState.maxAmount?.toString().orEmpty(),
-                        onValueChange = { value -> pendingFilterState = pendingFilterState.copy(maxAmount = value.toDoubleOrNull()) },
-                        label = { Text("Max") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
 
-                Text("Reference", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                OutlinedTextField(
-                    value = pendingFilterState.reference.orEmpty(),
-                    onValueChange = { pendingFilterState = pendingFilterState.copy(reference = it) },
-                    label = { Text("Reference no.") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { showFilterSheet = false }) { Text("Cancel") }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        appliedFilterState = pendingFilterState
-                        showFilterSheet = false
-                    }) { Text("Apply") }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showFilterSheet = false }) { Text("Cancel", color = AppColors.textSecondary) }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = {
+                            appliedFilterState = pendingFilterState
+                            showFilterSheet = false
+                        }) { Text("Apply") }
+                    }
                 }
-            }
-        }
+            },
+            containerColor = AppColors.cardBg,
+            textContentColor = AppColors.textPrimary,
+            titleContentColor = AppColors.textPrimary
+        )
     }
 
     if (showSortSheet) {
-        ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Sort vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                voucherSortOptions.forEach { option ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { pendingSortOption = option.value },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(option.label)
-                        if (pendingSortOption == option.value) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
+        AlertDialog(
+            onDismissRequest = { showSortSheet = false },
+            confirmButton = {},
+            dismissButton = {},
+            title = {
+                Text("Sort vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    voucherSortOptions.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { pendingSortOption = option.value }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(option.label, color = AppColors.textPrimary)
+                            if (pendingSortOption == option.value) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showSortSheet = false }) { Text("Cancel", color = AppColors.textSecondary) }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = {
+                            appliedSortOption = pendingSortOption
+                            showSortSheet = false
+                        }) { Text("Apply") }
+                    }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { showSortSheet = false }) { Text("Cancel") }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        appliedSortOption = pendingSortOption
-                        showSortSheet = false
-                    }) { Text("Apply") }
-                }
-            }
-        }
+            },
+            containerColor = AppColors.cardBg,
+            textContentColor = AppColors.textPrimary,
+            titleContentColor = AppColors.textPrimary
+        )
     }
 
     if (activeDatePicker != null) {
