@@ -384,19 +384,6 @@ fun TabletVouchersScreen(
                     )
                 }
             }
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navigateToNewVoucher(null) },
-                containerColor = AppColors.primary,
-                contentColor = AppColors.textOnPrimary,
-                modifier = Modifier
-                    .premiumFabEntrance()
-                    .pressScale()
-                    .testTag("add_voucher_fab")
-            ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Voucher")
-            }
         }
     ) { innerPadding ->
         Column(

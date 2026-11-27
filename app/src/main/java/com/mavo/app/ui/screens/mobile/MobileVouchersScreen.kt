@@ -49,6 +49,7 @@ import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.animation.premiumCombinedClickable
 import com.mavo.app.ui.components.ChipRow
+import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.SearchField
@@ -64,6 +65,7 @@ import com.mavo.app.ui.screens.common.applyVoucherSorting
 import com.mavo.app.ui.screens.common.voucherBadgeColor
 import com.mavo.app.ui.screens.common.voucherTypeLabel
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.VoucherDeleteSheet
 import kotlinx.coroutines.launch
 
@@ -323,19 +325,26 @@ fun MobileVouchersScreen(
                     },
                     onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() }
                 )
-            }
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navigateToNewVoucher(null) },
-                containerColor = AppColors.primary,
-                contentColor = AppColors.textOnPrimary,
-                modifier = Modifier
-                    .premiumFabEntrance()
-                    .pressScale()
-                    .testTag("add_voucher_fab")
-            ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Voucher")
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onNavigateBack
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = "Vouchers",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -345,35 +354,8 @@ fun MobileVouchersScreen(
                 .background(Color.Transparent)
                 .padding(innerPadding)
         ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Vouchers",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "FY ${profile?.fyLabel?.takeIf { it.isNotBlank() } ?: viewModel.financialYear.value}",
-                        fontSize = 15.sp,
-                        color = AppColors.textSecondary
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
                     SearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
