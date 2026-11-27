@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.tablet
+﻿package com.mavo.app.ui.screens.tablet
 
+import com.mavo.app.ui.theme.AppIcons
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,13 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -110,7 +104,7 @@ fun TabletBankCashScreen(
                     title = { Text("Bank & Cash Register", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(AppIcons.Back, contentDescription = "Back")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -126,7 +120,7 @@ fun TabletBankCashScreen(
                     contentColor = AppColors.textOnPrimary,
                     modifier = Modifier.testTag("add_manual_tx_fab").premiumFabEntrance().pressScale()
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                    Icon(AppIcons.Add, contentDescription = "Add Transaction")
                 }
             }
         ) { padding ->
@@ -244,7 +238,7 @@ fun TabletBankCashScreen(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = if (tx.type == "RECEIPT") Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                                    imageVector = if (tx.type == "RECEIPT") AppIcons.ArrowDown else AppIcons.ArrowUp,
                                                     contentDescription = null,
                                                     tint = if (tx.type == "RECEIPT") AppColors.success else AppColors.error,
                                                     modifier = Modifier.size(20.dp)
@@ -313,7 +307,7 @@ private fun TabletAddTransactionForm(
                 title = { Text("Log Transaction", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -408,7 +402,7 @@ private fun TabletAddTransactionForm(
                         shape = RoundedCornerShape(8.dp),
                         trailingIcon = {
                             Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
+                                imageVector = AppIcons.ChevronDown,
                                 contentDescription = null,
                                 modifier = Modifier.clickable { partyDropdownExpanded = true }
                             )
@@ -496,7 +490,7 @@ private fun TabletAddTransactionForm(
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("save_manual_tx_button"),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Icon(imageVector = AppIcons.Check, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
                     Text("Commit Transaction", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }

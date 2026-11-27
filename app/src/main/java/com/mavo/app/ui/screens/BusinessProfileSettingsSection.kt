@@ -1,5 +1,8 @@
 package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.screens.common.*
+
+import com.mavo.app.ui.theme.AppIcons
 import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -14,13 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -341,7 +337,7 @@ fun BusinessProfileSettingsSection(
         ) {
             if (!isDesktop) {
                 CircleIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    icon = AppIcons.Back,
                     contentDescription = "Back",
                     onClick = {
                         if (isEditing) {
@@ -362,7 +358,7 @@ fun BusinessProfileSettingsSection(
             )
             Spacer(modifier = Modifier.weight(1f))
             CircleIconButton(
-                icon = Icons.Outlined.Edit,
+                icon = AppIcons.Edit,
                 contentDescription = "Edit",
                 onClick = {
                     isEditing = true
@@ -406,7 +402,7 @@ fun BusinessProfileSettingsSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Business,
+                            imageVector = AppIcons.Business,
                             contentDescription = null,
                             tint = AppColors.textOnPrimary,
                             modifier = Modifier.size(24.dp)
@@ -512,7 +508,7 @@ fun BusinessProfileSettingsSection(
                                             altPhone = ""
                                         }) {
                                             Icon(
-                                                imageVector = Icons.Default.Remove,
+                                                imageVector = AppIcons.Remove,
                                                 contentDescription = "Remove Alternate Phone",
                                                 tint = AppColors.textSecondary
                                             )
@@ -533,7 +529,7 @@ fun BusinessProfileSettingsSection(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = AppIcons.Add,
                                     contentDescription = null,
                                     tint = AppColors.primary,
                                     modifier = Modifier.size(18.dp)
@@ -561,7 +557,7 @@ fun BusinessProfileSettingsSection(
                                             email = ""
                                         }) {
                                             Icon(
-                                                imageVector = Icons.Default.Remove,
+                                                imageVector = AppIcons.Remove,
                                                 contentDescription = "Remove Email",
                                                 tint = AppColors.textSecondary
                                             )
@@ -582,7 +578,7 @@ fun BusinessProfileSettingsSection(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = AppIcons.Add,
                                     contentDescription = null,
                                     tint = AppColors.primary,
                                     modifier = Modifier.size(18.dp)
@@ -670,7 +666,7 @@ fun BusinessProfileSettingsSection(
                                 singleLine = true,
                                 trailingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        imageVector = AppIcons.ChevronDown,
                                         contentDescription = "Browse States",
                                         modifier = Modifier
                                             .size(24.dp)

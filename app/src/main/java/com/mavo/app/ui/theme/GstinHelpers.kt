@@ -1,4 +1,5 @@
-package com.mavo.app.ui.theme
+﻿package com.mavo.app.ui.theme
+import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.theme.AppColors
 
 import androidx.compose.foundation.background
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +80,7 @@ fun GstinValidationFeedback(
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = "Valid",
                         tint = AppColors.success,
                         modifier = Modifier.size(12.dp)
@@ -121,7 +119,7 @@ fun GstinValidationFeedback(
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = "Invalid",
                         tint = AppColors.error,
                         modifier = Modifier.size(12.dp)

@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.animation.lazyScrollBlurEffect
+import com.mavo.app.ui.animation.scrollBlurEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
@@ -260,6 +262,7 @@ fun MobileDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
+                .scrollBlurEffect(scrollState)
         ) {
             // Header for Phone
             Column(
@@ -498,11 +501,13 @@ fun MobileDashboardScreen(
                             }
                         }
                     } else {
+                        val recentScrollState = rememberScrollState()
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 472.dp)
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScroll(recentScrollState)
+                                .scrollBlurEffect(recentScrollState),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             recentTransactions.forEach { voucher ->
@@ -696,7 +701,9 @@ private fun DashboardKpiHorizontalGrid(
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .lazyScrollBlurEffect(listState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 0.dp)
     ) {
@@ -882,10 +889,12 @@ private fun MobileKpiAnalyticsPopup(
         containerColor = AppColors.screenBg,
         modifier = modifier,
         text = {
+            val popupScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(popupScrollState)
+                    .scrollBlurEffect(popupScrollState)
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

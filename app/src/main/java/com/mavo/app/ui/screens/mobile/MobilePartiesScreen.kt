@@ -1,8 +1,9 @@
 package com.mavo.app.ui.screens.mobile
 
-import com.mavo.app.ui.screens.RetailTextField
-import com.mavo.app.ui.screens.PinAutoFillEffect
-import com.mavo.app.ui.screens.StateDropdownMenu
+import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.screens.common.RetailTextField
+import com.mavo.app.ui.screens.common.PinAutoFillEffect
+import com.mavo.app.ui.screens.common.StateDropdownMenu
 
 import android.content.Intent
 import android.net.Uri
@@ -13,22 +14,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.mavo.app.ui.animation.lazyScrollBlurEffect
+import com.mavo.app.ui.animation.scrollBlurEffect
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
@@ -63,6 +56,7 @@ import com.mavo.app.ui.selection.UniversalSelectionIndicator
 import com.mavo.app.ui.selection.UniversalSelectionTopAppBar
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.LoadingCard
 import com.mavo.app.ui.components.LoadingListItem
 import com.mavo.app.ui.components.LoadingText
@@ -172,52 +166,31 @@ fun MobilePartiesScreen(
                                 }
                             )
                         } else {
-                            TopAppBar(
-                                title = {},
-                                navigationIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(start = 8.dp)
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(AppColors.cardBg)
-                                            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        IconButton(onClick = onNavigateBack) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = AppColors.textPrimary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                actions = {
-                                    Text(
-                                        text = "Parties",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AppColors.textPrimary,
-                                        modifier = Modifier.padding(end = 16.dp)
-                                    )
-                                },
-                                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                            )
-                        }
-                    },
-                    floatingActionButton = {
-                        FloatingActionButton(
-                            onClick = { showAddPartyForm = true },
-                            containerColor = AppColors.primary,
-                            contentColor = AppColors.textOnPrimary,
-                            modifier = Modifier
-                                .premiumFabEntrance()
-                                .pressScale()
-                                .testTag("add_party_fab")
-                        ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = "Add Party")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircleIconButton(
+                                    icon = AppIcons.Back,
+                                    contentDescription = "Back",
+                                    onClick = onNavigateBack
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(
+                                    text = "Parties",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
+                                Text(
+                                    text = if (parties.size == 1) "1 ledger" else "${parties.size} ledgers",
+                                    fontSize = 15.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
@@ -239,23 +212,7 @@ fun MobilePartiesScreen(
                             .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Parties",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            Text(
-                                text = if (parties.size == 1) "1 ledger" else "${parties.size} ledgers",
-                                fontSize = 15.sp,
-                                color = AppColors.textSecondary
-                            )
-                        }
+                        // Search Box using RetailTextField
 
                         // Search Box using RetailTextField
                         RetailTextField(
@@ -263,7 +220,7 @@ fun MobilePartiesScreen(
                             onValueChange = { searchQuery = it },
                             label = "Search Parties",
                             placeholder = "Search by name...",
-                            trailingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = AppColors.textSecondary) },
+                            trailingIcon = { Icon(imageVector = AppIcons.Search, contentDescription = null, tint = AppColors.textSecondary) },
                             modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
                         )
 
@@ -310,11 +267,14 @@ fun MobilePartiesScreen(
                                 }
                             }
                         } else {
+                            val partiesListState = rememberLazyListState()
                             LazyColumn(
+                                state = partiesListState,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
+                                    .lazyScrollBlurEffect(partiesListState)
                                     .imePadding(),
                                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
                             ) {
@@ -483,52 +443,26 @@ fun MobilePartiesScreen(
                             }
                         )
                     } else {
-                        TopAppBar(
-                            title = {},
-                            navigationIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(AppColors.cardBg)
-                                        .border(1.dp, AppColors.border, RoundedCornerShape(12.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    IconButton(onClick = onNavigateBack) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back",
-                                            tint = AppColors.textPrimary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            },
-                            actions = {
-                                Text(
-                                    text = "Parties",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary,
-                                    modifier = Modifier.padding(end = 16.dp)
-                                )
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    }
-                },
-                floatingActionButton = {
-                    FloatingActionButton(
-                        onClick = { showAddPartyForm = true },
-                        containerColor = AppColors.primary,
-                        contentColor = AppColors.textOnPrimary,
-                        modifier = Modifier
-                            .premiumFabEntrance()
-                            .pressScale()
-                            .testTag("add_party_fab")
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Party")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircleIconButton(
+                                icon = AppIcons.Back,
+                                contentDescription = "Back",
+                                onClick = onNavigateBack
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = "Parties",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+
+                        }
                     }
                 }
             ) { innerPadding ->
@@ -702,7 +636,7 @@ fun MobilePartiesScreen(
                                     modifier = Modifier.padding(32.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Person,
+                                        imageVector = AppIcons.User,
                                         contentDescription = null,
                                         tint = AppColors.textTertiary,
                                         modifier = Modifier.size(56.dp)
@@ -972,7 +906,7 @@ fun AddPartyForm(
                 title = { Text("Add New Party", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 actions = {
@@ -1134,7 +1068,7 @@ fun AddPartyForm(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = AppIcons.ChevronDown,
                             contentDescription = "Browse States",
                             modifier = Modifier
                                 .size(24.dp)
@@ -1178,7 +1112,7 @@ fun AddPartyForm(
                 OutlinedTextField(
                     value = openingBalStr,
                     onValueChange = { openingBalStr = filterDecimalInput(it) },
-                    label = { Text("Opening Balance (₹)") },
+                    label = { Text("Opening Balance (?)") },
                     modifier = Modifier.weight(1.2f).onFocusChanged { focusState ->
                         if (focusState.isFocused && (openingBalStr == "0" || openingBalStr == "0.0" || openingBalStr == "0.00")) {
                             openingBalStr = ""
@@ -1378,7 +1312,7 @@ fun EditPartyForm(
                 title = { Text("Edit Party", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -1447,7 +1381,7 @@ fun EditPartyForm(
                     shape = RoundedCornerShape(8.dp),
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = AppIcons.ChevronDown,
                             contentDescription = "Browse States",
                             modifier = Modifier
                                 .size(24.dp)
@@ -1577,7 +1511,7 @@ fun PartyDetailScreen(
                 title = { Text(party?.name ?: "Party Ledger", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -1624,7 +1558,7 @@ fun PartyDetailScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Phone,
+                                imageVector = AppIcons.Phone,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = AppColors.textSecondary
@@ -1634,7 +1568,7 @@ fun PartyDetailScreen(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Map,
+                                imageVector = AppIcons.Map,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = AppColors.textSecondary
@@ -1672,7 +1606,7 @@ fun PartyDetailScreen(
                 if (finalOutstanding > 0) {
                     Button(
                         onClick = {
-                            val emailSubject = Uri.encode("Payment Reminder — Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
+                            val emailSubject = Uri.encode("Payment Reminder � Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
                             val emailBody = Uri.encode(
                                 """
                                 Dear $pName,
@@ -1707,7 +1641,7 @@ fun PartyDetailScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Icon(imageVector = Icons.Default.Email, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Icon(imageVector = AppIcons.Email, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                         Text("Send Email Payment Reminder")
                     }
                 }
@@ -1732,9 +1666,9 @@ fun PartyDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Date", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
-                            Text("Debit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Credit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Balance (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
+                            Text("Debit (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Credit (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Balance (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
                         }
 
                         if (statementRows.isEmpty()) {

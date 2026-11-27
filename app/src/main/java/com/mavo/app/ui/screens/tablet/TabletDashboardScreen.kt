@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.tablet
+﻿package com.mavo.app.ui.screens.tablet
 
+import com.mavo.app.ui.theme.AppIcons
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -17,16 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.People
+import com.mavo.app.ui.animation.lazyScrollBlurEffect
+import com.mavo.app.ui.animation.scrollBlurEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
@@ -281,6 +274,7 @@ fun TabletDashboardScreen(
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
                 .verticalScroll(scrollState)
+                .scrollBlurEffect(scrollState)
         ) {
             // Header for Tablet (24dp padding)
             Column(
@@ -326,7 +320,7 @@ fun TabletDashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Notifications,
+                            imageVector = AppIcons.Notification,
                             contentDescription = "Notifications",
                             tint = AppColors.textOnPrimary,
                             modifier = Modifier.size(22.dp)
@@ -534,10 +528,10 @@ private fun TabletQuickAccessCard(onQuickAction: (String) -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            TabletHomeQuickAction("Products", Icons.Outlined.Inventory2, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
-            TabletHomeQuickAction("Chart of Accounts", Icons.AutoMirrored.Outlined.MenuBook, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
-            TabletHomeQuickAction("Party Master", Icons.Outlined.People, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
-            TabletHomeQuickAction("Reports", Icons.AutoMirrored.Filled.Assignment, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
+            TabletHomeQuickAction("Products", AppIcons.Items, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
+            TabletHomeQuickAction("Chart of Accounts", AppIcons.BookOpen, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
+            TabletHomeQuickAction("Party Master", AppIcons.Parties, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
+            TabletHomeQuickAction("Reports", AppIcons.ClipboardText, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
         }
     }
 }
@@ -774,7 +768,9 @@ private fun DashboardKpiHorizontalGrid(
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .lazyScrollBlurEffect(listState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 0.dp)
     ) {
@@ -922,7 +918,7 @@ private fun TabletKpiAnalyticsPopup(
                         )
                     }
                     CircleIconButton(
-                        icon = Icons.Default.Close,
+                        icon = AppIcons.Close,
                         contentDescription = "Close",
                         onClick = onDismiss
                     )
@@ -1067,9 +1063,9 @@ private fun TabletKpiAnalyticsPopup(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(
                                         imageVector = when (type) {
-                                            ChartType.LINE -> Icons.AutoMirrored.Filled.ShowChart
-                                            ChartType.BAR -> Icons.Default.BarChart
-                                            ChartType.PIE -> Icons.Default.PieChart
+                                            ChartType.LINE -> AppIcons.ChartLine
+                                            ChartType.BAR -> AppIcons.ChartBar
+                                            ChartType.PIE -> AppIcons.ChartPie
                                         },
                                         contentDescription = type.name,
                                         modifier = Modifier.size(16.dp)

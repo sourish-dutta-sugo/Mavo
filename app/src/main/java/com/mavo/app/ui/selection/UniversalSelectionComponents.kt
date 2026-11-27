@@ -1,5 +1,6 @@
-package com.mavo.app.ui.selection
+﻿package com.mavo.app.ui.selection
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -7,11 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,18 +46,18 @@ fun UniversalSelectionTopAppBar(
         },
         navigationIcon = {
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "Close selection")
+                Icon(AppIcons.Close, contentDescription = "Close selection")
             }
         },
         actions = {
             if (controller.selectedCount == 1 && onEdit != null) {
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = AppColors.textPrimary)
+                    Icon(AppIcons.Edit, contentDescription = "Edit", tint = AppColors.textPrimary)
                 }
             }
             if (onDelete != null && controller.selectedCount > 0) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = AppColors.error)
+                    Icon(AppIcons.Delete, contentDescription = "Delete", tint = AppColors.error)
                 }
             }
         },
@@ -95,7 +91,7 @@ fun UniversalSelectionIndicator(
         contentAlignment = Alignment.Center
     ) {
         if (isSelected) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+            Icon(AppIcons.Check, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
         }
     }
 }

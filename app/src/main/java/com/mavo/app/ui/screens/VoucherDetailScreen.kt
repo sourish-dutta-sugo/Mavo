@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens
+﻿package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,15 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -90,7 +82,7 @@ fun VoucherDetailScreen(
             DetailHeader(title = "", onBack = onBack, showMenu = false, onDelete = {})
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
-                    icon = Icons.AutoMirrored.Filled.Assignment,
+                    icon = AppIcons.ClipboardText,
                     title = "Voucher not found",
                     message = "It may have been deleted."
                 )
@@ -122,10 +114,10 @@ fun VoucherDetailScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    DetailAction(icon = Icons.Outlined.Edit, label = "Edit", onClick = onEdit, modifier = Modifier.weight(1f))
-                    DetailAction(icon = Icons.Default.Share, label = "Share", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
-                    DetailAction(icon = Icons.Default.PictureAsPdf, label = "PDF", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
-                    DetailAction(icon = Icons.Default.Print, label = "Print", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Edit, label = "Edit", onClick = onEdit, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Share, label = "Share", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.FilePdf, label = "PDF", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Print, label = "Print", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -287,7 +279,7 @@ private fun DetailHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         CircleIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            icon = AppIcons.Back,
             contentDescription = "Back",
             onClick = onBack
         )
@@ -304,7 +296,7 @@ private fun DetailHeader(
         if (showMenu) {
             Box {
                 CircleIconButton(
-                    icon = Icons.Default.MoreHoriz,
+                    icon = AppIcons.MoreHoriz,
                     contentDescription = "More options",
                     onClick = { menuOpen = true }
                 )

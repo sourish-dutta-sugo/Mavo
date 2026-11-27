@@ -1,5 +1,8 @@
 package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.screens.common.*
+
+import com.mavo.app.ui.theme.AppIcons
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,10 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.AlertDialog
@@ -70,7 +69,7 @@ import com.mavo.app.ui.theme.parseGstinInput
 import java.io.Serializable
 
 /**
- * State shared by every setup step â€” one object, so stepping Back never drops
+ * State shared by every setup step — one object, so stepping Back never drops
  * what the user already typed.
  * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
  * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
@@ -239,7 +238,7 @@ fun SetupBasicScreen(
                             updateDraft { d -> d.copy(altPhone = "") }
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Remove,
+                                imageVector = AppIcons.Remove,
                                 contentDescription = "Remove Alternate Phone",
                                 tint = AppColors.textSecondary
                             )
@@ -256,7 +255,7 @@ fun SetupBasicScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = AppColors.primary,
                         modifier = Modifier.size(18.dp)
@@ -282,7 +281,7 @@ fun SetupBasicScreen(
                             updateDraft { d -> d.copy(email = "") }
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Remove,
+                                imageVector = AppIcons.Remove,
                                 contentDescription = "Remove Email",
                                 tint = AppColors.textSecondary
                             )
@@ -299,7 +298,7 @@ fun SetupBasicScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = AppColors.primary,
                         modifier = Modifier.size(18.dp)
@@ -464,7 +463,7 @@ fun SetupLocationScreen(
                     keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = AppIcons.ChevronDown,
                             contentDescription = "Browse States",
                             modifier = Modifier
                                 .size(24.dp)
@@ -598,7 +597,7 @@ fun SetupTaxBankScreen(
                             updateDraft { d -> d.copy(accountNo = "") }
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Remove,
+                                imageVector = AppIcons.Remove,
                                 contentDescription = "Remove Account Number",
                                 tint = AppColors.textSecondary
                             )
@@ -615,7 +614,7 @@ fun SetupTaxBankScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = AppColors.primary,
                         modifier = Modifier.size(18.dp)
@@ -658,7 +657,7 @@ fun SetupTaxBankScreen(
                                 ifscMessage = ""
                             }) {
                                 Icon(
-                                    imageVector = Icons.Default.Remove,
+                                    imageVector = AppIcons.Remove,
                                     contentDescription = "Remove IFSC",
                                     tint = AppColors.textSecondary
                                 )
@@ -676,7 +675,7 @@ fun SetupTaxBankScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = AppColors.primary,
                         modifier = Modifier.size(18.dp)
@@ -718,7 +717,7 @@ fun SetupTaxBankScreen(
                             updateDraft { d -> d.copy(bankBranch = "") }
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Remove,
+                                imageVector = AppIcons.Remove,
                                 contentDescription = "Remove Bank Branch",
                                 tint = AppColors.textSecondary
                             )
@@ -735,7 +734,7 @@ fun SetupTaxBankScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = AppColors.primary,
                         modifier = Modifier.size(18.dp)
@@ -815,7 +814,7 @@ fun SetupTaxBankScreen(
                                 updateDraft { d -> d.copy(pan = "") }
                             }) {
                                 Icon(
-                                    imageVector = Icons.Default.Remove,
+                                    imageVector = AppIcons.Remove,
                                     contentDescription = "Remove PAN",
                                     tint = AppColors.textSecondary
                                 )
@@ -832,7 +831,7 @@ fun SetupTaxBankScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = AppIcons.Add,
                             contentDescription = null,
                             tint = AppColors.primary,
                             modifier = Modifier.size(18.dp)

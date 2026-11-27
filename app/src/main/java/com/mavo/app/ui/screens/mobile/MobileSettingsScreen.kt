@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.mobile
+﻿package com.mavo.app.ui.screens.mobile
 
+import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.BusinessProfileSettingsSection
 import com.mavo.app.ui.screens.BankAndTaxSettingsSection
 
@@ -24,32 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Tune
+import com.mavo.app.ui.animation.scrollBlurEffect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.material3.*
@@ -71,8 +47,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -225,7 +199,7 @@ fun MobileSettingsScreen(
                     navigationIcon = {
                         if (!isDesktop) {
                             IconButton(onClick = { activeSubMode = "MENU" }) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.textPrimary)
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
                             }
                         }
                     },
@@ -293,7 +267,7 @@ fun MobileSettingsScreen(
                             )
                         }
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = AppIcons.ChevronRight,
                             contentDescription = null,
                             tint = AppColors.textTertiary
                         )
@@ -353,7 +327,7 @@ fun MobileSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    icon = AppIcons.Back,
                     contentDescription = "Back",
                     onClick = { activeSubMode = "MENU" }
                 )
@@ -367,11 +341,13 @@ fun MobileSettingsScreen(
             }
             HorizontalDivider(color = ScreenBorder)
 
+            val financialScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(financialScrollState)
+                    .scrollBlurEffect(financialScrollState)
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -421,7 +397,7 @@ fun MobileSettingsScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = AppColors.cardBg)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.DateRange,
+                                    imageVector = AppIcons.Calendar,
                                     contentDescription = null,
                                     tint = AppColors.textPrimary,
                                     modifier = Modifier.size(16.dp)
@@ -454,7 +430,7 @@ fun MobileSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.History,
+                                    imageVector = AppIcons.History,
                                     contentDescription = null,
                                     tint = AppColors.textSecondary,
                                     modifier = Modifier.size(22.dp)
@@ -538,7 +514,7 @@ fun MobileSettingsScreen(
                                 )
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = AppIcons.Check,
                                         contentDescription = null,
                                         tint = AppColors.primary,
                                         modifier = Modifier.size(20.dp)
@@ -628,11 +604,13 @@ fun MobileSettingsScreen(
                 Text("Change Log")
             },
             text = {
+                val changelogScrollState = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(changelogScrollState)
+                        .scrollBlurEffect(changelogScrollState),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     changelogData?.history?.forEach { entry ->
@@ -685,7 +663,7 @@ fun SettingsMenuSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                icon = AppIcons.Back,
                 contentDescription = "Back",
                 onClick = onNavigateBack
             )
@@ -766,13 +744,13 @@ fun SettingsMenuSection(
         ) {
             SettingsGroup(label = "Profile & master data") {
                 SettingsRow(
-                    icon = Icons.Outlined.Person,
+                    icon = AppIcons.User,
                     title = "Business Profile",
                     subtitle = profile?.businessName?.ifBlank { null },
                     onClick = { onSelect("BUSINESS") }
                 )
                 SettingsRow(
-                    icon = Icons.Default.AccountBalance,
+                    icon = AppIcons.Bank,
                     title = "Bank & Tax",
                     subtitle = profile?.bankName?.ifBlank { null },
                     onClick = { onSelect("BANK_TAX") }
@@ -783,7 +761,7 @@ fun SettingsMenuSection(
 
             SettingsGroup(label = "Financial") {
                 SettingsRow(
-                    icon = Icons.Outlined.CalendarMonth,
+                    icon = AppIcons.CalendarMonth,
                     title = "Financial Year",
                     subtitle = "FY ${currentFy.replace('-', '–')}",
                     onClick = { onSelect("FY") }
@@ -794,12 +772,12 @@ fun SettingsMenuSection(
 
             SettingsGroup(label = "Data") {
                 SettingsRow(
-                    icon = Icons.Outlined.Storage,
+                    icon = AppIcons.Database,
                     title = "Data Management",
                     onClick = { onSelect("DATA") }
                 )
                 SettingsRow(
-                    icon = Icons.Default.Info,
+                    icon = AppIcons.Info,
                     title = "About Mavo",
                     onClick = { onSelect("ABOUT") }
                 )
@@ -876,7 +854,7 @@ private fun SettingsRow(
                 }
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
                 tint = AppColors.textTertiary,
                 modifier = Modifier.size(20.dp)
@@ -951,7 +929,7 @@ private fun DataManagementContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Storage,
+                            imageVector = AppIcons.Database,
                             contentDescription = null,
                             tint = AppColors.textOnPrimary,
                             modifier = Modifier.size(24.dp)
@@ -977,7 +955,7 @@ private fun DataManagementContent(
 
             ZbCard(contentPadding = 0) {
                 SettingsRow(
-                    icon = Icons.Outlined.FileDownload,
+                    icon = AppIcons.Download,
                     title = "Backup now",
                     subtitle = "Full database copy to Downloads/Mavo/Backups",
                     onClick = {
@@ -997,28 +975,28 @@ private fun DataManagementContent(
                 )
                 HorizontalDivider(color = ScreenBorder)
                 SettingsRow(
-                    icon = Icons.Outlined.FileUpload,
+                    icon = AppIcons.Upload,
                     title = "Restore from backup",
                     subtitle = "Overwrites current data",
                     onClick = { restoreLauncher.launch(arrayOf("*/*")) }
                 )
                 HorizontalDivider(color = ScreenBorder)
                 SettingsRow(
-                    icon = Icons.Outlined.Description,
+                    icon = AppIcons.Description,
                     title = "Export as CSV / Excel",
                     subtitle = "Vouchers, parties, stock",
                     onClick = exportCsv
                 )
                 HorizontalDivider(color = ScreenBorder)
                 SettingsRow(
-                    icon = Icons.Outlined.Description,
+                    icon = AppIcons.Description,
                     title = "Import from CSV",
                     subtitle = "Add vouchers, parties, stock from a file",
                     onClick = importCsv
                 )
                 HorizontalDivider(color = ScreenBorder)
                 SettingsRow(
-                    icon = Icons.Outlined.History,
+                    icon = AppIcons.History,
                     title = "Audit log",
                     subtitle = "Financial year close events",
                     onClick = onAuditLog
@@ -1106,7 +1084,7 @@ private fun AuditLogContent(
 
             if (logs.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.History,
+                    icon = AppIcons.History,
                     title = "No audit events",
                     message = "Year close events for FY ${fy.replace('-', '–')} will appear here."
                 )

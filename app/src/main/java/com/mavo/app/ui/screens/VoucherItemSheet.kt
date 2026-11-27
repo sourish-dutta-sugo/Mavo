@@ -1,7 +1,8 @@
-@file:Suppress("DEPRECATION")
+﻿@file:Suppress("DEPRECATION")
 
 package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,10 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
@@ -205,10 +202,10 @@ fun VoucherItemEntrySheet(
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { showBarcodeScanner = true }) {
-                                Icon(Icons.Default.Search, contentDescription = "Scan barcode", tint = TextGray)
+                                Icon(AppIcons.Search, contentDescription = "Scan barcode", tint = TextGray)
                             }
                             Icon(
-                                Icons.Default.KeyboardArrowDown,
+                                AppIcons.ChevronDown,
                                 null,
                                 tint = TextGray,
                                 modifier = Modifier.clickable { showProductDropdown = true }
@@ -242,7 +239,7 @@ fun VoucherItemEntrySheet(
                     DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Add, null, tint = AppColors.primary, modifier = Modifier.size(16.dp))
+                                Icon(AppIcons.Add, null, tint = AppColors.primary, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Create new product", color = AppColors.primary, fontWeight = FontWeight.Bold)
                             }

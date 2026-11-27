@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.mobile
+﻿package com.mavo.app.ui.screens.mobile
 
+import com.mavo.app.ui.theme.AppIcons
 import android.content.Intent
 import android.net.Uri
 import android.webkit.WebView
@@ -10,11 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -152,21 +148,21 @@ fun MobileInvoiceScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Back, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 actions = {
                     IconButton(onClick = { webViewRef?.zoomOut() }) {
-                        Icon(Icons.Outlined.Remove, contentDescription = "Zoom Out", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Remove, contentDescription = "Zoom Out", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { webViewRef?.zoomIn() }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Zoom In", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Add, contentDescription = "Zoom In", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { refreshBundle() }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { onEditVoucher(voucherId) }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -233,7 +229,7 @@ fun MobileInvoiceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         MobileInvoiceActionButton(
-                            icon = Icons.Outlined.Share,
+                            icon = AppIcons.Share,
                             label = "Share",
                             enabled = !isWorking,
                             onClick = {
@@ -241,7 +237,7 @@ fun MobileInvoiceScreen(
                             }
                         )
                         MobileInvoiceActionButton(
-                            icon = Icons.Outlined.Download,
+                            icon = AppIcons.Download,
                             label = "Save As",
                             tint = AppColors.primary,
                             enabled = !isWorking,
@@ -253,7 +249,7 @@ fun MobileInvoiceScreen(
                             }
                         )
                         MobileInvoiceActionButton(
-                            icon = Icons.Outlined.Print,
+                            icon = AppIcons.Print,
                             label = "Print",
                             enabled = !isWorking,
                             onClick = {
@@ -273,7 +269,7 @@ fun MobileInvoiceScreen(
                             }
                         )
                         MobileInvoiceActionButton(
-                            icon = Icons.AutoMirrored.Outlined.Send,
+                            icon = AppIcons.Send,
                             label = "WhatsApp",
                             enabled = !isWorking,
                             onClick = {
@@ -283,7 +279,7 @@ fun MobileInvoiceScreen(
                             }
                         )
                         MobileInvoiceActionButton(
-                            icon = Icons.Outlined.Close,
+                            icon = AppIcons.Close,
                             label = "Close",
                             enabled = !isWorking,
                             onClick = onNavigateBack

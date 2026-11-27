@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens
+﻿package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -99,7 +98,7 @@ fun StockReportScreen(products: List<Product>) {
             )
             Spacer(modifier = Modifier.weight(1f))
             CircleIconButton(
-                icon = Icons.Default.Search,
+                icon = AppIcons.Search,
                 contentDescription = "Search",
                 onClick = { searchVisible = !searchVisible }
             )

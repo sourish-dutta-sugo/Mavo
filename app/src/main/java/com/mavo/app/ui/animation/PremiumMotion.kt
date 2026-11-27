@@ -1,15 +1,17 @@
 package com.mavo.app.ui.animation
 
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,18 +22,28 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -397,5 +409,126 @@ fun Modifier.premiumFabEntrance(visible: Boolean = true): Modifier {
         scaleY = scale
         this.alpha = alpha
         rotationZ = rotation
+    }
+}
+
+@Composable
+fun Modifier.scrollBlurEffect(
+    scrollState: ScrollState,
+    maxBlur: Dp = 6.dp
+): Modifier = this
+
+@Composable
+fun Modifier.lazyScrollBlurEffect(
+    lazyListState: LazyListState,
+    maxBlur: Dp = 6.dp
+): Modifier = this
+
+/** Doherty threshold target constraint in milliseconds (< 300ms for immediate engagement). */
+const val DohertyThresholdMs = 280
+
+/**
+ * Origin Tap Expansion Modifier: Scales and expands menus/cards/options directly
+ * from the user's tap origin coordinates, reversing back to origin on collapse.
+ */
+@Composable
+fun Modifier.originTapExpand(
+    expanded: Boolean,
+    tapOffset: Offset = Offset.Unspecified,
+    componentSize: IntSize = IntSize.Zero,
+    animationSpec: FiniteAnimationSpec<Float> = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessLow
+    )
+): Modifier {
+    val prefs = rememberPremiumMotionPrefs()
+    val pivotX = if (componentSize.width > 0 && tapOffset != Offset.Unspecified) {
+        (tapOffset.x / componentSize.width).coerceIn(0f, 1f)
+    } else 0.5f
+    val pivotY = if (componentSize.height > 0 && tapOffset != Offset.Unspecified) {
+        (tapOffset.y / componentSize.height).coerceIn(0f, 1f)
+    } else 0.5f
+
+    val scale by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = if (prefs.animationsEnabled) animationSpec else snap(),
+        label = "origin_tap_scale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = if (prefs.animationsEnabled) {
+            tween(durationMillis = premiumDuration(180, prefs))
+        } else snap(),
+        label = "origin_tap_alpha"
+    )
+
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        this.alpha = alpha
+        transformOrigin = TransformOrigin(pivotX, pivotY)
+    }
+}
+
+/**
+ * Staggered Entrance Wrapper: Items arrive sequentially one after another with offset and fade.
+ */
+@Composable
+fun StaggeredItemEntrance(
+    index: Int,
+    modifier: Modifier = Modifier,
+    staggerStepMs: Long = 30L,
+    content: @Composable () -> Unit
+) {
+    val prefs = rememberPremiumMotionPrefs()
+    var visible by remember { mutableStateOf(!prefs.animationsEnabled) }
+
+    LaunchedEffect(index, prefs.animationsEnabled) {
+        if (prefs.animationsEnabled) {
+            val totalDelay = (index * staggerStepMs).coerceAtMost(280L)
+            delay(totalDelay)
+            visible = true
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(durationMillis = premiumDuration(180, prefs))) +
+            slideInVertically(
+                initialOffsetY = { it / 5 },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            ),
+        modifier = modifier
+    ) {
+        content()
+    }
+}
+
+/**
+ * Rubber Band Overscroll: Stretches and springs back smoothly when scrolling past bounds.
+ */
+@Composable
+fun Modifier.rubberBandOverscroll(
+    scrollState: ScrollState
+): Modifier {
+    val prefs = rememberPremiumMotionPrefs()
+    val overscroll = scrollState.value - scrollState.maxValue.coerceAtLeast(0)
+    val springOffset by animateFloatAsState(
+        targetValue = if (overscroll > 0) (overscroll * 0.25f).coerceAtMost(60f) else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "rubber_band_overscroll"
+    )
+    return if (prefs.animationsEnabled && springOffset > 0.5f) {
+        graphicsLayer {
+            translationY = -springOffset
+        }
+    } else {
+        this
     }
 }

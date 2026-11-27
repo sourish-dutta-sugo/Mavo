@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.tablet
+﻿package com.mavo.app.ui.screens.tablet
 
+import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.BarcodeScannerDialog
 import com.mavo.app.ui.screens.HsnSearchDialog
 import com.mavo.app.ui.screens.ProductOptionalFields
@@ -27,13 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
@@ -226,7 +220,7 @@ fun TabletProductsScreen(
                     title = { Text("Manage Products", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(AppIcons.Back, contentDescription = "Back")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -246,7 +240,7 @@ fun TabletProductsScreen(
                     .pressScale()
                     .testTag("add_product_fab")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Product")
+                Icon(AppIcons.Add, contentDescription = "Add Product")
             }
         }
     ) { innerPadding ->
@@ -266,7 +260,7 @@ fun TabletProductsScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("Search by product, HSN, or barcode") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -505,10 +499,10 @@ private fun ProductRow(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit Product", tint = AppColors.primary)
+                        Icon(AppIcons.Edit, contentDescription = "Edit Product", tint = AppColors.primary)
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete Product", tint = AppColors.error)
+                        Icon(AppIcons.Delete, contentDescription = "Delete Product", tint = AppColors.error)
                     }
                 }
                 AssistChip(
@@ -655,7 +649,7 @@ fun ProductEditorScreen(
                         modifier = Modifier.weight(1f),
                         trailingIcon = {
                             IconButton(onClick = { showBarcodeScanner = true }) {
-                                Icon(Icons.Default.Search, contentDescription = "Scan barcode")
+                                Icon(AppIcons.Search, contentDescription = "Scan barcode")
                             }
                         }
                     )
@@ -667,7 +661,7 @@ fun ProductEditorScreen(
                             readOnly = true,
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.KeyboardArrowDown,
+                                    AppIcons.ChevronDown,
                                     contentDescription = null,
                                     modifier = Modifier.clickable { unitDropdownExpanded = true }
                                 )
@@ -698,7 +692,7 @@ fun ProductEditorScreen(
                         modifier = Modifier.weight(1f),
                         trailingIcon = {
                             IconButton(onClick = { showHsnDialog = true }) {
-                                Icon(Icons.Default.Search, contentDescription = "Search HSN")
+                                Icon(AppIcons.Search, contentDescription = "Search HSN")
                             }
                         }
                     )
@@ -710,7 +704,7 @@ fun ProductEditorScreen(
                             readOnly = true,
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.KeyboardArrowDown,
+                                    AppIcons.ChevronDown,
                                     contentDescription = null,
                                     modifier = Modifier.clickable { gstExpanded = true }
                                 )

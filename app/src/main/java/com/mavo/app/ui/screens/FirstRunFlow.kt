@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens
+﻿package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -25,13 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -157,17 +151,17 @@ private fun OnboardingNotesScreen(
 
     val notes = listOf(
         Triple(
-            Icons.AutoMirrored.Outlined.MenuBook,
+            AppIcons.BookOpen,
             "Your business, in a single ledger.",
             "Mavo is a fast, offline-first accounting companion built for shopkeepers, traders and small businesses in India."
         ),
         Triple(
-            Icons.Outlined.ReceiptLong,
+            AppIcons.ReceiptLong,
             "Post vouchers. Print invoices. Done.",
             "Sales, purchase, receipts, payments and journals \u2014 all posted to the correct ledger automatically with GST, PDF export and party ledgers."
         ),
         Triple(
-            Icons.Default.Check,
+            AppIcons.Check,
             "A quick note before you begin.",
             "Please review our terms and privacy practices. Your data stays on your device unless you choose to back it up."
         )

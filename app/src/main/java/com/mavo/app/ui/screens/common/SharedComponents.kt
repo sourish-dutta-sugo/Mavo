@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.common
+﻿package com.mavo.app.ui.screens.common
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -238,7 +237,7 @@ fun WizardScaffold(
             ) {
                 if (onBack != null) {
                     CircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        icon = AppIcons.Back,
                         contentDescription = "Back",
                         onClick = onBack
                     )

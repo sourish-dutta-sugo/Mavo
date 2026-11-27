@@ -1,5 +1,6 @@
-package com.mavo.app.feature.billing
+﻿package com.mavo.app.feature.billing
 
+import com.mavo.app.ui.theme.AppIcons
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,17 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -135,7 +125,7 @@ fun BillingScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.Bolt,
+                                    AppIcons.Bolt,
                                     contentDescription = null,
                                     tint = theme.accentPrimary,
                                     modifier = Modifier.size(20.dp)
@@ -163,7 +153,7 @@ fun BillingScreen(
                         modifier = Modifier.m3SpringPress()
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            AppIcons.Back,
                             contentDescription = "Back",
                             tint = theme.textPrimary
                         )
@@ -174,7 +164,7 @@ fun BillingScreen(
                         AssistChip(
                             onClick = { cart.clear() },
                             label = { Text("Clear Cart (${cart.sumOf { it.qty.toInt() }})", fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            leadingIcon = { Icon(AppIcons.Clear, contentDescription = null, modifier = Modifier.size(16.dp)) },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = theme.backgroundTertiary,
                                 labelColor = theme.textSecondary
@@ -219,7 +209,7 @@ fun BillingScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                Icons.Default.Person,
+                                AppIcons.User,
                                 contentDescription = null,
                                 tint = theme.accentPrimary,
                                 modifier = Modifier.size(20.dp)
@@ -269,7 +259,7 @@ fun BillingScreen(
                                             onClick = { selectedPartyId = if (isSelected) null else party.id },
                                             label = { Text(party.name, fontSize = 12.sp) },
                                             leadingIcon = if (isSelected) {
-                                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                                { Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                             } else null,
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = theme.accentPrimary,
@@ -303,11 +293,11 @@ fun BillingScreen(
                         value = search,
                         onValueChange = { search = it },
                         placeholder = { Text("Search items...", color = theme.textTertiary, fontSize = 13.sp) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = theme.accentPrimary) },
+                        leadingIcon = { Icon(AppIcons.Search, contentDescription = null, tint = theme.accentPrimary) },
                         trailingIcon = if (search.isNotEmpty()) {
                             {
                                 IconButton(onClick = { search = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = theme.textTertiary)
+                                    Icon(AppIcons.Clear, contentDescription = "Clear", tint = theme.textTertiary)
                                 }
                             }
                         } else null,
@@ -415,7 +405,7 @@ fun BillingScreen(
                                         modifier = Modifier.padding(top = 4.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.Add,
+                                            AppIcons.Add,
                                             contentDescription = "Add",
                                             tint = theme.accentPrimary,
                                             modifier = Modifier
@@ -447,7 +437,7 @@ fun BillingScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                Icons.Default.ShoppingCart,
+                                AppIcons.ShoppingCart,
                                 contentDescription = null,
                                 tint = theme.accentPrimary,
                                 modifier = Modifier.size(20.dp)
@@ -531,7 +521,7 @@ fun BillingScreen(
                                                 .m3SpringPress()
                                         ) {
                                             Icon(
-                                                Icons.Default.Remove,
+                                                AppIcons.Remove,
                                                 contentDescription = "Reduce",
                                                 tint = theme.accentPrimary,
                                                 modifier = Modifier.size(16.dp)
@@ -562,7 +552,7 @@ fun BillingScreen(
                                                 .m3SpringPress()
                                         ) {
                                             Icon(
-                                                Icons.Default.Add,
+                                                AppIcons.Add,
                                                 contentDescription = "Increase",
                                                 tint = theme.accentPrimary,
                                                 modifier = Modifier.size(16.dp)
@@ -586,7 +576,7 @@ fun BillingScreen(
                                 onClick = { paymentMode = if (mode == "CARD") "BANK" else mode },
                                 label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
                                 leadingIcon = if (isSelected) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(12.dp)) }
+                                    { Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(12.dp)) }
                                 } else null,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = theme.accentPrimary,
@@ -694,7 +684,7 @@ fun BillingScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                Icons.Default.PointOfSale,
+                                AppIcons.PointOfSale,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )

@@ -194,8 +194,8 @@ fun AdaptiveNavigationBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 24.dp)
+            .padding(horizontal = 6.dp)
+            .padding(bottom = 6.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier

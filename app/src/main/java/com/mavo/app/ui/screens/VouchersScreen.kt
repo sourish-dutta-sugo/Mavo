@@ -1,5 +1,9 @@
 package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.screens.common.*
+import com.mavo.app.ui.usesNavigationRail
+
+import com.mavo.app.ui.theme.AppIcons
 import android.app.DatePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -28,36 +32,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.RequestQuote
-import androidx.compose.material.icons.filled.Store
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
@@ -169,32 +146,32 @@ private data class VoucherTabGroup(
 )
 
 private fun voucherTypeTabs(): List<VoucherTabGroup> = listOf(
-    VoucherTabGroup("Sales & Orders", Icons.AutoMirrored.Filled.ReceiptLong, listOf(
-        VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", Icons.Default.RequestQuote, voucherBadgeColor("QUOTATION")),
-        VoucherTypeCardData("SALES_ORDER", "Sales Order", "Confirm customer order", Icons.Default.SwapHoriz, voucherBadgeColor("SALES_ORDER")),
-        VoucherTypeCardData("DELIVERY_CHALLAN", "Delivery Challan", "Record goods dispatch", Icons.Default.LocalShipping, voucherBadgeColor("DELIVERY_CHALLAN")),
-        VoucherTypeCardData("SALE", "Tax Invoice", "Record sales to customers", Icons.AutoMirrored.Filled.ReceiptLong, voucherBadgeColor("SALE")),
-        VoucherTypeCardData("CREDIT_NOTE", "Credit Note", "Issue credit to party", Icons.Default.Description, voucherBadgeColor("CREDIT_NOTE"))
+    VoucherTabGroup("Sales & Orders", AppIcons.ReceiptLong, listOf(
+        VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", AppIcons.RequestQuote, voucherBadgeColor("QUOTATION")),
+        VoucherTypeCardData("SALES_ORDER", "Sales Order", "Confirm customer order", AppIcons.ArrowsLeftRight, voucherBadgeColor("SALES_ORDER")),
+        VoucherTypeCardData("DELIVERY_CHALLAN", "Delivery Challan", "Record goods dispatch", AppIcons.Truck, voucherBadgeColor("DELIVERY_CHALLAN")),
+        VoucherTypeCardData("SALE", "Tax Invoice", "Record sales to customers", AppIcons.ReceiptLong, voucherBadgeColor("SALE")),
+        VoucherTypeCardData("CREDIT_NOTE", "Credit Note", "Issue credit to party", AppIcons.Description, voucherBadgeColor("CREDIT_NOTE"))
     )),
-    VoucherTabGroup("Purchases", Icons.Default.Store, listOf(
-        VoucherTypeCardData("PURCHASE_ORDER", "Purchase Order", "Place order with supplier", Icons.Default.Store, voucherBadgeColor("PURCHASE_ORDER")),
-        VoucherTypeCardData("GOODS_RECEIPT_NOTE", "Goods Receipt Note", "Record goods received", Icons.Default.Inventory2, voucherBadgeColor("GOODS_RECEIPT_NOTE")),
-        VoucherTypeCardData("PURCHASE", "Purchase Invoice", "Record purchases from suppliers", Icons.Default.Store, voucherBadgeColor("PURCHASE")),
-        VoucherTypeCardData("DEBIT_NOTE", "Debit Note", "Raise debit against party", Icons.Default.Description, voucherBadgeColor("DEBIT_NOTE"))
+    VoucherTabGroup("Purchases", AppIcons.Store, listOf(
+        VoucherTypeCardData("PURCHASE_ORDER", "Purchase Order", "Place order with supplier", AppIcons.Store, voucherBadgeColor("PURCHASE_ORDER")),
+        VoucherTypeCardData("GOODS_RECEIPT_NOTE", "Goods Receipt Note", "Record goods received", AppIcons.Items, voucherBadgeColor("GOODS_RECEIPT_NOTE")),
+        VoucherTypeCardData("PURCHASE", "Purchase Invoice", "Record purchases from suppliers", AppIcons.Store, voucherBadgeColor("PURCHASE")),
+        VoucherTypeCardData("DEBIT_NOTE", "Debit Note", "Raise debit against party", AppIcons.Description, voucherBadgeColor("DEBIT_NOTE"))
     )),
-    VoucherTabGroup("Banking & Accounts", Icons.Default.Payments, listOf(
-        VoucherTypeCardData("RECEIPT", "Receipt", "Receive customer payments", Icons.Default.Payments, voucherBadgeColor("RECEIPT")),
-        VoucherTypeCardData("PAYMENT", "Payment", "Record outgoing payments", Icons.Default.CreditCard, voucherBadgeColor("PAYMENT")),
-        VoucherTypeCardData("EXPENSE", "Expense", "Record a business expense", Icons.Default.Inventory2, voucherBadgeColor("EXPENSE")),
-        VoucherTypeCardData("INCOME", "Income", "Track incoming funds", Icons.Default.Payments, voucherBadgeColor("INCOME")),
-        VoucherTypeCardData("JOURNAL", "Journal", "Manual ledger adjustment", Icons.Outlined.Edit, voucherBadgeColor("JOURNAL"))
+    VoucherTabGroup("Banking & Accounts", AppIcons.Money, listOf(
+        VoucherTypeCardData("RECEIPT", "Receipt", "Receive customer payments", AppIcons.Money, voucherBadgeColor("RECEIPT")),
+        VoucherTypeCardData("PAYMENT", "Payment", "Record outgoing payments", AppIcons.Card, voucherBadgeColor("PAYMENT")),
+        VoucherTypeCardData("EXPENSE", "Expense", "Record a business expense", AppIcons.Items, voucherBadgeColor("EXPENSE")),
+        VoucherTypeCardData("INCOME", "Income", "Track incoming funds", AppIcons.Money, voucherBadgeColor("INCOME")),
+        VoucherTypeCardData("JOURNAL", "Journal", "Manual ledger adjustment", AppIcons.Edit, voucherBadgeColor("JOURNAL"))
     )),
-    VoucherTabGroup("More", Icons.Default.Add, listOf(
-        VoucherTypeCardData("INQUIRY", "Inquiry / RFQ", "Request price from supplier", Icons.Default.RequestQuote, voucherBadgeColor("INQUIRY")),
-        VoucherTypeCardData("PROFORMA", "Proforma Invoice", "Draft invoice for approval", Icons.AutoMirrored.Filled.Assignment, voucherBadgeColor("PROFORMA")),
-        VoucherTypeCardData("MATERIAL_NOTE", "Material In/Out", "Transfer stock between godowns", Icons.Default.Inventory2, voucherBadgeColor("MATERIAL_NOTE")),
-        VoucherTypeCardData("REJECTION_NOTE", "Rejection In/Out", "Record rejected items", Icons.Default.SwapHoriz, voucherBadgeColor("REJECTION_NOTE")),
-        VoucherTypeCardData("PETTY_CASH", "Petty Cash", "Record small cash expenses", Icons.Default.Payments, voucherBadgeColor("PETTY_CASH"))
+    VoucherTabGroup("More", AppIcons.Add, listOf(
+        VoucherTypeCardData("INQUIRY", "Inquiry / RFQ", "Request price from supplier", AppIcons.RequestQuote, voucherBadgeColor("INQUIRY")),
+        VoucherTypeCardData("PROFORMA", "Proforma Invoice", "Draft invoice for approval", AppIcons.ClipboardText, voucherBadgeColor("PROFORMA")),
+        VoucherTypeCardData("MATERIAL_NOTE", "Material In/Out", "Transfer stock between godowns", AppIcons.Items, voucherBadgeColor("MATERIAL_NOTE")),
+        VoucherTypeCardData("REJECTION_NOTE", "Rejection In/Out", "Record rejected items", AppIcons.ArrowsLeftRight, voucherBadgeColor("REJECTION_NOTE")),
+        VoucherTypeCardData("PETTY_CASH", "Petty Cash", "Record small cash expenses", AppIcons.Money, voucherBadgeColor("PETTY_CASH"))
     ))
 )
 
@@ -303,8 +280,8 @@ private val voucherSortOptions = listOf(
     VoucherSortOption(SORT_HIGHEST_AMOUNT, "Highest Amount"),
     VoucherSortOption(SORT_LOWEST_AMOUNT, "Lowest Amount"),
     VoucherSortOption(SORT_VOUCHER_NUMBER, "Voucher Number"),
-    VoucherSortOption(SORT_PARTY_NAME_AZ, "Party Name (A–Z)"),
-    VoucherSortOption(SORT_PARTY_NAME_ZA, "Party Name (Z–A)")
+    VoucherSortOption(SORT_PARTY_NAME_AZ, "Party Name (Aâ€“Z)"),
+    VoucherSortOption(SORT_PARTY_NAME_ZA, "Party Name (Zâ€“A)")
 )
 
 // One hue per voucher group: money in, money out, pre-sale docs, returns and
@@ -338,17 +315,19 @@ private fun VoucherFilterState.toActiveChips(): List<VoucherFilterChip> {
         chips += VoucherFilterChip("partyName", it)
     }
     minAmount?.takeIf { it > 0.0 }?.let {
-        chips += VoucherFilterChip("minAmount", "Min: ₹${"%.0f".format(it)}")
+        val formatted = if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+        chips += VoucherFilterChip("minAmount", "Min: â‚¹$formatted")
     }
     maxAmount?.takeIf { it > 0.0 }?.let {
-        chips += VoucherFilterChip("maxAmount", "Max: ₹${"%.0f".format(it)}")
+        val formatted = if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+        chips += VoucherFilterChip("maxAmount", "Max: â‚¹$formatted")
     }
     reference?.takeIf { it.isNotBlank() }?.let {
         chips += VoucherFilterChip("reference", "Ref: $it")
     }
     if (startDate != null || endDate != null) {
         val label = when {
-            startDate != null && endDate != null -> "Date: ${Utils.formatDate(startDate)} – ${Utils.formatDate(endDate)}"
+            startDate != null && endDate != null -> "Date: ${Utils.formatDate(startDate)} â€“ ${Utils.formatDate(endDate)}"
             startDate != null -> "From: ${Utils.formatDate(startDate)}"
             endDate != null -> "To: ${Utils.formatDate(endDate)}"
             else -> "Date range"
@@ -394,7 +373,7 @@ internal fun applyVoucherFilters(
         val matchesPaymentStatus = when (filterState.paymentStatus) {
             null, "", "ANY" -> true
             "PAID" -> voucher.outstandingAmount <= 0.0
-            "PARTIAL" -> voucher.outstandingAmount in 0.0..<voucher.netAmount
+            "PARTIAL" -> voucher.outstandingAmount > 0.0 && voucher.outstandingAmount < voucher.netAmount
             "UNPAID" -> voucher.outstandingAmount > 0.0
             else -> true
         }
@@ -402,12 +381,13 @@ internal fun applyVoucherFilters(
         val matchesParty = filterState.partyName.isNullOrBlank() ||
             partyName.contains(filterState.partyName.trim(), ignoreCase = true)
 
-        val matchesMinAmount = filterState.minAmount == null || voucher.netAmount >= filterState.minAmount
-        val matchesMaxAmount = filterState.maxAmount == null || voucher.netAmount <= filterState.maxAmount
+        val matchesMinAmount = filterState.minAmount == null || filterState.minAmount <= 0.0 || voucher.netAmount >= filterState.minAmount
+        val matchesMaxAmount = filterState.maxAmount == null || filterState.maxAmount <= 0.0 || voucher.netAmount <= filterState.maxAmount
         val matchesReference = filterState.reference.isNullOrBlank() ||
             voucher.referenceNo.contains(filterState.reference.trim(), ignoreCase = true)
+        val endOfDayMillis = filterState.endDate?.let { it + 86_399_999L }
         val matchesDateRange = (filterState.startDate == null || voucher.date >= filterState.startDate) &&
-            (filterState.endDate == null || voucher.date <= filterState.endDate)
+            (endOfDayMillis == null || voucher.date <= endOfDayMillis)
 
         matchesSearch && matchesType && matchesPaymentStatus && matchesParty &&
             matchesMinAmount && matchesMaxAmount && matchesReference && matchesDateRange
@@ -460,7 +440,7 @@ private fun JournalLinesEditor(
                         label = { Text("Account name") },
                         trailingIcon = {
                             Icon(
-                                Icons.Default.KeyboardArrowDown,
+                                AppIcons.ChevronDown,
                                 contentDescription = "Choose account",
                                 modifier = Modifier.clickable { accountExpanded = true }
                             )
@@ -733,7 +713,7 @@ private fun TransportDetailsSection(
 private val voucherChipTypes = listOf<String?>(null, "SALE", "PURCHASE", "RECEIPT", "PAYMENT", "JOURNAL")
 
 private fun voucherChipIndex(type: String?): Int =
-    voucherChipTypes.indexOf(type).coerceAtLeast(0)
+    voucherChipTypes.indexOf(type)
 
 private fun voucherShortDate(timestamp: Long): String =
     java.text.SimpleDateFormat("dd MMM", java.util.Locale.ENGLISH)
@@ -763,7 +743,7 @@ private fun DashedBadge(text: String) {
     }
 }
 
-// ponytail: mockup tiles Archive + Share skipped — no archive column / multi-PDF bundle exists.
+// ponytail: mockup tiles Archive + Share skipped â€” no archive column / multi-PDF bundle exists.
 // upgrade path: status = "ARCHIVED" migration + combined share sheet.
 @Composable
 private fun VoucherSelectionBar(
@@ -797,7 +777,7 @@ private fun VoucherSelectionBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = AppIcons.Close,
                     contentDescription = "Close selection",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
@@ -821,7 +801,7 @@ private fun VoucherSelectionBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MoreHoriz,
+                        imageVector = AppIcons.MoreHoriz,
                         contentDescription = "More selection options",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
@@ -847,13 +827,13 @@ private fun VoucherSelectionBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SelectionTile(
-                icon = Icons.Default.Download,
+                icon = AppIcons.Download,
                 label = "Export",
                 onClick = onExport,
                 modifier = Modifier.weight(1f)
             )
             SelectionTile(
-                icon = Icons.Default.Delete,
+                icon = AppIcons.Delete,
                 label = "Delete",
                 onClick = onDelete,
                 modifier = Modifier.weight(1f)
@@ -960,7 +940,12 @@ private fun VoucherListRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+/**
+ * Dispatcher router for VouchersScreen.
+ * Delegates cleanly to MobileVouchersScreen or TabletVouchersScreen based on device window size.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VouchersScreen(
     viewModel: AppViewModel,
@@ -969,976 +954,25 @@ fun VouchersScreen(
     navigateToVoucherDetail: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
-    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-    val vouchers = vouchersReadState.valueOrEmpty()
-    val parties = partiesReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val cachedVoucherError = (vouchersReadState as? UiLoadState.Error<*>)?.hasCachedValue == true
-    val context = LocalContext.current
-    val partyNameById by remember(parties) {
-        derivedStateOf { parties.associate { it.id to it.name } }
-    }
+    val windowSizeClass = com.mavo.app.ui.LocalAppWindowSizeClass.current
+    val isTablet = windowSizeClass.usesNavigationRail() || isDesktop
 
-    var searchQuery by remember { mutableStateOf("") }
-    var showFilterSheet by remember { mutableStateOf(false) }
-    var showSortSheet by remember { mutableStateOf(false) }
-    var showAllVoucherTypes by remember { mutableStateOf(false) }
-    var appliedFilterState by remember { mutableStateOf(VoucherFilterState()) }
-    var pendingFilterState by remember { mutableStateOf(VoucherFilterState()) }
-    var appliedSortOption by remember { mutableStateOf(SORT_DEFAULT) }
-    var pendingSortOption by remember { mutableStateOf(SORT_DEFAULT) }
-    var activeDatePicker by remember { mutableStateOf<String?>(null) }
-    val selectionController = remember { UniversalSelectionController() }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-    var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
-    var statusTab by remember { mutableStateOf(0) }
-    val profileReadState by viewModel.profileUiState.collectAsState()
-    val profile = when (val state = profileReadState) {
-        is UiLoadState.Content -> state.value
-        is UiLoadState.Empty -> state.value
-        is UiLoadState.Error -> state.cachedValue
-        UiLoadState.Loading -> null
-    }
-
-    val filteredVouchers by remember(vouchers, searchQuery, appliedFilterState, partyNameById) {
-        derivedStateOf {
-            applyVoucherFilters(vouchers, searchQuery, appliedFilterState, partyNameById)
-        }
-    }
-
-    val displayedVouchers by remember(filteredVouchers, appliedSortOption, partyNameById, statusTab) {
-        derivedStateOf {
-            val byStatus = when (statusTab) {
-                1 -> filteredVouchers.filter { it.status == "POSTED" }
-                2 -> filteredVouchers.filter { it.status == "DRAFT" }
-                else -> filteredVouchers
-            }
-            applyVoucherSorting(byStatus, appliedSortOption, partyNameById)
-        }
-    }
-
-    var selectedVoucherId by remember { mutableStateOf<String?>(null) }
-    val desktopVoucherListState = rememberLazyListState()
-    val mobileVoucherListState = rememberLazyListState()
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isTablet = screenWidthDp >= 600
-
-    LaunchedEffect(displayedVouchers, isDesktop, selectedVoucherId) {
-        if (isDesktop) {
-            val selectedStillVisible = selectedVoucherId != null && displayedVouchers.any { it.id == selectedVoucherId }
-            if (!selectedStillVisible) {
-                selectedVoucherId = displayedVouchers.firstOrNull()?.id
-            }
-        }
-    }
-
-    if (showFilterSheet) {
-        AlertDialog(
-            onDismissRequest = { showFilterSheet = false },
-            containerColor = AppColors.cardBg,
-            title = {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Filter vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = {
-                        pendingFilterState = VoucherFilterState()
-                        appliedFilterState = VoucherFilterState()
-                        showFilterSheet = false
-                    }) { Text("Clear All") }
-                }
-            },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Voucher Type", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                        TextButton(
-                            onClick = { showAllVoucherTypes = !showAllVoucherTypes },
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Text(if (showAllVoucherTypes) "Show less" else "More (${voucherTypeFilterOptions.size})", fontSize = 12.sp)
-                        }
-                    }
-
-                    val typesToDisplay = if (showAllVoucherTypes) voucherTypeFilterOptions else voucherTypeFilterOptions.take(6)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        typesToDisplay.chunked(2).forEach { rowTypes ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowTypes.forEach { type ->
-                                    val isSelected = pendingFilterState.type == type || (pendingFilterState.type == null && type == "ALL")
-                                    Card(
-                                        onClick = {
-                                            pendingFilterState = pendingFilterState.copy(type = if (type == "ALL") null else type)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, if (isSelected) AppColors.primary else AppColors.border),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (isSelected) AppColors.primary.copy(alpha = 0.12f) else AppColors.cardBg
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 12.dp, horizontal = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = voucherTypeLabel(type),
-                                                fontSize = 12.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) AppColors.primary else AppColors.textPrimary,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                                if (rowTypes.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-
-                    Text("Date", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { activeDatePicker = "start" }) {
-                            Text(pendingFilterState.startDate?.let { Utils.formatDate(it) } ?: "Start date")
-                        }
-                        OutlinedButton(onClick = { activeDatePicker = "end" }) {
-                            Text(pendingFilterState.endDate?.let { Utils.formatDate(it) } ?: "End date")
-                        }
-                    }
-
-                    Text("Party", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    OutlinedTextField(
-                        value = pendingFilterState.partyName.orEmpty(),
-                        onValueChange = { pendingFilterState = pendingFilterState.copy(partyName = it) },
-                        label = { Text("Party name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text("Payment Status", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        voucherPaymentStatusOptions.forEach { (value, label) ->
-                            FilterChip(
-                                selected = pendingFilterState.paymentStatus == value,
-                                onClick = { pendingFilterState = pendingFilterState.copy(paymentStatus = if (pendingFilterState.paymentStatus == value) null else value) },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = AppColors.primary,
-                                    selectedLabelColor = AppColors.textOnPrimary
-                                )
-                            )
-                        }
-                    }
-
-                    Text("Amount", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = pendingFilterState.minAmount?.toString().orEmpty(),
-                            onValueChange = { value -> pendingFilterState = pendingFilterState.copy(minAmount = value.toDoubleOrNull()) },
-                            label = { Text("Min") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = pendingFilterState.maxAmount?.toString().orEmpty(),
-                            onValueChange = { value -> pendingFilterState = pendingFilterState.copy(maxAmount = value.toDoubleOrNull()) },
-                            label = { Text("Max") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    appliedFilterState = pendingFilterState
-                    showFilterSheet = false
-                }) { Text("Apply") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFilterSheet = false }) { Text("Cancel") }
-            }
+    if (isTablet) {
+        com.mavo.app.ui.screens.tablet.TabletVouchersScreen(
+            viewModel = viewModel,
+            navigateToNewVoucher = navigateToNewVoucher,
+            navigateToVoucherDetail = navigateToVoucherDetail,
+            onNavigateBack = onNavigateBack
         )
-    }
-
-    if (showSortSheet) {
-        AlertDialog(
-            onDismissRequest = { showSortSheet = false },
-            containerColor = AppColors.cardBg,
-            title = {
-                Text("Sort vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    voucherSortOptions.forEach { option ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { pendingSortOption = option.value }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(option.label)
-                            if (pendingSortOption == option.value) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    appliedSortOption = pendingSortOption
-                    showSortSheet = false
-                }) { Text("Apply") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSortSheet = false }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (activeDatePicker != null) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = if (activeDatePicker == "start") pendingFilterState.startDate ?: System.currentTimeMillis() else pendingFilterState.endDate ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { activeDatePicker = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val selectedDate = pickerState.selectedDateMillis
-                    pendingFilterState = if (activeDatePicker == "start") {
-                        pendingFilterState.copy(startDate = selectedDate)
-                    } else {
-                        pendingFilterState.copy(endDate = selectedDate)
-                    }
-                    activeDatePicker = null
-                }) { Text("Done") }
-            },
-            dismissButton = {
-                TextButton(onClick = { activeDatePicker = null }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = pickerState, showModeToggle = false)
-        }
-    }
-
-    if (isDesktop) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    topBar = {
-                        if (selectionController.isSelectionActive) {
-                            UniversalSelectionTopAppBar(
-                                controller = selectionController,
-                                visibleItemCount = displayedVouchers.size,
-                                onClose = { selectionController.exitSelection() },
-                                onSelectAll = { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) },
-                                onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() }
-                            )
-                        } else {
-                            TopAppBar(
-                                title = {},
-                                navigationIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(start = 8.dp)
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(AppColors.cardBg)
-                                            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        IconButton(onClick = onNavigateBack) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = AppColors.textPrimary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                actions = {
-                                    Text(
-                                        text = "Vouchers",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AppColors.textPrimary,
-                                        modifier = Modifier.padding(end = 16.dp)
-                                    )
-                                },
-                                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                            )
-                        }
-                    },
-                    floatingActionButton = {
-                        FloatingActionButton(
-                            onClick = { navigateToNewVoucher(null) },
-                            containerColor = AppColors.primary,
-                            contentColor = AppColors.textOnPrimary,
-                            shape = CircleShape,
-                            elevation = FloatingActionButtonDefaults.elevation(
-                                defaultElevation = 8.dp,
-                                pressedElevation = 12.dp
-                            ),
-                            modifier = Modifier
-                                .size(56.dp)
-                                .premiumFabEntrance()
-                                .pressScale()
-                                .shadow(8.dp, CircleShape)
-                                .testTag("add_voucher_fab")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add Voucher",
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                ) { innerPadding ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Transparent)
-                            .padding(innerPadding),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
-                    ) {
-                        Spacer(modifier = Modifier.height(16.dp))
-
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = {
-                                    Text(
-                                        "Search vouchers...",
-                                        color = AppColors.textTertiary,
-                                        fontSize = 14.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = null,
-                                        tint = AppColors.textTertiary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotBlank()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "Clear",
-                                                tint = AppColors.textTertiary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(999.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = AppColors.textPrimary,
-                                    unfocusedTextColor = AppColors.textPrimary,
-                                    focusedContainerColor = AppColors.cardBg.copy(alpha = 0.85f),
-                                    unfocusedContainerColor = AppColors.cardBg.copy(alpha = 0.85f),
-                                    focusedBorderColor = AppColors.border,
-                                    unfocusedBorderColor = AppColors.border,
-                                    cursorColor = AppColors.primary
-                                ),
-                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("voucher_search_bar")
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (appliedFilterState.activeFilterCount > 0) {
-                                        Badge(
-                                            containerColor = AppColors.primary,
-                                            contentColor = AppColors.textOnPrimary,
-                                            modifier = Modifier.size(8.dp)
-                                        ) {}
-                                    }
-                                }
-                            ) {
-                                OutlinedButton(
-                                    onClick = { pendingFilterState = appliedFilterState; showFilterSheet = true },
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, AppColors.border),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = AppColors.cardBg.copy(alpha = 0.7f),
-                                        contentColor = AppColors.textSecondary
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Filter", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { pendingSortOption = appliedSortOption; showSortSheet = true },
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, AppColors.border),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = AppColors.cardBg.copy(alpha = 0.7f),
-                                    contentColor = AppColors.textSecondary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Sort", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-
-                        if (appliedFilterState.activeFilterCount > 0) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                appliedFilterState.toActiveChips().forEach { chip ->
-                                    InputChip(
-                                        selected = false,
-                                        onClick = { appliedFilterState = appliedFilterState.removeFilter(chip.key) },
-                                        label = { Text(chip.label, fontSize = 12.sp) },
-                                        trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    )
-                                }
-                                AssistChip(
-                                    onClick = {
-                                        appliedFilterState = VoucherFilterState()
-                                        pendingFilterState = VoucherFilterState()
-                                    },
-                                    label = { Text("Clear All", fontSize = 12.sp) },
-                                    leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                        UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
-                        if (cachedVoucherError) {
-                            UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
-                        }
-
-                        if (vouchersReadState.blocksContent()) {
-                            UiLoadStateNotice(
-                                state = vouchersReadState,
-                                onRetry = viewModel::retryFailedReads,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 20.dp)
-                            )
-                        } else if (displayedVouchers.isEmpty()) {
-                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Card(
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, AppColors.border),
-                                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                                        Icon(Icons.Default.FilterList, contentDescription = null, tint = AppColors.textTertiary, modifier = Modifier.size(48.dp))
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text("No vouchers match your filters.", color = AppColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text("Adjust the filters or clear them to restore the full list.", color = AppColors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
-                                        if (appliedFilterState.activeFilterCount > 0 || searchQuery.isNotBlank()) {
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            TextButton(onClick = {
-                                                searchQuery = ""
-                                                appliedFilterState = VoucherFilterState()
-                                                pendingFilterState = VoucherFilterState()
-                                            }) { Text("Clear Filters") }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                state = desktopVoucherListState,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
-                                modifier = Modifier.weight(1f).fillMaxWidth()
-                            ) {
-                                items(displayedVouchers, key = { it.id }) { voucher ->
-                                    val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account"
-                                    val isSelected = selectedVoucherId == voucher.id
-                                    val badgeColor = voucherBadgeColor(voucher.type)
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .premiumCombinedClickable(
-                                                onClick = {
-                                                    if (selectionController.isSelectionActive) {
-                                                        selectionController.toggleSelection(voucher.id)
-                                                    } else {
-                                                        selectedVoucherId = voucher.id
-                                                    }
-                                                },
-                                                onLongClick = { selectionController.enterSelection(voucher.id) }
-                                            ),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (isSelected || selectionController.isSelected(voucher.id)) AppColors.primary.copy(alpha = 0.06f) else AppColors.cardBg
-                                        ),
-                                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                                    ) {
-                                        Column(modifier = Modifier.padding(16.dp)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = voucher.voucherNo,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 13.sp,
-                                                    color = AppColors.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = badgeColor.copy(alpha = 0.1f)
-                                                ) {
-                                                    Text(
-                                                        text = voucherTypeLabel(voucher.type),
-                                                        color = badgeColor,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = partyName,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = AppColors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = Utils.formatDate(voucher.date),
-                                                    fontSize = 11.sp,
-                                                    color = AppColors.textTertiary
-                                                )
-                                                Text(
-                                                    text = Utils.formatIndianCurrency(voucher.netAmount),
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    color = AppColors.textPrimary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(8.dp)
-            ) {
-                selectedVoucherId?.let { vId ->
-                    InvoiceScreen(
-                        viewModel = viewModel,
-                        voucherId = vId,
-                        onNavigateBack = { selectedVoucherId = null },
-                        onEditVoucher = { id -> navigateToNewVoucher(id) }
-                    )
-                } ?: Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Select a voucher to see the layout representation.", color = AppColors.textSecondary)
-                }
-            }
-        }
     } else {
-        Scaffold(
-            containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
-                if (selectionController.isSelectionActive) {
-                    VoucherSelectionBar(
-                        controller = selectionController,
-                        visibleItemCount = displayedVouchers.size,
-                        onClose = { selectionController.exitSelection() },
-                        onSelectAll = { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) },
-                        onExport = {
-                            val ids = selectionController.selectedIdsSnapshot()
-                            val rows = buildString {
-                                append("voucher_no,type,party,date,amount,status\n")
-                                vouchers.filter { it.id in ids }.forEach { v ->
-                                    append(
-                                        listOf(
-                                            v.voucherNo,
-                                            v.type,
-                                            v.partyId?.let { pid -> partyNameById[pid] } ?: "Cash / Bank Account",
-                                            voucherShortDate(v.date),
-                                            v.netAmount.toString(),
-                                            v.status
-                                        ).joinToString(",")
-                                    )
-                                    append('\n')
-                                }
-                            }
-                            val result = ExportStorageManager.exportBytes(
-                                context = context,
-                                bytes = rows.toByteArray(),
-                                displayName = "Mavo_Vouchers.csv",
-                                mimeType = "text/csv",
-                                target = ExportTarget.Reports
-                            )
-                            Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
-                        },
-                        onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() }
-                    )
-                } else {
-                    TopAppBar(
-                        title = {},
-                        navigationIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AppColors.cardBg)
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IconButton(onClick = onNavigateBack) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = AppColors.textPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            Text(
-                                text = "Vouchers",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary,
-                                modifier = Modifier.padding(end = 16.dp)
-                            )
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                    )
-                }
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { navigateToNewVoucher(null) },
-                    containerColor = AppColors.primary,
-                    contentColor = AppColors.textOnPrimary,
-                    shape = CircleShape,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 8.dp,
-                        pressedElevation = 12.dp
-                    ),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .premiumFabEntrance()
-                        .pressScale()
-                        .shadow(8.dp, CircleShape)
-                        .testTag("add_voucher_fab")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add Voucher",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Transparent)
-                    .padding(innerPadding)
-            ) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                SearchField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search by no., party, amount",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .testTag("voucher_search_bar")
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                SegmentedTabs(
-                    options = listOf("All", "Posted", "Drafts"),
-                    selectedIndex = statusTab,
-                    onSelect = { statusTab = it },
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (appliedFilterState.activeFilterCount > 0) {
-                                Badge(
-                                    containerColor = AppColors.primary,
-                                    contentColor = AppColors.textOnPrimary,
-                                    modifier = Modifier.size(8.dp)
-                                ) {}
-                            }
-                        }
-                    ) {
-                        OutlinedButton(
-                            onClick = { pendingFilterState = appliedFilterState; showFilterSheet = true },
-                            shape = RoundedCornerShape(999.dp),
-                            border = BorderStroke(1.dp, AppColors.border),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = AppColors.cardBg.copy(alpha = 0.7f),
-                                contentColor = AppColors.textSecondary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Filter", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = { pendingSortOption = appliedSortOption; showSortSheet = true },
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, AppColors.border),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = AppColors.cardBg.copy(alpha = 0.7f),
-                            contentColor = AppColors.textSecondary
-                        ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Icon(Icons.Default.SwapVert, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sort", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-
-                if (appliedFilterState.activeFilterCount > 0) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        appliedFilterState.toActiveChips().forEach { chip ->
-                            InputChip(
-                                selected = false,
-                                onClick = { appliedFilterState = appliedFilterState.removeFilter(chip.key) },
-                                label = { Text(chip.label, fontSize = 12.sp) },
-                                trailingIcon = {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            )
-                        }
-                        AssistChip(
-                            onClick = {
-                                appliedFilterState = VoucherFilterState()
-                                pendingFilterState = VoucherFilterState()
-                            },
-                            label = { Text("Clear All", fontSize = 12.sp) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = ScreenBorder)
-                Spacer(modifier = Modifier.height(12.dp))
-                UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
-                if (cachedVoucherError) {
-                    UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
-                }
-
-                if (vouchersReadState.blocksContent()) {
-                    UiLoadStateNotice(
-                        state = vouchersReadState,
-                        onRetry = viewModel::retryFailedReads,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 16.dp)
-                    )
-                } else if (vouchers.isEmpty()) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EmptyState(
-                            icon = Icons.AutoMirrored.Filled.Assignment,
-                            title = "No vouchers yet",
-                            message = "Tap + to create your first voucher"
-                        )
-                    }
-                } else if (displayedVouchers.isEmpty()) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, AppColors.border),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = null,
-                                    tint = AppColors.textTertiary,
-                                    modifier = Modifier.size(44.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    "No vouchers match your filters.",
-                                    color = AppColors.textPrimary,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    "Adjust the filters or clear them to restore the full list.",
-                                    color = AppColors.textSecondary,
-                                    fontSize = 13.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (appliedFilterState.activeFilterCount > 0 || searchQuery.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    TextButton(onClick = {
-                                        searchQuery = ""
-                                        appliedFilterState = VoucherFilterState()
-                                        pendingFilterState = VoucherFilterState()
-                                    }) { Text("Clear Filters") }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = mobileVoucherListState,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    ) {
-                        items(displayedVouchers, key = { it.id }) { voucher ->
-                            VoucherListRow(
-                                voucher = voucher,
-                                partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
-                                selected = selectionController.isSelected(voucher.id),
-                                selectionActive = selectionController.isSelectionActive,
-                                onClick = {
-                                    if (selectionController.isSelectionActive) {
-                                        selectionController.toggleSelection(voucher.id)
-                                    } else {
-                                        navigateToVoucherDetail(voucher.id)
-                                    }
-                                },
-                                onLongClick = { selectionController.enterSelection(voucher.id) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        com.mavo.app.ui.screens.mobile.MobileVouchersScreen(
+            viewModel = viewModel,
+            navigateToNewVoucher = navigateToNewVoucher,
+            navigateToVoucherDetail = navigateToVoucherDetail,
+            onNavigateBack = onNavigateBack
+        )
     }
 
-    VoucherDeleteSheet(
-        visible = deleteConfirmVoucherIds.isNotEmpty(),
-        count = deleteConfirmVoucherIds.size,
-        totalValue = vouchers.filter { it.id in deleteConfirmVoucherIds }.sumOf { it.netAmount },
-        ledgerEntryCount = ledgerEntries.count { it.voucherId in deleteConfirmVoucherIds },
-        onConfirm = {
-            val ids = deleteConfirmVoucherIds
-            val deleteCount = ids.size
-            ids.forEach { id -> viewModel.deleteVoucher(id) }
-            selectionController.exitSelection()
-            deleteConfirmVoucherIds = emptyList()
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(if (deleteCount == 1) "Voucher deleted." else "$deleteCount vouchers deleted.")
-            }
-        },
-        onDismiss = { deleteConfirmVoucherIds = emptyList() }
-    )
 }
 
 // Interactive Sub-screen for Voucher Add / Post Flow
@@ -2215,15 +1249,15 @@ fun NewVoucherScreen(
     val voucherTabs = remember(selectedType) {
         if (selectedType == "PURCHASE" || selectedType == "PURCHASE_ORDER" || selectedType == "GOODS_RECEIPT_NOTE") {
             listOf(
-                Triple("Supplier & Items", Icons.Default.Store, 0),
-                Triple("Payment & Charges", Icons.Default.CreditCard, 1),
-                Triple("Review", Icons.Default.Check, 2)
+                Triple("Supplier & Items", AppIcons.Store, 0),
+                Triple("Payment & Charges", AppIcons.Card, 1),
+                Triple("Review", AppIcons.Check, 2)
             )
         } else {
             listOf(
-                Triple("Party & Items", Icons.AutoMirrored.Filled.Assignment, 0),
-                Triple("Payment & Charges", Icons.Default.CreditCard, 1),
-                Triple("Review", Icons.Default.Check, 2)
+                Triple("Party & Items", AppIcons.ClipboardText, 0),
+                Triple("Payment & Charges", AppIcons.Card, 1),
+                Triple("Review", AppIcons.Check, 2)
             )
         }
     }
@@ -2456,7 +1490,7 @@ fun NewVoucherScreen(
             }
             viewModel.setVoucherPrefillRequest(null)
         } else if (request.voucherType == "PURCHASE" && request.sourceVoucherId.isNullOrBlank()) {
-            // ponytail: type preselect only, no line-item prefill — upgrade path: productIds in VoucherPrefillRequest.
+            // ponytail: type preselect only, no line-item prefill â€” upgrade path: productIds in VoucherPrefillRequest.
             selectedType = "PURCHASE"
             viewModel.setVoucherPrefillRequest(null)
         }
@@ -2800,7 +1834,7 @@ fun NewVoucherScreen(
                             )
                         }
                         CircleIconButton(
-                            icon = Icons.Default.Close,
+                            icon = AppIcons.Close,
                             contentDescription = "Close",
                             onClick = onNavigateBack
                         )
@@ -2865,7 +1899,7 @@ fun NewVoucherScreen(
                         title = { Text("Bills Receivable", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
                             IconButton(onClick = { step = 1 }) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
                     )
@@ -2891,7 +1925,7 @@ fun NewVoucherScreen(
                         title = { Text("Bills Payable", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
                             IconButton(onClick = { step = 1 }) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
                     )
@@ -2917,7 +1951,7 @@ fun NewVoucherScreen(
                         title = { Text("Journal Entry", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
                             IconButton(onClick = { step = 1 }) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
                     )
@@ -2979,7 +2013,7 @@ fun NewVoucherScreen(
                                 readOnly = false,
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.DateRange,
+                                        AppIcons.Calendar,
                                         contentDescription = "Pick date",
                                         modifier = Modifier.clickable {
                                             showDatePicker(voucherDate.toString()) { newDate ->
@@ -3031,7 +2065,7 @@ fun NewVoucherScreen(
                                 readOnly = true,
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.DateRange,
+                                        AppIcons.Calendar,
                                         contentDescription = "Pick date",
                                         modifier = Modifier.clickable {
                                             showDatePicker(voucherDate.toString()) { newDate ->
@@ -3067,7 +2101,7 @@ fun NewVoucherScreen(
                                     label = { Text("Account name") },
                                     trailingIcon = {
                                         Icon(
-                                            Icons.Default.KeyboardArrowDown,
+                                            AppIcons.ChevronDown,
                                             contentDescription = null,
                                             modifier = Modifier.clickable { accountExpanded = true }
                                         )
@@ -3123,7 +2157,7 @@ fun NewVoucherScreen(
         }
         val listState = rememberLazyListState()
         val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: viewModel.financialYear.value
-        // ponytail: wizard chrome only — list/detail screens keep voucherTypeLabel wording.
+        // ponytail: wizard chrome only â€” list/detail screens keep voucherTypeLabel wording.
         val wizardName = when (selectedType) {
             "SALE" -> "Sales"
             "PURCHASE" -> "Purchase"
@@ -3132,8 +2166,8 @@ fun NewVoucherScreen(
             else -> voucherTypeLabel(selectedType)
         }
         val wizardTitle = when {
-            isThreeStepVoucher && formStep == 2 -> "$wizardName · Line items"
-            isThreeStepVoucher && formStep == 3 -> "$wizardName · Review"
+            isThreeStepVoucher && formStep == 2 -> "$wizardName Â· Line items"
+            isThreeStepVoucher && formStep == 3 -> "$wizardName Â· Review"
             isEditMode -> "Editing voucher"
             else -> "New $wizardName"
         }
@@ -3143,9 +2177,9 @@ fun NewVoucherScreen(
             isEditMode -> listOfNotNull(
                 voucherNo.trim().takeIf { it.isNotBlank() },
                 selectedParty?.name ?: "FY $fyLabel"
-            ).joinToString(" · ")
+            ).joinToString(" Â· ")
             else -> listOfNotNull(voucherNo.trim().takeIf { it.isNotBlank() }, "FY $fyLabel")
-                .joinToString(" · ")
+                .joinToString(" Â· ")
         }
 
         Scaffold(
@@ -3156,7 +2190,7 @@ fun NewVoucherScreen(
                         stepLabel = if (isThreeStepVoucher) {
                             "Step $formStep of 3"
                         } else if (isEditMode) {
-                            // ponytail: no undo/redo or revision timeline — needs a revisions table.
+                            // ponytail: no undo/redo or revision timeline â€” needs a revisions table.
                             // upgrade path: voucher_revisions migration + restore actions.
                             "Editing"
                         } else {
@@ -3335,7 +2369,7 @@ fun NewVoucherScreen(
                                 readOnly = false,
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.DateRange,
+                                        AppIcons.Calendar,
                                         contentDescription = "Pick date",
                                         modifier = Modifier.clickable {
                                             showDatePicker(voucherDate.toString()) { newDate ->
@@ -3399,7 +2433,7 @@ fun NewVoucherScreen(
                                 readOnly = true,
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.DateRange,
+                                        AppIcons.Calendar,
                                         contentDescription = "Pick date",
                                         modifier = Modifier.clickable {
                                             showDatePicker(voucherDate.toString()) { newDate ->
@@ -3442,7 +2476,7 @@ fun NewVoucherScreen(
                                     val sourcePartyName = parties.find { it.id == sourceVoucher.partyId }?.name.orEmpty()
                                         Text(sourceVoucher.voucherNo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        "$sourcePartyName  •  ${Utils.formatDate(sourceVoucher.date)}  •  ${Utils.formatIndianCurrency(sourceVoucher.netAmount)}",
+                                        "$sourcePartyName  â€¢  ${Utils.formatDate(sourceVoucher.date)}  â€¢  ${Utils.formatIndianCurrency(sourceVoucher.netAmount)}",
                                         fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -3505,7 +2539,7 @@ fun NewVoucherScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.KeyboardArrowDown,
+                                        AppIcons.ChevronDown,
                                         contentDescription = null,
                                         modifier = Modifier.clickable { reasonExpanded = true }
                                     )
@@ -3547,7 +2581,7 @@ fun NewVoucherScreen(
                                 label = { Text(if (selectedType == "INCOME") "Income category" else "Expense category") },
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.KeyboardArrowDown,
+                                        AppIcons.ChevronDown,
                                         contentDescription = "Choose category",
                                         modifier = Modifier.clickable { categoryExpanded = true }
                                     )
@@ -3614,7 +2648,7 @@ fun NewVoucherScreen(
                                         text = listOf(
                                             selectedParty?.phone?.takeIf { it.isNotBlank() },
                                             "Balance ${Utils.formatIndianCurrency(selectedBalance)}"
-                                        ).joinToString("  •  "),
+                                        ).joinToString("  â€¢  "),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -3633,7 +2667,7 @@ fun NewVoucherScreen(
                                 }
                             ) {
                                 Icon(
-                                    imageVector = if (selectedParty == null) Icons.Default.Search else Icons.Default.Close,
+                                    imageVector = if (selectedParty == null) AppIcons.Search else AppIcons.Close,
                                     contentDescription = if (selectedParty == null) "Search party" else "Clear party",
                                     tint = if (selectedParty == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                                 )
@@ -3718,7 +2752,7 @@ fun NewVoucherScreen(
                                             .background(AppColors.primaryLight, RoundedCornerShape(8.dp))
                                             .padding(12.dp)
                                     ) {
-                                        Icon(Icons.Outlined.AttachFile, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
+                                        Icon(AppIcons.Paperclip, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             attachmentName,
@@ -3733,7 +2767,7 @@ fun NewVoucherScreen(
                                             attachmentName = ""
                                             savedAttachmentPath = null
                                         }) {
-                                            Icon(Icons.Default.Close, null, tint = AppColors.error, modifier = Modifier.size(16.dp))
+                                            Icon(AppIcons.Close, null, tint = AppColors.error, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Spacer(Modifier.height(8.dp))
@@ -3787,7 +2821,7 @@ fun NewVoucherScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         border = BorderStroke(1.dp, AppColors.primary)
                                     ) {
-                                        Icon(Icons.Outlined.Upload, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
+                                        Icon(AppIcons.Upload, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("Upload Supplier Bill", color = AppColors.primary)
                                     }
@@ -3974,7 +3008,7 @@ fun NewVoucherScreen(
                                             )
                                         }
                                         Text(
-                                            "${item.qty} ${item.unit} × ${Utils.formatIndianCurrency(item.rate)}",
+                                            "${item.qty} ${item.unit} Ã— ${Utils.formatIndianCurrency(item.rate)}",
                                             fontSize = 11.sp,
                                             color = AppColors.textSecondary
                                         )
@@ -4035,7 +3069,7 @@ fun NewVoucherScreen(
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Delete,
+                                                    AppIcons.Delete,
                                                     contentDescription = "Remove",
                                                     tint = AppColors.error,
                                                     modifier = Modifier.size(20.dp)
@@ -4160,7 +3194,7 @@ fun NewVoucherScreen(
                                     val valueDouble = filterDecimalInput(it).toDoubleOrNull() ?: 0.0
                                     setDirectAmount(valueDouble)
                                 },
-                                label = if (selectedType == "RECEIPT" && isAdvanceReceipt) "Advance Amount (₹) *" else "Amount (₹) *",
+                                label = if (selectedType == "RECEIPT" && isAdvanceReceipt) "Advance Amount (â‚¹) *" else "Amount (â‚¹) *",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("direct_amount_input"),
@@ -4477,7 +3511,7 @@ fun NewVoucherScreen(
                                         )
                                     }
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Add charge", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(AppIcons.Add, contentDescription = "Add charge", tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
 
@@ -4518,7 +3552,7 @@ fun NewVoucherScreen(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     trailingIcon = {
                                                         Icon(
-                                                            Icons.Default.KeyboardArrowDown,
+                                                            AppIcons.ChevronDown,
                                                             contentDescription = null,
                                                             modifier = Modifier.clickable { chargeTypeExpanded = true }
                                                         )
@@ -4590,7 +3624,7 @@ fun NewVoucherScreen(
                                                 )
 
                                                 IconButton(onClick = { additionalCharges.removeAt(index) }) {
-                                                    Icon(Icons.Default.Delete, contentDescription = "Delete charge", tint = AppColors.error)
+                                                    Icon(AppIcons.Delete, contentDescription = "Delete charge", tint = AppColors.error)
                                                 }
                                             }
                                         }
@@ -4609,7 +3643,7 @@ fun NewVoucherScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 trailingIcon = {
                                                     Icon(
-                                                        Icons.Default.KeyboardArrowDown,
+                                                        AppIcons.ChevronDown,
                                                         contentDescription = null,
                                                         modifier = Modifier.clickable { chargeTypeExpanded = true }
                                                     )
@@ -4676,7 +3710,7 @@ fun NewVoucherScreen(
                                             )
 
                                             IconButton(onClick = { additionalCharges.removeAt(index) }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Delete charge", tint = AppColors.error)
+                                                Icon(AppIcons.Delete, contentDescription = "Delete charge", tint = AppColors.error)
                                             }
                                         }
                                     }
@@ -5059,7 +4093,7 @@ fun NewVoucherScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = null,
                         tint = AppColors.success,
                         modifier = Modifier.size(24.dp)
@@ -5094,7 +4128,7 @@ fun NewVoucherScreen(
                         if (showSimulatedCheckMark) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = AppIcons.Check,
                                     contentDescription = "Success",
                                     tint = AppColors.success,
                                     modifier = Modifier.size(80.dp)
@@ -5251,7 +4285,7 @@ fun NewVoucherScreen(
             textContentColor = AppColors.textSecondary,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = AppColors.success, modifier = Modifier.size(24.dp))
+                    Icon(imageVector = AppIcons.Check, contentDescription = null, tint = AppColors.success, modifier = Modifier.size(24.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Transaction Saved Successfully", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = AppColors.textPrimary)
                 }
@@ -5347,7 +4381,7 @@ fun NewVoucherScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                     ) {
-                        Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(imageVector = AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Save PDF As", color = Color.White)
                     }
@@ -5378,7 +4412,7 @@ fun NewVoucherScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
                     ) {
-                        Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(imageVector = AppIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Share via WhatsApp / Other", color = Color.White)
                     }
@@ -5528,7 +4562,7 @@ fun NewVoucherScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = AppColors.textTertiary)
+                        Icon(AppIcons.Search, contentDescription = null, tint = AppColors.textTertiary)
                     },
                     colors = mavoInputColors()
                 )
@@ -5614,7 +4648,7 @@ fun NewVoucherScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = AppColors.primary)
+                                Icon(AppIcons.Add, contentDescription = null, tint = AppColors.primary)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = createPartyLabel,
@@ -5647,7 +4681,7 @@ fun NewVoucherScreen(
                     placeholder = { Text("Search by voucher number or party name", color = AppColors.textHint) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AppColors.textHint) },
+                    leadingIcon = { Icon(AppIcons.Search, contentDescription = null, tint = AppColors.textHint) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color(0xFFFFFFFF),
                         unfocusedContainerColor = Color(0xFFFFFFFF),
@@ -5678,7 +4712,7 @@ fun NewVoucherScreen(
                                 Text(invoice.voucherNo, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                                 Text(partyName, fontSize = 12.sp, color = AppColors.textHint)
                                 Text(
-                                    "${Utils.formatDate(invoice.date)}  •  ${Utils.formatIndianCurrency(invoice.netAmount)}",
+                                    "${Utils.formatDate(invoice.date)}  â€¢  ${Utils.formatIndianCurrency(invoice.netAmount)}",
                                     fontSize = 12.sp,
                                     color = AppColors.textHint
                                 )
@@ -5787,7 +4821,7 @@ fun NewVoucherScreen(
                                 readOnly = false,
                                 trailingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        imageVector = AppIcons.ChevronDown,
                                         contentDescription = null,
                                         modifier = Modifier.clickable { unitExpanded = true }.padding(4.dp)
                                     )
@@ -5820,7 +4854,7 @@ fun NewVoucherScreen(
                                     readOnly = true,
                                     trailingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            imageVector = AppIcons.ChevronDown,
                                             contentDescription = null,
                                             modifier = Modifier.clickable { gstExpanded = true }
                                         )
@@ -5850,7 +4884,7 @@ fun NewVoucherScreen(
                         RetailTextField(
                             value = newProdSaleRate,
                             onValueChange = { newProdSaleRate = filterDecimalInput(it) },
-                            label = "Sale Rate (₹) *",
+                            label = "Sale Rate (â‚¹) *",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             fieldModifier = Modifier.onFocusChanged { focusState ->
@@ -5867,7 +4901,7 @@ fun NewVoucherScreen(
                         RetailTextField(
                             value = newProdPurchaseRate,
                             onValueChange = { newProdPurchaseRate = filterDecimalInput(it) },
-                            label = "Purchase Rate (₹) *",
+                            label = "Purchase Rate (â‚¹) *",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             fieldModifier = Modifier.onFocusChanged { focusState ->
@@ -6252,7 +5286,7 @@ private fun ParsedBillItemsDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Skip — add manually") }
+            TextButton(onClick = onDismiss) { Text("Skip â€” add manually") }
         }
     )
 }

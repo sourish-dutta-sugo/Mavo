@@ -76,7 +76,8 @@ import kotlinx.coroutines.launch
 fun MobileVouchersScreen(
     viewModel: AppViewModel,
     navigateToNewVoucher: (String?) -> Unit,
-    navigateToVoucherDetail: (String) -> Unit
+    navigateToVoucherDetail: (String) -> Unit,
+    onNavigateBack: () -> Unit = {}
 ) {
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
@@ -373,20 +374,6 @@ fun MobileVouchersScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
                     SearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -423,7 +410,7 @@ fun MobileVouchersScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
@@ -517,8 +504,6 @@ fun MobileVouchersScreen(
                             )
                         }
                     }
-                }
-            }
 
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider(color = ScreenBorder)

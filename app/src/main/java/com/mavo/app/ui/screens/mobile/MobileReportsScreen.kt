@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.mobile
+﻿package com.mavo.app.ui.screens.mobile
 
+import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.StockReportScreen
 
 import android.app.DatePickerDialog
@@ -19,13 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -245,13 +239,13 @@ fun MobileReportsScreen(
                         )
 
                         val desktopReportsList = listOf(
-                            DesktopReportMenuItem("TRIAL", "Trial Balance", "Interactive Net Debits & Credits verification", Icons.Default.AccountBalance),
-                            DesktopReportMenuItem("PL", "Profit & Loss Account", "Gross Margin & Net P&L side-by-side", Icons.AutoMirrored.Filled.Assignment),
-                            DesktopReportMenuItem("BALANCE", "Balance Sheet", "Real assets, liabilities & equity distribution", Icons.Default.Receipt),
-                            DesktopReportMenuItem("GST", "GST Summary Status", "Tax output liability offset against Input credits", Icons.Default.Percent),
-                            DesktopReportMenuItem("RECEIVABLES", "Outstanding Receivables", "Automated customer aging list & alerts", Icons.AutoMirrored.Filled.TrendingUp),
-                            DesktopReportMenuItem("PAYABLES", "Outstanding Payables", "Supplier credit balances status", Icons.AutoMirrored.Filled.TrendingDown),
-                            DesktopReportMenuItem("STOCK", "Stock Report", "Current stock, low stock, and out-of-stock items", Icons.Default.Inventory2)
+                            DesktopReportMenuItem("TRIAL", "Trial Balance", "Interactive Net Debits & Credits verification", AppIcons.Bank),
+                            DesktopReportMenuItem("PL", "Profit & Loss Account", "Gross Margin & Net P&L side-by-side", AppIcons.ClipboardText),
+                            DesktopReportMenuItem("BALANCE", "Balance Sheet", "Real assets, liabilities & equity distribution", AppIcons.Receipt),
+                            DesktopReportMenuItem("GST", "GST Summary Status", "Tax output liability offset against Input credits", AppIcons.Percent),
+                            DesktopReportMenuItem("RECEIVABLES", "Outstanding Receivables", "Automated customer aging list & alerts", AppIcons.Sale),
+                            DesktopReportMenuItem("PAYABLES", "Outstanding Payables", "Supplier credit balances status", AppIcons.Purchase),
+                            DesktopReportMenuItem("STOCK", "Stock Report", "Current stock, low stock, and out-of-stock items", AppIcons.Items)
                         )
 
                         desktopReportsList.chunked(2).forEach { rowItems ->
@@ -455,7 +449,7 @@ fun MobileReportsScreen(
                         title = { Text("Regulatory Financial Books & GST Reports", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
                         navigationIcon = {
                             IconButton(onClick = onNavigateBack) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.textPrimary)
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -483,15 +477,15 @@ fun MobileReportsScreen(
                     )
 
                     val mobileReportsList = listOf(
-                        ReportMenuCardItem("Trial Balance", "Interactive Group-wise trial verification statement of net Debits and Credits", Icons.Default.AccountBalance) { activeReport = "TRIAL" },
-                        ReportMenuCardItem("Profit & Loss Account", "View real double-entry Trading (Gross GP) and P&L statements side-by-side", Icons.AutoMirrored.Filled.Assignment) { activeReport = "PL" },
-                        ReportMenuCardItem("Balance Sheet", "Double entry balanced visual assets, liabilities, and proprietor equity", Icons.Default.Receipt) { activeReport = "BALANCE" },
-                        ReportMenuCardItem("GST Summary Status", "Estimated output liabilities offset against input credits", Icons.Default.Percent) { activeReport = "GST" },
-                        ReportMenuCardItem("Outstanding Receivables", "Client outstanding report with automated invoice reminders", Icons.AutoMirrored.Filled.TrendingUp) { activeReport = "RECEIVABLES" },
-                        ReportMenuCardItem("Outstanding Payables", "Supplier credits outstanding ledger status", Icons.AutoMirrored.Filled.TrendingDown) { activeReport = "PAYABLES" },
-                        ReportMenuCardItem("Stock Report", "Current stock, thresholds, and low stock export", Icons.Default.Inventory2) { activeReport = "STOCK" },
-                        ReportMenuCardItem("Ledger Books", "Browse chart of accounts and ledger balances", Icons.Default.AccountBalance) { navigateToLedgerBooks() },
-                        ReportMenuCardItem("Expenses", "Track operating expenses and export the register", Icons.Default.Payments) { navigateToExpenses() }
+                        ReportMenuCardItem("Trial Balance", "Interactive Group-wise trial verification statement of net Debits and Credits", AppIcons.Bank) { activeReport = "TRIAL" },
+                        ReportMenuCardItem("Profit & Loss Account", "View real double-entry Trading (Gross GP) and P&L statements side-by-side", AppIcons.ClipboardText) { activeReport = "PL" },
+                        ReportMenuCardItem("Balance Sheet", "Double entry balanced visual assets, liabilities, and proprietor equity", AppIcons.Receipt) { activeReport = "BALANCE" },
+                        ReportMenuCardItem("GST Summary Status", "Estimated output liabilities offset against input credits", AppIcons.Percent) { activeReport = "GST" },
+                        ReportMenuCardItem("Outstanding Receivables", "Client outstanding report with automated invoice reminders", AppIcons.Sale) { activeReport = "RECEIVABLES" },
+                        ReportMenuCardItem("Outstanding Payables", "Supplier credits outstanding ledger status", AppIcons.Purchase) { activeReport = "PAYABLES" },
+                        ReportMenuCardItem("Stock Report", "Current stock, thresholds, and low stock export", AppIcons.Items) { activeReport = "STOCK" },
+                        ReportMenuCardItem("Ledger Books", "Browse chart of accounts and ledger balances", AppIcons.Bank) { navigateToLedgerBooks() },
+                        ReportMenuCardItem("Expenses", "Track operating expenses and export the register", AppIcons.Money) { navigateToExpenses() }
                     )
 
                     mobileReportsList.chunked(2).forEach { rowItems ->
@@ -546,7 +540,7 @@ fun MobileReportsScreen(
                         },
                         navigationIcon = {
                             IconButton(onClick = { activeReport = "MENU" }) {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.textPrimary)
+                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -808,7 +802,7 @@ fun PayablesBillsListView(
                                 modifier = Modifier.height(32.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = AppIcons.Check,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -909,7 +903,7 @@ fun TrialBalanceView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = if (isExpanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
                     contentDescription = null,
                     tint = AppColors.primaryText,
                     modifier = Modifier.size(16.dp)
@@ -1707,7 +1701,7 @@ fun DebtorsRemindersView(
                                     shape = RoundedCornerShape(4.dp),
                                     modifier = Modifier.height(32.dp)
                                 ) {
-                                    Icon(imageVector = Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(imageVector = AppIcons.Email, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Send Email", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -1975,7 +1969,7 @@ fun AgedBillsListView(
                                     .pressScale()
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = AppIcons.Check,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -2068,7 +2062,7 @@ fun AgedBillsListView(
                             label = { Text("Date", fontSize = 12.sp) },
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.DateRange,
+                                    AppIcons.Calendar,
                                     contentDescription = "Pick date",
                                     modifier = Modifier.clickable {
                                         val cal = Calendar.getInstance().apply { timeInMillis = receiptDate }

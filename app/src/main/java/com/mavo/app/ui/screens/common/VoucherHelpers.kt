@@ -123,7 +123,7 @@ fun applyVoucherFilters(
         val matchesPaymentStatus = when (filterState.paymentStatus) {
             null, "", "ANY" -> true
             "PAID" -> voucher.outstandingAmount <= 0.0
-            "PARTIAL" -> voucher.outstandingAmount in 0.0..<voucher.netAmount
+            "PARTIAL" -> voucher.outstandingAmount > 0.0 && voucher.outstandingAmount < voucher.netAmount
             "UNPAID" -> voucher.outstandingAmount > 0.0
             else -> true
         }
@@ -131,12 +131,13 @@ fun applyVoucherFilters(
         val matchesParty = filterState.partyName.isNullOrBlank() ||
             partyName.contains(filterState.partyName.trim(), ignoreCase = true)
 
-        val matchesMinAmount = filterState.minAmount == null || voucher.netAmount >= filterState.minAmount
-        val matchesMaxAmount = filterState.maxAmount == null || voucher.netAmount <= filterState.maxAmount
+        val matchesMinAmount = filterState.minAmount == null || filterState.minAmount <= 0.0 || voucher.netAmount >= filterState.minAmount
+        val matchesMaxAmount = filterState.maxAmount == null || filterState.maxAmount <= 0.0 || voucher.netAmount <= filterState.maxAmount
         val matchesReference = filterState.reference.isNullOrBlank() ||
             voucher.referenceNo.contains(filterState.reference.trim(), ignoreCase = true)
+        val endOfDayMillis = filterState.endDate?.let { it + 86_399_999L }
         val matchesDateRange = (filterState.startDate == null || voucher.date >= filterState.startDate) &&
-            (filterState.endDate == null || voucher.date <= filterState.endDate)
+            (endOfDayMillis == null || voucher.date <= endOfDayMillis)
 
         matchesSearch && matchesType && matchesPaymentStatus && matchesParty &&
             matchesMinAmount && matchesMaxAmount && matchesReference && matchesDateRange

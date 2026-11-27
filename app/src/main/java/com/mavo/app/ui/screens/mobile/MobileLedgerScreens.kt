@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens.mobile
+﻿package com.mavo.app.ui.screens.mobile
 
+import com.mavo.app.ui.theme.AppIcons
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,11 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -240,7 +236,7 @@ private fun LedgerListScreen(
                 title = { Text(kind.title, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -254,7 +250,7 @@ private fun LedgerListScreen(
                     .premiumFabEntrance()
                     .pressScale()
             ) {
-                Icon(Icons.Default.Add, contentDescription = kind.fabDescription, tint = AppColors.textOnPrimary)
+                Icon(AppIcons.Add, contentDescription = kind.fabDescription, tint = AppColors.textOnPrimary)
             }
         }
     ) { innerPadding ->
@@ -420,7 +416,7 @@ private fun LedgerEntryScreen(
                 title = { Text(kind.entryTitle, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(AppIcons.Back, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -451,7 +447,7 @@ private fun LedgerEntryScreen(
                     label = { Text("Date") },
                     trailingIcon = {
                         Icon(
-                            Icons.Default.DateRange,
+                            AppIcons.Calendar,
                             contentDescription = "Pick date",
                             modifier = Modifier.clickable {
                                 val cal = Calendar.getInstance().apply { timeInMillis = date }
@@ -514,7 +510,7 @@ private fun LedgerEntryScreen(
                     label = { Text("Date") },
                     trailingIcon = {
                         Icon(
-                            Icons.Default.DateRange,
+                            AppIcons.Calendar,
                             contentDescription = "Pick date",
                             modifier = Modifier.clickable {
                                 val cal = Calendar.getInstance().apply { timeInMillis = date }
@@ -554,7 +550,7 @@ private fun LedgerEntryScreen(
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Category") },
-                trailingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.padding(8.dp)) },
+                trailingIcon = { Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.padding(8.dp)) },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 0.dp)
             )
             DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
@@ -578,7 +574,7 @@ private fun LedgerEntryScreen(
             }
             OutlinedTextField(value = referenceNo, onValueChange = { referenceNo = it }, label = { Text("Reference No") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = { attachLauncher.launch(arrayOf("image/*", "application/pdf")) }, colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)) {
-                Icon(Icons.Default.AttachFile, contentDescription = null, tint = AppColors.textOnPrimary)
+                Icon(AppIcons.Paperclip, contentDescription = null, tint = AppColors.textOnPrimary)
                 Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name, color = AppColors.textOnPrimary)
             }
             Button(

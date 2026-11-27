@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens
+﻿package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,9 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,7 +83,7 @@ fun LowStockScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Warning,
+                    imageVector = AppIcons.Warning,
                     contentDescription = null,
                     tint = AppColors.warning,
                     modifier = Modifier.size(20.dp)
@@ -108,7 +106,7 @@ fun LowStockScreen(
 
             if (items.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.Inventory2,
+                    icon = AppIcons.Items,
                     title = "Stock looks healthy",
                     message = "No products are low or out of stock right now."
                 )
@@ -127,7 +125,7 @@ fun LowStockScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Inventory2,
+                                imageVector = AppIcons.Items,
                                 contentDescription = null,
                                 tint = if (product.currentStock <= 0.0) AppColors.error else AppColors.warning
                             )

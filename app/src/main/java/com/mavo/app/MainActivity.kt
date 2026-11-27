@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -397,40 +398,12 @@ private fun AppContent(
                         containerColor = AppColors.screenBg,
                         bottomBar = {
                             if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding(),
-                                    horizontalAlignment = Alignment.End
-                                ) {
-                                    if (currentDestination?.route == Routes.Dashboard) {
-                                        Box(
-                                            modifier = Modifier.padding(end = 16.dp, bottom = 12.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(52.dp)
-                                                    .clip(CircleShape)
-                                                    .background(BrandColors.mangoPunch)
-                                                    .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
-                                                    .clickable(onClick = { navController.navigate(newVoucherRoute()) }),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = AppIcons.Add,
-                                                    contentDescription = "New Voucher",
-                                                    tint = BrandColors.aubergineInk,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    AdaptiveNavigationBar(
-                                        destinations = topLevelDestinations,
-                                        currentRoute = currentDestination?.route,
-                                        onNavigate = { navController.navigateToTopLevel(it) }
-                                    )
-                                }
+                                AdaptiveNavigationBar(
+                                    destinations = topLevelDestinations,
+                                    currentRoute = currentDestination?.route,
+                                    onNavigate = { navController.navigateToTopLevel(it) },
+                                    modifier = Modifier.navigationBarsPadding()
+                                )
                             }
                         }
                     ) { innerPadding ->
@@ -458,6 +431,42 @@ private fun AppContent(
                                     themeViewModel = themeViewModel,
                                     dashboardViewModel = dashboardViewModel
                                 )
+
+                                if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                    val currentRoute = currentDestination?.route
+                                    if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties)) {
+                                        val isParties = currentRoute == Routes.Parties
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(end = 16.dp, bottom = 12.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(52.dp)
+                                                    .clip(CircleShape)
+                                                    .background(BrandColors.mangoPunch)
+                                                    .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
+                                                    .clickable(onClick = {
+                                                        if (isParties) {
+                                                            viewModel.setOpenCreateParty(true)
+                                                        } else {
+                                                            navController.navigate(newVoucherRoute())
+                                                        }
+                                                    })
+                                                    .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = AppIcons.Add,
+                                                    contentDescription = if (isParties) "Add Party" else "New Voucher",
+                                                    tint = BrandColors.aubergineInk,
+                                                    modifier = Modifier.size(26.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

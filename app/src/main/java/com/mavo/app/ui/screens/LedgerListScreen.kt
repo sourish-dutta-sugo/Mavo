@@ -1,5 +1,6 @@
-package com.mavo.app.ui.screens
+﻿package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,10 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.platform.testTag
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
@@ -101,7 +98,7 @@ fun LedgerListScreen(
                     .pressScale()
                     .testTag("add_ledger_fab")
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Ledger Account")
+                Icon(imageVector = AppIcons.Add, contentDescription = "Add Ledger Account")
             }
         },
         topBar = {
@@ -109,7 +106,7 @@ fun LedgerListScreen(
                 title = { Text("Ledger Books", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.textSecondary)
+                        Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textSecondary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -327,7 +324,7 @@ private fun EditableLedgerAccountRow(
                 }
             )
             IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, contentDescription = "Edit ledger", tint = AppColors.primary)
+                Icon(AppIcons.Edit, contentDescription = "Edit ledger", tint = AppColors.primary)
             }
         }
     }

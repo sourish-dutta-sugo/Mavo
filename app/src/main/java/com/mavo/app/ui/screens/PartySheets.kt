@@ -1,5 +1,8 @@
 package com.mavo.app.ui.screens
 
+import com.mavo.app.ui.screens.common.*
+
+import com.mavo.app.ui.theme.AppIcons
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -13,12 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -96,7 +93,7 @@ fun CreatePartyInlineSheet(
             pinLookupSuccess = true
         },
         onFailed = {
-            pinLookupMessage = "City not found — enter manually"
+            pinLookupMessage = "City not found � enter manually"
             pinLookupSuccess = false
         }
     )
@@ -197,8 +194,8 @@ fun CreatePartyInlineSheet(
                 placeholder = { Text("15-digit GSTIN", color = AppColors.inputPlaceholder) },
                 trailingIcon = {
                     when (gstinValid) {
-                        true -> Icon(Icons.Default.CheckCircle, null, tint = AppColors.success)
-                        false -> Icon(Icons.Default.Error, null, tint = AppColors.error)
+                        true -> Icon(AppIcons.CheckCircle, null, tint = AppColors.success)
+                        false -> Icon(AppIcons.Error, null, tint = AppColors.error)
                         null -> {}
                     }
                 },
@@ -300,7 +297,7 @@ fun CreatePartyInlineSheet(
                     value = openingBalance,
                     onValueChange = { openingBalance = filterDecimalInput(it) },
                     placeholder = { Text("0.00", color = AppColors.inputPlaceholder) },
-                    prefix = { Text("₹", color = AppColors.textPrimary) },
+                    prefix = { Text("?", color = AppColors.textPrimary) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
                         .weight(1f)
@@ -454,7 +451,7 @@ fun BusinessImageUploadSection(
                         )
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, null, tint = AppColors.inputPlaceholder, modifier = Modifier.size(28.dp))
+                            Icon(AppIcons.AddPhoto, null, tint = AppColors.inputPlaceholder, modifier = Modifier.size(28.dp))
                             Text("Tap to upload", fontSize = 11.sp, color = AppColors.inputPlaceholder)
                         }
                     }
@@ -470,7 +467,7 @@ fun BusinessImageUploadSection(
                         modifier = Modifier.fillMaxWidth(),
                         border = BorderStroke(1.dp, AppColors.primary)
                     ) {
-                        Icon(Icons.Outlined.Image, null, tint = AppColors.primary, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Image, null, tint = AppColors.primary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Gallery / Image", color = AppColors.primary, fontSize = 12.sp)
                     }
@@ -480,7 +477,7 @@ fun BusinessImageUploadSection(
                         modifier = Modifier.fillMaxWidth(),
                         border = BorderStroke(1.dp, AppColors.border)
                     ) {
-                        Icon(Icons.Outlined.PictureAsPdf, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.FilePdf, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("PDF / Document", color = AppColors.textSecondary, fontSize = 12.sp)
                     }
