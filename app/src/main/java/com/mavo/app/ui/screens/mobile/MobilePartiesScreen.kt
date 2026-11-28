@@ -487,6 +487,7 @@ fun MobilePartiesScreen(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = "Search parties",
+                            shape = RoundedCornerShape(28.dp),
                             modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
                         )
 

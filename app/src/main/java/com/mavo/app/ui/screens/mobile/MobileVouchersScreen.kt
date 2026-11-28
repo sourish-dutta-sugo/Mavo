@@ -392,8 +392,10 @@ fun MobileVouchersScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = "Search by no., party, amount",
+                        shape = RoundedCornerShape(28.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                             .testTag("voucher_search_bar")
                     )
 
