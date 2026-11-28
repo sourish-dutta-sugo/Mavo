@@ -462,7 +462,11 @@ fun TabletVouchersScreen(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Filter",
+                        text = if (appliedFilterState.type.isNullOrBlank() || appliedFilterState.type == "ALL") {
+                            "Filter \u00B7 All"
+                        } else {
+                            "Filter \u00B7 ${voucherTypeLabel(appliedFilterState.type!!)}"
+                        },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.textPrimary
@@ -496,76 +500,7 @@ fun TabletVouchersScreen(
                 }
             }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                pendingFilterState = appliedFilterState
-                                showFilterSheet = true
-                            }
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (appliedFilterState.activeFilterCount > 0) {
-                                        Badge(
-                                            containerColor = AppColors.primary,
-                                            contentColor = AppColors.textOnPrimary,
-                                            modifier = Modifier.size(8.dp)
-                                        ) {}
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Filter",
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Filter",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                pendingSortOption = appliedSortOption
-                                showSortSheet = true
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SwapVert,
-                                contentDescription = "Sort",
-                                tint = AppColors.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (appliedSortOption == SORT_DEFAULT) {
-                                    "Sort \u00B7 Date"
-                                } else {
-                                    "Sort \u00B7 ${voucherSortLabel(appliedSortOption)}"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                    }
-
-                    if (appliedFilterState.activeFilterCount > 0) {
+            if (appliedFilterState.activeFilterCount > 0) {
                         Spacer(modifier = Modifier.height(12.dp))
                         FlowRow(
                             modifier = Modifier
