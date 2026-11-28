@@ -339,18 +339,6 @@ fun MobileVouchersScreen(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    ChipRow(
-                        options = listOf("All", "Sale", "Purchase", "Receipt", "Payment", "Journal"),
-                        selectedIndex = voucherChipIndex(appliedFilterState.type),
-                        onSelect = { index ->
-                            val type = voucherChipTypes[index]
-                            appliedFilterState = appliedFilterState.copy(type = type)
-                            pendingFilterState = pendingFilterState.copy(type = type)
-                        }
-                    )
-
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(
