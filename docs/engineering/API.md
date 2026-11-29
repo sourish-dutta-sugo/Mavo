@@ -1,80 +1,79 @@
 # API.md — Mavo (Services & Internal APIs)
 
-> Last updated: 2026-10-03
+> Last updated: 2026-11-04
 
-Mavo has **no backend server**. All data is local (Room/SQLite). This doc covers internal services and integrations.
+Mavo is an **offline-first local application** with no backend server dependency. All data is persisted locally in Room SQLite database (`Mavo.db`). This document details internal services, background workers, PDF document generators, and hardware/system integration modules.
 
-## Invoice generation
+---
 
-- **File:** `services/InvoiceGenerator.kt`
-- **Method:** Builds HTML string → renders in Android WebView → prints to PDF
-- **Input:** Voucher + VoucherItems + BusinessProfile
-- **Output:** PDF file on device storage
-- **Configurable sections:** Logo, signature, bank details, UPI QR code, transport details, GST breakup, HSN column, amounts in words, terms & conditions
+## Document & Invoice Generation Services
 
-## PDF writing
+### 1. Invoice & PDF Engine
+- **Files:** `services/InvoiceGenerator.kt` & `services/WebViewPdfWriter.java`
+- **Method:** Builds responsive HTML strings in Kotlin → loads into an Android WebView → writes PDF file via Java `PrintDocumentAdapter` bridge (`WebViewPdfWriter`).
+- **Input:** `Voucher` + list of `VoucherItem` + `BusinessProfile`
+- **Output:** PDF file stored on device external/internal storage ready for printing or sharing.
+- **Features:** Business logo, signature, bank account details, UPI QR code, transport details, GST breakdown (CGST+SGST or IGST), HSN summary table, total amounts in words, custom terms & conditions.
 
-- **File:** `services/WebViewPdfWriter.java`
-- **Method:** Java class that takes a WebView with loaded HTML and creates a PDF via `PrintDocumentAdapter`
+### 2. Document Generator Registry (`services/documents/`)
+- **Registry:** `DocumentGeneratorRegistry.kt` & `DocumentType.kt`
+- **Generators:**
+  - `TaxInvoiceGenerator.kt`: Standard Tax Invoice documents.
+  - `CreditNoteGenerator.kt`: Credit Note documents.
+  - `DeliveryChallanGenerator.kt`: Delivery Challan transport documents.
+  - `ProFormaInvoiceGenerator.kt`: Pro-Forma Invoice quotes.
+  - `QuotationGenerator.kt`: Business Quotations.
+  - `SalesOrderGenerator.kt`: Sales Order documents.
+- **Shared Component Engine:** `DocumentHtmlComponents.kt` (renders unified HTML headers, customer blocks, line item tables, tax summary cards, and footers).
 
-## CSV export / import
+---
 
+## Data Transfer & File Export Services
+
+### 1. CSV Export & Import Manager
 - **File:** `services/CsvTransferManager.kt`
-- **Export:** Vouchers, parties, products, ledger entries → CSV files
-- **Import:** CSV → parsed → inserted into Room DB
-- **Used for:** Data backup, migration to other systems
+- **Export:** Serializes vouchers, parties, products, and ledger entries into standard CSV files.
+- **Import:** Parses uploaded CSV files and inserts valid records into Room database tables.
+- **Usage:** Data migration, Excel reporting, offline backups.
 
-## File export
-
+### 2. Export Storage Manager
 - **File:** `services/ExportStorageManager.kt`
-- **Method:** Saves generated files (PDF, CSV) to device external storage
-- **Permissions:** Storage access via SAF (Storage Access Framework)
+- **Method:** Manages device file I/O operations for saving generated PDFs and CSV exports into public storage directories (`Downloads/Mavo/`).
 
-## Email
+---
 
-### Composer
-- **File:** `services/EmailComposer.kt`
-- **Method:** Builds MIME message with subject, body, PDF attachment
+## Email Services & Dispatch Automation
 
-### Automation
-- **File:** `services/EmailAutomationService.kt`
-- **Method:** WorkManager-based scheduled email sending
-- **Config:** Per-customer rules with schedule, frequency, template
-- **Auth:** Google OAuth (`play-services-auth`) or SMTP credentials
+### 1. Email Composition & Transport
+- **Files:** `services/EmailComposer.kt` & `services/EmailAutomationService.kt`
+- **Transport:** Direct JavaMail SMTP client (`com.sun.mail:android-mail:1.6.7`).
+- **Default Host:** `smtp.gmail.com:587` (TLS enabled).
+- **Authentication:** Password-based SMTP or Google OAuth 2.0 (`play-services-auth:21.3.0`).
+- **Attachment:** PDF invoices attached directly to MIME emails.
 
-### Transport
-- **Protocol:** SMTP via JavaMail (`com.sun.mail:android-mail`)
-- **Default host:** `smtp.gmail.com:587`
-- **Alt auth:** Google OAuth token via `EmailAccount` entity
+### 2. Scheduled Dispatch Automation
+- **Engine:** Android WorkManager (`androidx.work:work-runtime-ktx:2.10.1`).
+- **Functionality:** Periodically checks active `email_automation_rules`, generates requested PDF documents, dispatches email notifications, and logs history in `email_history`.
 
-## Camera / ML Kit
+---
 
-### Barcode scanning
-- **Library:** `play-services-mlkit-barcode-scanning`
-- **Camera:** CameraX (`androidx.camera.*`)
-- **Output:** Barcode string value → `product.barcodeValue`
+## Camera, ML Kit & Location Integrations
 
-### Text recognition (OCR)
-- **Library:** `play-services-mlkit-text-recognition`
-- **Camera:** CameraX
-- **Output:** Recognized text for manual extraction
+### 1. Barcode Scanning & OCR (Text Recognition)
+- **Camera Engine:** CameraX (`androidx.camera.camera2`, `core`, `lifecycle`, `view`).
+- **Barcode Scanner:** Google ML Kit Barcode Scanning (`play-services-mlkit-barcode-scanning`).
+- **Text Recognition:** Google ML Kit Text Recognition (`play-services-mlkit-text-recognition`).
+- **Usage:** Auto-filling product barcodes in `ProductsScreen` and line items in `NewVoucherScreen`.
 
-## Location
+### 2. Location & Geocoding Service
+- **Library:** Google Play Services Location (`play-services-location`).
+- **Usage:** Auto-detecting PIN code, city, and state during setup (`detectGstStateInfoFromLocation` → `Geocoder` `en_IN`).
+- **Fallback:** Graceful fallback to manual user input when GPS or location permissions are disabled.
 
-- **Library:** `play-services-location`
-- **Usage:** Auto-detect pin code, city, and GST state code from device GPS during setup (`detectGstStateInfoFromLocation` → `DetectedLocation`); reverse geocode via `Geocoder` (`en_IN`)
-- **Optional:** Falls back to manual entry
+---
 
-## DataStore preferences
+## DataStore Preferences
 
 - **File:** `data/AppPreferences.kt`
-- **Store name:** `mavo_prefs`
-- **Keys:** FY last checked date, last seen changelog version, progress tracker settings, KPI animation mode
-
-## Changelog (in-app)
-
-- **Source file:** `app/src/main/assets/changelog.json`
-- **Loader:** `data/ChangelogLoader.kt`
-- **Format:** JSON with `history` array of `{version, changes}` entries
-- **Display:** Settings screen → "What's New" section
-- **Show-once logic:** Compares `lastSeenChangelogVersion` in DataStore with latest entry
+- **Preference Store Name:** `mavo_prefs`
+- **Keys:** Financial Year last checked date, last seen changelog version, setup completion status, progress tracker flags.

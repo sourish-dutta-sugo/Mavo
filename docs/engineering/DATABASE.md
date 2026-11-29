@@ -1,262 +1,113 @@
 # DATABASE.md — Mavo
 
-> Last updated: 2026-10-05
-> DB file: `Mavo.db` (SQLite via Room)
+> Last updated: 2026-11-04  
+> DB file: `Mavo.db` (SQLite via Room)  
 > Current schema version: **1** (in `AppDatabase.kt`)
 
-## Version tracking
+## Version Tracking & Migration Helper
 
-| Concept | Where | Current |
-|---------|-------|---------|
+| Concept | Where Defined | Current Value |
+|---------|---------------|---------------|
 | App version | `app/build.gradle.kts` → `versionName` | `0.0.01` |
 | DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `1` |
 
-**These are independent.** An app version bump does NOT require a schema bump, and vice versa.
+**Legacy DB File Migration:** `migrateLegacyDbFiles()` checks `context.databasesDir` on launch. If `ZeroBook.db` (pre-rebrand file) exists and `Mavo.db` does not, it safely copies `ZeroBook.db` (and `-shm`, `-wal` files) to `Mavo.db` before Room opens the database.
 
-## Tables (21 entities)
+---
 
-### `financial_years`
+## Database Entities (21 Tables)
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| code | TEXT | ✅ | e.g., "2025-2026" |
-| startDate | INTEGER | | epoch millis |
-| endDate | INTEGER | | epoch millis |
-| isClosed | INTEGER | | boolean |
-| isLocked | INTEGER | | boolean |
-| sourceFinancialYearCode | TEXT | | nullable, which FY this was created from |
-| createdAt | INTEGER | | |
-| closedAt | INTEGER | | nullable |
-| lockedAt | INTEGER | | nullable |
+All entities are defined in `com.mavo.app.data.Entities.kt` and registered in `@Database` in `AppDatabase.kt`.
 
-### `business_profile`
+### 1. `financial_years` (`FinancialYear`)
+- **PK:** `code` (TEXT, e.g., "2025-2026")
+- **Columns:** `startDate` (INTEGER epoch ms), `endDate` (INTEGER epoch ms), `isClosed` (INTEGER boolean), `isLocked` (INTEGER boolean), `sourceFinancialYearCode` (TEXT nullable), `createdAt` (INTEGER), `closedAt` (INTEGER nullable), `lockedAt` (INTEGER nullable)
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | INTEGER | ✅ | Always 1 (singleton) |
-| businessName, ownerName, address, city, state, pin, phone, alt_phone, email | TEXT | | alt_phone added in v15 |
-| business_type, selling_type | TEXT | | v15: Manufacturer/Wholesaler/Retailer, Products/Services |
-| gstin, pan, stateCode | TEXT | | |
-| bankName, accountNo, ifsc, bank_branch, upiId, upiPhone | TEXT | | |
-| logoPath, signaturePath | TEXT | | nullable, file paths |
-| invoiceTitleDefault | TEXT | | Default: "TAX INVOICE" |
-| invoiceFooterText | TEXT | | |
-| show* flags | INTEGER | | 8 boolean toggle columns |
-| fyLabel | TEXT | | Current FY code |
-| termsAndConditions | TEXT | | |
-| smtp_email, smtp_password, smtp_host, smtp_port | TEXT | | Email config |
-| createdAt | INTEGER | | |
+### 2. `business_profile` (`BusinessProfile`)
+- **PK:** `id` (INTEGER, singleton row = 1)
+- **Columns:** `businessName`, `ownerName`, `address`, `city`, `state`, `pin`, `phone`, `alt_phone`, `email`, `business_type` (Manufacturer/Wholesaler/Retailer), `selling_type` (Products/Services), `gstin`, `pan`, `stateCode`, `bankName`, `accountNo`, `ifsc`, `bank_branch`, `upiId`, `upiPhone`, `logoPath` (nullable), `signaturePath` (nullable), `invoiceTitleDefault` ("TAX INVOICE"), `invoiceFooterText`, `show*` (8 boolean display toggles), `fyLabel`, `termsAndConditions`, `smtp_email`, `smtp_password`, `smtp_host`, `smtp_port`, `createdAt`
 
-### `parties`
+### 3. `parties` (`Party`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `name`, `type` (CUSTOMER/SUPPLIER/BOTH), `phone`, `email`, `address`, `city`, `state`, `stateCode`, `pin`, `gstin`, `pan`, `openingBalance` (REAL), `balanceType` (DR/CR), `credit_limit` (REAL), `credit_days` (INTEGER), `notes`, `total_purchases_amount`, `total_transactions`, `first_transaction_date`, `last_transaction_date`, `loyalty_points`, `birthday`, `anniversary`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| name, type, phone, email, address, city, state, stateCode, pin | TEXT | | type: CUSTOMER/SUPPLIER/BOTH |
-| gstin, pan | TEXT | | nullable |
-| openingBalance | REAL | | |
-| balanceType | TEXT | | DR or CR |
-| credit_limit | REAL | | |
-| credit_days | INTEGER | | |
-| notes | TEXT | | |
-| total_purchases_amount | REAL | | |
-| total_transactions | INTEGER | | |
-| first_transaction_date, last_transaction_date | TEXT | | |
-| loyalty_points | INTEGER | | |
-| birthday, anniversary | TEXT | | |
-| createdAt | INTEGER | | |
+### 4. `party_financial_year_balances` (`PartyFinancialYearBalance`)
+- **PK:** `(partyId, financialYearCode)`
+- **Columns:** `partyId`, `financialYearCode`, `openingBalance`, `balanceType`, `createdAt`, `updatedAt`
 
-### `products`
+### 5. `products` (`Product`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `name`, `hsnCode`, `unit` (PCS/KG/LTR/MTR/BOX/BAG/NOS), `saleRate`, `purchaseRate`, `gstRate`, `openingStock`, `current_stock`, `enable_stock_alert`, `low_stock_threshold` (default 5.0), `stock_unit`, `barcode_value`, `secondary_unit`, `conversion_factor`, `batchEnabled`, `batchNumber`, `expiryEnabled`, `expiryDate`, `serialEnabled`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| name, hsnCode, unit | TEXT | | unit: PCS/KG/LTR/MTR/BOX/BAG/NOS |
-| saleRate, purchaseRate, gstRate, openingStock | REAL | | |
-| current_stock | REAL | | |
-| enable_stock_alert | INTEGER | | boolean |
-| low_stock_threshold | REAL | | default 5.0 |
-| stock_unit | TEXT | | |
-| barcode_value | TEXT | | |
-| secondary_unit, conversion_factor | TEXT/REAL | | |
-| batchEnabled, batchNumber, expiryEnabled, expiryDate, serialEnabled | mixed | | |
-| createdAt | INTEGER | | |
+### 6. `product_financial_year_balances` (`ProductFinancialYearBalance`)
+- **PK:** `(productId, financialYearCode)`
+- **Columns:** `productId`, `financialYearCode`, `openingStock`, `createdAt`, `updatedAt`
 
-### `vouchers`
+### 7. `vouchers` (`Voucher`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `voucherNo`, `type` (23 types: SALE, PURCHASE, RECEIPT, PAYMENT, JOURNAL, CONTRA, INVOICE, CREDIT_NOTE, DEBIT_NOTE, EXPENSE, INCOME, etc.), `date` (INTEGER epoch ms), `partyId` (nullable FK), `narration`, `taxableAmount`, `cgst`, `sgst`, `igst`, `roundOff`, `netAmount`, `paymentMode` (CASH/BANK/CHEQUE/UPI), `chequeNo`, `chequeDate`, `bankName`, `isIgst` (boolean), `documentType`, `additionalChargesJson`, `transport_*` (name, vehicle, LR no, GSTIN, destination), `dispatch_*`, `buyer_*`, `reference_*`, `status` (DRAFT/POSTED), `receiptImagePath`, `attachmentPath`, `bank details` (IFSC, holder, name, branch), `memoNumber`, `outstandingAmount`, `financialYearCode`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| voucherNo | TEXT | | Auto-generated per type/FY |
-| type | TEXT | | 23 types (SALE, PURCHASE, RECEIPT, etc.) |
-| date | INTEGER | | epoch millis |
-| partyId | TEXT | | nullable FK to parties |
-| narration | TEXT | | |
-| taxableAmount, cgst, sgst, igst, roundOff, netAmount | REAL | | |
-| paymentMode | TEXT | | CASH/BANK/CHEQUE/UPI |
-| chequeNo, chequeDate, bankName | TEXT/INTEGER | | nullable |
-| isIgst | INTEGER | | boolean |
-| documentType | TEXT | | |
-| additionalChargesJson | TEXT | | JSON array of AdditionalCharge |
-| transport_* columns | TEXT | | transporter, LR, vehicle, GSTIN, destination |
-| dispatch*, buyer*, reference* | TEXT | | |
-| status | TEXT | | DRAFT/POSTED |
-| receiptImagePath, attachmentPath | TEXT | | nullable |
-| bank details (IFSC, holder, name, branch) | TEXT | | nullable |
-| memoNumber | TEXT | | nullable |
-| outstandingAmount | REAL | | |
-| financialYearCode | TEXT | | FK to financial_years |
-| createdAt | INTEGER | | |
+### 8. `voucher_items` (`VoucherItem`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `voucherId` (FK), `productId`, `productName`, `hsnCode`, `qty`, `rate`, `discount`, `discountType` (PERCENT/AMOUNT), `taxableAmount`, `gstRate`, `cgstAmount`, `sgstAmount`, `igstAmount`, `totalAmount`, `financialYearCode`
 
-### `voucher_items`
+### 9. `journal_draft_lines` (`JournalDraftLine`)
+- **PK:** `(voucherId, position)`
+- **Columns:** `voucherId`, `position`, `accountHead`, `debit`, `credit`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| voucherId | TEXT | | FK to vouchers |
-| productId, productName, hsnCode | TEXT | | |
-| qty, rate, discount | REAL | | |
-| discountType | TEXT | | PERCENT/AMOUNT |
-| taxableAmount, gstRate, cgstAmount, sgstAmount, igstAmount, totalAmount | REAL | | |
-| financialYearCode | TEXT | | |
+### 10. `ledger_entries` (`LedgerEntry`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `accountHead`, `partyId` (nullable FK), `voucherId` (FK), `date`, `debit`, `credit`, `narration`, `financialYearCode`, `createdAt`
 
-### `journal_draft_lines`
+### 11. `bank_cash_transactions` (`BankCashTransaction`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `type` (RECEIPT/PAYMENT), `mode` (CASH/BANK/CHEQUE/UPI/NEFT/RTGS/IMPS), `amount`, `date`, `partyId`, `partyName`, `sourceVoucherId` (nullable FK), `narration`, `chequeNo`, `chequeDate`, `bankName`, `receiptImagePath`, `financialYearCode`, `createdAt`
 
-Stores editable Journal rows only while the parent voucher is a draft. Posting
-removes these rows and writes the balanced entries to `ledger_entries`.
+### 12. `receipt_allocations` (`ReceiptAllocation`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `receiptId` (FK), `invoiceId` (FK), `allocatedAmount`, `financialYearCode`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| voucherId | TEXT | ✅ | Parent voucher id |
-| position | INTEGER | ✅ | Original row order |
-| accountHead | TEXT | | Selected ledger account |
-| debit, credit | REAL | | Draft amounts |
+### 13. `ledger_accounts` (`LedgerAccount`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `name`, `groupName`, `openingBalance`, `balanceType` (DR/CR), `isSystem` (0/1), `isParty` (0/1), `partyId` (nullable FK), `gstin`, `phone`, `email`, `address`, `createdAt`
 
-### `ledger_entries`
+### 14. `ledger_account_financial_year_balances` (`LedgerAccountFinancialYearBalance`)
+- **PK:** `(accountId, financialYearCode)`
+- **Columns:** `accountId`, `financialYearCode`, `openingBalance`, `balanceType`, `createdAt`, `updatedAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| accountHead | TEXT | | e.g., "Sales Account", "Party: X", "CGST Payable" |
-| partyId | TEXT | | nullable FK to parties (when entry is party-related) |
-| voucherId | TEXT | | FK to vouchers |
-| date | INTEGER | | |
-| debit, credit | REAL | | |
-| narration | TEXT | | |
-| financialYearCode | TEXT | | |
-| createdAt | INTEGER | | |
+### 15. `bills_receivable` (`BillReceivable`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `voucherId`, `voucherNo`, `partyId`, `partyName`, `billDate`, `dueDate`, `originalAmount`, `paidAmount`, `outstandingAmount`, `status` (UNPAID/PARTIAL/PAID/OVERDUE), `daysOverdue`, `lastReminderDate`, `financialYearCode`, `createdAt`
 
-### `bank_cash_transactions`
+### 16. `financial_year_audit_logs` (`FinancialYearAuditLog`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `action`, `financialYearCode`, `targetFinancialYearCode`, `detailsJson`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| type | TEXT | | RECEIPT/PAYMENT |
-| mode | TEXT | | CASH/BANK/CHEQUE/UPI/NEFT/RTGS/IMPS |
-| amount | REAL | | |
-| date | INTEGER | | |
-| partyId, partyName | TEXT | | nullable |
-| sourceVoucherId | TEXT | | nullable FK to vouchers |
-| narration | TEXT | | |
-| chequeNo, chequeDate, bankName | TEXT/INTEGER | | |
-| receiptImagePath | TEXT | | nullable |
-| financialYearCode | TEXT | | |
-| createdAt | INTEGER | | |
+### 17. `expenses` (`Expense`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `date`, `category`, `description`, `amount`, `paymentMode`, `referenceNo`, `attachmentPath`, `voucherNo`, `fyLabel`, `createdAt`
 
-### `receipt_allocations`
+### 18. `incomes` (`Income`)
+- **PK:** `id` (TEXT UUID)
+- **Columns:** `date`, `category`, `description`, `amount`, `paymentMode`, `referenceNo`, `attachmentPath`, `voucherNo`, `fyLabel`, `createdAt`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| receiptId | TEXT | | FK to vouchers (receipt/payment) |
-| invoiceId | TEXT | | FK to vouchers (sale/purchase) |
-| allocatedAmount | REAL | | |
-| financialYearCode | TEXT | | |
-| createdAt | INTEGER | | |
+### 19. `email_accounts` (`EmailAccount`)
+- **PK:** `accountId` (TEXT)
+- **Columns:** `gmailAddress`, `oauthStatus`, `tokenReference`
 
-### `ledger_accounts`
+### 20. `email_automation_rules` (`EmailAutomationRule`)
+- **PK:** `id` (TEXT)
+- **Columns:** `customerId`, `schedule`, `frequency`, `template`, `enabled`
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| name, groupName | TEXT | | |
-| openingBalance | REAL | | |
-| balanceType | TEXT | | DR/CR |
-| isSystem | INTEGER | | 0/1 |
-| isParty | INTEGER | | 0/1 |
-| partyId | TEXT | | nullable FK |
-| gstin, phone, email, address | TEXT | | |
-| createdAt | INTEGER | | |
+### 21. `email_history` (`EmailHistory`)
+- **PK:** `id` (TEXT)
+- **Columns:** `recipient`, `subject`, `timestamp`, `status`, `attachment`, `details`
 
-### `bills_receivable`
+---
 
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| voucherId, voucherNo | TEXT | | |
-| partyId, partyName | TEXT | | |
-| billDate, dueDate | INTEGER | | |
-| originalAmount, paidAmount, outstandingAmount | REAL | | |
-| status | TEXT | | UNPAID/PARTIAL/PAID/OVERDUE |
-| daysOverdue | INTEGER | | |
-| lastReminderDate | INTEGER | | nullable |
-| financialYearCode | TEXT | | |
-| createdAt | INTEGER | | |
+## Defensive Schema Execution (`Migrations.kt`)
 
-### FY balance tables (3 tables, same pattern)
-
-- `party_financial_year_balances` (PK: partyId + financialYearCode)
-- `product_financial_year_balances` (PK: productId + financialYearCode)
-- `ledger_account_financial_year_balances` (PK: accountId + financialYearCode)
-
-Each has: opening balance/stock, balance type, createdAt, updatedAt.
-
-### `financial_year_audit_logs`
-
-| Column | Type | PK |
-|--------|------|----|
-| id | TEXT | ✅ |
-| action, financialYearCode, targetFinancialYearCode, detailsJson | TEXT | |
-| createdAt | INTEGER | |
-
-### `expenses` / `incomes`
-
-| Column | Type | PK | Notes |
-|--------|------|----|-------|
-| id | TEXT | ✅ | UUID |
-| date | INTEGER | | |
-| category, description | TEXT | | |
-| amount | REAL | | |
-| paymentMode, referenceNo, attachmentPath, voucherNo | TEXT | | |
-| fyLabel | TEXT | | FY code |
-| createdAt | INTEGER | | |
-
-### Email tables (3 tables)
-
-- `email_accounts` (accountId PK, gmailAddress, oauthStatus, tokenReference)
-- `email_automation_rules` (id PK, customerId, schedule, frequency, template, etc.)
-- `email_history` (id PK, recipient, subject, timestamp, status, attachment, details)
-
-## Migration rules
-
-1. All migrations live in `Migrations.kt`
-2. Named migrations: `MIGRATION_4_5` through `MIGRATION_15_16`
-3. Defensive `ensureColumn` / `ensureTable` functions run on both `onCreate` and `onOpen`
-4. Pattern: check if column exists via `PRAGMA table_info`, add only if missing
-5. **Never** destructive-migrate. Never `fallbackToDestructiveMigration()`.
-6. Every new column must have a `DEFAULT` value
-7. Test migrations before release
-
-## Relationships (not enforced by FK constraints — app-level)
-
-```
-parties.id ← vouchers.partyId
-vouchers.id ← voucher_items.voucherId
-vouchers.id ← ledger_entries.voucherId
-vouchers.id ← bank_cash_transactions.sourceVoucherId
-vouchers.id ← receipt_allocations.receiptId / invoiceId
-vouchers.id ← bills_receivable.voucherId
-parties.id ← ledger_entries.partyId
-parties.id ← ledger_accounts.partyId
-financial_years.code ← (all FY-scoped tables).financialYearCode
-```
+Room schema integrity is guarded by defensive SQL helpers (`ensureVoucherExtensionColumns` and `ensureBusinessProfileExtensionColumns`) that query `PRAGMA table_info` before attempting `ALTER TABLE`.
+- Prevents crashes when columns already exist.
+- Executes safely on both database creation (`onCreate`) and open (`onOpen`).
+- Never destroys existing user data (`fallbackToDestructiveMigration` is forbidden).

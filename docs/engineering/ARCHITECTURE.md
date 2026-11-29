@@ -1,160 +1,138 @@
 # ARCHITECTURE.md — Mavo
 
-> Last updated: 2026-10-24
+> Last updated: 2026-11-04
 
-## Folder structure
+## Directory & Package Structure
 
 ```
 app/src/main/java/com/mavo/app/
 ├── MainActivity.kt          # Single Activity, NavHost, adaptive shell, theme setup
-├── core/
-│   ├── db/                   # Database utilities
-│   ├── export/               # Export helpers
-│   ├── preferences/          # DataStore preference wrappers
-│   ├── print/                # Print utilities
-│   ├── scheduler/            # Scheduling helpers
-│   ├── share/                # Share intents
-│   └── util/                 # General utilities
 ├── data/
-│   ├── AppDatabase.kt        # Room database class (version 16, 21 entities)
-│   ├── AppDaos.kt            # All DAO interfaces
-│   ├── AppRepository.kt      # Single repository (all business logic)
+│   ├── AppDatabase.kt        # Room database class (version 1, 21 entities)
+│   ├── AppDaos.kt            # All Room DAO interfaces
+│   ├── AppRepository.kt      # Single central repository (all business logic)
 │   ├── Entities.kt           # All Room entity data classes
-│   ├── Migrations.kt         # DB migrations (v4→v16) + ensureColumn helpers
+│   ├── Migrations.kt         # Defensive migration & schema validation helpers
 │   ├── AppPreferences.kt     # Jetpack DataStore wrapper
 │   ├── ChangelogLoader.kt    # Loads changelog.json from assets
-│   ├── FinancialYearUtils.kt # FY date calculations
-│   ├── HsnLookup.kt          # Built-in HSN code database
-│   ├── InvoiceDefaults.kt    # Default terms text
-│   ├── Utils.kt              # Data-layer utilities
-│   ├── VoucherExtras.kt      # Voucher helper extensions
-│   ├── dao/                  # (additional DAO files if any)
-│   └── repository/           # (additional repository files if any)
-├── domain/
-│   ├── model/                # Domain models (Ledger, Party, Product, Voucher)
-│   ├── reference/            # Reference data
-│   └── rules/                # Business rules
+│   ├── FinancialYearUtils.kt # FY date calculations & range helpers
+│   ├── HsnLookup.kt          # Built-in Indian HSN/SAC code lookup database
+│   ├── InvoiceDefaults.kt    # Default terms and conditions text
+│   ├── Utils.kt              # Data layer formatting utilities
+│   └── VoucherExtras.kt      # Voucher entity helper extension functions
 ├── feature/
-│   ├── billing/              # BillingScreen.kt + responsive counter layout
-│   ├── dashboard/            # (dashboard feature logic)
-│   ├── invoice/              # (invoice feature logic)
-│   ├── ledger/               # (ledger feature logic)
-│   ├── parties/              # (party feature logic)
-│   ├── products/             # (product feature logic)
-│   ├── reports/              # (reports feature logic)
-│   ├── settings/             # (settings feature logic)
-│   └── vouchers/             # (voucher feature logic)
+│   └── billing/              # BillingScreen.kt & ResponsivePaneLayout.kt
 ├── services/
-│   ├── InvoiceGenerator.kt   # HTML → WebView → PDF invoice generation
-│   ├── WebViewPdfWriter.java # Java WebView PDF helper
-│   ├── CsvTransferManager.kt # CSV export/import
-│   ├── ExportStorageManager.kt# File export to device storage
-│   ├── EmailComposer.kt      # Email composition
-│   ├── EmailAutomationService.kt # Automated email sending
-│   └── documents/            # Document templates
+│   ├── InvoiceGenerator.kt   # HTML → WebView → PDF invoice generation engine
+│   ├── WebViewPdfWriter.java # Java WebView PDF printing bridge
+│   ├── CsvTransferManager.kt # CSV data export & import manager
+│   ├── ExportStorageManager.kt# External device storage file export helper
+│   └── documents/            # Modular PDF document generators & registry
+│       ├── DocumentGenerator.kt
+│       ├── DocumentGeneratorRegistry.kt
+│       ├── DocumentHtmlComponents.kt
+│       ├── DocumentType.kt
+│       └── outbound/         # TaxInvoice, CreditNote, DeliveryChallan, etc.
 ├── ui/
-│   ├── AdaptiveLayout.kt    # Window-size decisions and app-level size local
+│   ├── AdaptiveLayout.kt    # Window size decisions & local composition provider
+│   ├── AppViewModel.kt       # Primary ViewModel (database init, state management)
+│   ├── DashboardViewModel.kt # Dashboard-specific KPI ViewModel
+│   ├── UiDataCache.kt        # Process-local cached UI snapshots & read states
 │   ├── components/
-│   │   ├── AdaptiveAppShell.kt # Material 3 bottom navigation and rail
-│   │   └── GraphPaperBackground.kt # Shared light-theme canvas
-│   ├── AppViewModel.kt       # Main ViewModel (DB init, all state)
-│   ├── DashboardViewModel.kt # Dashboard-specific ViewModel
-│   ├── UiDataCache.kt        # Process-local cached UI snapshots and read states
-│   ├── screens/              # Screen architecture with thin routers delegating by window size
-│   │   ├── common/           # Shared screen helpers and data classes (VoucherHelpers, ProductHelpers, etc.)
-│   │   ├── mobile/           # Dedicated Mobile UI implementations
-│   │   ├── tablet/           # Dedicated Tablet UI implementations
+│   │   ├── AdaptiveAppShell.kt # Material 3 bottom navigation bar & rail
+│   │   ├── GraphPaperBackground.kt # 60% Peach Paper background canvas (#F6E0CF)
+│   │   ├── LoadingIndicator.kt   # Shimmer & skeleton loading composables
+│   │   ├── UiLoadStateNotice.kt  # Loading, empty, and retryable error state UI
+│   │   └── ZeroUi.kt             # Atomic design system controls (ZbField, buttons, cards)
+│   ├── screens/              # Screen architecture with mobile & tablet split
+│   │   ├── common/           # Shared form support, profile helpers & components
+│   │   ├── mobile/           # Mobile screen implementations
+│   │   ├── tablet/           # Tablet screen implementations
 │   │   └── *.kt              # Thin routers (DashboardScreen, VouchersScreen, PartiesScreen, etc.)
-│   ├── components/           # Shared composables (LoadingIndicator)
-│   ├── theme/                # Design system (see ../design/DESIGN_SYSTEM.md)
-│   ├── animation/            # Animation utilities
-│   ├── transitions/          # Navigation transitions, press effects
-│   ├── format/               # Formatting utilities
-│   └── selection/            # Selection state helpers
+│   ├── theme/                # Mavo Loop 60:30:10 design tokens, AppTheme, Type, Icons
+│   ├── animation/            # PremiumMotion transitions & spring press effects
+│   ├── selection/            # Universal selection state helpers
+│   └── format/               # Number & currency formatting utilities
 └── utils/
-    └── FilePicker.kt         # File picker utility
+    └── FilePicker.kt         # System file picker wrapper
 ```
 
-## Architecture pattern: MVVM
+---
 
-### Compose layout tuning
+## Architecture Pattern: MVVM (Model-View-ViewModel)
 
-Visual composables with a `modifier: Modifier = Modifier` parameter apply it to
-their root layout. Callers tune position with `offset`, dimensions with
-`size`/`width`/`height`, and layout spacing with `padding`. `offset` does not
-change measured size; use size or padding when surrounding content must reflow.
-Keep modifier order intentional and preserve default geometry.
-
-### Responsive Compose layout
-
-The app shell and billing feature use Material 3 window size classes rather
-than raw screen-width checks. Compact windows use a bottom bar; medium and
-expanded windows use a navigation rail. Expanded Home, Vouchers, Parties,
-Settings, and Reports use their existing wider layouts; billing uses a
-product/cart split pane. Catalog and register screens cap content width on
-wider windows. `ResponsivePaneLayout` owns billing-pane measurement and
-placement, while `BillingScreen` retains cart state and business actions.
-
-`MainActivity` draws `GraphPaperBackground` behind all routes. Light-theme
-screen backgrounds are transparent where they use theme background tokens;
-Material 3 cards and fields keep opaque surfaces.
+Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarative Compose UI, state driven by ViewModels via Kotlin `StateFlow`, and Room local database persistence.
 
 ```
-┌─────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────┐
-│  Compose UI  │ ──▶ │  ViewModel   │ ──▶ │  Repository  │ ──▶ │  Room DB │
-│  (screens)   │ ◀── │ (StateFlow)  │ ◀── │ (AppRepo)    │ ◀── │  (DAOs)  │
-└─────────────┘     └──────────────┘     └──────────────┘     └──────────┘
+┌─────────────────────────────────────────────────────────────┐
+│                       Compose UI                            │
+│  (MainActivity, AdaptiveAppShell, Router & Screen Composables)│
+└──────────────────────────────┬──────────────────────────────┘
+                               │ Collects StateFlow / Triggers events
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                       ViewModel Layer                       │
+│            (AppViewModel, DashboardViewModel)              │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ Calls repository operations
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                       Repository Layer                      │
+│                  (AppRepository.kt)                         │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ Executes atomic DAO operations
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                        Data Layer                           │
+│        (AppDatabase.kt, Room DAOs, SharedPreferences)       │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-- **UI layer:** Jetpack Compose screens observe `StateFlow` from ViewModels
-- **ViewModel layer:** `AppViewModel` (shared), `DashboardViewModel`, `ThemeViewModel`
-- **Repository layer:** Single `AppRepository.kt` contains all business logic, calls DAOs
-- **Data layer:** Room entities + DAOs + migrations
+### Layer Responsibilities
 
-## State management
+1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens. Screens collect `StateFlow` values emitted by `AppViewModel` and delegate responsive layout rendering to `mobile/` or `tablet/` packages based on `WindowWidthSizeClass`.
+2. **ViewModel Layer (`AppViewModel`, `DashboardViewModel`):** Manages UI state, handles user interactions, runs background coroutines on `Dispatchers.IO`, and updates process-local read caches (`UiDataCache`).
+3. **Repository Layer (`AppRepository`):** Central source of truth for all business operations (posting vouchers, double-entry ledger creation, stock calculations, financial year closes, database backups).
+4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 1, 21 entities), DAOs, DataStore preferences, and defensive migration checking.
 
-- **UI state:** Compose `remember` / `mutableStateOf` for local screen state
-- **Shared state:** `StateFlow` from ViewModels, collected via `collectAsState()`
-- **Theme state:** `ThemeRuntime.currentTheme` (global mutable state), `LocalAppTheme` (CompositionLocal)
-- **Preferences:** Jetpack DataStore (`AppPreferences`)
-- **Navigation state:** Jetpack Navigation Compose (`NavHostController`)
+---
 
-### Room-backed UI snapshots
+## State Management & UI Read Cache (`UiDataCache`)
 
-`AppViewModel` exposes explicit loading, content, confirmed-empty, and error
-states. Home, billing, vouchers, parties, products, reports, ledger books,
-income/expense, and Bank & Cash consume these states. `UiDataCache` keeps typed
-read snapshots in process memory, keyed by dataset and financial year; global
-profile data uses a global key. Each Room emission replaces its snapshot.
-Room remains the source of truth, with no TTL or disk cache. Read failures
-preserve cached values and expose retry; uncached failures do not appear as
-confirmed empty lists or zero-valued financial reports.
+- **State Emitting:** `AppViewModel` exposes typed `StateFlow` streams for UI rendering.
+- **Process-Local Caching (`UiDataCache`):** Caches typed read snapshots in memory, keyed by dataset and financial year code (`financialYearCode`).
+- **Data Freshness:** Room emissions replace cached snapshots in real time. Read failures retain existing cached values and present actionable retry notices via `UiLoadStateNotice`.
 
-## Navigation
+---
 
-- Single `NavHost` in `MainActivity.kt`
-- Routes defined in `Routes` object (string constants)
-- Adaptive Material 3 navigation: compact bottom bar; medium/expanded rail
-- Stable routes: Dashboard, Vouchers, Parties, and Settings (presented as More)
-- New Sale action appears only on top-level routes
-- Sub-screens navigated via `navController.navigate(route)`
-- Arguments passed via route parameters (e.g., `voucherId`, `partyId`)
-- Custom transitions: slide enter/exit from `ui/transitions/`
+## Navigation Architecture
 
-## Data flow: Voucher posting
+- **Single NavHost:** Configured in `MainActivity.kt`.
+- **Adaptive Shell (`AdaptiveAppShell`):**
+  - **Compact (`width < 600dp`):** Bottom navigation bar with Home, Vouchers, Parties, More, and New Sale.
+  - **Medium / Expanded (`width >= 600dp`):** Navigation rail (88dp width) with Home, Vouchers, Parties, More, and a New Sale FAB.
+- **Top-Level Destinations:** `dashboard` (Home), `vouchers` (Vouchers), `parties` (Parties), `settings` (More).
+- **Sub-screen Navigation:** Managed via `navController.navigate(route)` with custom slide transitions (`PremiumMotion`).
+
+---
+
+## Transaction Flow: Voucher Posting & Double-Entry Accounting
 
 ```
-User saves voucher
-  → AppRepository.saveVoucher()
-    → Insert Voucher to vouchers table
-    → Insert VoucherItems to voucher_items table
-    → If POSTED: create ledger entries, update party/product balances, and create linked bank/cash, bill, and allocation records
-    → If DRAFT: persist entered form data only; defer financial and inventory side effects
-
-Journal drafts store their editable DR/CR rows in `journal_draft_lines`; posting
-replaces those rows with ledger entries inside the repository transaction.
+User completes voucher form in NewVoucherScreen
+  │
+  ├─▶ AppRepository.saveVoucher(voucher, items, status)
+  │     │
+  │     ├── Inserts record into `vouchers` table
+  │     ├── Inserts line items into `voucher_items` table
+  │     │
+  │     ├── IF status == DRAFT:
+  │     │     └── Saves editable Journal draft rows in `journal_draft_lines` (No ledger/stock side effects)
+  │     │
+  │     └── IF status == POSTED:
+  │           ├── Generates double-entry rows in `ledger_entries` (DR Cash/Bank/Party, CR Sales/Account)
+  │           ├── Updates party outstanding balances (`parties` table & `party_financial_year_balances`)
+  │           ├── Updates inventory stock levels (`products` table & `product_financial_year_balances`)
+  │           ├── Creates `bank_cash_transactions` record (if Cash/Bank/UPI/Cheque payment)
+  │           └── Creates `bills_receivable` record (if unpaid or partial Sale voucher)
 ```
-
-## Key design decisions
-
-See [DECISIONS.md](DECISIONS.md) for rationale on architectural choices.

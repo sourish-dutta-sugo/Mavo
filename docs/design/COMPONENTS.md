@@ -1,210 +1,131 @@
 # COMPONENTS.md — Mavo
 
-> Last updated: 2026-11-02
+> Last updated: 2026-11-04
 
-## Shared components
+## Shared Components & Design System Composables
 
 ### AppIcons
 
 - **File:** `ui/theme/AppIcons.kt`
-- **Purpose:** Central semantic Phosphor icon repository. Replaces hardcoded Material icons across all screens and components with unified regular/bold Phosphor visual metaphors.
-- **Where used:** Throughout all app UI screens, dialogs, sheets, navigation, and billing
+- **Purpose:** Central semantic Phosphor icon repository (`com.adamglin.phosphoricons`). Supplies icon glyphs across all screens, dialogs, sheets, navigation, and billing.
+- **Where used:** Throughout all app UI screens, dialogs, sheets, navigation bar/rail, and action bars.
 
 ### GraphPaperBackground
 
 - **File:** `ui/components/GraphPaperBackground.kt`
-- **Purpose:** Render a warm graph-paper canvas matching the supplied background
-- **Where used:** Root content in `MainActivity.kt`, behind screens and system bars
+- **Purpose:** Renders the 60% Peach Paper background canvas (`#F6E0CF`) with a subtle grid overlay.
+- **Where used:** Root content in `MainActivity.kt`, drawn behind all routes and system bars.
 
-### GraphPaperCanvas
-
-- **File:** `ui/screens/GraphPaperCanvas.kt`
-- **Purpose:** `Modifier.graphPaperCanvas()` — optional grid overlay for screens that draw on a plain surface
-- **Geometry:** Same as `GraphPaperBackground`: 16 dp pitch, 0.55 dp stroke, `Surface.paperGrid` at 0.6 alpha (never a second, coarser grid)
-
-### Caller modifiers
-
-Visual composables with a `modifier: Modifier = Modifier` parameter apply it
-to their root layout. Callers can use Compose's native `offset`, `size`,
-`width`, `height`, and `padding` modifiers for source-level layout tuning.
-`offset` changes placement but not measured size, so it can overlap nearby
-content; use size or padding when neighboring layouts must reflow. Default
-modifier values preserve existing layouts.
-
-### Adaptive app shell
+### AdaptiveAppShell
 
 - **File:** `ui/components/AdaptiveAppShell.kt`
-- **Purpose:** Material 3 compact bottom navigation and wider navigation rail
-- **Actions:** Home, Vouchers, Parties, More, and New Sale
-- **States:** Current route selected; compact uses bottom navigation; medium/expanded uses a rail with New Sale action
-- **Where used:** `MainActivity.kt`
+- **Purpose:** Material 3 adaptive layout shell that switches between a compact bottom navigation bar (Home, Vouchers, Parties, More, New Sale) and a medium/expanded navigation rail with a New Sale FAB.
+- **Actions:** Home (`dashboard`), Vouchers (`vouchers`), Parties (`parties`), More (`settings`), and New Sale FAB/tab.
+- **Where used:** `MainActivity.kt` wrapping top-level screen destinations.
 
 ### UiLoadStateNotice
 
 - **File:** `ui/components/UiLoadStateNotice.kt`
-- **Purpose:** Show loading progress and retryable read errors without presenting missing data as confirmed empty
-- **States:** Loading, confirmed-empty/content handled by the screen, cached-content error with retry, uncached error with retry
-- **Where used:** Home, billing, vouchers, parties, products, reports, ledger, income/expense, and Bank & Cash
+- **Purpose:** Presents loading progress, confirmed-empty states, and retryable read errors without hiding cached content or showing uncached failures as empty states.
+- **States:** Loading, confirmed empty with action, cached error with retry banner, uncached error with retry button.
+- **Where used:** Dashboard, billing, vouchers, parties, products, reports, ledger books, income/expense, and Bank & Cash.
 
 ### LoadingIndicator
 
 - **File:** `ui/components/LoadingIndicator.kt`
-- **Purpose:** Theme-aware skeleton/shimmer placeholders for pending reads
-- **States:** Loading (shimmer animation or static placeholder), content loaded (replaced by real content)
-- **Where used:** Any screen that loads data asynchronously (dashboard, vouchers, parties, etc.)
+- **Purpose:** Theme-aware shimmer and skeleton loading placeholders using `Surface.shimmer` (`#E8D2C1`).
+- **States:** Shimmer animation during asynchronous data reads, replaced seamlessly by content when loaded.
+- **Where used:** List screens, dashboard summary cards, reports, and detail sheets.
 
-Loading skeletons do not represent confirmed empty data or read failures.
-Screens render explicit read states and expose retry for failures.
+### ZeroUi Kit
+
+- **File:** `ui/components/ZeroUi.kt`
+- **Purpose:** Material 3 expressively styled atomic controls matching the Mavo Loop 60:30:10 design tokens:
+  - `CircleIconButton`: 48 dp touch target icon button.
+  - `StepProgress`: Multi-step wizard indicator.
+  - `WizardHeader` & `WizardTitle`: Standardized step headers with back/close navigation.
+  - `ZbField`: Standardized 52 dp text field with 10% Mango Punch focus outline.
+  - `PrimaryButton` & `SecondaryButton`: Standard CTA buttons with 12 dp rounded corners.
+  - `FilterChip` & `SegmentedTabs`: Tabbed and filtered data controls.
+  - `ZbCard`: Bordered paper surface cards (`#FAF0E6`).
+  - `SearchField`: Standardized search bar with leading search icon and clear button.
+  - `SectionLabel` & `EmptyState`: Standard section headers and empty list illustrations.
+- **Where used:** First-run setup wizard, settings, vouchers, parties, products, and ledger screens.
 
 ### SharedComponents
 
-- **File:** `ui/screens/SharedComponents.kt`
-- **Purpose:** Common UI pieces reused across multiple screens — `RetailTextField` (now a thin delegate over `ZbField`: label-above, sentence-case gray label, optional `fieldModifier` for focus targets), `StateDropdownMenu`, PIN lookup
-- **Where used:** Throughout the app
-
-### Skeleton
-
-- **File:** `ui/theme/Skeleton.kt`
-- **Purpose:** Skeleton loading shapes (shimmer effect composables)
-- **Props:** Shape, size, color (uses `AppColors.shimmerBg`)
-- **States:** Animating (shimmer), Static
-- **Where used:** Dashboard cards, list screens while loading
+- **File:** `ui/screens/common/SharedComponents.kt`
+- **Purpose:** Reusable feature-level composable widgets:
+  - `RetailTextField`: Thin delegate over `ZbField` with label-above formatting and optional focus targets.
+  - `StateDropdownMenu`: Indian state code selector dropdown with auto-detection support.
+  - `WizardScaffold`: Common layout chrome for wizard steps (header, scrollable body, pinned footer CTA).
+- **Where used:** All setup wizard steps (`FirstRunFlow.kt`, `SetupScreen.kt`) and input forms.
 
 ### VoucherItemSheet
 
 - **File:** `ui/screens/VoucherItemSheet.kt`
-- **Purpose:** Bottom sheet for adding/editing a line item on a voucher
-- **Props:** Product list, existing item data (for edit), GST mode (IGST vs CGST+SGST)
-- **States:** Default (empty form), Editing (pre-filled), Validation error (red borders)
-- **Where used:** NewVoucherScreen (all voucher types)
+- **Purpose:** Bottom sheet for adding/editing a line item on a voucher.
+- **Features:** Real-time calculation of taxable amount, CGST, SGST, IGST, discount (percentage or amount), and total item value.
+- **Where used:** `NewVoucherScreen` across all voucher types.
 
 ### PartySheets
 
 - **File:** `ui/screens/PartySheets.kt`
-- **Purpose:** Bottom sheets for party creation, editing, and detail display
-- **Props:** Party data, party type filter
-- **States:** Create (empty), Edit (pre-filled), View (read-only)
-- **Where used:** PartiesScreen, NewVoucherScreen (party picker)
+- **Purpose:** Bottom sheets for customer/supplier creation, editing, and party summary.
+- **Where used:** `PartiesScreen`, `NewVoucherScreen` (party selection picker).
 
 ### BarcodeScannerDialog
 
 - **File:** `ui/screens/BarcodeScannerDialog.kt`
-- **Purpose:** Full-screen camera dialog for barcode scanning and OCR
-- **Props:** Scan mode (barcode vs text), callback with result
-- **States:** Camera preview, Processing, Result received, Permission denied
-- **Where used:** ProductsScreen (barcode entry), NewVoucherScreen
+- **Purpose:** Camera preview overlay for scanning product barcodes or reading text via CameraX and ML Kit.
+- **Where used:** `ProductsScreen` (barcode field), `NewVoucherScreen` (line item scanning).
 
 ### ProductOptionalFields
 
 - **File:** `ui/screens/ProductOptionalFields.kt`
-- **Purpose:** Expandable section for batch, serial, secondary unit fields
-- **Props:** Product state, field change callbacks
-- **States:** Collapsed (hidden), Expanded (showing optional fields)
-- **Where used:** ProductsScreen add/edit form
+- **Purpose:** Collapsible form section for optional inventory parameters (batch number, expiry date, serial number, secondary unit, conversion factor).
+- **Where used:** `ProductsScreen` product creation and editing forms.
 
 ### BusinessProfileSettingsSection
 
 - **File:** `ui/screens/BusinessProfileSettingsSection.kt`
-- **Purpose:** Business profile edit form (used in Settings after initial setup)
-- **Props:** Current profile data, save callback
-- **States:** Viewing, Editing, Saving, Validation error
-- **Where used:** SettingsScreen
+- **Purpose:** Form for viewing and editing business profile parameters (business name, address, GSTIN, PAN, bank details, logo, signature).
+- **Where used:** Inline section inside `SettingsScreen`.
 
 ### EmailAutomationSection
 
 - **File:** `ui/screens/EmailAutomationSection.kt`
-- **Purpose:** Email account linking, automation rules, email history
-- **Props:** Email accounts, rules, history
-- **States:** No account linked, Account linked, Rules list, History view
-- **Where used:** SettingsScreen
+- **Purpose:** Interface for setting up automated email rules, managing linked email accounts, and viewing email dispatch logs.
+- **Where used:** `SettingsScreen`.
 
 ### ProfileFormSupport
 
-- **File:** `ui/screens/ProfileFormSupport.kt`
-- **Purpose:** Shared validation, `SetupStep` order and state auto-detect helpers for business profile forms
-- **Where used:** FirstRunFlow / setup steps, BusinessProfileSettingsSection
+- **File:** `ui/screens/common/ProfileFormSupport.kt`
+- **Purpose:** Validation helpers, step sequence logic, and GSTIN/PIN auto-lookup trigger functions.
+- **Where used:** `FirstRunFlow`, `BusinessProfileSettingsSection`.
 
-### WizardScaffold
+---
 
-- **File:** `ui/screens/SharedComponents.kt`
-- **Purpose:** Shared chrome for first-run steps — header (logo, back arrow, step label), scrollable body, pinned footer button
-- **Props:** `title`, `subtitle`, `stepLabel`, `onBack`, `nextLabel`, `nextEnabled`, `hint`, `secondary` slot, `content`
-- **States:** Primary action enabled / disabled, optional hint line, optional secondary action
-- **Where used:** All 8 first-run wizard steps (`FirstRunFlow.kt`, `SetupScreen.kt`)
-
-### ZeroUi kit
-
-- **File:** `ui/components/ZeroUi.kt`
-- **Purpose:** Shared Material 3 controls — `CircleIconButton`, `StepProgress`, `WizardHeader`, `WizardTitle`, `ZbField`, `PrimaryButton` / `SecondaryButton`, filter chips, segmented tabs, `ZbCard`, `SearchField`, `SectionLabel`, `EmptyState`
-- **States:** Material 3 enabled, disabled, selected, and focus feedback
-- **Conventions:** `ZbCard` is flat and borderless; use filled or outlined surfaces only for dialogs, inputs, selected controls, status badges, and primary actions. Sentence-case labels (no tracked uppercase).
-- **Accessibility:** Icon actions have at least 48 dp touch targets
-- **Where used:** Voucher wizard and every Zero-restyled screen
-
-## Theme components
+## Theme & Animation Composables
 
 ### MavoTheme
 
 - **File:** `ui/theme/AppTheme.kt`
-- **Purpose:** Root theme composable wrapping MaterialTheme with app-specific color scheme
-- **Props:** `appTheme: AppTheme`
-- **Where used:** MainActivity (root of composition tree)
+- **Purpose:** Root composition wrapper applying the 60:30:10 Mavo Loop palette (Peach Paper `#F6E0CF`, Aubergine Ink `#3A263A`, Mango Punch `#F2A83B`) to Material 3 `ColorScheme` and providing custom CompositionLocals.
+- **Where used:** `MainActivity.kt` (root of composition hierarchy).
 
-### themedInputColors / mavoInputColors
+### mavoInputColors / MavoTextFieldDefaults
 
 - **File:** `ui/theme/AppTheme.kt`
-- **Purpose:** Pre-configured `TextFieldColors` matching current theme
-- **Where used:** Every `OutlinedTextField` in the app
+- **Purpose:** Pre-configured `TextFieldColors` matching the 60% Peach input container (`#FAF0E6`), Aubergine text (`#3A263A`), and Mango Punch focus border (`#F2A83B`).
+- **Where used:** All `OutlinedTextField` and `ZbField` inputs in the app.
 
-### GstinHelpers
+### PremiumMotion
 
-- **File:** `ui/theme/GstinHelpers.kt`
-- **Purpose:** GSTIN validation and state code extraction
-- **Where used:** Setup, Settings, party forms
-
-## Animation components
-
-Located in `ui/animation/PremiumMotion.kt`:
-
-| Component | Purpose |
-|-----------|---------|
-| `enterTransition` / `exitTransition` | Navigation slide animations |
-| `dialogEnter` / `dialogExit` | Dialog open/close animations |
-| `pressScale` / `m3SpringPress` / `clickableScale` | Tap feedback — scale only, no translation or glow |
-| `premiumClickable` / `premiumCombinedClickable` | Click wrappers that apply the shared press feedback |
-| `premiumFabEntrance` | One-shot FAB entrance |
-| `NavBarContent` | Bottom nav bar animated content switching |
-
-Animations honor Android animator duration scale; scale zero disables motion.
-Removed in the polish pass: press translation (`translationY`), `m3PulseHighlight`
-(0.6 damping pulse), and Dashboard spotlight `rotationY` / `cameraDistance`.
-
-## Format utilities
-
-Located in `ui/format/`: Number/currency formatting helpers used across screens.
-
-## Selection utilities
-
-Located in `ui/selection/`: Multi-select state helpers for list screens.
-
-## Mavo · Redesign custom components (Penpot)
-
-Custom components implemented as Penpot helper functions (in `lib2.js`, executed in the plugin context). Not Kotlin code — design artifacts only.
-
-| Component | Purpose | Key props |
-|-----------|---------|-----------|
-| Floating dock | Bottom nav bar: Home, Vouchers, Parties, More + centered New Sale FAB | Active destination |
-| Expressive buttons | Primary / tonal / secondary / card / danger with icon + label variants | Kind, size, radius, shadow |
-| Filled fields | Rounded input with uppercase label, focus stroke, optional badge/icon/chevron | Label, value, focus, badge |
-| Segmented controls | Pill-segmented tab groups | Items, active index |
-| Chips | Mint / amber / coral / blue / solid / outline | Kind, size, height |
-| Ledger cards | Account cards with icon + title + value + status chip | Account, balance, status |
-| Metric tiles | Label + large value + delta chip | Label, value, delta |
-| Tables | Header + rows with right-aligned numeric columns | Columns, widths, rows |
-| Bottom sheets | Drawer from bottom with handle, title, close, safe-area footer | Title, close action |
-| Empty states | Icon + title + body centered on canvas | Icon, title, body |
-| Status chips | Paid / due / overdue / posted pills | Status text, kind |
-| Logo tile | Rounded square "MA·VO" mark with amber dot | Size, dark mode |
-| Graph-paper background | Subtle grid overlay on board background | Step, color, opacity |
-
-Motion helpers: press scale `0.97` @ `120 ms` ease-out; page/sheet transitions `220–280 ms`; transform/opacity animation only; reduced-motion respected.
+- **File:** `ui/animation/PremiumMotion.kt`
+- **Purpose:** Core animation utilities providing frame-budget-conscious transitions:
+  - `enterTransition` / `exitTransition`: Navigation transitions between routes.
+  - `dialogEnter` / `dialogExit`: Dialog scale & fade animations.
+  - `pressScale` / `m3SpringPress` / `clickableScale`: Non-intrusive tap feedback (scale down to 0.97, no translations/glows).
+  - `premiumClickable` / `premiumCombinedClickable`: Wrapper modifiers enforcing unified tap feedback.
+  - Respects system animator duration scale (disables motion when scale is zero).

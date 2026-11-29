@@ -3,249 +3,160 @@
 > Last updated: 2026-11-04  
 > Source of truth: `ui/theme/` package — `DesignTokens.kt`, `AppTheme.kt`, `AppColors.kt`, `Type.kt`
 
-## Themes (Cafe 60:30:10 System)
+## Themes (Mavo Loop 60:30:10 System)
 
-4 named soothing cafe light themes, selectable at runtime. Persisted in SharedPreferences
-(`mavo_pref` → `selected_theme`).
+Mavo uses a single canonical soothing light theme (`MAVO`) built on the **60:30:10 Mavo Loop** color system. All theme requests (`ZERO`, `SAFFRON`, `SLATE`, `LEDGER`, `NIGHT`) and legacy preferences stored in SharedPreferences (`app_theme_prefs` → `selected_theme`) resolve directly to `AppTheme.MAVO`.
 
-- **60% Dominant Base**: Warm Latte Cream Paper (`#FBF8F4`)
-- **30% Structural Medium**: Deep Roasted Espresso & Cocoa Brown (`#2E1F16` / `#5D4432`)
-- **10% Accent Punch**: Warm Caramel Terracotta (`#C86D44`)
+- **60% Dominant Base**: Peach Paper canvas (`#F6E0CF`), Peach Card Surface (`#FAF0E6`), Grouped Surface (`#EED6C2`)
+- **30% Structural Medium**: Aubergine Ink structure & text (`#3A263A`), Medium Aubergine (`#5E455E`), Soft Aubergine (`#8A718A`)
+- **10% Accent Punch**: Mango Punch (`#F2A83B`), Light Mango (`#FADAA8`)
 
-| Name | Key | Accent (10%) | Accent light | Background (60%) | Dark? |
-|------|-----|--------------|--------------|-------------------|-------|
-| Zero (Cafe Default) | `ZERO` | `#C86D44` (warm caramel terracotta) | `#F6E7DD` | `#FBF8F4` (warm latte cream) | No |
-| Saffron | `SAFFRON` | `#D6783C` (warm honey caramel) | `#FBEADB` | `#FBF8F4` | No |
-| Slate | `SLATE` | `#5D4432` (mocha roast) | `#E8E0D7` | `#FBF8F4` | No |
-| Ledger | `LEDGER` | `#4E7756` (sage herbal) | `#DDEADE` | `#FBF8F4` | No |
+| Theme Name | Key | 10% Accent | 60% Canvas | 30% Text & Structure | Dark? |
+|------------|-----|------------|------------|----------------------|-------|
+| Mavo (Canonical) | `MAVO` | `#F2A83B` (Mango Punch) | `#F6E0CF` (Peach Paper) | `#3A263A` (Aubergine Ink) | No |
+| Zero / Saffron / Slate / Ledger / Night | `ZERO`… | `#F2A83B` | `#F6E0CF` | `#3A263A` | No |
 
-The **Ink** theme (purple, `#7C3AED`) is retired — every accent now sits on the
-paper palette. Each theme defines Material 3 primary, secondary, tertiary,
-surface, outline, and error roles through `MavoTheme`. Themes change accent
-colors only.
+`AppTheme.fromName(themeName)` unconditionally returns `AppTheme.MAVO`. `ThemeRuntime.currentTheme` holds `AppTheme.MAVO`.
+All composable screens draw on `Surface.paperBackground` (`#F6E0CF`). Material 3 surfaces remain opaque behind text, fields, and financial data.
 
-Default theme: **Zero**. Legacy names (`BEACH`, `BLUE`, `GREEN`, `TEAL`,
-`PURPLE`, `DARK`, `INK`) resolve through `AppTheme.fromName` and fall back to
-Zero. A saved `NIGHT` selection falls back to Zero.
+---
 
-All screens use the graph-paper canvas. Material 3 surfaces remain opaque
-behind text, fields, and financial data.
+## Colors — Semantic & Accounting Status
 
-## Colors — Semantic
+Defined in `DesignTokens.kt` → `Semantic` and `Badge` objects. Theme-independent.
 
-Defined in `DesignTokens.kt` → `Semantic` object. Theme-independent.
-Material 3 container and foreground roles come from the active color scheme.
+| Token | Color Hex | Usage |
+|-------|-----------|-------|
+| `success` | `#386641` | Positive actions, credit, paid status (bg `#E4EFE2`) |
+| `error` | `#9E2A2B` | Errors, debit, overdue, returns (bg `#F9E8E8`) |
+| `warning` | `#B5651D` | Warnings, pending, receipt vouchers (bg `#F9EFE6`) |
+| `info` | `#5A485A` | Informational text/elements (bg `#ECE3EC`) |
+| `debit` | `#9E2A2B` | DR amounts (bg `#F9E8E8`) |
+| `credit` | `#386641` | CR amounts (bg `#E4EFE2`) |
+| `chartIncome` | `#386641` | Income in financial charts |
+| `chartExpense` | `#9E2A2B` | Expenses in financial charts |
+| `chartPending` | `#B5651D` | Outstanding / pending balances |
+| `chartNeutral` | `#705B70` | Neutral analytics series |
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `success` | `#22A06B` | Positive actions, credit |
-| `error` | `#E24B4A` | Errors, debit |
-| `warning` | `#D97706` | Warnings, pending |
-| `info` | `#0F766E` | Informational (bg `#DCEFEA`) |
-| `debit` | `#E24B4A` | DR amounts |
-| `credit` | `#22A06B` | CR amounts |
-| `chartIncome` | `#22A06B` | Report charts |
-| `chartExpense` | `#E24B4A` | Report charts |
+---
 
-## Tonal surfaces
+## Tonal Surfaces (`Surface` object)
 
-| Role | Light value | Usage |
-|---|---|---|
-| Canvas | `#F4F0E5` | Graph-paper background |
-| Grid lines | `#CEC8BC` | Canvas grid, 16 dp |
-| Theme background | Transparent | Reveals shared canvas |
-| Surface | `#FFFCF7` | Cards and menus |
-| Surface variant | `#F0ECE4` | Inputs and grouped content |
-| Primary accent | Theme-selected | Primary actions and focus |
-| Outline | `#77736B` | Control boundaries |
+| Role | Hex Code | Usage |
+|------|----------|-------|
+| `background` / `paperBackground` | `#F6E0CF` | 60% Peach Paper root canvas |
+| `card` | `#FAF0E6` | Light Peach card surface |
+| `cardBorder` | `#E5CCA8` | Soft card border outline |
+| `input` | `#FAF0E6` | Input text field container background |
+| `inputBorder` | `#DEC3B1` | Standard input border outline |
+| `inputBorderFocus` | `#F2A83B` | Focused input border (10% Mango Punch) |
+| `divider` | `#E6CCA8` | Hairline section dividers |
+| `border` | `#DFC4AF` | General container border |
+| `borderLight` | `#EED6C2` | Light container border |
+| `shimmer` | `#E8D2C1` | Loading skeleton shimmer fill |
+| `sectionHeaderBg` | `#EED6C2` | Table/section header background |
+| `tableRowEven` | `#FAF0E6` | Even table row fill |
+| `tableRowOdd` | `#F4DDD0` | Odd table row fill |
 
-Use `MaterialTheme.colorScheme` for new UI instead of fixed surface colors.
+---
 
-## Colors — Brand
+## Text Colors (`TextColors` object)
 
-| Token | Value |
-|-------|-------|
-| `tealDark` | `#1A5C4B` |
-| `tealMid` | `#22755F` |
-| `tealCard` | `#2D8A70` |
-| `tealLight` | `#E8F5F1` |
-| `tealAccent` | `#3AAA87` |
-| `gold` | `#C8943A` |
-| `goldLight` | `#F0C060` |
+| Token | Hex Code | Contrast / Usage |
+|-------|----------|------------------|
+| `primary` | `#3A263A` | 30% Aubergine Ink (10.8:1 contrast on Peach Paper) |
+| `secondary` | `#5E455E` | Medium Aubergine subtitle and body text |
+| `tertiary` | `#8A718A` | Soft Aubergine captions and placeholders |
+| `onPrimary` | `#3A263A` | Aubergine Ink on Mango Punch (6.9:1 contrast; never white on Mango) |
+| `onDark` | `#FFFFFF` | High-contrast white text on dark overlays |
+| `disabled` | `#A693A6` | Disabled text and icons |
+| `label` | `#5E455E` | Field and section labels |
 
-## Colors — Badges
+---
 
-| Badge | Background | Text |
-|-------|-----------|------|
-| Sale | `#E8F8F0` | `#22A06B` |
-| Purchase | `#FEF0F0` | `#E24B4A` |
-| Receipt | `#FFF7E6` | `#D97706` |
-| Payment | `#F0ECE4` | `#4D4A43` |
-| Return | `#FEF0F0` | `#E24B4A` |
-| Overdue | `#FEF0F0` | `#E24B4A` |
-| Partial | `#FFF7E6` | `#D97706` |
-| Paid | `#E8F8F0` | `#22A06B` |
-| Unpaid | `#F0ECE4` | `#4D4A43` |
+## Spacing & Layout Tokens (`LayoutTokens`, `SpacingTokens`)
 
-Badge colors are read through `AppColors.badge*` so every screen reports the
-same value for the same status. Voucher type chips use
-`voucherBadgeColor(type)` in `VouchersScreen.kt` as their single source.
+All layout padding, margins, gaps, and heights follow a 4 dp grid (4 / 8 / 12 / 16 / 24 / 32 / 48 dp).
 
-## Spacing (dp)
+| Token | Value (dp) | Usage |
+|-------|-----------:|-------|
+| `hairline` | 1 | 1 dp subtle borders |
+| `micro` | 4 | Tiny spacing |
+| `small` | 8 | Compact spacing, row gap, icon gap |
+| `medium` | 12 | Card gap, compact padding |
+| `large` | 16 | Standard screen padding, card padding, pane gap |
+| `xl` | 24 | Dialog padding, section gap |
+| `xxl` | 32 | Major section spacing |
+| `xxxl` / `minTouchTarget` | 48 | Minimum accessible touch target |
+| `paneGap` | 16 | Expanded split pane gap |
+| `compactPaneGap` | 12 | Stacked compact pane gap |
 
-All padding, margin, gap and fixed-height values sit on a **4 dp grid**
-(4 / 8 / 12 / 16 / 20 / 24 / 32 …). Exceptions: 1 dp hairline borders, 2 dp
-icon nudges, and `999` for pills.
+---
 
-Responsive geometry is defined in `DesignTokens.kt` → `LayoutTokens`.
+## Shape Tokens (`ShapeTokens`)
 
-| Token | Value |
-|-------|-------|
-| `xs` | 4 |
-| `sm` | 8 |
-| `md` | 12 |
-| `lg` | 16 |
-| `xl` | 24 |
-| `xxl` | 32 |
+| Token | Radius (dp) | Applied Component Shape |
+|-------|------------:|-------------------------|
+| `xs` | 4 | Tiny chips, tags |
+| `small` / `chipRadius` | 8 | Filter chips, small tags |
+| `medium` / `buttonRadius` / `inputRadius` | 12 | Buttons, input text fields |
+| `navItem` | 14 | Navigation rail / bar active indicator |
+| `large` / `cardRadius` / `dialogRadius` | 16 | Cards, dialogs |
+| `xl` / `sheetRadius` | 24 | Bottom sheet top corners |
+| `xxl` / `barRadius` | 28 | Navigation bar corners |
+| `pill` / `badgeRadius` | 999 | Status badges, pill buttons, avatars |
 
-Responsive layout tokens:
+---
 
-| Token | Value | Usage |
-|---|---:|---|
-| `paneGap` | 16 | Expanded product/cart pane gap |
-| `compactPaneGap` | 12 | Compact stacked pane gap |
+## Dimension Tokens (`DimensionTokens`)
 
-## Adaptive windows
+| Token | Value (dp) | Usage |
+|-------|-----------:|-------|
+| `borderThin` | 1 | Standard hairline borders |
+| `borderThick` | 2 | Focused stroke, active outlines |
+| `buttonHeightSmall` | 36 | Compact CTA buttons |
+| `buttonHeightMedium` | 44 | Standard buttons |
+| `buttonHeightLarge` | 52 | Primary full-width CTA buttons |
+| `buttonHeightHero` | 56 | Wizard / setup hero buttons |
+| `inputHeight` | 52 | Form input text field height |
+| `barHeight` | 56 | Top app bar & bottom navigation bar |
+| `railWidth` | 88 | Medium / expanded navigation rail width |
+| `fabSize` | 52 | Floating action button size |
 
-Use Material 3 window width classes, not device labels or scaled phone frames.
-Compact windows keep a focused single-column workflow and bottom navigation.
-Medium windows use a navigation rail and width-capped content. Expanded windows
-use a rail plus list/detail or product/cart panes where supported. Keep pane
-scroll state independent and keep checkout actions reachable.
+---
 
-## Corner radius (dp)
+## Icon & Text Size Tokens (`IconTokens`, `TextSizeTokens`)
 
-Applied as literal `RoundedCornerShape(...)` values across screens. Keep to
-this scale; nested radii add up (inner = outer − padding, never below 4).
+### Icons
+- `micro`: 12 dp | `small`: 16 dp | `medium`: 20 dp | `standard`: 24 dp | `large`: 32 dp | `xl`: 40 dp | `xxl`: 48 dp | `hero`: 64 dp
 
-| Value | Usage |
-|-------|-------|
-| 4 | Small chips, tiny tags |
-| 8 | Inputs, badges, compact controls |
-| 12 | Rows, inner cards, list items |
-| 16 | Cards, sheets, grouped panels |
-| 24 / 28 / 32 | Hero blocks, wizard headers, M3 dialogs |
-| 999 | Pills (segmented controls, progress tracker, avatars) |
+### Typography (Source of truth: `Type.kt`)
+- **Display & Headings:** `DynaPuffFontFamily` (`res/font/dynapuff.ttf`)
+- **Body, Labels & Numerics:** `TomorrowFontFamily` (`res/font/tomorrow_*.ttf`)
+- `NumericFontFamily` = `TomorrowFontFamily` (proportional, highly legible financial figures).
 
-## Elevation (dp)
+| Style | Font Size | Line Height | Font Family | Weight | Letter Spacing |
+|-------|-----------|-------------|-------------|--------|----------------|
+| `displayLarge` | 32 sp | 40 sp | DynaPuff | Bold | -0.5 sp |
+| `displayMedium` | 28 sp | 36 sp | DynaPuff | Bold | -0.3 sp |
+| `displaySmall` | 24 sp | 32 sp | DynaPuff | Bold | 0 sp |
+| `headlineLarge` | 24 sp | 32 sp | DynaPuff | Bold | -0.3 sp |
+| `headlineMedium` | 20 sp | 28 sp | DynaPuff | SemiBold | 0 sp |
+| `headlineSmall` | 18 sp | 24 sp | DynaPuff | SemiBold | 0 sp |
+| `titleLarge` | 20 sp | 28 sp | DynaPuff | SemiBold | 0 sp |
+| `titleMedium` | 16 sp | 22 sp | DynaPuff | SemiBold | 0 sp |
+| `titleSmall` | 14 sp | 20 sp | DynaPuff | SemiBold | 0 sp |
+| `bodyLarge` | 16 sp | 24 sp | Tomorrow | Normal | 0.5 sp |
+| `bodyMedium` | 14 sp | 20 sp | Tomorrow | Normal | 0.2 sp |
+| `bodySmall` | 12 sp | 16 sp | Tomorrow | Normal | 0 sp |
+| `labelLarge` | 14 sp | 20 sp | Tomorrow | SemiBold | 0 sp |
+| `labelMedium` | 12 sp | 16 sp | Tomorrow | Medium | 0 sp |
+| `labelSmall` | 11 sp | 16 sp | Tomorrow | Medium | 0.5 sp |
 
-Shadows stay neutral and soft — no colored shadows, glows, or ambient tints.
+---
 
-| Token | Value |
-|-------|-------|
-| `small` | 2 |
-| `medium` | 4 |
-| `large` | 8 |
-| `xLarge` | 12 |
+## Adaptive Windows & Layout Rules
 
-## Typography
-
-Defined in `Type.kt`. Display and headings use `DynaPuff` (`res/font/dynapuff.ttf`). All body text, buttons, labels, and numerics use `Tomorrow` (`res/font/tomorrow_*.ttf`). `Playwrite PL` is removed. Font scaling remains accessible and unlocked.
-
-| Style | Size | Weight | Line height | Letter spacing |
-|-------|------|--------|-------------|----------------|
-| displayLarge | 32sp | Bold | 40sp | -0.5sp |
-| displayMedium | 28sp | Bold | 36sp | -0.3sp |
-| displaySmall | 24sp | Bold | 32sp | 0sp |
-| headlineLarge | 22sp | Bold | 28sp | -0.3sp |
-| headlineMedium | 20sp | Bold | 26sp | 0sp |
-| headlineSmall | 18sp | SemiBold | 24sp | 0sp |
-| titleLarge | 16sp | Bold | 22sp | 0sp |
-| titleMedium | 14sp | SemiBold | 20sp | 0sp |
-| titleSmall | 12sp | SemiBold | 16sp | 0sp |
-| bodyLarge | 16sp | Normal | 24sp | 0.5sp |
-| bodyMedium | 14sp | Normal | 20sp | 0.2sp |
-| bodySmall | 12sp | Normal | 16sp | 0sp |
-| labelLarge | 14sp | SemiBold | 20sp | 0sp |
-| labelMedium | 12sp | Medium | 16sp | 0sp |
-| labelSmall | 11sp | Medium | 16sp | 0.5sp |
-
-## Icons
-
-Material Icons (core + extended). No custom icon library. Access via `Icons.Default.*`, `Icons.Outlined.*`, `Icons.AutoMirrored.Filled.*`.
-
-## Light theme handling
-
-- Theme selection exposes Zero, Saffron, Slate, and Ledger.
-- Saved Night / Ink / legacy Purple selections load as Zero.
-- Semantic credit/debit colors remain distinct from the graph-paper canvas.
-
-## Mavo · Redesign (Penpot design artifacts)
-
-The redesign is specified in Penpot only (pages **Mavo · Redesign** and **Mavo · System**); no Android code or Kotlin theme files were changed.
-
-### Palette
-
-| Role | Value | Usage |
-|------|-------|-------|
-| ink | `#171A16` | Body text, headers |
-| ink2 | `#3D423A` | Secondary text |
-| muted | `#767B70` | Captions, hints |
-| paper | `#F4EFE3` | Board background |
-| paper2 | `#EAE1CE` | Inactive segments |
-| card | `#FFFDF8` | Cards, sheets |
-| field | `#FBF7EC` | Input fields |
-| forest | `#0B5D4B` | Primary brand |
-| forest2 | `#06382E` | Dark sheets |
-| mint | `#C8F2E3` | Primary brand light |
-| mint2 | `#E9F9F3` | Chip fills |
-| amber | `#E7A63A` | Warning accent |
-| amber2 | `#FBEBCB` | Warning chip fill |
-| coral | `#D95C4A` | Error / danger accent |
-| coral2 | `#F8DCD6` | Error chip fill |
-| blue | `#4E7BE8` | Info accent |
-| blue2 | `#DDE6FB` | Info chip fill |
-| line | `#E1D8C4` | Strokes, dividers |
-| white | `#FFFFFF` | Inverse text on brand |
-
-### Type roles
-
-| Role | Font | Usage |
-|------|------|-------|
-| Display / body | DynaPuff | Titles, headlines, section labels |
-| Numerals / labels | Tomorrow | Currency, dates, field labels, captions |
-| Editorial accents | DynaPuff | Short decorative headers |
-| Icons | Custom 77 SVG set | Dock, header actions, list row avatars (replaces Material Symbols glyphs, which rendered poorly in Penpot export) |
-
-### Motion rules
-
-- Press scale `0.97` at `120 ms` ease-out
-- Page / sheet transitions `220–280 ms`
-- Animate `transform` / `opacity` only
-
-## Dashboard bento metrics
-
-The Dashboard KPI area uses a responsive bento grid by default. Metrics stay
-visible together instead of requiring a horizontal carousel: two columns on
-compact windows and three columns when navigation rail layouts are active.
-
-- Cards use `cardBg`, `border`, and the metric's semantic highlight color.
-- Card minimum height is 124 dp with 16 dp internal padding and 12 dp grid gap.
-- Metric titles use `labelMedium`; amounts use `titleLarge` with
-  `NumericFontFamily` for stable financial alignment.
-- Every card is tappable and opens the existing metric analytics sheet.
-- Long metric titles may wrap to two lines. Amounts remain on one line and
-  never use ellipsis.
-- Respect reduced motion
-
-### Layout rules
-
-- Boards `390 × 844`, 6 per row, `40 px` gaps; rows y = `0, 900, 1800, 2700, 3600, 4500`
-- `20 px` page padding, `26 px` dock radius
-- All screens share status bar, header, content area, floating dock, home indicator
-
-## UX laws
-
-Interaction, accessibility, financial-action review, and required screen states
-are defined in [UX_LAWS.md](UX_LAWS.md). New screens and shared components must
-follow that checklist.
+Use Material 3 window width classes (`WindowWidthSizeClass`):
+- **Compact:** Single-column workflow with bottom navigation bar.
+- **Medium / Expanded:** Navigation rail (88 dp width) with responsive 2-column or 3-column bento grids, split product/cart panes (`ResponsivePaneLayout`), and content width caps on wide screens.

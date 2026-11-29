@@ -1,110 +1,87 @@
 # DECISIONS.md — Mavo
 
-> Last updated: 2026-10-24  
-> Purpose: Document why specific technical choices were made so agents don't undo them.
+> Last updated: 2026-11-04  
+> Purpose: Document architectural decisions and technical trade-offs so future development stays aligned.
 
 ## D1: Single Activity + Jetpack Navigation Compose
 
-**Chose:** Single `MainActivity` with `NavHost` and route-based navigation.  
-**Over:** Multiple Activities, or Fragment-based navigation.  
-**Why:** Compose Navigation is the modern Android standard. Single Activity avoids Activity lifecycle complexity. Bottom nav tabs map cleanly to composable routes. Custom slide transitions are applied uniformly.
+**Chose:** Single `MainActivity` with `NavHost` and route-based Compose navigation.  
+**Over:** Multiple Activities or Fragment-based navigation.  
+**Why:** Jetpack Compose Navigation is the modern Android standard. Single Activity avoids Activity lifecycle overhead. Bottom navigation bar and navigation rail map cleanly to top-level composable routes. Custom slide transitions (`PremiumMotion`) apply uniformly across routes.
 
-## D2: Single AppRepository (God repository)
+---
 
-**Chose:** One large `AppRepository.kt` (101 KB) handling all business logic.  
-**Over:** Multiple feature-specific repositories.  
-**Why:** This is a single-developer project with tightly coupled business logic (voucher posting touches parties, ledgers, stock, bank/cash, and bills). Splitting would create circular dependencies or require a coordinator. The single-repo approach keeps transactional operations atomic and simple. May be refactored in the KMP rebuild.
+## D2: Single AppRepository (Central Repository Pattern)
 
-## D3: Room (SQLite) for local-only storage
+**Chose:** One central `AppRepository.kt` handling business logic across all domains.  
+**Over:** Multiple feature-isolated repositories.  
+**Why:** Retail accounting operations are tightly coupled (posting a single voucher updates parties, ledgers, stock, bank/cash, and receivables in a single database transaction). A central repository avoids circular dependency overhead and guarantees atomic transactional integrity across Room DAOs.
 
-**Chose:** Room with local SQLite database, no cloud sync.  
-**Over:** Firebase, Supabase, or cloud-synced solutions.  
-**Why:** Target users (small Indian retailers) often have unreliable internet. Offline-first is a hard requirement. Room is the standard Android local DB. SQLite is battle-tested for accounting data. Cloud sync adds complexity, cost, and privacy concerns.
+---
 
-## D4: Defensive migrations with ensureColumn pattern
+## D3: Room (SQLite) Local-Only Storage
 
-**Chose:** `ensureColumn` helpers that check `PRAGMA table_info` before `ALTER TABLE`.  
-**Over:** Standard Room `Migration` objects alone.  
-**Why:** Room migrations can fail if the user skips versions or if the database was modified outside the app. The `ensure*` functions run on both `onCreate` and `onOpen`, guaranteeing schema integrity regardless of upgrade path. This pattern was born from real-world crashes during development.
+**Chose:** Room database (`Mavo.db`), offline-first local storage.  
+**Over:** Cloud-only or cloud-synced databases (Firebase, Supabase).  
+**Why:** Target Indian retail shop owners frequently experience unreliable internet connectivity. Offline-first local SQLite operation guarantees zero-latency responsiveness and total data privacy.
 
-## D5: Financial year scoping on all data
+---
+
+## D4: Defensive Database Schema Execution (`Migrations.kt`)
+
+**Chose:** `ensureColumn` helpers checking `PRAGMA table_info` before performing `ALTER TABLE`.  
+**Over:** Standard destructive Room migrations (`fallbackToDestructiveMigration()`).  
+**Why:** Destructive migrations erase user financial records. Defensive schema verification runs on both `onCreate` and `onOpen`, ensuring database tables and columns exist safely without data loss across app upgrades.
+
+---
+
+## D5: Financial Year Scoping on All Data
 
 **Chose:** `financialYearCode` column on vouchers, items, ledger entries, bank transactions, expenses, incomes, and bills.  
-**Over:** Global data with date-range filtering.  
-**Why:** Indian accounting is legally FY-based (April–March). Carry-forward of balances, FY close/lock, and FY-wise reporting all require explicit FY scoping. Date filtering alone doesn't handle opening balances correctly.
+**Over:** Global data with date-range filtering alone.  
+**Why:** Indian accounting is legally FY-scoped (01 April to 31 March). Year closing, balance carry-forward, and FY locking require explicit scoping per record. Date filtering alone fails to represent carried-forward opening balances accurately.
 
-## D6: Curated accent themes (not dynamic Material You)
+---
 
-**Chose:** 4 hand-crafted light themes (Zero, Saffron, Slate, Ledger) stored in `AppTheme` data class.  
-**Over:** Dynamic color from wallpaper (Material You / dynamic color).  
-**Why:** Brand consistency matters for a professional accounting app. Dynamic color can produce unpredictable combinations that clash with semantic colors (red=debit, green=credit). Curated accents keep financial data readable on the shared light canvas.
+## D6: Mavo Loop 60:30:10 Canonical Theme System
 
-**Revision (2026-11-02):** the purple **Ink** theme was retired — every accent now sits on the paper palette, and Saffron (`#A85F00`) / Slate (`#4D4A43`) were recolored so the four choices read as four distinct accents instead of four near-identical teals. Saved `INK` / `PURPLE` / `DARK` selections resolve to Zero.
+**Chose:** A single canonical light theme (`MAVO`) built on the **60:30:10 Mavo Loop** color system:
+- **60% Peach Paper canvas** (`#F6E0CF`) & light peach cards (`#FAF0E6`)
+- **30% Aubergine Ink** (`#3A263A`) for structure, text, and headings (10.8:1 contrast)
+- **10% Mango Punch** (`#F2A83B`) as the primary accent color (6.9:1 text contrast)  
+**Over:** Dynamic wallpaper colors (Material You) or multi-accent dark themes.  
+**Why:** Brand consistency and contrast are critical for accounting applications. Dynamic colors can produce low-contrast combinations that conflict with debit (red `#9E2A2B`) and credit (green `#386641`) semantic indicators. All theme selections (`ZERO`, `SAFFRON`, `SLATE`, `LEDGER`, `NIGHT`) resolve to `AppTheme.MAVO`.
 
-## D7: HTML → WebView → PDF for invoices
+---
 
-**Chose:** Build HTML string in Kotlin → load into WebView → print to PDF.  
-**Over:** PDF libraries (iText, Apache PDFBox), or server-side generation.  
-**Why:** WebView rendering is free (no library cost/size), handles complex layouts naturally (tables, images, QR codes), and the HTML template is easy to maintain and customize. Server-side generation contradicts the offline-first design. PDF libraries add significant APK size.
+## D7: HTML → WebView → PDF Invoice Generation
 
-## D8: JavaMail for email (not Intents)
+**Chose:** Building responsive HTML templates in Kotlin → rendering in Android WebView → printing to PDF via `WebViewPdfWriter.java`.  
+**Over:** Heavy third-party PDF libraries (iText, PDFBox) or cloud rendering services.  
+**Why:** WebViews are built into Android (zero APK size increase), support rich responsive CSS styling (tables, barcode SVGs, logo images), and preserve complete offline capability.
 
-**Chose:** Direct SMTP sending via JavaMail library + Google OAuth.  
-**Over:** `Intent.ACTION_SEND` to delegate to user's email app.  
-**Why:** Automated email reminders (via WorkManager) cannot use Intents — they require direct sending without user interaction. The automation feature is a key differentiator.
+---
 
-## D9: versionName as 3-segment (MAJOR.FEATURE.MINOR)
+## D8: Direct JavaMail SMTP & OAuth for Email Dispatch
 
-**Chose:** Three-segment version string (e.g., `2.2.1`).  
-**Over:** Four-segment or semver.  
-**Why:** Maps naturally to the versioning rules in AGENTS.md. `versionCode` (integer) is separate and used only for Play Store ordering.
+**Chose:** Direct SMTP transport via JavaMail (`com.sun.mail:android-mail`) + Google OAuth 2.0.  
+**Over:** Delegating email sending to external mail apps via `Intent.ACTION_SEND`.  
+**Why:** Background email automation (scheduled customer statement reminders via WorkManager) requires unattended sending without interactive user intervention.
 
-## D10: No dependency injection framework
+---
 
-**Chose:** Manual dependency creation in ViewModels/Activities.  
-**Over:** Hilt, Koin, or Dagger.  
-**Why:** Single-activity, single-developer project. The dependency graph is simple (DB → DAOs → Repository → ViewModel). DI frameworks add build complexity and boilerplate without proportional benefit at this scale.
+## D9: Material 3 Window-Size Adaptive Navigation
 
-## D11: exportSchema = false
+**Chose:** Material 3 `WindowWidthSizeClass` adaptive layouts:
+- **Compact (`width < 600dp`):** Bottom navigation bar.
+- **Medium / Expanded (`width >= 600dp`):** Navigation rail (88dp width) with split-pane product/cart billing layouts (`ResponsivePaneLayout`).  
+**Over:** Fixed phone layout scaling or screen height hardcoding.  
+**Why:** Leverages official Material 3 adaptive breakpoints to maximize usable canvas area on tablets and foldables while retaining intuitive touch navigation on phones.
 
-**Chose:** `@Database(exportSchema = false)`.  
-**Over:** Exporting Room schemas to JSON for CI validation.  
-**Why:** Schema validation is handled by the defensive `ensure*` functions and manual migration testing. Schema export adds CI complexity that isn't needed for a solo project. May change if the project grows.
+---
 
-## D12: Material 3 window-size adaptive navigation
+## D10: Process-Local Read Cache (`UiDataCache`)
 
-**Chose:** Use the installed Material 3 window-size classes to select compact
-bottom navigation and medium/expanded navigation rails.
-**Over:** Raw width checks, scaled phone frames, or a new window-management
-dependency.
-**Why:** Window classes express available app space, keep route identities
-stable, and reuse the Material 3 adaptive breakpoints already used by billing. May change if the project grows.
-
-## D13: Room-backed process-local UI read cache
-
-**Chose:** Keep typed UI snapshots in process memory, keyed by dataset and
-financial year, while Room remains source of truth.
-**Over:** TTL-based or disk cache for records already persisted in Room.
-**Why:** Screens can render saved values immediately without stale data crossing
-financial years. Room emissions replace snapshots; failures preserve cached
-content and expose retry. A disk cache adds duplicate persistence and
-invalidation work without improving the current offline-first data path.
-
-## D14: Native Compose modifiers for UI tuning
-
-**Chose:** Use native `Modifier` APIs on visual composables that expose a
-modifier parameter, with `offset`, size, and padding modifiers at call sites.
-**Over:** A custom XY helper, global layout configuration, or runtime editor.
-**Why:** Compose already provides position, size, and spacing controls.
-Composable modifier parameters let source callers tune individual surfaces
-without adding state, dependencies, or changing default layout.
-
-## D15: Light-only graph-paper canvas
-
-**Chose:** Draw a warm graph-paper canvas behind all screens and keep all
-selectable themes light.
-**Over:** Dark mode, wallpaper-driven dynamic color, or a new image-rendering
-dependency.
-**Why:** The supplied paper is the requested app background. Existing opaque
-Material 3 surfaces preserve text and financial-data contrast. Saved Night
-preferences map to Zero without changing user data or theme persistence.
+**Chose:** Typed UI read snapshot caching in process memory, keyed by dataset and financial year.  
+**Over:** Disk-based intermediate caching or uncached Room queries on every recomposition.  
+**Why:** Provides instantaneous UI rendering upon screen navigation while keeping Room as the single source of truth. Room emissions replace snapshots instantly; read failures preserve cached UI data and present a retry banner.
