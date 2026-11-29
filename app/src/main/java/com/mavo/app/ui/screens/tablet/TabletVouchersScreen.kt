@@ -154,6 +154,14 @@ fun TabletVouchersScreen(
         }
     }
 
+    val groupedVouchers by remember(displayedVouchers) {
+        derivedStateOf {
+            displayedVouchers.groupBy { voucher ->
+                formatChronologicalHeader(voucher.date)
+            }
+        }
+    }
+
     var selectedVoucherId by remember { mutableStateOf<String?>(null) }
     val mobileVoucherListState = rememberLazyListState()
 
@@ -506,36 +514,57 @@ fun TabletVouchersScreen(
                     }
                 }
             } else {
-                Box(
+                LazyColumn(
+                    state = mobileVoucherListState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 100.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(AppColors.cardBg)
-                        .border(1.dp, ScreenBorder, RoundedCornerShape(16.dp))
                 ) {
-                    LazyColumn(
-                        state = mobileVoucherListState,
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(displayedVouchers, key = { it.id }) { voucher ->
-                            VoucherListRow(
-                                voucher = voucher,
-                                partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
-                                selected = selectionController.isSelected(voucher.id),
-                                selectionActive = selectionController.isSelectionActive,
-                                onClick = {
-                                    if (selectionController.isSelectionActive) {
-                                        selectionController.toggleSelection(voucher.id)
-                                    } else {
-                                        navigateToVoucherDetail(voucher.id)
-                                    }
-                                },
-                                onLongClick = { selectionController.enterSelection(voucher.id) },
-                                isLast = voucher.id == displayedVouchers.lastOrNull()?.id
+                    groupedVouchers.forEach { (headerTitle, vouchersInGroup) ->
+                        item(key = "header_$headerTitle") {
+                            Text(
+                                text = headerTitle,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textSecondary,
+                                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
                             )
+                        }
+
+                        item(key = "group_$headerTitle") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                color = AppColors.cardBg,
+                                border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    vouchersInGroup.forEachIndexed { index, voucher ->
+                                        VoucherListRow(
+                                            voucher = voucher,
+                                            partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
+                                            selected = selectionController.isSelected(voucher.id),
+                                            selectionActive = selectionController.isSelectionActive,
+                                            onClick = {
+                                                if (selectionController.isSelectionActive) {
+                                                    selectionController.toggleSelection(voucher.id)
+                                                } else {
+                                                    navigateToVoucherDetail(voucher.id)
+                                                }
+                                            },
+                                            onLongClick = { selectionController.enterSelection(voucher.id) }
+                                        )
+                                        if (index < vouchersInGroup.lastIndex) {
+                                            HorizontalDivider(
+                                                color = AppColors.border.copy(alpha = 0.4f),
+                                                thickness = 0.8.dp,
+                                                modifier = Modifier.padding(horizontal = 16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -571,9 +600,28 @@ private fun voucherShortDate(timestamp: Long): String =
     java.text.SimpleDateFormat("dd MMM", java.util.Locale.ENGLISH)
         .format(java.util.Date(timestamp))
 
-// ponytail: mockup tiles Archive + Share skipped — no archive column / multi-PDF bundle exists.
-// upgrade path: status = "ARCHIVED" migration + combined share sheet.
+private fun formatChronologicalHeader(timestamp: Long): String {
+    val nowCal = java.util.Calendar.getInstance()
+    val dateCal = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
 
+    val isSameYear = nowCal.get(java.util.Calendar.YEAR) == dateCal.get(java.util.Calendar.YEAR)
+    val dayOfYearNow = nowCal.get(java.util.Calendar.DAY_OF_YEAR)
+    val dayOfYearDate = dateCal.get(java.util.Calendar.DAY_OF_YEAR)
+
+    return if (isSameYear && dayOfYearNow == dayOfYearDate) {
+        "Today"
+    } else if (isSameYear && dayOfYearNow - dayOfYearDate == 1) {
+        "Yesterday"
+    } else if (isSameYear) {
+        java.text.SimpleDateFormat("d MMMM", java.util.Locale.ENGLISH).format(java.util.Date(timestamp))
+    } else {
+        java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.ENGLISH).format(java.util.Date(timestamp))
+    }
+}
+
+private fun voucherTime(timestamp: Long): String =
+    java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH)
+        .format(java.util.Date(timestamp)).lowercase()
 
 @Composable
 private fun VoucherListRow(
@@ -582,32 +630,51 @@ private fun VoucherListRow(
     selected: Boolean,
     selectionActive: Boolean = false,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    isLast: Boolean
+    onLongClick: () -> Unit
 ) {
-    Column(
+    val (typeIcon, typeColor) = when (voucher.type) {
+        "SALE" -> AppIcons.Sale to Color(0xFF34C759)
+        "RECEIPT" -> AppIcons.Receipt to Color(0xFF34C759)
+        "PURCHASE" -> AppIcons.Purchase to Color(0xFFFF3B30)
+        "PAYMENT" -> AppIcons.Payment to Color(0xFFFF3B30)
+        else -> AppIcons.Vouchers to AppColors.primary
+    }
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) AppColors.primary.copy(alpha = 0.06f) else Color.Transparent)
+            .background(if (selected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
             .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        if (selectionActive) {
+            UniversalSelectionIndicator(isSelected = selected)
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(typeColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (selectionActive) {
-                    UniversalSelectionIndicator(isSelected = selected)
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
+            Icon(
+                imageVector = typeIcon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = typeColor
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = partyName,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textPrimary,
                     maxLines = 1,
@@ -615,27 +682,35 @@ private fun VoucherListRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (voucher.status == "DRAFT") {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     DashedBadge(text = "DRAFT")
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${voucherTypeLabel(voucher.type)} \u00B7 ${voucher.voucherNo}",
+                fontSize = 12.sp,
+                color = AppColors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = Utils.formatIndianCurrency(voucher.netAmount),
-                fontSize = 17.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "${voucherTypeLabel(voucher.type)} \u00B7 ${voucher.voucherNo} \u00B7 ${voucherShortDate(voucher.date)}",
-            fontSize = 14.sp,
-            color = AppColors.textSecondary
-        )
-        if (!isLast) {
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = ScreenBorder, thickness = 1.dp)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = voucherTime(voucher.date),
+                fontSize = 11.sp,
+                color = AppColors.textTertiary
+            )
         }
     }
 }
