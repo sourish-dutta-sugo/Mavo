@@ -90,3 +90,22 @@ fun applyVoucherSorting(
     else -> vouchers
 }
 
+data class VoucherFilterOption(val value: String, val label: String)
+
+val voucherFilterOptions = listOf(
+    VoucherFilterOption("ALL", "All types"),
+    VoucherFilterOption("SALE", "Tax Invoice"),
+    VoucherFilterOption("PURCHASE", "Purchase Invoice"),
+    VoucherFilterOption("RECEIPT", "Receipt"),
+    VoucherFilterOption("PAYMENT", "Payment"),
+    VoucherFilterOption("QUOTATION", "Quotation"),
+    VoucherFilterOption("SALES_ORDER", "Sales Order"),
+    VoucherFilterOption("PURCHASE_ORDER", "Purchase Order"),
+    VoucherFilterOption("EXPENSE", "Expense"),
+    VoucherFilterOption("JOURNAL", "Journal")
+)
+
+fun voucherFilterLabel(filterOption: String): String =
+    voucherFilterOptions.firstOrNull { it.value == filterOption }?.label ?: "All types"
+
+

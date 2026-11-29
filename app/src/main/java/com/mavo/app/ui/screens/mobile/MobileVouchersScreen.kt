@@ -66,6 +66,8 @@ import com.mavo.app.services.ExportTarget
 
 import com.mavo.app.ui.screens.common.applyVoucherSorting
 import com.mavo.app.ui.screens.common.voucherBadgeColor
+import com.mavo.app.ui.screens.common.voucherFilterLabel
+import com.mavo.app.ui.screens.common.voucherFilterOptions
 import com.mavo.app.ui.screens.common.voucherTypeLabel
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.AppIcons
@@ -101,6 +103,10 @@ fun MobileVouchersScreen(
     var appliedSortOption by remember { mutableStateOf(SORT_DEFAULT) }
     var pendingSortOption by remember { mutableStateOf(SORT_DEFAULT) }
 
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var appliedFilterOption by remember { mutableStateOf("ALL") }
+    var pendingFilterOption by remember { mutableStateOf("ALL") }
+
     val selectionController = remember { UniversalSelectionController() }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -114,13 +120,18 @@ fun MobileVouchersScreen(
         UiLoadState.Loading -> null
     }
 
-    val filteredVouchers by remember(vouchers, searchQuery, partyNameById) {
+    val filteredVouchers by remember(vouchers, searchQuery, partyNameById, appliedFilterOption) {
         derivedStateOf {
             val normalizedQuery = searchQuery.trim()
-            if (normalizedQuery.isBlank()) {
+            val typeFiltered = if (appliedFilterOption == "ALL") {
                 vouchers
             } else {
-                vouchers.filter { voucher ->
+                vouchers.filter { it.type == appliedFilterOption }
+            }
+            if (normalizedQuery.isBlank()) {
+                typeFiltered
+            } else {
+                typeFiltered.filter { voucher ->
                     val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank"
                     voucher.voucherNo.contains(normalizedQuery, ignoreCase = true) ||
                         partyName.contains(normalizedQuery, ignoreCase = true) ||
@@ -153,6 +164,48 @@ fun MobileVouchersScreen(
     }
 
 
+
+    if (showFilterSheet) {
+        AlertDialog(
+            onDismissRequest = { showFilterSheet = false },
+            confirmButton = {},
+            dismissButton = {},
+            title = {
+                Text("Filter vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    voucherFilterOptions.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { pendingFilterOption = option.value }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(option.label, color = AppColors.textPrimary)
+                            if (pendingFilterOption == option.value) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showFilterSheet = false }) { Text("Cancel", color = AppColors.textSecondary) }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = {
+                            appliedFilterOption = pendingFilterOption
+                            showFilterSheet = false
+                        }) { Text("Apply") }
+                    }
+                }
+            },
+            containerColor = AppColors.cardBg,
+            textContentColor = AppColors.textPrimary,
+            titleContentColor = AppColors.textPrimary
+        )
+    }
 
     if (showSortSheet) {
         AlertDialog(
@@ -298,6 +351,34 @@ fun MobileVouchersScreen(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable {
+                                pendingFilterOption = appliedFilterOption
+                                showFilterSheet = true
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = "Filter",
+                                tint = AppColors.textSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (appliedFilterOption == "ALL") {
+                                    "Filter \u00B7 All"
+                                } else {
+                                    "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption)}"
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.clickable {
