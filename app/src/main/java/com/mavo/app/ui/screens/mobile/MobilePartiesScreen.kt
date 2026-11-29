@@ -8,6 +8,7 @@ import com.mavo.app.ui.screens.common.StateDropdownMenu
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.mavo.app.ui.screens.common.resolveIndianStateInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.mavo.app.data.*
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.UiLoadStateNotice
@@ -817,6 +820,79 @@ fun MobilePartiesScreen(
     }
 }
 
+@Composable
+private fun CollapsibleSectionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+        border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AppColors.primary.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = AppColors.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary
+                        )
+                        Text(
+                            text = subtitle,
+                            fontSize = 12.sp,
+                            color = AppColors.textSecondary
+                        )
+                    }
+                }
+                Text(
+                    text = if (isExpanded) "−" else "+",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+            if (isExpanded) {
+                Spacer(modifier = Modifier.height(16.dp))
+                content()
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddPartyForm(
@@ -824,6 +900,13 @@ fun AddPartyForm(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("CUSTOMER") } // "CUSTOMER", "SUPPLIER", "BOTH"
     var phone by remember { mutableStateOf("") }
@@ -842,13 +925,18 @@ fun AddPartyForm(
     var creditDaysStr by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
+    var isBasicInfoExpanded by remember { mutableStateOf(true) }
+    var isBusinessDetailsExpanded by remember { mutableStateOf(false) }
+    var isFinancialDetailsExpanded by remember { mutableStateOf(false) }
+    var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
+    var isAdvancedOptionsExpanded by remember { mutableStateOf(false) }
+
     var dropdownExpanded by remember { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
     var pinLookupMessage by remember { mutableStateOf("") }
     var pinLookupSuccess by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scrollState.value > 10 } }
 
     PinAutoFillEffect(
         pin = pin,
@@ -873,6 +961,7 @@ fun AddPartyForm(
     val saveAction = {
         if (name.isBlank()) {
             showError = true
+            isBasicInfoExpanded = true
         } else {
             val partyObj = Party(
                 id = UUID.randomUUID().toString(),
@@ -910,341 +999,401 @@ fun AddPartyForm(
                         Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    if (!isScrolled) {
-                        Card(
-                            modifier = Modifier
-                                .clickable(onClick = saveAction)
-                                .padding(end = 8.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.primary)
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Save",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textOnPrimary
-                                )
-                            }
-                        }
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
             )
         }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(AppColors.screenBg)
                 .padding(innerPadding)
                 .imePadding()
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .imePadding()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 1st line: Type selection
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+            // Type Selection Row
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Type:", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+                Text("Type:", fontSize = 13.sp, color = AppColors.textSecondary, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(12.dp))
-                val typeOptions = listOf("CUSTOMER", "SUPPLIER", "BOTH")
-                typeOptions.forEach { opt ->
-                    FilterChip(
-                        selected = type == opt,
-                        onClick = { type = opt },
-                        label = { Text(opt, fontSize = 11.sp) },
-                        shape = RoundedCornerShape(4.dp)
-                    )
-                }
-            }
-
-            // 2nd line: Party name
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Party Name *") },
-                modifier = Modifier.fillMaxWidth().testTag("party_name_input"),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            // 3rd line: Phone number
-            OutlinedTextField(
-                value = phone,
-                onValueChange = { phone = it },
-                label = { Text("Phone Number") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            // 4th line: Email address
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email Address") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            // 5th line: Address
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                label = { Text("Address") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            // 6th line: Pincode & City
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-                label = { Text("PIN Code") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-            if (pinLookupMessage.isNotBlank()) {
-                Text(
-                    text = pinLookupMessage,
-                    color = if (pinLookupSuccess) AppColors.success else AppColors.textTertiary,
-                    fontSize = 11.sp
-                )
-            }
-
-            OutlinedTextField(
-                value = city,
-                onValueChange = { newCity ->
-                    city = newCity
-                    val matched = resolveIndianStateInfo(newCity)
-                    if (matched != null) {
-                        stateInput = matched.first
-                        stateCode = matched.second
-                    }
-                },
-                label = { Text("City") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            val focusManager = LocalFocusManager.current
-            val stateSuggestions = remember(stateInput) {
-                if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
-                    emptyList()
-                } else {
-                    Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
-                }
-            }
-
-            // 7th line: State
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = stateInput,
-                    onValueChange = { input ->
-                        val matched = resolveIndianStateInfo(input)
-                        stateInput = input
-                        stateCode = matched?.second ?: ""
-                    },
-                    label = { Text("State") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    trailingIcon = {
-                        Icon(
-                            imageVector = AppIcons.ChevronDown,
-                            contentDescription = "Browse States",
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clickable { dropdownExpanded = true }
+                val typeOptions = listOf("CUSTOMER" to "Customer", "SUPPLIER" to "Supplier", "BOTH" to "Both")
+                typeOptions.forEach { (code, label) ->
+                    val isSelected = type == code
+                    Card(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clickable { type = code },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) Color.White else AppColors.cardBg
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) AppColors.primary else AppColors.border
                         )
-                    }
-                )
-                if (stateSuggestions.isNotEmpty()) {
-                    DropdownMenu(
-                        expanded = true,
-                        onDismissRequest = {},
-                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                        modifier = Modifier.fillMaxWidth(0.92f)
                     ) {
-                        stateSuggestions.forEach { suggestion ->
-                            DropdownMenuItem(
-                                text = { Text(suggestion.first, color = AppColors.textPrimary) },
-                                onClick = {
-                                    stateInput = suggestion.first
-                                    stateCode = suggestion.second
-                                    focusManager.clearFocus()
-                                }
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) AppColors.textPrimary else AppColors.textSecondary
                             )
                         }
                     }
                 }
-                StateDropdownMenu(
-                    expanded = dropdownExpanded,
-                    onDismissRequest = { dropdownExpanded = false },
-                    onStateSelected = { pair ->
-                        stateInput = pair.first
-                        stateCode = pair.second
-                        dropdownExpanded = false
-                        focusManager.clearFocus()
-                    }
-                )
             }
 
-            // 8th line: Opening balance
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = openingBalStr,
-                    onValueChange = { openingBalStr = filterDecimalInput(it) },
-                    label = { Text("Opening Balance (?)") },
-                    modifier = Modifier.weight(1.2f).onFocusChanged { focusState ->
-                        if (focusState.isFocused && (openingBalStr == "0" || openingBalStr == "0.0" || openingBalStr == "0.00")) {
-                            openingBalStr = ""
-                        } else if (!focusState.isFocused && openingBalStr.isBlank()) {
-                            openingBalStr = "0"
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                
-                Row(modifier = Modifier.weight(0.8f).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("DR", "CR").forEach { bType ->
-                        FilterChip(
-                            selected = balanceType == bType,
-                            onClick = { balanceType = bType },
-                            label = { Text(bType) },
-                            shape = RoundedCornerShape(4.dp)
+            // 1. Basic Information (Expanded by default)
+            CollapsibleSectionCard(
+                title = "Basic Information",
+                subtitle = "Name and contact details",
+                icon = AppIcons.User,
+                isExpanded = isBasicInfoExpanded,
+                onToggle = { isBasicInfoExpanded = !isBasicInfoExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it; if (it.isNotBlank()) showError = false },
+                        label = { Text("Party Name *") },
+                        leadingIcon = { Icon(AppIcons.User, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth().testTag("party_name_input"),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Phone Number") },
+                        leadingIcon = { Icon(AppIcons.Phone, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email Address") },
+                        leadingIcon = { Icon(AppIcons.Email, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text("Address") },
+                        leadingIcon = { Icon(AppIcons.Location, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+
+            // 2. Business Details (Collapsed by default)
+            CollapsibleSectionCard(
+                title = "Business Details",
+                subtitle = "Business related information",
+                icon = AppIcons.Business,
+                isExpanded = isBusinessDetailsExpanded,
+                onToggle = { isBusinessDetailsExpanded = !isBusinessDetailsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = gstin,
+                        onValueChange = { value ->
+                            val result = parseGstinInput(value, pan, stateInput, stateCode)
+                            gstin = result.gstin
+                            gstinValid = result.valid
+                            if (result.valid == true) {
+                                pan = result.pan
+                                result.stateName?.let { n ->
+                                    val matched = resolveIndianStateInfo(n)
+                                    if (matched != null) {
+                                        stateInput = matched.first
+                                        stateCode = matched.second
+                                    }
+                                }
+                            }
+                        },
+                        label = { Text("GSTIN (Optional)") },
+                        leadingIcon = { Icon(AppIcons.Receipt, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        placeholder = { Text("15-digit GSTIN", color = AppColors.inputPlaceholder) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
+
+                    OutlinedTextField(
+                        value = pan,
+                        onValueChange = { pan = it.uppercase() },
+                        label = { Text("PAN Number (Optional)") },
+                        leadingIcon = { Icon(AppIcons.Card, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+
+            // 3. Financial Details (Collapsed by default)
+            CollapsibleSectionCard(
+                title = "Financial Details",
+                subtitle = "Accounts and billing info",
+                icon = AppIcons.Calculator,
+                isExpanded = isFinancialDetailsExpanded,
+                onToggle = { isFinancialDetailsExpanded = !isFinancialDetailsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = creditLimitStr,
+                        onValueChange = { creditLimitStr = filterDecimalInput(it) },
+                        label = { Text("Credit Limit (Optional)") },
+                        leadingIcon = { Icon(AppIcons.CurrencyRupee, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = creditDaysStr,
+                        onValueChange = { creditDaysStr = it.filter(Char::isDigit) },
+                        label = { Text("Payment Terms / Credit Days") },
+                        leadingIcon = { Icon(AppIcons.Clock, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = openingBalStr,
+                            onValueChange = { openingBalStr = filterDecimalInput(it) },
+                            label = { Text("Opening Balance") },
+                            leadingIcon = { Icon(AppIcons.Wallet, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.weight(1.2f).onFocusChanged { focusState ->
+                                if (focusState.isFocused && (openingBalStr == "0" || openingBalStr == "0.0" || openingBalStr == "0.00")) {
+                                    openingBalStr = ""
+                                } else if (!focusState.isFocused && openingBalStr.isBlank()) {
+                                    openingBalStr = "0"
+                                }
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(12.dp)
                         )
+
+                        Row(modifier = Modifier.weight(0.8f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("DR", "CR").forEach { bType ->
+                                FilterChip(
+                                    selected = balanceType == bType,
+                                    onClick = { balanceType = bType },
+                                    label = { Text(bType) },
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // 9th line: Credit limit and credit days
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = creditLimitStr,
-                    onValueChange = { creditLimitStr = filterDecimalInput(it) },
-                    label = { Text("Credit Limit") },
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(8.dp)
-                )
-
-                OutlinedTextField(
-                    value = creditDaysStr,
-                    onValueChange = { creditDaysStr = it.filter(Char::isDigit) },
-                    label = { Text("Credit Days") },
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(8.dp)
-                )
-            }
-
-            // 10th line: Notes
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Notes") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            // 11th & 12th lines: GSTIN & PAN no.
-            Text(
-                "GSTIN (Optional)",
-                color = AppColors.labelText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-            OutlinedTextField(
-                value = gstin,
-                onValueChange = { value ->
-                    val result = parseGstinInput(
-                        value, pan, stateInput, stateCode
+            // 4. Advanced Options (Collapsed by default)
+            CollapsibleSectionCard(
+                title = "Advanced Options",
+                subtitle = "Taxes, ledger and more",
+                icon = AppIcons.Settings,
+                isExpanded = isAdvancedOptionsExpanded,
+                onToggle = { isAdvancedOptionsExpanded = !isAdvancedOptionsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                        label = { Text("PIN Code") },
+                        leadingIcon = { Icon(AppIcons.Hash, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
                     )
-                    gstin = result.gstin
-                    gstinValid = result.valid
-                    if (result.valid == true) {
-                        pan = result.pan
-                        result.stateName?.let { name ->
-                            val matched = resolveIndianStateInfo(name)
+                    if (pinLookupMessage.isNotBlank()) {
+                        Text(
+                            text = pinLookupMessage,
+                            color = if (pinLookupSuccess) AppColors.success else AppColors.textTertiary,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = city,
+                        onValueChange = { newCity ->
+                            city = newCity
+                            val matched = resolveIndianStateInfo(newCity)
                             if (matched != null) {
                                 stateInput = matched.first
                                 stateCode = matched.second
                             }
+                        },
+                        label = { Text("City") },
+                        leadingIcon = { Icon(AppIcons.Store, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    val focusManager = LocalFocusManager.current
+                    val stateSuggestions = remember(stateInput) {
+                        if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
+                            emptyList()
+                        } else {
+                            Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
                         }
                     }
-                },
-                placeholder = { Text("15-digit GSTIN", color = AppColors.inputPlaceholder) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp)
-            )
-            GstinValidationFeedback(
-                gstin, gstinValid, pan, stateInput, stateCode
-            )
 
-            OutlinedTextField(
-                value = pan,
-                onValueChange = { pan = it.uppercase() },
-                label = { Text("PAN Number (Optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            if (showError) {
-                Text("Please fill in all mandatory (*) fields correctly.", color = Color.Red, fontSize = 12.sp)
-            }
-
-            if (isScrolled) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = saveAction)
-                        .testTag("save_party_button"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = AppColors.primary)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Save",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textOnPrimary
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = stateInput,
+                            onValueChange = { input ->
+                                val matched = resolveIndianStateInfo(input)
+                                stateInput = input
+                                stateCode = matched?.second ?: ""
+                            },
+                            label = { Text("State") },
+                            leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronDown,
+                                    contentDescription = "Browse States",
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clickable { dropdownExpanded = true }
+                                )
+                            }
+                        )
+                        if (stateSuggestions.isNotEmpty()) {
+                            DropdownMenu(
+                                expanded = true,
+                                onDismissRequest = {},
+                                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                modifier = Modifier.fillMaxWidth(0.92f)
+                            ) {
+                                stateSuggestions.forEach { suggestion ->
+                                    DropdownMenuItem(
+                                        text = { Text(suggestion.first, color = AppColors.textPrimary) },
+                                        onClick = {
+                                            stateInput = suggestion.first
+                                            stateCode = suggestion.second
+                                            focusManager.clearFocus()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        StateDropdownMenu(
+                            expanded = dropdownExpanded,
+                            onDismissRequest = { dropdownExpanded = false },
+                            onStateSelected = { pair ->
+                                stateInput = pair.first
+                                stateCode = pair.second
+                                dropdownExpanded = false
+                                focusManager.clearFocus()
+                            }
                         )
                     }
                 }
             }
+
+            // 5. Additional Details (Collapsed by default)
+            CollapsibleSectionCard(
+                title = "Additional Details",
+                subtitle = "Extra information",
+                icon = AppIcons.Description,
+                isExpanded = isAdditionalDetailsExpanded,
+                onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes (Optional)") },
+                        leadingIcon = { Icon(AppIcons.Description, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+
+            if (showError) {
+                Text("Please fill in all mandatory (*) fields correctly.", color = Color.Red, fontSize = 12.sp)
+            }
+            }
+
+            // Fixed bottom CTA container pinned above soft keyboard
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = AppColors.screenBg,
+                shadowElevation = 8.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Button(
+                        onClick = saveAction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("save_party_button"),
+                        shape = RoundedCornerShape(26.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandColors.mangoPunch)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "Create Party",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandColors.aubergineInk
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = AppIcons.ArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = BrandColors.aubergineInk
+                            )
+                        }
+                    }
+                }
+            }
         }
-        }
+    }
     }
 }
 
@@ -1263,6 +1412,13 @@ fun EditPartyForm(
         return
     }
 
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
     var name by remember(party.id) { mutableStateOf(party.name) }
     var type by remember(party.id) { mutableStateOf(party.type) }
     var phone by remember(party.id) { mutableStateOf(party.phone) }
@@ -1484,6 +1640,7 @@ fun EditPartyForm(
                 Text("Update Party", fontWeight = FontWeight.Bold)
             }
         }
+    }
     }
 }
 
