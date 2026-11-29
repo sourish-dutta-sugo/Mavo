@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.platform.LocalContext
@@ -616,6 +617,30 @@ private fun voucherTime(timestamp: Long): String =
     java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH)
         .format(java.util.Date(timestamp)).lowercase()
 
+private fun voucherTypeIcon(type: String): ImageVector = when (type) {
+    "QUOTATION", "INQUIRY" -> AppIcons.RequestQuote
+    "SALES_ORDER", "REJECTION_NOTE" -> AppIcons.ArrowsLeftRight
+    "DELIVERY_CHALLAN" -> AppIcons.Truck
+    "SALE" -> AppIcons.ReceiptLong
+    "CREDIT_NOTE", "DEBIT_NOTE" -> AppIcons.Description
+    "PURCHASE_ORDER", "PURCHASE", "GOODS_RECEIPT_NOTE" -> AppIcons.Store
+    "RECEIPT", "INCOME", "PETTY_CASH" -> AppIcons.Money
+    "PAYMENT" -> AppIcons.Card
+    "EXPENSE" -> AppIcons.Items
+    "JOURNAL" -> AppIcons.Edit
+    else -> AppIcons.ReceiptLong
+}
+
+private fun voucherBadgeColor(type: String): Color = when (type) {
+    "SALE", "RECEIPT", "INCOME", "BILLS_RECEIVABLE" -> AppColors.success
+    "PURCHASE", "PAYMENT", "EXPENSE", "BILLS_PAYABLE" -> AppColors.error
+    "QUOTATION", "SALES_ORDER", "PURCHASE_ORDER", "PROFORMA", "INQUIRY" -> AppColors.warning
+    "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> Color(0xFF0F766E)
+    "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.textSecondary
+    "PETTY_CASH" -> AppColors.gold
+    else -> AppColors.primary
+}
+
 @Composable
 private fun VoucherListRow(
     voucher: Voucher,
@@ -625,13 +650,8 @@ private fun VoucherListRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val (typeIcon, typeColor) = when (voucher.type) {
-        "SALE" -> AppIcons.Sale to Color(0xFF34C759)
-        "RECEIPT" -> AppIcons.Receipt to Color(0xFF34C759)
-        "PURCHASE" -> AppIcons.Purchase to Color(0xFFFF3B30)
-        "PAYMENT" -> AppIcons.Payment to Color(0xFFFF3B30)
-        else -> AppIcons.Vouchers to AppColors.primary
-    }
+    val typeIcon = voucherTypeIcon(voucher.type)
+    val typeColor = voucherBadgeColor(voucher.type)
 
     Row(
         modifier = Modifier
