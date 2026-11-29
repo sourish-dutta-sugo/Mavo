@@ -205,33 +205,6 @@ fun voucherTypeLabel(type: String): String = when (type) {
 // These types use financial rows or one amount instead of inventory product rows.
 private val itemlessVoucherTypes = setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY")
 
-private val voucherTypeFilterOptions = listOf(
-    "ALL",
-    "SALE",
-    "PURCHASE",
-    "QUOTATION",
-    "DELIVERY_CHALLAN",
-    "SALES_ORDER",
-    "PURCHASE_ORDER",
-    "GOODS_RECEIPT_NOTE",
-    "CREDIT_NOTE",
-    "DEBIT_NOTE",
-    "RECEIPT",
-    "PAYMENT",
-    "INCOME",
-    "EXPENSE",
-    "JOURNAL",
-    "INQUIRY",
-    "PROFORMA",
-    "MATERIAL_NOTE",
-    "REJECTION_NOTE",
-    "PETTY_CASH",
-    "SALE_RETURN",
-    "PURCHASE_RETURN",
-    "BILLS_RECEIVABLE",
-    "BILLS_PAYABLE"
-)
-
 private const val SORT_DEFAULT = "DEFAULT"
 private const val SORT_NEWEST_FIRST = "NEWEST_FIRST"
 private const val SORT_OLDEST_FIRST = "OLDEST_FIRST"
@@ -241,37 +214,7 @@ private const val SORT_VOUCHER_NUMBER = "VOUCHER_NUMBER"
 private const val SORT_PARTY_NAME_AZ = "PARTY_NAME_AZ"
 private const val SORT_PARTY_NAME_ZA = "PARTY_NAME_ZA"
 
-internal data class VoucherFilterState(
-    val type: String? = null,
-    val paymentStatus: String? = null,
-    val partyName: String? = null,
-    val minAmount: Double? = null,
-    val maxAmount: Double? = null,
-    val reference: String? = null,
-    val startDate: Long? = null,
-    val endDate: Long? = null
-) {
-    val activeFilterCount: Int
-        get() = buildList {
-            if (!type.isNullOrBlank() && type != "ALL") add("type")
-            if (!paymentStatus.isNullOrBlank() && paymentStatus != "ANY") add("paymentStatus")
-            if (!partyName.isNullOrBlank()) add("partyName")
-            if (minAmount != null && minAmount > 0.0) add("minAmount")
-            if (maxAmount != null && maxAmount > 0.0) add("maxAmount")
-            if (!reference.isNullOrBlank()) add("reference")
-            if (startDate != null || endDate != null) add("dateRange")
-        }.size
-}
-
 private data class VoucherSortOption(val value: String, val label: String)
-private data class VoucherFilterChip(val key: String, val label: String)
-
-private val voucherPaymentStatusOptions = listOf(
-    "ANY" to "Any status",
-    "PAID" to "Paid",
-    "PARTIAL" to "Partially paid",
-    "UNPAID" to "Unpaid"
-)
 
 private val voucherSortOptions = listOf(
     VoucherSortOption(SORT_DEFAULT, "Default order"),
@@ -299,100 +242,6 @@ private fun voucherBadgeColor(type: String): Color = when (type) {
 
 private fun voucherSortLabel(sortOption: String): String =
     voucherSortOptions.firstOrNull { it.value == sortOption }?.label ?: "Default order"
-
-private fun voucherPaymentStatusLabel(status: String?): String =
-    voucherPaymentStatusOptions.firstOrNull { it.first == status }?.second ?: "Any status"
-
-private fun VoucherFilterState.toActiveChips(): List<VoucherFilterChip> {
-    val chips = mutableListOf<VoucherFilterChip>()
-    type?.takeIf { it.isNotBlank() && it != "ALL" }?.let {
-        chips += VoucherFilterChip("type", voucherTypeLabel(it))
-    }
-    paymentStatus?.takeIf { it.isNotBlank() && it != "ANY" }?.let {
-        chips += VoucherFilterChip("paymentStatus", voucherPaymentStatusLabel(it))
-    }
-    partyName?.takeIf { it.isNotBlank() }?.let {
-        chips += VoucherFilterChip("partyName", it)
-    }
-    minAmount?.takeIf { it > 0.0 }?.let {
-        val formatted = if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-        chips += VoucherFilterChip("minAmount", "Min: â‚¹$formatted")
-    }
-    maxAmount?.takeIf { it > 0.0 }?.let {
-        val formatted = if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-        chips += VoucherFilterChip("maxAmount", "Max: â‚¹$formatted")
-    }
-    reference?.takeIf { it.isNotBlank() }?.let {
-        chips += VoucherFilterChip("reference", "Ref: $it")
-    }
-    if (startDate != null || endDate != null) {
-        val label = when {
-            startDate != null && endDate != null -> "Date: ${Utils.formatDate(startDate)} â€“ ${Utils.formatDate(endDate)}"
-            startDate != null -> "From: ${Utils.formatDate(startDate)}"
-            endDate != null -> "To: ${Utils.formatDate(endDate)}"
-            else -> "Date range"
-        }
-        chips += VoucherFilterChip("dateRange", label)
-    }
-    return chips
-}
-
-private fun VoucherFilterState.removeFilter(key: String): VoucherFilterState = when (key) {
-    "type" -> copy(type = null)
-    "paymentStatus" -> copy(paymentStatus = null)
-    "partyName" -> copy(partyName = null)
-    "minAmount" -> copy(minAmount = null)
-    "maxAmount" -> copy(maxAmount = null)
-    "reference" -> copy(reference = null)
-    "dateRange" -> copy(startDate = null, endDate = null)
-    else -> this
-}
-
-internal fun applyVoucherFilters(
-    vouchers: List<Voucher>,
-    searchQuery: String,
-    filterState: VoucherFilterState,
-    partyNameById: Map<String, String>
-): List<Voucher> {
-    val normalizedQuery = searchQuery.trim()
-    return vouchers.filter { voucher ->
-        val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank"
-        val matchesSearch = normalizedQuery.isBlank() ||
-            voucher.voucherNo.contains(normalizedQuery, ignoreCase = true) ||
-            partyName.contains(normalizedQuery, ignoreCase = true) ||
-            voucher.referenceNo.contains(normalizedQuery, ignoreCase = true) ||
-            voucher.narration.contains(normalizedQuery, ignoreCase = true)
-
-        val matchesType = when (filterState.type) {
-            null, "", "ALL" -> true
-            "INCOME" -> voucher.type in setOf("INCOME", "SALE", "RECEIPT")
-            "EXPENSE" -> voucher.type in setOf("EXPENSE", "PURCHASE", "PAYMENT")
-            else -> voucher.type == filterState.type
-        }
-
-        val matchesPaymentStatus = when (filterState.paymentStatus) {
-            null, "", "ANY" -> true
-            "PAID" -> voucher.outstandingAmount <= 0.0
-            "PARTIAL" -> voucher.outstandingAmount > 0.0 && voucher.outstandingAmount < voucher.netAmount
-            "UNPAID" -> voucher.outstandingAmount > 0.0
-            else -> true
-        }
-
-        val matchesParty = filterState.partyName.isNullOrBlank() ||
-            partyName.contains(filterState.partyName.trim(), ignoreCase = true)
-
-        val matchesMinAmount = filterState.minAmount == null || filterState.minAmount <= 0.0 || voucher.netAmount >= filterState.minAmount
-        val matchesMaxAmount = filterState.maxAmount == null || filterState.maxAmount <= 0.0 || voucher.netAmount <= filterState.maxAmount
-        val matchesReference = filterState.reference.isNullOrBlank() ||
-            voucher.referenceNo.contains(filterState.reference.trim(), ignoreCase = true)
-        val endOfDayMillis = filterState.endDate?.let { it + 86_399_999L }
-        val matchesDateRange = (filterState.startDate == null || voucher.date >= filterState.startDate) &&
-            (endOfDayMillis == null || voucher.date <= endOfDayMillis)
-
-        matchesSearch && matchesType && matchesPaymentStatus && matchesParty &&
-            matchesMinAmount && matchesMaxAmount && matchesReference && matchesDateRange
-    }
-}
 
 private fun applyVoucherSorting(
     vouchers: List<Voucher>,

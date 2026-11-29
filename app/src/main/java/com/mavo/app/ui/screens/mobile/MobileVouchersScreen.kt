@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.*
@@ -59,8 +60,10 @@ import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.selection.UniversalSelectionController
 import com.mavo.app.ui.selection.UniversalSelectionIndicator
-import com.mavo.app.ui.screens.common.VoucherFilterState
-import com.mavo.app.ui.screens.common.applyVoucherFilters
+import com.mavo.app.ui.selection.UniversalSelectionTopAppBar
+import com.mavo.app.services.ExportStorageManager
+import com.mavo.app.services.ExportTarget
+
 import com.mavo.app.ui.screens.common.applyVoucherSorting
 import com.mavo.app.ui.screens.common.voucherBadgeColor
 import com.mavo.app.ui.screens.common.voucherTypeLabel
@@ -94,13 +97,10 @@ fun MobileVouchersScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
-    var showFilterSheet by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
-    var appliedFilterState by remember { mutableStateOf(VoucherFilterState()) }
-    var pendingFilterState by remember { mutableStateOf(VoucherFilterState()) }
     var appliedSortOption by remember { mutableStateOf(SORT_DEFAULT) }
     var pendingSortOption by remember { mutableStateOf(SORT_DEFAULT) }
-    var activeDatePicker by remember { mutableStateOf<String?>(null) }
+
     val selectionController = remember { UniversalSelectionController() }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -114,9 +114,20 @@ fun MobileVouchersScreen(
         UiLoadState.Loading -> null
     }
 
-    val filteredVouchers by remember(vouchers, searchQuery, appliedFilterState, partyNameById) {
+    val filteredVouchers by remember(vouchers, searchQuery, partyNameById) {
         derivedStateOf {
-            applyVoucherFilters(vouchers, searchQuery, appliedFilterState, partyNameById)
+            val normalizedQuery = searchQuery.trim()
+            if (normalizedQuery.isBlank()) {
+                vouchers
+            } else {
+                vouchers.filter { voucher ->
+                    val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank"
+                    voucher.voucherNo.contains(normalizedQuery, ignoreCase = true) ||
+                        partyName.contains(normalizedQuery, ignoreCase = true) ||
+                        voucher.referenceNo.contains(normalizedQuery, ignoreCase = true) ||
+                        voucher.narration.contains(normalizedQuery, ignoreCase = true)
+                }
+            }
         }
     }
 
@@ -141,56 +152,7 @@ fun MobileVouchersScreen(
         }
     }
 
-    if (showFilterSheet) {
-        AlertDialog(
-            onDismissRequest = { showFilterSheet = false },
-            confirmButton = {},
-            dismissButton = {},
-            title = {
-                Text("Filter vouchers", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-            },
-            text = {
-                val scrollState = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 400.dp)
-                        .verticalScroll(scrollState)
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    voucherTypeFilterOptions.forEach { type ->
-                        val label = if (type == "ALL") "All" else voucherTypeLabel(type)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                pendingFilterState = pendingFilterState.copy(type = if (type == "ALL") null else type)
-                            }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(label, color = AppColors.textPrimary)
-                            val isSelected = (pendingFilterState.type == type) || (pendingFilterState.type == null && type == "ALL")
-                            if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { showFilterSheet = false }) { Text("Cancel", color = AppColors.textSecondary) }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(onClick = {
-                            appliedFilterState = pendingFilterState
-                            showFilterSheet = false
-                        }) { Text("Apply") }
-                    }
-                }
-            },
-            containerColor = AppColors.cardBg,
-            textContentColor = AppColors.textPrimary,
-            titleContentColor = AppColors.textPrimary
-        )
-    }
+
 
     if (showSortSheet) {
         AlertDialog(
@@ -234,39 +196,19 @@ fun MobileVouchersScreen(
         )
     }
 
-    if (activeDatePicker != null) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = if (activeDatePicker == "start") pendingFilterState.startDate ?: System.currentTimeMillis() else pendingFilterState.endDate ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { activeDatePicker = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val selectedDate = pickerState.selectedDateMillis
-                    pendingFilterState = if (activeDatePicker == "start") {
-                        pendingFilterState.copy(startDate = selectedDate)
-                    } else {
-                        pendingFilterState.copy(endDate = selectedDate)
-                    }
-                    activeDatePicker = null
-                }) { Text("Done") }
-            },
-            dismissButton = {
-                TextButton(onClick = { activeDatePicker = null }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = pickerState, showModeToggle = false)
-        }
-    }
+
 
     Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             if (selectionController.isSelectionActive) {
-                VoucherSelectionBar(
+                UniversalSelectionTopAppBar(
                     controller = selectionController,
                     visibleItemCount = displayedVouchers.size,
                     onClose = { selectionController.exitSelection() },
                     onSelectAll = { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) },
+                    onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() },
                     onExport = {
                         val ids = selectionController.selectedIdsSnapshot()
                         val rows = buildString {
@@ -285,8 +227,16 @@ fun MobileVouchersScreen(
                                 append('\n')
                             }
                         }
-                    },
-                    onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() }
+                        val result = ExportStorageManager.exportBytes(
+                            context = context,
+                            bytes = rows.toByteArray(),
+                            displayName = "vouchers_export_${System.currentTimeMillis()}.csv",
+                            mimeType = "text/csv",
+                            target = ExportTarget.Exports
+                        )
+                        android.widget.Toast.makeText(context, "Exported to ${result.locationLabel}", android.widget.Toast.LENGTH_LONG).show()
+                        selectionController.exitSelection()
+                    }
                 )
             } else {
                 Row(
@@ -351,44 +301,6 @@ fun MobileVouchersScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.clickable {
-                                pendingFilterState = appliedFilterState
-                                showFilterSheet = true
-                            }
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (appliedFilterState.activeFilterCount > 0) {
-                                        Badge(
-                                            containerColor = AppColors.primary,
-                                            contentColor = AppColors.textOnPrimary,
-                                            modifier = Modifier.size(8.dp)
-                                        ) {}
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Filter",
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (appliedFilterState.type.isNullOrBlank() || appliedFilterState.type == "ALL") {
-                                    "Filter \u00B7 All"
-                                } else {
-                                    "Filter \u00B7 ${voucherTypeLabel(appliedFilterState.type!!)}"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(24.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
                                 pendingSortOption = appliedSortOption
                                 showSortSheet = true
                             }
@@ -413,34 +325,24 @@ fun MobileVouchersScreen(
                         }
                     }
 
-                    if (appliedFilterState.activeFilterCount > 0) {
+                    if (selectionController.isSelectionActive) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        FlowRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .clickable { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) }
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            appliedFilterState.toActiveChips().forEach { chip ->
-                                InputChip(
-                                    selected = false,
-                                    onClick = { appliedFilterState = appliedFilterState.removeFilter(chip.key) },
-                                    label = { Text(chip.label, fontSize = 12.sp) },
-                                    trailingIcon = {
-                                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    }
-                                )
-                            }
-                            AssistChip(
-                                onClick = {
-                                    appliedFilterState = VoucherFilterState()
-                                    pendingFilterState = VoucherFilterState()
-                                },
-                                label = { Text("Clear All", fontSize = 12.sp) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
+                            UniversalSelectionIndicator(
+                                isSelected = selectionController.isAllSelected(displayedVouchers.size)
+                            )
+                            Text(
+                                text = if (selectionController.isAllSelected(displayedVouchers.size)) "Deselect all" else "Select all",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
                             )
                         }
                     }
@@ -487,32 +389,30 @@ fun MobileVouchersScreen(
                             modifier = Modifier.padding(24.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FilterList,
+                                imageVector = Icons.Default.Search,
                                 contentDescription = null,
                                 tint = AppColors.textTertiary,
                                 modifier = Modifier.size(44.dp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                "No vouchers match your filters.",
+                                "No vouchers found.",
                                 color = AppColors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                "Adjust the filters or clear them to restore the full list.",
+                                "Try adjusting your search query.",
                                 color = AppColors.textSecondary,
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center
                             )
-                            if (appliedFilterState.activeFilterCount > 0 || searchQuery.isNotBlank()) {
+                            if (searchQuery.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(12.dp))
                                 TextButton(onClick = {
                                     searchQuery = ""
-                                    appliedFilterState = VoucherFilterState()
-                                    pendingFilterState = VoucherFilterState()
-                                }) { Text("Clear Filters") }
+                                }) { Text("Clear Search") }
                             }
                         }
                     }
@@ -584,133 +484,7 @@ private fun voucherShortDate(timestamp: Long): String =
 
 // ponytail: mockup tiles Archive + Share skipped — no archive column / multi-PDF bundle exists.
 // upgrade path: status = "ARCHIVED" migration + combined share sheet.
-@Composable
-private fun VoucherSelectionBar(
-    controller: UniversalSelectionController,
-    visibleItemCount: Int,
-    onClose: () -> Unit,
-    onSelectAll: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit
-) {
-    if (!controller.isSelectionActive) return
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .statusBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close selection",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = "${controller.selectedCount} selected",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Box {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                        .clickable { menuOpen = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreHoriz,
-                        contentDescription = "More selection options",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(if (controller.isAllSelected(visibleItemCount)) "Deselect all" else "Select all")
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onSelectAll()
-                        }
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SelectionTile(
-                icon = Icons.Default.Download,
-                label = "Export",
-                onClick = onExport,
-                modifier = Modifier.weight(1f)
-            )
-            SelectionTile(
-                icon = Icons.Default.Delete,
-                label = "Delete",
-                onClick = onDelete,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
 
-@Composable
-private fun SelectionTile(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    }
-}
 
 @Composable
 private fun VoucherListRow(
@@ -804,33 +578,6 @@ private fun DashedBadge(text: String) {
 // These types use financial rows or one amount instead of inventory product rows.
 private val itemlessVoucherTypes = setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY")
 
-private val voucherTypeFilterOptions = listOf(
-    "ALL",
-    "SALE",
-    "PURCHASE",
-    "QUOTATION",
-    "DELIVERY_CHALLAN",
-    "SALES_ORDER",
-    "PURCHASE_ORDER",
-    "GOODS_RECEIPT_NOTE",
-    "CREDIT_NOTE",
-    "DEBIT_NOTE",
-    "RECEIPT",
-    "PAYMENT",
-    "INCOME",
-    "EXPENSE",
-    "JOURNAL",
-    "INQUIRY",
-    "PROFORMA",
-    "MATERIAL_NOTE",
-    "REJECTION_NOTE",
-    "PETTY_CASH",
-    "SALE_RETURN",
-    "PURCHASE_RETURN",
-    "BILLS_RECEIVABLE",
-    "BILLS_PAYABLE"
-)
-
 private const val SORT_DEFAULT = "DEFAULT"
 private const val SORT_NEWEST_FIRST = "NEWEST_FIRST"
 private const val SORT_OLDEST_FIRST = "OLDEST_FIRST"
@@ -839,13 +586,6 @@ private const val SORT_LOWEST_AMOUNT = "LOWEST_AMOUNT"
 private const val SORT_VOUCHER_NUMBER = "VOUCHER_NUMBER"
 private const val SORT_PARTY_NAME_AZ = "PARTY_NAME_AZ"
 private const val SORT_PARTY_NAME_ZA = "PARTY_NAME_ZA"
-
-private val voucherPaymentStatusOptions = listOf(
-    "ANY" to "Any status",
-    "PAID" to "Paid",
-    "PARTIAL" to "Partially paid",
-    "UNPAID" to "Unpaid"
-)
 
 private val voucherSortOptions = listOf(
     com.mavo.app.ui.screens.common.VoucherSortOption(SORT_DEFAULT, "Default order"),
@@ -860,51 +600,3 @@ private val voucherSortOptions = listOf(
 
 private fun voucherSortLabel(sortOption: String): String =
     voucherSortOptions.firstOrNull { it.value == sortOption }?.label ?: "Default order"
-
-private data class VoucherFilterChip(val key: String, val label: String)
-
-private fun VoucherFilterState.toActiveChips(): List<VoucherFilterChip> {
-    val chips = mutableListOf<VoucherFilterChip>()
-    type?.takeIf { it.isNotBlank() && it != "ALL" }?.let {
-        chips += VoucherFilterChip("type", voucherTypeLabel(it))
-    }
-    paymentStatus?.takeIf { it.isNotBlank() && it != "ANY" }?.let {
-        chips += VoucherFilterChip("paymentStatus", voucherPaymentStatusLabel(it))
-    }
-    partyName?.takeIf { it.isNotBlank() }?.let {
-        chips += VoucherFilterChip("partyName", it)
-    }
-    minAmount?.takeIf { it > 0.0 }?.let {
-        chips += VoucherFilterChip("minAmount", "Min: ₹${"%.0f".format(it)}")
-    }
-    maxAmount?.takeIf { it > 0.0 }?.let {
-        chips += VoucherFilterChip("maxAmount", "Max: ₹${"%.0f".format(it)}")
-    }
-    reference?.takeIf { it.isNotBlank() }?.let {
-        chips += VoucherFilterChip("reference", "Ref: $it")
-    }
-    if (startDate != null || endDate != null) {
-        val label = when {
-            startDate != null && endDate != null -> "Date: ${Utils.formatDate(startDate)} – ${Utils.formatDate(endDate)}"
-            startDate != null -> "From: ${Utils.formatDate(startDate)}"
-            endDate != null -> "To: ${Utils.formatDate(endDate)}"
-            else -> "Date range"
-        }
-        chips += VoucherFilterChip("dateRange", label)
-    }
-    return chips
-}
-
-private fun VoucherFilterState.removeFilter(key: String): VoucherFilterState = when (key) {
-    "type" -> copy(type = null)
-    "paymentStatus" -> copy(paymentStatus = null)
-    "partyName" -> copy(partyName = null)
-    "minAmount" -> copy(minAmount = null)
-    "maxAmount" -> copy(maxAmount = null)
-    "reference" -> copy(reference = null)
-    "dateRange" -> copy(startDate = null, endDate = null)
-    else -> this
-}
-
-private fun voucherPaymentStatusLabel(status: String?): String =
-    voucherPaymentStatusOptions.firstOrNull { it.first == status }?.second ?: "Any status"

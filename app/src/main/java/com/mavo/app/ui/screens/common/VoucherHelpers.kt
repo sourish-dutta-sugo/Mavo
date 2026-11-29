@@ -36,30 +36,7 @@ data class VoucherTabGroup(
     val types: List<VoucherTypeCardData>
 )
 
-data class VoucherFilterState(
-    val type: String? = null,
-    val paymentStatus: String? = null,
-    val partyName: String? = null,
-    val minAmount: Double? = null,
-    val maxAmount: Double? = null,
-    val reference: String? = null,
-    val startDate: Long? = null,
-    val endDate: Long? = null
-) {
-    val activeFilterCount: Int
-        get() = buildList {
-            if (!type.isNullOrBlank() && type != "ALL") add("type")
-            if (!paymentStatus.isNullOrBlank() && paymentStatus != "ANY") add("paymentStatus")
-            if (!partyName.isNullOrBlank()) add("partyName")
-            if (minAmount != null && minAmount > 0.0) add("minAmount")
-            if (maxAmount != null && maxAmount > 0.0) add("maxAmount")
-            if (!reference.isNullOrBlank()) add("reference")
-            if (startDate != null || endDate != null) add("dateRange")
-        }.size
-}
-
 data class VoucherSortOption(val value: String, val label: String)
-data class VoucherFilterChip(val key: String, val label: String)
 
 fun voucherTypeLabel(type: String): String = when (type) {
     "SALE" -> "Tax Invoice"
@@ -96,52 +73,6 @@ fun voucherBadgeColor(type: String): Color = when (type) {
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
     "PETTY_CASH" -> AppColors.gold
     else -> AppColors.primary
-}
-
-fun applyVoucherFilters(
-    vouchers: List<Voucher>,
-    searchQuery: String,
-    filterState: VoucherFilterState,
-    partyNameById: Map<String, String>
-): List<Voucher> {
-    val normalizedQuery = searchQuery.trim()
-    return vouchers.filter { voucher ->
-        val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank"
-        val matchesSearch = normalizedQuery.isBlank() ||
-            voucher.voucherNo.contains(normalizedQuery, ignoreCase = true) ||
-            partyName.contains(normalizedQuery, ignoreCase = true) ||
-            voucher.referenceNo.contains(normalizedQuery, ignoreCase = true) ||
-            voucher.narration.contains(normalizedQuery, ignoreCase = true)
-
-        val matchesType = when (filterState.type) {
-            null, "", "ALL" -> true
-            "INCOME" -> voucher.type in setOf("INCOME", "SALE", "RECEIPT")
-            "EXPENSE" -> voucher.type in setOf("EXPENSE", "PURCHASE", "PAYMENT")
-            else -> voucher.type == filterState.type
-        }
-
-        val matchesPaymentStatus = when (filterState.paymentStatus) {
-            null, "", "ANY" -> true
-            "PAID" -> voucher.outstandingAmount <= 0.0
-            "PARTIAL" -> voucher.outstandingAmount > 0.0 && voucher.outstandingAmount < voucher.netAmount
-            "UNPAID" -> voucher.outstandingAmount > 0.0
-            else -> true
-        }
-
-        val matchesParty = filterState.partyName.isNullOrBlank() ||
-            partyName.contains(filterState.partyName.trim(), ignoreCase = true)
-
-        val matchesMinAmount = filterState.minAmount == null || filterState.minAmount <= 0.0 || voucher.netAmount >= filterState.minAmount
-        val matchesMaxAmount = filterState.maxAmount == null || filterState.maxAmount <= 0.0 || voucher.netAmount <= filterState.maxAmount
-        val matchesReference = filterState.reference.isNullOrBlank() ||
-            voucher.referenceNo.contains(filterState.reference.trim(), ignoreCase = true)
-        val endOfDayMillis = filterState.endDate?.let { it + 86_399_999L }
-        val matchesDateRange = (filterState.startDate == null || voucher.date >= filterState.startDate) &&
-            (endOfDayMillis == null || voucher.date <= endOfDayMillis)
-
-        matchesSearch && matchesType && matchesPaymentStatus && matchesParty &&
-            matchesMinAmount && matchesMaxAmount && matchesReference && matchesDateRange
-    }
 }
 
 fun applyVoucherSorting(

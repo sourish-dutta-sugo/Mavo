@@ -31,6 +31,7 @@ fun UniversalSelectionTopAppBar(
     onSelectAll: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (!controller.isSelectionActive) return
@@ -50,6 +51,11 @@ fun UniversalSelectionTopAppBar(
             }
         },
         actions = {
+            if (controller.selectedCount > 0 && onExport != null) {
+                IconButton(onClick = onExport) {
+                    Icon(AppIcons.Download, contentDescription = "Export", tint = AppColors.textPrimary)
+                }
+            }
             if (controller.selectedCount == 1 && onEdit != null) {
                 IconButton(onClick = onEdit) {
                     Icon(AppIcons.Edit, contentDescription = "Edit", tint = AppColors.textPrimary)
