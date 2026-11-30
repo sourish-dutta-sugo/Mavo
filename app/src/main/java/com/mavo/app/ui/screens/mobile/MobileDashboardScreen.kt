@@ -453,7 +453,6 @@ fun MobileDashboardScreen(
                         ) {
                             MobileHomeQuickAction("Products", AppIcons.Items, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
                             MobileHomeQuickAction("Chart of Accounts", AppIcons.BookOpen, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
-                            MobileHomeQuickAction("Party Master", AppIcons.Parties, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
                             MobileHomeQuickAction("Reports", AppIcons.ClipboardText, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
                         }
                     }

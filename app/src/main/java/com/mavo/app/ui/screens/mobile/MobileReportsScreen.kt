@@ -446,7 +446,7 @@ fun MobileReportsScreen(
                 containerColor = AppColors.screenBg,
                 topBar = {
                     TopAppBar(
-                        title = { Text("Regulatory Financial Books & GST Reports", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
+                        title = { Text("Reports", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
                         navigationIcon = {
                             IconButton(onClick = onNavigateBack) {
                                 Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
@@ -456,58 +456,28 @@ fun MobileReportsScreen(
                     )
                 }
             ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(AppColors.screenBg)
-                        .verticalScroll(rememberScrollState())
-                        .padding(innerPadding)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Double Entry Ledger Reports Summary ($financialYear)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(AppColors.sectionHeaderBg, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                    )
-
-                    val mobileReportsList = listOf(
-                        ReportMenuCardItem("Trial Balance", "Interactive Group-wise trial verification statement of net Debits and Credits", AppIcons.Bank) { activeReport = "TRIAL" },
-                        ReportMenuCardItem("Profit & Loss Account", "View real double-entry Trading (Gross GP) and P&L statements side-by-side", AppIcons.ClipboardText) { activeReport = "PL" },
-                        ReportMenuCardItem("Balance Sheet", "Double entry balanced visual assets, liabilities, and proprietor equity", AppIcons.Receipt) { activeReport = "BALANCE" },
-                        ReportMenuCardItem("GST Summary Status", "Estimated output liabilities offset against input credits", AppIcons.Percent) { activeReport = "GST" },
-                        ReportMenuCardItem("Outstanding Receivables", "Client outstanding report with automated invoice reminders", AppIcons.Sale) { activeReport = "RECEIVABLES" },
-                        ReportMenuCardItem("Outstanding Payables", "Supplier credits outstanding ledger status", AppIcons.Purchase) { activeReport = "PAYABLES" },
-                        ReportMenuCardItem("Stock Report", "Current stock, thresholds, and low stock export", AppIcons.Items) { activeReport = "STOCK" },
-                        ReportMenuCardItem("Ledger Books", "Browse chart of accounts and ledger balances", AppIcons.Bank) { navigateToLedgerBooks() },
-                        ReportMenuCardItem("Expenses", "Track operating expenses and export the register", AppIcons.Money) { navigateToExpenses() }
-                    )
-
-                    mobileReportsList.chunked(2).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { item ->
-                                ReportMenuCard(
-                                    title = item.title,
-                                    description = item.description,
-                                    icon = item.icon,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = item.onClick
-                                )
-                            }
-                            if (rowItems.size < 2) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+                com.mavo.app.ui.screens.common.ReportsStaggeredMenuGrid(
+                    salesRevenue = salesRevenue,
+                    purchasesCost = purchasesCost,
+                    grossProfit = grossProfit,
+                    netProfit = netProfit,
+                    netGstBalance = netGstBalance,
+                    outputTaxTotal = outputTaxTotal,
+                    inputTaxCredit = inputTaxCredit,
+                    totalDebtors = totalDebtors,
+                    totalCreditors = totalCreditors,
+                    cashVal = cashVal,
+                    bankVal = bankVal,
+                    currentStockValue = currentStockValue,
+                    debtorsCount = debtorsList.size,
+                    creditorsCount = creditorsList.size,
+                    productsCount = products.size,
+                    isTablet = false,
+                    modifier = Modifier.padding(innerPadding),
+                    onSelectReport = { activeReport = it },
+                    navigateToLedgerBooks = navigateToLedgerBooks,
+                    navigateToExpenses = navigateToExpenses
+                )
             }
         } else {
             Scaffold(

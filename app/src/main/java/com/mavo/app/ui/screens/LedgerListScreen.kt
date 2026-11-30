@@ -103,7 +103,7 @@ fun LedgerListScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text("Ledger Books", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
+                title = { Text("Chart of Accounts", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textSecondary)
@@ -130,17 +130,8 @@ fun LedgerListScreen(
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = 100.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            Text(
-                text = "Full ledger chart with current debit / credit balances",
-                color = AppColors.textSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AppColors.cardBg, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
-            )
             UiLoadStateNotice(ledgerAccountsReadState, viewModel::retryFailedReads)
             UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
 
@@ -155,7 +146,7 @@ fun LedgerListScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
-                    contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp),
+                    contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 80.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     groupedAccounts.forEach { (groupName, accounts) ->

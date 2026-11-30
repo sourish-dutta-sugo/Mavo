@@ -530,7 +530,6 @@ private fun TabletQuickAccessCard(onQuickAction: (String) -> Unit) {
         ) {
             TabletHomeQuickAction("Products", AppIcons.Items, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
             TabletHomeQuickAction("Chart of Accounts", AppIcons.BookOpen, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
-            TabletHomeQuickAction("Party Master", AppIcons.Parties, contentColor = AppColors.textOnPrimary) { onQuickAction("PARTIES") }
             TabletHomeQuickAction("Reports", AppIcons.ClipboardText, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
         }
     }
