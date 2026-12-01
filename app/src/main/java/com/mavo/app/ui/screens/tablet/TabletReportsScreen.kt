@@ -20,6 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -443,40 +447,15 @@ fun TabletReportsScreen(
     } else {
         if (activeReport == "MENU") {
             Scaffold(
-                containerColor = AppColors.screenBg,
-                topBar = {
-                    TopAppBar(
-                        title = { Text("Regulatory Financial Books & GST Reports", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-                        navigationIcon = {
-                            IconButton(onClick = onNavigateBack) {
-                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-                    )
-                }
+                containerColor = AppColors.screenBg
             ) { innerPadding ->
-                com.mavo.app.ui.screens.common.ReportsStaggeredMenuGrid(
-                    salesRevenue = salesRevenue,
-                    purchasesCost = purchasesCost,
-                    grossProfit = grossProfit,
-                    netProfit = netProfit,
-                    netGstBalance = netGstBalance,
-                    outputTaxTotal = outputTaxTotal,
-                    inputTaxCredit = inputTaxCredit,
-                    totalDebtors = totalDebtors,
-                    totalCreditors = totalCreditors,
-                    cashVal = cashVal,
-                    bankVal = bankVal,
-                    currentStockValue = currentStockValue,
-                    debtorsCount = debtorsList.size,
-                    creditorsCount = creditorsList.size,
-                    productsCount = products.size,
+                MinimalReportsMenuContent(
                     isTablet = true,
-                    modifier = Modifier.padding(innerPadding),
                     onSelectReport = { activeReport = it },
                     navigateToLedgerBooks = navigateToLedgerBooks,
-                    navigateToExpenses = navigateToExpenses
+                    navigateToExpenses = navigateToExpenses,
+                    onNavigateBack = onNavigateBack,
+                    modifier = Modifier.padding(innerPadding)
                 )
             }
         } else {
@@ -2147,5 +2126,214 @@ fun AgedBillsListView(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun MinimalReportsMenuContent(
+    isTablet: Boolean,
+    onSelectReport: (String) -> Unit,
+    navigateToLedgerBooks: () -> Unit,
+    navigateToExpenses: () -> Unit,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reports = listOf(
+        MinimalReportItem("TRIAL", "Trial Balance", "Statement of accounts with balances", "Financials") { onSelectReport("TRIAL") },
+        MinimalReportItem("PL", "Profit & Loss Account", "Your business performance summary", "Financials") { onSelectReport("PL") },
+        MinimalReportItem("BALANCE", "Balance Sheet", "Assets, liabilities and equity", "Financials") { onSelectReport("BALANCE") },
+        MinimalReportItem("GST", "GST Summary Status", "Input & output tax summary", "Others") { onSelectReport("GST") },
+        MinimalReportItem("RECEIVABLES", "Outstanding Receivables", "Client dues and pending invoices", "Others") { onSelectReport("RECEIVABLES") },
+        MinimalReportItem("PAYABLES", "Outstanding Payables", "Supplier dues and pending bills", "Others") { onSelectReport("PAYABLES") },
+        MinimalReportItem("STOCK", "Stock Report", "Current stock, full details and low stock", "Operations") { onSelectReport("STOCK") },
+        MinimalReportItem("LEDGER", "Ledger Books", "Chart of accounts and ledger balances", "Financials", navigateToLedgerBooks),
+        MinimalReportItem("EXPENSES", "Expenses", "Track operating expenses and export the register", "Operations", navigateToExpenses)
+    )
+
+    val categories = listOf("All Reports", "Financials", "Operations", "Others")
+    var selectedCategory by remember { mutableStateOf("All Reports") }
+
+    val filteredReports = remember(selectedCategory, reports) {
+        if (selectedCategory == "All Reports") reports else reports.filter { it.category == selectedCategory }
+    }
+
+    val columns = if (isTablet) 3 else 2
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onNavigateBack,
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = AppIcons.Back,
+                    contentDescription = "Back",
+                    tint = AppColors.textPrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(20.dp))
+            Text(
+                text = "Reports",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+        }
+
+        // Segmented Category Container matching reference image
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .padding(top = 8.dp, bottom = 18.dp)
+                .height(46.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(AppColors.sectionHeaderBg)
+                .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                .padding(3.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                categories.forEach { category ->
+                    val isSelected = selectedCategory == category
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isSelected) AppColors.cardBg else Color.Transparent)
+                            .border(
+                                width = if (isSelected) 1.dp else 0.dp,
+                                color = if (isSelected) AppColors.border else Color.Transparent,
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .clickable { selectedCategory = category },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = category,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) AppColors.textPrimary else AppColors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(columns),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 14.dp,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+        ) {
+            items(filteredReports, key = { it.id }) { report ->
+                MinimalReportCard(report = report)
+            }
+        }
+    }
+}
+
+private data class MinimalReportItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun MinimalReportCard(
+    report: MinimalReportItem
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 128.dp)
+            .premiumClickable { report.onClick() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+        border = BorderStroke(1.dp, AppColors.border)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(15.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = report.title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start
+                )
+                Text(
+                    text = report.description,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = AppColors.textTertiary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 17.sp
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = AppColors.border.copy(alpha = 0.5f)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "View Report",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.textPrimary
+                    )
+                    Icon(
+                        imageVector = AppIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = AppColors.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
     }
 }
