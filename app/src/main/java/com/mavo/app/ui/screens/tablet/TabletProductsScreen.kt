@@ -1,6 +1,12 @@
 ﻿package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.components.CircleIconButton
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import com.mavo.app.ui.screens.BarcodeScannerDialog
 import com.mavo.app.ui.screens.HsnSearchDialog
 import com.mavo.app.ui.screens.ProductOptionalFields
@@ -216,15 +222,26 @@ fun TabletProductsScreen(
                     }
                 )
             } else {
-                TopAppBar(
-                    title = { Text("Manage Products", fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(AppIcons.Back, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onNavigateBack
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = "Manage Products",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
             }
         },
         floatingActionButton = {
@@ -448,24 +465,21 @@ private fun ProductRow(
     onMore: () -> Unit,
     onLongPress: () -> Unit
 ) {
-    val statusColor = when {
-        product.currentStock <= 0.0 -> AppColors.error
-        product.isLowStockAlertTriggered() -> AppColors.warning
-        else -> AppColors.success
-    }
-    val statusLabel = when {
-        product.currentStock <= 0.0 -> "Out of Stock"
-        product.isLowStockAlertTriggered() -> "Low Stock"
-        else -> "In Stock"
-    }
+    val stock = product.currentStock
+    val threshold = product.lowStockThreshold
+    val isOut = stock <= 0.0
+    val isLow = stock <= threshold || product.isLowStockAlertTriggered()
+    val statusText = if (isOut) "Out of Stock" else if (isLow) "Low Stock" else "In Stock"
+    val dotColor = if (isOut) AppColors.error else if (isLow) AppColors.warning else AppColors.success
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .border(
-                1.dp,
-                if (isSelected) AppColors.primary.copy(alpha = 0.45f) else AppColors.border,
-                RoundedCornerShape(16.dp)
+            .widthIn(max = 680.dp)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.5.dp, AppColors.primary, RoundedCornerShape(16.dp))
+                } else Modifier
             )
             .premiumCombinedClickable(
                 onClick = onOpenDetail,
@@ -475,47 +489,108 @@ private fun ProductRow(
         colors = CardDefaults.cardColors(containerColor = if (isSelected) AppColors.primary.copy(alpha = 0.06f) else AppColors.cardBg)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(product.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppColors.textPrimary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("HSN: ${product.hsnCode.ifBlank { "N/A" }}", fontSize = 11.sp, color = AppColors.textSecondary)
-                Text(
-                    "Stock: ${product.currentStock} ${product.stockUnit.ifBlank { product.unit }}",
-                    fontSize = 11.sp,
-                    color = AppColors.textSecondary
-                )
-                if (product.enableStockAlert) {
-                    Text("Alert below ${product.lowStockThreshold}", fontSize = 11.sp, color = AppColors.textSecondary)
+            // Left part (60%)
+            Row(
+                modifier = Modifier
+                    .weight(0.6f)
+                    .padding(end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectionActive) {
+                    UniversalSelectionIndicator(isSelected = isSelected)
                 }
-                if (product.barcodeValue.isNotBlank()) {
-                    Text("Barcode: ${product.barcodeValue}", fontSize = 11.sp, color = AppColors.textSecondary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = product.name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "HSN: ${product.hsnCode.ifBlank { "N/A" }} | Unit: ${product.stockUnit.ifBlank { product.unit }}",
+                        fontSize = 12.sp,
+                        color = AppColors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$statusText • $stock ${product.stockUnit.ifBlank { product.unit }}",
+                            fontSize = 12.sp,
+                            color = AppColors.textSecondary
+                        )
+                    }
                 }
             }
 
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit) {
-                        Icon(AppIcons.Edit, contentDescription = "Edit Product", tint = AppColors.primary)
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(AppIcons.Delete, contentDescription = "Delete Product", tint = AppColors.error)
-                    }
-                }
-                AssistChip(
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(statusLabel, color = statusColor, fontSize = 10.sp) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        disabledContainerColor = statusColor.copy(alpha = 0.12f),
-                        disabledLabelColor = statusColor
+            // Vertical divider
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(76.dp)
+                    .background(AppColors.divider)
+            )
+
+            // Right part (40%)
+            Row(
+                modifier = Modifier
+                    .weight(0.4f)
+                    .padding(start = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Sales Rate",
+                        fontSize = 10.sp,
+                        color = AppColors.textTertiary,
+                        fontWeight = FontWeight.Medium
                     )
-                )
-                Text(Utils.formatIndianCurrency(product.saleRate), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppColors.primary)
-                Text("Sale Rate", fontSize = 10.sp, color = AppColors.textSecondary)
+                    Text(
+                        text = Utils.formatIndianCurrency(product.saleRate),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = AppColors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Purchase Rate",
+                        fontSize = 10.sp,
+                        color = AppColors.textTertiary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = Utils.formatIndianCurrency(product.purchaseRate),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = AppColors.textPrimary
+                    )
+                }
+
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        AppIcons.ChevronRight,
+                        contentDescription = "Edit Product",
+                        tint = AppColors.textSecondary
+                    )
+                }
             }
         }
     }

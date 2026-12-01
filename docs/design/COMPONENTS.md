@@ -7,7 +7,7 @@
 ### AppIcons
 
 - **File:** `ui/theme/AppIcons.kt`
-- **Purpose:** Central semantic Phosphor icon repository (`com.adamglin.phosphoricons`). Supplies icon glyphs across all screens, dialogs, sheets, navigation, and billing.
+- **Purpose:** Central semantic Lucide icon repository (`com.composables.icons.lucide`). Supplies icon glyphs across all screens, dialogs, sheets, navigation, and billing.
 - **Where used:** Throughout all app UI screens, dialogs, sheets, navigation bar/rail, and action bars.
 
 ### GraphPaperBackground

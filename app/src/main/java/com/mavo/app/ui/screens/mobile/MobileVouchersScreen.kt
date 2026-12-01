@@ -13,20 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -195,7 +184,7 @@ fun MobileVouchersScreen(
                         ) {
                             Text(option.label, color = AppColors.textPrimary)
                             if (pendingFilterOption == option.value) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
+                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.primary)
                             }
                         }
                     }
@@ -237,7 +226,7 @@ fun MobileVouchersScreen(
                         ) {
                             Text(option.label, color = AppColors.textPrimary)
                             if (pendingSortOption == option.value) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = AppColors.primary)
+                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.primary)
                             }
                         }
                     }
@@ -368,7 +357,7 @@ fun MobileVouchersScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FilterList,
+                                imageVector = AppIcons.Filter,
                                 contentDescription = "Filter",
                                 tint = AppColors.textSecondary,
                                 modifier = Modifier.size(20.dp)
@@ -396,7 +385,7 @@ fun MobileVouchersScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SwapVert,
+                                imageVector = AppIcons.Sort,
                                 contentDescription = "Sort",
                                 tint = AppColors.textSecondary,
                                 modifier = Modifier.size(20.dp)
@@ -460,7 +449,7 @@ fun MobileVouchersScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     EmptyState(
-                        icon = Icons.AutoMirrored.Filled.Assignment,
+                        icon = AppIcons.ReceiptLong,
                         title = "No vouchers yet",
                         message = "Tap + to create your first voucher"
                     )
@@ -479,7 +468,7 @@ fun MobileVouchersScreen(
                             modifier = Modifier.padding(24.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Search,
+                                imageVector = AppIcons.Search,
                                 contentDescription = null,
                                 tint = AppColors.textTertiary,
                                 modifier = Modifier.size(44.dp)
