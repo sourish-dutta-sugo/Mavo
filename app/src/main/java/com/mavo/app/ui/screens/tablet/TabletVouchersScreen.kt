@@ -647,7 +647,6 @@ private fun VoucherListRow(
     onLongClick: () -> Unit
 ) {
     val typeIcon = voucherTypeIcon(voucher.type)
-    val typeColor = voucherBadgeColor(voucher.type)
 
     Row(
         modifier = Modifier
@@ -666,14 +665,14 @@ private fun VoucherListRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(typeColor.copy(alpha = 0.12f)),
+                .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = typeIcon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = typeColor
+                tint = AppColors.textPrimary
             )
         }
 

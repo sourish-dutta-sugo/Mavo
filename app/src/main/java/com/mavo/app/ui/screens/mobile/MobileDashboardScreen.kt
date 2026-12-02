@@ -458,7 +458,7 @@ fun MobileDashboardScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Recent Section
                     Row(
@@ -508,7 +508,8 @@ fun MobileDashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(1.dp, AppColors.border)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -527,7 +528,7 @@ fun MobileDashboardScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {

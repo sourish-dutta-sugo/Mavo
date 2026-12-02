@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.mavo.app.ui.animation.lazyScrollBlurEffect
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -312,239 +313,244 @@ fun MobileVouchersScreen(
             }
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
+            state = mobileVoucherListState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Transparent)
                 .padding(innerPadding)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            item(key = "search_field") {
+                Spacer(modifier = Modifier.height(4.dp))
+                SearchField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = "Search by no., party, amount",
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("voucher_search_bar")
+                )
+            }
 
-                    SearchField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = "Search by no., party, amount",
-                        shape = RoundedCornerShape(28.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .testTag("voucher_search_bar")
-                    )
+            item(key = "segmented_tabs") {
+                Spacer(modifier = Modifier.height(12.dp))
+                SegmentedTabs(
+                    options = listOf("All", "Posted", "Drafts"),
+                    selectedIndex = statusTab,
+                    onSelect = { statusTab = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
+            item(key = "filter_sort_row") {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable {
+                            pendingFilterOption = appliedFilterOption
+                            showFilterSheet = true
+                        }
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Filter,
+                            contentDescription = "Filter",
+                            tint = AppColors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (appliedFilterOption == "ALL") {
+                                "Filter \u00B7 All"
+                            } else {
+                                "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption)}"
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable {
+                            pendingSortOption = appliedSortOption
+                            showSortSheet = true
+                        }
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Sort,
+                            contentDescription = "Sort",
+                            tint = AppColors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (appliedSortOption == SORT_DEFAULT) {
+                                "Sort \u00B7 Date"
+                            } else {
+                                "Sort \u00B7 ${voucherSortLabel(appliedSortOption)}"
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
+            }
+
+            if (selectionController.isSelectionActive) {
+                item(key = "selection_toggle_row") {
                     Spacer(modifier = Modifier.height(12.dp))
-
-                    SegmentedTabs(
-                        options = listOf("All", "Posted", "Drafts"),
-                        selectedIndex = statusTab,
-                        onSelect = { statusTab = it },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
+                            .clickable { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                pendingFilterOption = appliedFilterOption
-                                showFilterSheet = true
-                            }
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Filter,
-                                contentDescription = "Filter",
-                                tint = AppColors.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (appliedFilterOption == "ALL") {
-                                    "Filter \u00B7 All"
-                                } else {
-                                    "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption)}"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                pendingSortOption = appliedSortOption
-                                showSortSheet = true
-                            }
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Sort,
-                                contentDescription = "Sort",
-                                tint = AppColors.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (appliedSortOption == SORT_DEFAULT) {
-                                    "Sort \u00B7 Date"
-                                } else {
-                                    "Sort \u00B7 ${voucherSortLabel(appliedSortOption)}"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
+                        UniversalSelectionIndicator(
+                            isSelected = selectionController.isAllSelected(displayedVouchers.size)
+                        )
+                        Text(
+                            text = if (selectionController.isAllSelected(displayedVouchers.size)) "Deselect all" else "Select all",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
                     }
+                }
+            }
 
-                    if (selectionController.isSelectionActive) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) }
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            UniversalSelectionIndicator(
-                                isSelected = selectionController.isAllSelected(displayedVouchers.size)
-                            )
-                            Text(
-                                text = if (selectionController.isAllSelected(displayedVouchers.size)) "Deselect all" else "Select all",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                    }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = ScreenBorder)
-            Spacer(modifier = Modifier.height(12.dp))
-            UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-            UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
-            if (cachedVoucherError) {
-                UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
+            item(key = "divider_and_notices") {
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = ScreenBorder)
+                Spacer(modifier = Modifier.height(12.dp))
+                UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
+                UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                if (cachedVoucherError) {
+                    UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
+                }
             }
 
             if (vouchersReadState.blocksContent()) {
-                UiLoadStateNotice(
-                    state = vouchersReadState,
-                    onRetry = viewModel::retryFailedReads,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp)
-                )
-            } else if (vouchers.isEmpty()) {
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyState(
-                        icon = AppIcons.ReceiptLong,
-                        title = "No vouchers yet",
-                        message = "Tap + to create your first voucher"
+                item(key = "voucher_blocks_notice") {
+                    UiLoadStateNotice(
+                        state = vouchersReadState,
+                        onRetry = viewModel::retryFailedReads,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-            } else if (displayedVouchers.isEmpty()) {
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+            } else if (vouchers.isEmpty()) {
+                item(key = "empty_vouchers") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
+                        EmptyState(
+                            icon = AppIcons.ReceiptLong,
+                            title = "No vouchers yet",
+                            message = "Tap + to create your first voucher"
+                        )
+                    }
+                }
+            } else if (displayedVouchers.isEmpty()) {
+                item(key = "empty_filtered_vouchers") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Search,
-                                contentDescription = null,
-                                tint = AppColors.textTertiary,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                "No vouchers found.",
-                                color = AppColors.textPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                "Try adjusting your search query.",
-                                color = AppColors.textSecondary,
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            if (searchQuery.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                TextButton(onClick = {
-                                    searchQuery = ""
-                                }) { Text("Clear Search") }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Search,
+                                    contentDescription = null,
+                                    tint = AppColors.textTertiary,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    "No vouchers found.",
+                                    color = AppColors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    "Try adjusting your search query.",
+                                    color = AppColors.textSecondary,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (searchQuery.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    TextButton(onClick = {
+                                        searchQuery = ""
+                                    }) { Text("Clear Search") }
+                                }
                             }
                         }
                     }
                 }
             } else {
-                LazyColumn(
-                    state = mobileVoucherListState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 100.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) {
-                    groupedVouchers.forEach { (headerTitle, vouchersInGroup) ->
-                        item(key = "header_$headerTitle") {
-                            Text(
-                                text = headerTitle,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textSecondary,
-                                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
-                            )
-                        }
+                groupedVouchers.forEach { (headerTitle, vouchersInGroup) ->
+                    item(key = "header_$headerTitle") {
+                        Text(
+                            text = headerTitle,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textSecondary,
+                            modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp)
+                        )
+                    }
 
-                        item(key = "group_$headerTitle") {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
-                                color = AppColors.cardBg,
-                                border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    vouchersInGroup.forEachIndexed { index, voucher ->
-                                        VoucherListRow(
-                                            voucher = voucher,
-                                            partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
-                                            selected = selectionController.isSelected(voucher.id),
-                                            selectionActive = selectionController.isSelectionActive,
-                                            onClick = {
-                                                if (selectionController.isSelectionActive) {
-                                                    selectionController.toggleSelection(voucher.id)
-                                                } else {
-                                                    navigateToVoucherDetail(voucher.id)
-                                                }
-                                            },
-                                            onLongClick = { selectionController.enterSelection(voucher.id) }
+                    item(key = "group_$headerTitle") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = AppColors.cardBg,
+                            border = BorderStroke(1.dp, AppColors.border)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                vouchersInGroup.forEachIndexed { index, voucher ->
+                                    VoucherListRow(
+                                        voucher = voucher,
+                                        partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
+                                        selected = selectionController.isSelected(voucher.id),
+                                        selectionActive = selectionController.isSelectionActive,
+                                        onClick = {
+                                            if (selectionController.isSelectionActive) {
+                                                selectionController.toggleSelection(voucher.id)
+                                            } else {
+                                                navigateToVoucherDetail(voucher.id)
+                                            }
+                                        },
+                                        onLongClick = { selectionController.enterSelection(voucher.id) }
+                                    )
+                                    if (index < vouchersInGroup.lastIndex) {
+                                        HorizontalDivider(
+                                            color = AppColors.divider,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
                                         )
-                                        if (index < vouchersInGroup.lastIndex) {
-                                            HorizontalDivider(
-                                                color = AppColors.border.copy(alpha = 0.4f),
-                                                thickness = 0.8.dp,
-                                                modifier = Modifier.padding(horizontal = 16.dp)
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -640,7 +646,6 @@ private fun VoucherListRow(
     onLongClick: () -> Unit
 ) {
     val typeIcon = voucherTypeIcon(voucher.type)
-    val typeColor = voucherBadgeColor(voucher.type)
 
     Row(
         modifier = Modifier
@@ -659,14 +664,14 @@ private fun VoucherListRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(typeColor.copy(alpha = 0.12f)),
+                .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = typeIcon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = typeColor
+                tint = AppColors.textPrimary
             )
         }
 

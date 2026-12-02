@@ -283,7 +283,6 @@ fun TabletPartiesScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .lazyScrollBlurEffect(partiesListState)
                                     .imePadding(),
                                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
                             ) {
@@ -655,8 +654,7 @@ fun TabletPartiesScreen(
                         LazyColumn(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth()
-                                .imePadding(),
+                                .fillMaxWidth(),
                             contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
                         ) {
                             val showCustomers = selectedTypeFilter == "ALL" || selectedTypeFilter == "CUSTOMER" || selectedTypeFilter == "OVERDUE"
@@ -753,37 +751,29 @@ private fun GroupedPartySurface(
     selectedPartyId: String? = null,
     onPartySelected: (String) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = AppColors.cardBg,
-        border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            partiesGroup.forEachIndexed { index, party ->
-                val currentBal = partyBalances[party.id] ?: 0.0
-                val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
-                PartyListRow(
-                    party = party,
-                    currentBal = currentBal,
-                    isSelected = isSelected,
-                    selectionActive = selectionController.isSelectionActive,
-                    onClick = {
-                        if (selectionController.isSelectionActive) {
-                            selectionController.toggleSelection(party.id)
-                        } else {
-                            onPartySelected(party.id)
-                        }
-                    },
-                    onLongClick = { selectionController.enterSelection(party.id) }
+    ZbCard(contentPadding = 0) {
+        partiesGroup.forEachIndexed { index, party ->
+            val currentBal = partyBalances[party.id] ?: 0.0
+            val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
+            PartyListRow(
+                party = party,
+                currentBal = currentBal,
+                isSelected = isSelected,
+                selectionActive = selectionController.isSelectionActive,
+                onClick = {
+                    if (selectionController.isSelectionActive) {
+                        selectionController.toggleSelection(party.id)
+                    } else {
+                        onPartySelected(party.id)
+                    }
+                },
+                onLongClick = { selectionController.enterSelection(party.id) }
+            )
+            if (index < partiesGroup.lastIndex) {
+                HorizontalDivider(
+                    color = AppColors.divider,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                if (index < partiesGroup.lastIndex) {
-                    HorizontalDivider(
-                        color = AppColors.border.copy(alpha = 0.4f),
-                        thickness = 0.8.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
             }
         }
     }
@@ -817,14 +807,14 @@ private fun PartyListRow(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(AppColors.primary.copy(alpha = 0.1f)),
+                .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = party.name.firstOrNull()?.uppercase() ?: "?",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.primary
+            Icon(
+                imageVector = AppIcons.User,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = AppColors.textPrimary
             )
         }
         Column(modifier = Modifier.weight(1f)) {

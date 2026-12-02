@@ -3,12 +3,8 @@ package com.mavo.app.data
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 object FinancialYearUtils {
-    private val financialYearFormatter = DateTimeFormatter.ofPattern("yyyy", Locale.ENGLISH)
 
     fun currentFinancialYearCode(zoneId: ZoneId = ZoneId.systemDefault()): String =
         financialYearCodeFor(Instant.now().toEpochMilli(), zoneId)
@@ -20,12 +16,12 @@ object FinancialYearUtils {
 
     fun financialYearCodeFor(date: LocalDate): String {
         val startYear = if (date.monthValue >= 4) date.year else date.year - 1
-        val endYearShort = (startYear + 1) % 100
-        return String.format(Locale.ENGLISH, "%04d-%02d", startYear, endYearShort)
+        val endYear = startYear + 1
+        return "$startYear to $endYear"
     }
 
     fun startDateFor(code: String): LocalDate {
-        val startYear = code.substringBefore("-").toInt()
+        val startYear = code.takeWhile { it.isDigit() }.toIntOrNull() ?: 2026
         return LocalDate.of(startYear, 4, 1)
     }
 
@@ -64,5 +60,9 @@ object FinancialYearUtils {
         return years.distinct()
     }
 
-    fun toDisplayLabel(code: String): String = code
+    fun toDisplayLabel(code: String): String {
+        val startYear = code.takeWhile { it.isDigit() }.toIntOrNull() ?: return code
+        val endYear = startYear + 1
+        return "$startYear to $endYear"
+    }
 }

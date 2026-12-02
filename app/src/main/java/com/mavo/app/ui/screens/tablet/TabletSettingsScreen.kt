@@ -640,6 +640,7 @@ fun SettingsMenuSection(
     val scrollState = rememberScrollState()
     val profile by viewModel.profile.collectAsState()
     val currentFy = viewModel.financialYear.collectAsState().value
+    val fyDisplayLabel = FinancialYearUtils.toDisplayLabel(currentFy)
 
     Column(
         modifier = Modifier
@@ -651,6 +652,7 @@ fun SettingsMenuSection(
             .padding(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
+        // Top Header Section - UNTOUCHED
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -673,127 +675,153 @@ fun SettingsMenuSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Business Account Card (Redesigned with name on left, image/initials on right, "Financial Year 2026 to 2027")
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             border = BorderStroke(1.dp, AppColors.border),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(28.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.primary),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.getDefault()) ?: "--",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textOnPrimary
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = profile?.businessName?.ifBlank { "Business Profile" } ?: "Business Profile",
-                        fontSize = 22.sp,
+                        text = profile?.businessName?.ifBlank { "Mavo Store" } ?: "Mavo Store",
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val proprietor = profile?.ownerName.orEmpty()
-                    if (proprietor.isNotBlank()) {
+                    Text(
+                        text = "Financial Year $fyDisplayLabel",
+                        fontSize = 13.sp,
+                        color = AppColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                val logoPath = profile?.logoPath
+                if (!logoPath.isNullOrBlank()) {
+                    AsyncImage(
+                        model = logoPath,
+                        contentDescription = "Business Logo",
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, AppColors.border, CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = proprietor,
-                            fontSize = 15.sp,
-                            color = AppColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.getDefault())?.ifBlank { "MS" } ?: "MS",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textOnPrimary
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        HorizontalDivider(color = ScreenBorder)
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Menu items section
+        // Grouped Settings Containers (Samsung Settings design language, no section headings)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Transparent)
-                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SettingsGroup(label = "Profile & master data") {
-                SettingsRow(
-                    icon = AppIcons.User,
-                    title = "Business Profile",
-                    subtitle = profile?.businessName?.ifBlank { null },
-                    onClick = { onSelect("BUSINESS") }
-                )
-                SettingsRow(
-                    icon = AppIcons.Bank,
-                    title = "Bank & Tax",
-                    subtitle = profile?.bankName?.ifBlank { null },
-                    onClick = { onSelect("BANK_TAX") }
-                )
+            // Profile Container (Business Profile + Bank & Tax)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                border = BorderStroke(1.dp, AppColors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column {
+                    SettingsRow(
+                        icon = AppIcons.User,
+                        title = "Business Profile",
+                        subtitle = profile?.businessName?.ifBlank { null },
+                        onClick = { onSelect("BUSINESS") }
+                    )
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    SettingsRow(
+                        icon = AppIcons.Bank,
+                        title = "Bank & Tax",
+                        subtitle = profile?.bankName?.ifBlank { null },
+                        onClick = { onSelect("BANK_TAX") }
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            SettingsGroup(label = "Financial") {
+            // Financial Container (Financial Year)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                border = BorderStroke(1.dp, AppColors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
                 SettingsRow(
                     icon = AppIcons.CalendarMonth,
                     title = "Financial Year",
-                    subtitle = "FY ${currentFy.replace('-', '–')}",
+                    subtitle = "Financial Year $fyDisplayLabel",
                     onClick = { onSelect("FY") }
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            SettingsGroup(label = "Data") {
-                SettingsRow(
-                    icon = AppIcons.Database,
-                    title = "Data Management",
-                    onClick = { onSelect("DATA") }
-                )
-                SettingsRow(
-                    icon = AppIcons.Info,
-                    title = "About Mavo",
-                    onClick = { onSelect("ABOUT") }
-                )
+            // Data & About Container (Data Management + About Mavo)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                border = BorderStroke(1.dp, AppColors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column {
+                    SettingsRow(
+                        icon = AppIcons.Database,
+                        title = "Data Management",
+                        onClick = { onSelect("DATA") }
+                    )
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    SettingsRow(
+                        icon = AppIcons.Info,
+                        title = "About Mavo",
+                        onClick = { onSelect("ABOUT") }
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsGroup(
-    label: String,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SectionLabel(text = label)
-        Spacer(modifier = Modifier.height(8.dp))
-        content()
     }
 }
 
@@ -804,57 +832,48 @@ private fun SettingsRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     subtitle: String? = null
 ) {
-    Card(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = AppColors.textSecondary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.textPrimary
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        fontSize = 14.sp,
-                        color = AppColors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+        if (icon != null) {
             Icon(
-                imageVector = AppIcons.ChevronRight,
+                imageVector = icon,
                 contentDescription = null,
-                tint = AppColors.textTertiary,
-                modifier = Modifier.size(20.dp)
+                tint = AppColors.textSecondary,
+                modifier = Modifier.size(24.dp)
             )
         }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = AppColors.textPrimary
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    color = AppColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Icon(
+            imageVector = AppIcons.ChevronRight,
+            contentDescription = null,
+            tint = AppColors.textTertiary,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

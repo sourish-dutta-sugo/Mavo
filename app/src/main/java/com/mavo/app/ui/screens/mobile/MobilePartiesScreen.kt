@@ -282,7 +282,6 @@ fun MobilePartiesScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .lazyScrollBlurEffect(partiesListState)
                                     .imePadding(),
                                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
                             ) {
@@ -419,286 +418,290 @@ fun MobilePartiesScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
                             )
-
                         }
                     }
                 }
             ) { innerPadding ->
-                Box(
+                val partiesListState = rememberLazyListState()
+                LazyColumn(
+                    state = partiesListState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
-                        .imePadding()
+                        .lazyScrollBlurEffect(partiesListState)
                 ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SearchField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "Search parties",
-                            shape = RoundedCornerShape(28.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
-                        )
+                    item(key = "search_and_filters") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SearchField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = "Search parties",
+                                shape = RoundedCornerShape(28.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
+                            )
 
-                        // Filter Buttons Row
+                            // Filter Buttons Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val filters = listOf(
+                                    "ALL" to "All",
+                                    "CUSTOMER" to "Customers",
+                                    "SUPPLIER" to "Suppliers",
+                                    "OVERDUE" to "Overdue"
+                                )
+                                filters.forEach { (filter, label) ->
+                                    FilterChip(
+                                        selected = selectedTypeFilter == filter,
+                                        onClick = { selectedTypeFilter = filter },
+                                        label = { Text(label, fontSize = 13.sp) },
+                                        shape = RoundedCornerShape(999.dp),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = AppColors.primary,
+                                            selectedLabelColor = AppColors.textOnPrimary
+                                        ),
+                                        modifier = Modifier.m3SpringPress()
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "receivables_payables_cards") {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
+                        val totalPayables = partyBalances.values.filter { it < -0.005 }.sumOf { -it }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            val filters = listOf(
-                                "ALL" to "All",
-                                "CUSTOMER" to "Customers",
-                                "SUPPLIER" to "Suppliers",
-                                "OVERDUE" to "Overdue"
-                            )
-                            filters.forEach { (filter, label) ->
-                                FilterChip(
-                                    selected = selectedTypeFilter == filter,
-                                    onClick = { selectedTypeFilter = filter },
-                                    label = { Text(label, fontSize = 13.sp) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = AppColors.primary,
-                                        selectedLabelColor = AppColors.textOnPrimary
-                                    ),
-                                    modifier = Modifier.m3SpringPress()
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
-                    val totalPayables = partyBalances.values.filter { it < -0.005 }.sumOf { -it }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Receivables",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.textTertiary,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Canvas(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.dp)
-                                ) {
-                                    val strokeWidth = 1.dp.toPx()
-                                    val dashLength = 4.dp.toPx()
-                                    val gapLength = 3.dp.toPx()
-                                    val pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
-                                    drawLine(
-                                        color = AppColors.border,
-                                        start = Offset(0f, size.height / 2),
-                                        end = Offset(size.width, size.height / 2),
-                                        strokeWidth = strokeWidth,
-                                        pathEffect = pathEffect
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    Utils.formatIndianCurrency(totalReceivables),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary
-                                )
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Payables",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.textTertiary,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Canvas(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.dp)
-                                ) {
-                                    val strokeWidth = 1.dp.toPx()
-                                    val dashLength = 4.dp.toPx()
-                                    val gapLength = 3.dp.toPx()
-                                    val pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
-                                    drawLine(
-                                        color = AppColors.border,
-                                        start = Offset(0f, size.height / 2),
-                                        end = Offset(size.width, size.height / 2),
-                                        strokeWidth = strokeWidth,
-                                        pathEffect = pathEffect
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    Utils.formatIndianCurrency(totalPayables),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
-                    if (partyContentBlocked) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    } else if (parties.isEmpty()) {
-                        Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
                             Card(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                             ) {
                                 Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.padding(32.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = AppIcons.User,
-                                        contentDescription = null,
-                                        tint = AppColors.textTertiary,
-                                        modifier = Modifier.size(56.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
                                     Text(
-                                        text = "No parties added yet. Tap + to add.",
-                                        color = AppColors.textPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        text = "Receivables",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = AppColors.textTertiary,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Canvas(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                    ) {
+                                        val strokeWidth = 1.dp.toPx()
+                                        val dashLength = 4.dp.toPx()
+                                        val gapLength = 3.dp.toPx()
+                                        val pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
+                                        drawLine(
+                                            color = AppColors.border,
+                                            start = Offset(0f, size.height / 2),
+                                            end = Offset(size.width, size.height / 2),
+                                            strokeWidth = strokeWidth,
+                                            pathEffect = pathEffect
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        Utils.formatIndianCurrency(totalReceivables),
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppColors.textPrimary
                                     )
                                 }
                             }
-                        }
-                    } else if (filteredParties.isEmpty()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Card(
+                                modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                             ) {
-                                Text(
-                                    "No matching parties found.",
-                                    color = AppColors.textSecondary,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        if (selectionController.isSelectionActive) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectionController.toggleSelectAll(filteredParties.map { it.id }) }
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                UniversalSelectionIndicator(
-                                    isSelected = selectionController.isAllSelected(filteredParties.size)
-                                )
-                                Text(
-                                    text = if (selectionController.isAllSelected(filteredParties.size)) "Deselect all" else "Select all",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = AppColors.textPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                        val customersList = remember(filteredParties) {
-                            filteredParties.filter { it.type == "CUSTOMER" || it.type == "BOTH" }
-                        }
-                        val suppliersList = remember(filteredParties) {
-                            filteredParties.filter { it.type == "SUPPLIER" || it.type == "BOTH" }
-                        }
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .imePadding(),
-                            contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
-                        ) {
-                            val showCustomers = selectedTypeFilter == "ALL" || selectedTypeFilter == "CUSTOMER" || selectedTypeFilter == "OVERDUE"
-                            val showSuppliers = selectedTypeFilter == "ALL" || selectedTypeFilter == "SUPPLIER" || selectedTypeFilter == "OVERDUE"
-
-                            if (showCustomers && customersList.isNotEmpty()) {
-                                val displayCustomers = if (selectedTypeFilter == "ALL" && searchQuery.isBlank()) customersList.take(4) else customersList
-                                item(key = "header_customers") {
-                                    PartySectionHeader(title = "Customers")
-                                }
-                                item(key = "group_customers") {
-                                    GroupedPartySurface(
-                                        partiesGroup = displayCustomers,
-                                        partyBalances = partyBalances,
-                                        selectionController = selectionController,
-                                        onPartySelected = { onPartySelected(it) }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Payables",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = AppColors.textTertiary,
+                                        letterSpacing = 0.5.sp
                                     )
-                                }
-                            }
-
-                            if (showSuppliers && suppliersList.isNotEmpty()) {
-                                val displaySuppliers = if (selectedTypeFilter == "ALL" && searchQuery.isBlank()) suppliersList.take(4) else suppliersList
-                                item(key = "header_suppliers") {
-                                    PartySectionHeader(title = "Suppliers")
-                                }
-                                item(key = "group_suppliers") {
-                                    GroupedPartySurface(
-                                        partiesGroup = displaySuppliers,
-                                        partyBalances = partyBalances,
-                                        selectionController = selectionController,
-                                        onPartySelected = { onPartySelected(it) }
+                                    Canvas(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                    ) {
+                                        val strokeWidth = 1.dp.toPx()
+                                        val dashLength = 4.dp.toPx()
+                                        val gapLength = 3.dp.toPx()
+                                        val pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
+                                        drawLine(
+                                            color = AppColors.border,
+                                            start = Offset(0f, size.height / 2),
+                                            end = Offset(size.width, size.height / 2),
+                                            strokeWidth = strokeWidth,
+                                            pathEffect = pathEffect
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        Utils.formatIndianCurrency(totalPayables),
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppColors.textPrimary
                                     )
                                 }
                             }
                         }
                     }
-                }
-                }
+
+                    item(key = "notices") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
+                        UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                    }
+
+                    if (partyContentBlocked) {
+                        item(key = "party_blocked") {
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+                    } else if (parties.isEmpty()) {
+                        item(key = "empty_parties") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Card(
+                                    modifier = Modifier.padding(16.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.User,
+                                            contentDescription = null,
+                                            tint = AppColors.textTertiary,
+                                            modifier = Modifier.size(56.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Text(
+                                            text = "No parties added yet. Tap + to add.",
+                                            color = AppColors.textPrimary,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else if (filteredParties.isEmpty()) {
+                        item(key = "empty_filtered_parties") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Card(
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                                ) {
+                                    Text(
+                                        "No matching parties found.",
+                                        color = AppColors.textSecondary,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        if (selectionController.isSelectionActive) {
+                            item(key = "selection_toggle_row") {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectionController.toggleSelectAll(filteredParties.map { it.id }) }
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    UniversalSelectionIndicator(
+                                        isSelected = selectionController.isAllSelected(filteredParties.size)
+                                    )
+                                    Text(
+                                        text = if (selectionController.isAllSelected(filteredParties.size)) "Deselect all" else "Select all",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppColors.textPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                        val customersList = filteredParties.filter { it.type == "CUSTOMER" || it.type == "BOTH" }
+                        val suppliersList = filteredParties.filter { it.type == "SUPPLIER" || it.type == "BOTH" }
+                        val showCustomers = selectedTypeFilter == "ALL" || selectedTypeFilter == "CUSTOMER" || selectedTypeFilter == "OVERDUE"
+                        val showSuppliers = selectedTypeFilter == "ALL" || selectedTypeFilter == "SUPPLIER" || selectedTypeFilter == "OVERDUE"
+
+                        if (showCustomers && customersList.isNotEmpty()) {
+                            val displayCustomers = if (selectedTypeFilter == "ALL" && searchQuery.isBlank()) customersList.take(4) else customersList
+                            item(key = "header_customers") {
+                                PartySectionHeader(title = "Customers")
+                            }
+                            item(key = "group_customers") {
+                                GroupedPartySurface(
+                                    partiesGroup = displayCustomers,
+                                    partyBalances = partyBalances,
+                                    selectionController = selectionController,
+                                    onPartySelected = { onPartySelected(it) }
+                                )
+                            }
+                        }
+
+                        if (showSuppliers && suppliersList.isNotEmpty()) {
+                            val displaySuppliers = if (selectedTypeFilter == "ALL" && searchQuery.isBlank()) suppliersList.take(4) else suppliersList
+                            item(key = "header_suppliers") {
+                                PartySectionHeader(title = "Suppliers")
+                            }
+                            item(key = "group_suppliers") {
+                                GroupedPartySurface(
+                                    partiesGroup = displaySuppliers,
+                                    partyBalances = partyBalances,
+                                    selectionController = selectionController,
+                                    onPartySelected = { onPartySelected(it) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
 
 
     if (deleteConfirmPartyIds.isNotEmpty()) {
@@ -755,37 +758,29 @@ private fun GroupedPartySurface(
     selectedPartyId: String? = null,
     onPartySelected: (String) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = AppColors.cardBg,
-        border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            partiesGroup.forEachIndexed { index, party ->
-                val currentBal = partyBalances[party.id] ?: 0.0
-                val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
-                PartyListRow(
-                    party = party,
-                    currentBal = currentBal,
-                    isSelected = isSelected,
-                    selectionActive = selectionController.isSelectionActive,
-                    onClick = {
-                        if (selectionController.isSelectionActive) {
-                            selectionController.toggleSelection(party.id)
-                        } else {
-                            onPartySelected(party.id)
-                        }
-                    },
-                    onLongClick = { selectionController.enterSelection(party.id) }
+    ZbCard(contentPadding = 0) {
+        partiesGroup.forEachIndexed { index, party ->
+            val currentBal = partyBalances[party.id] ?: 0.0
+            val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
+            PartyListRow(
+                party = party,
+                currentBal = currentBal,
+                isSelected = isSelected,
+                selectionActive = selectionController.isSelectionActive,
+                onClick = {
+                    if (selectionController.isSelectionActive) {
+                        selectionController.toggleSelection(party.id)
+                    } else {
+                        onPartySelected(party.id)
+                    }
+                },
+                onLongClick = { selectionController.enterSelection(party.id) }
+            )
+            if (index < partiesGroup.lastIndex) {
+                HorizontalDivider(
+                    color = AppColors.divider,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                if (index < partiesGroup.lastIndex) {
-                    HorizontalDivider(
-                        color = AppColors.border.copy(alpha = 0.4f),
-                        thickness = 0.8.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
             }
         }
     }
@@ -819,14 +814,14 @@ private fun PartyListRow(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(AppColors.primary.copy(alpha = 0.1f)),
+                .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = party.name.firstOrNull()?.uppercase() ?: "?",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.primary
+            Icon(
+                imageVector = AppIcons.User,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = AppColors.textPrimary
             )
         }
         Column(modifier = Modifier.weight(1f)) {
