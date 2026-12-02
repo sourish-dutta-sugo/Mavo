@@ -2,6 +2,9 @@
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,6 +54,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,15 +122,14 @@ private data class ProductEditorState(
     val id: String? = null,
     val name: String = "",
     val hsnCode: String = "",
-    val unit: String = "PCS",
+    val unit: String = "",
     val saleRate: String = "",
     val purchaseRate: String = "",
-    val gstRate: Double = 18.0,
+    val gstRate: String = "18",
     val openingStock: String = "0",
     val currentStock: String = "0",
     val lowStockThreshold: String = "5",
     val enableStockAlert: Boolean = false,
-    val barcodeValue: String = "",
     val secondaryUnit: String = "",
     val conversionFactor: String = "1",
     val batchEnabled: Boolean = false,
@@ -140,12 +146,11 @@ private fun Product.toEditorState() = ProductEditorState(
     unit = unit,
     saleRate = saleRate.toString(),
     purchaseRate = purchaseRate.toString(),
-    gstRate = gstRate,
+    gstRate = gstRate.toInt().toString(),
     openingStock = openingStock.toString(),
     currentStock = currentStock.toString(),
     lowStockThreshold = lowStockThreshold.toString(),
     enableStockAlert = enableStockAlert,
-    barcodeValue = barcodeValue,
     secondaryUnit = secondaryUnit,
     conversionFactor = conversionFactor.toString(),
     batchEnabled = batchEnabled,
@@ -196,6 +201,14 @@ fun MobileProductsScreen(
 
     val lowStockCount = remember(filteredProducts) {
         filteredProducts.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
+    }
+
+    BackHandler(enabled = sheetMode != null) {
+        sheetMode = null
+        editingProductId = null
+    }
+    BackHandler(enabled = selectedProduct != null) {
+        selectedProduct = null
     }
 
     if (sheetMode != null) {
@@ -606,22 +619,16 @@ fun ProductEditorScreen(
     var showError by remember { mutableStateOf(false) }
     var unitDropdownExpanded by remember { mutableStateOf(false) }
     var gstExpanded by remember { mutableStateOf(false) }
-    var showBarcodeScanner by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
 
-    val units = listOf("PCS", "KG", "GM", "MG", "LTR", "ML", "BOX", "BAG", "NOS", "MTR")
-    val gstRates = listOf(0.0, 5.0, 12.0, 18.0, 28.0)
-    val scrollState = rememberScrollState()
+    var isCoreDetailsExpanded by remember { mutableStateOf(true) }
+    var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
 
-    if (showBarcodeScanner) {
-        BarcodeScannerDialog(
-            onDismiss = { showBarcodeScanner = false },
-            onScanned = {
-                editorState = editorState.copy(barcodeValue = it)
-                showBarcodeScanner = false
-            }
-        )
-    }
+    val units = listOf("PCS", "KG", "GM", "MG", "LTR", "ML", "BOX", "BAG", "NOS", "MTR")
+    val gstRates = listOf("0", "5", "12", "18", "28")
+    val scrollState = rememberScrollState()
+    val unitFocusRequester = remember { FocusRequester() }
+    val gstFocusRequester = remember { FocusRequester() }
 
     if (showHsnDialog) {
         HsnSearchDialog(
@@ -634,32 +641,33 @@ fun ProductEditorScreen(
         )
     }
 
-    // ponytail: no product image row (Product has no image column; needs a migration) — upgrade path: add imagePath + storage.
     val onSave: () -> Unit = {
         val saleRate = editorState.saleRate.toDoubleOrNull()
         val purchaseRate = editorState.purchaseRate.toDoubleOrNull()
+        val gstRate = editorState.gstRate.toDoubleOrNull() ?: 18.0
         val openingStock = editorState.openingStock.toDoubleOrNull() ?: 0.0
         val currentStock = editorState.currentStock.toDoubleOrNull() ?: openingStock
         val lowStockThreshold = editorState.lowStockThreshold.toDoubleOrNull() ?: 5.0
         val conversionFactor = editorState.conversionFactor.toDoubleOrNull() ?: 1.0
         if (editorState.name.isBlank() || saleRate == null || purchaseRate == null) {
             showError = true
+            isCoreDetailsExpanded = true
         } else {
             viewModel.saveProduct(
                 Product(
                     id = editorState.id ?: UUID.randomUUID().toString(),
                     name = editorState.name.trim(),
                     hsnCode = editorState.hsnCode,
-                    unit = editorState.unit,
+                    unit = editorState.unit.trim().ifBlank { "PCS" },
                     saleRate = saleRate,
                     purchaseRate = purchaseRate,
-                    gstRate = editorState.gstRate,
+                    gstRate = gstRate,
                     openingStock = openingStock,
                     currentStock = currentStock,
                     enableStockAlert = editorState.enableStockAlert,
                     lowStockThreshold = lowStockThreshold,
-                    stockUnit = editorState.unit,
-                    barcodeValue = editorState.barcodeValue,
+                    stockUnit = editorState.unit.trim().ifBlank { "PCS" },
+                    barcodeValue = "",
                     secondaryUnit = editorState.secondaryUnit,
                     conversionFactor = conversionFactor,
                     batchEnabled = editorState.batchEnabled,
@@ -679,246 +687,351 @@ fun ProductEditorScreen(
             .fillMaxSize()
             .background(AppColors.screenBg)
     ) {
-        WizardHeader(
-            stepLabel = "",
-            onBack = onDismiss,
-            onClose = onDismiss
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircleIconButton(
+                icon = AppIcons.Back,
+                contentDescription = "Back",
+                onClick = onDismiss
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = if (mode == ProductSheetMode.EDIT) "Edit Product" else "New Product",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            CircleIconButton(
+                icon = AppIcons.Close,
+                contentDescription = "Cancel",
+                onClick = onDismiss
+            )
+        }
+        HorizontalDivider(color = ScreenBorder)
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
-                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
-                WizardTitle(
-                    text = if (mode == ProductSheetMode.EDIT) "Edit Product" else "New Product",
-                    subtitle = "Master data · Inventory"
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = ScreenBorder)
-            Column(
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            // Group 1: Product Information
+            CollapsibleSectionCard(
+                title = "Product Information",
+                subtitle = "Core details, pricing & stock",
+                icon = AppIcons.Business,
+                isExpanded = isCoreDetailsExpanded,
+                onToggle = { isCoreDetailsExpanded = !isCoreDetailsExpanded }
             ) {
-                ZbField(
-                    value = editorState.name,
-                    onValueChange = { editorState = editorState.copy(name = it) },
-                    label = "Product name",
-                    placeholder = "e.g. Basmati Rice 5kg"
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ZbField(
-                        value = editorState.barcodeValue,
-                        onValueChange = { editorState = editorState.copy(barcodeValue = it.trim()) },
-                        label = "SKU / Barcode",
-                        modifier = Modifier.weight(1f),
-                        trailingIcon = {
-                            IconButton(onClick = { showBarcodeScanner = true }) {
-                                Icon(AppIcons.Search, contentDescription = "Scan barcode")
-                            }
-                        }
+                        value = editorState.name,
+                        onValueChange = { editorState = editorState.copy(name = it); if (it.isNotBlank()) showError = false },
+                        label = "Product name *",
+                        placeholder = "e.g. Basmati Rice 5kg"
                     )
-                    Box(modifier = Modifier.weight(1f)) {
+
+                    ExposedDropdownMenuBox(
+                        expanded = unitDropdownExpanded,
+                        onExpandedChange = { unitDropdownExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         ZbField(
                             value = editorState.unit,
-                            onValueChange = {},
+                            onValueChange = {
+                                editorState = editorState.copy(unit = it.uppercase())
+                                unitDropdownExpanded = true
+                            },
                             label = "Unit",
-                            readOnly = true,
+                            modifier = Modifier.fillMaxWidth().menuAnchor().focusRequester(unitFocusRequester),
                             trailingIcon = {
-                                Icon(
-                                    AppIcons.ChevronDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.clickable { unitDropdownExpanded = true }
-                                )
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitDropdownExpanded)
                             }
                         )
-                        DropdownMenu(
-                            expanded = unitDropdownExpanded,
-                            onDismissRequest = { unitDropdownExpanded = false }
-                        ) {
-                            units.forEach { unit ->
-                                DropdownMenuItem(
-                                    text = { Text(unit) },
-                                    onClick = {
-                                        editorState = editorState.copy(unit = unit)
-                                        unitDropdownExpanded = false
-                                    }
-                                )
+                        val filteredUnits = units.filter { it.contains(editorState.unit, ignoreCase = true) }
+                        if (filteredUnits.isNotEmpty()) {
+                            ExposedDropdownMenu(
+                                expanded = unitDropdownExpanded,
+                                onDismissRequest = { unitDropdownExpanded = false }
+                            ) {
+                                filteredUnits.forEach { unitOpt ->
+                                    DropdownMenuItem(
+                                        text = { Text(unitOpt) },
+                                        onClick = {
+                                            editorState = editorState.copy(unit = unitOpt)
+                                            unitDropdownExpanded = false
+                                            unitFocusRequester.requestFocus()
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    ZbField(
-                        value = editorState.hsnCode,
-                        onValueChange = { editorState = editorState.copy(hsnCode = it.filter { c -> c.isDigit() }.take(8)) },
-                        label = "HSN code",
-                        modifier = Modifier.weight(1f),
-                        trailingIcon = {
-                            IconButton(onClick = { showHsnDialog = true }) {
-                                Icon(AppIcons.Search, contentDescription = "Search HSN")
-                            }
-                        }
-                    )
-                    Box(modifier = Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         ZbField(
-                            value = "${editorState.gstRate.toInt()}% GST",
-                            onValueChange = {},
-                            label = "Tax rate",
-                            readOnly = true,
+                            value = editorState.hsnCode,
+                            onValueChange = { editorState = editorState.copy(hsnCode = it.filter { c -> c.isDigit() }.take(8)) },
+                            label = "HSN code",
+                            modifier = Modifier.weight(1f),
                             trailingIcon = {
-                                Icon(
-                                    AppIcons.ChevronDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.clickable { gstExpanded = true }
-                                )
+                                IconButton(onClick = { showHsnDialog = true }) {
+                                    Icon(AppIcons.Search, contentDescription = "Search HSN")
+                                }
                             }
                         )
-                        DropdownMenu(
+                        ExposedDropdownMenuBox(
                             expanded = gstExpanded,
-                            onDismissRequest = { gstExpanded = false }
+                            onExpandedChange = { gstExpanded = it },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            gstRates.forEach { rate ->
-                                DropdownMenuItem(
-                                    text = { Text("${rate.toInt()}%") },
-                                    onClick = {
-                                        editorState = editorState.copy(gstRate = rate)
-                                        gstExpanded = false
+                            ZbField(
+                                value = editorState.gstRate,
+                                onValueChange = {
+                                    editorState = editorState.copy(gstRate = filterDecimalInput(it))
+                                    gstExpanded = true
+                                },
+                                label = "Tax rate (%)",
+                                modifier = Modifier.fillMaxWidth().menuAnchor().focusRequester(gstFocusRequester),
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
+                                }
+                            )
+                            val filteredGst = gstRates.filter { rate -> rate.contains(editorState.gstRate, ignoreCase = true) }
+                            if (filteredGst.isNotEmpty()) {
+                                ExposedDropdownMenu(
+                                    expanded = gstExpanded,
+                                    onDismissRequest = { gstExpanded = false }
+                                ) {
+                                    filteredGst.forEach { rate ->
+                                        DropdownMenuItem(
+                                            text = { Text("$rate%") },
+                                            onClick = {
+                                                editorState = editorState.copy(gstRate = rate)
+                                                gstExpanded = false
+                                                gstFocusRequester.requestFocus()
+                                            }
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    DecimalField(
-                        value = editorState.saleRate,
-                        onValueChange = { editorState = editorState.copy(saleRate = it) },
-                        label = "Sale price",
-                        modifier = Modifier.weight(1f)
-                    )
-                    DecimalField(
-                        value = editorState.purchaseRate,
-                        onValueChange = { editorState = editorState.copy(purchaseRate = it) },
-                        label = "Purchase price",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        DecimalField(
+                            value = editorState.saleRate,
+                            onValueChange = { editorState = editorState.copy(saleRate = it) },
+                            label = "Sale price *",
+                            modifier = Modifier.weight(1f)
+                        )
+                        DecimalField(
+                            value = editorState.purchaseRate,
+                            onValueChange = { editorState = editorState.copy(purchaseRate = it) },
+                            label = "Purchase price *",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     DecimalField(
                         value = editorState.openingStock,
                         onValueChange = { editorState = editorState.copy(openingStock = it) },
                         label = "Opening stock",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+
                     DecimalField(
-                        value = editorState.lowStockThreshold,
-                        onValueChange = { editorState = editorState.copy(lowStockThreshold = it) },
-                        label = "Low stock alert",
-                        modifier = Modifier.weight(1f)
+                        value = editorState.currentStock,
+                        onValueChange = { editorState = editorState.copy(currentStock = it) },
+                        label = "Current stock",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Low stock alert", fontWeight = FontWeight.Medium)
+                            Text(
+                                if (editorState.enableStockAlert) "Alert enabled when stock reaches threshold"
+                                else "Toggle on to set low stock warning threshold",
+                                fontSize = 12.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = editorState.enableStockAlert,
+                            onCheckedChange = {
+                                editorState = editorState.copy(enableStockAlert = it)
+                            }
+                        )
+                    }
+
+                    if (editorState.enableStockAlert) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        DecimalField(
+                            value = editorState.lowStockThreshold,
+                            onValueChange = { editorState = editorState.copy(lowStockThreshold = it) },
+                            label = "Low stock units threshold",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // Group 2: Additional Details
+            CollapsibleSectionCard(
+                title = "Additional Details",
+                subtitle = "Secondary unit, batch, expiry & serial",
+                icon = AppIcons.Settings,
+                isExpanded = isAdditionalDetailsExpanded,
+                onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = editorState.secondaryUnit,
+                            onValueChange = { editorState = editorState.copy(secondaryUnit = it.uppercase()) },
+                            label = { Text("Secondary Unit") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        DecimalField(
+                            value = editorState.conversionFactor,
+                            onValueChange = { editorState = editorState.copy(conversionFactor = it) },
+                            label = "Conversion factor",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ProductOptionalFields(
+                        showHsn = false,
+                        hsnCode = editorState.hsnCode,
+                        onHsnChange = { editorState = editorState.copy(hsnCode = it) },
+                        onFindHsn = { showHsnDialog = true },
+                        batchEnabled = editorState.batchEnabled,
+                        onBatchEnabledChange = { editorState = editorState.copy(batchEnabled = it) },
+                        batchNumber = editorState.batchNumber,
+                        onBatchNumberChange = { editorState = editorState.copy(batchNumber = it) },
+                        expiryEnabled = editorState.expiryEnabled,
+                        onExpiryEnabledChange = { editorState = editorState.copy(expiryEnabled = it) },
+                        expiryDate = editorState.expiryDate,
+                        onExpiryDateChange = { editorState = editorState.copy(expiryDate = it) },
+                        serialEnabled = editorState.serialEnabled,
+                        onSerialEnabledChange = { editorState = editorState.copy(serialEnabled = it) }
                     )
                 }
+            }
 
-                DecimalField(
-                    value = editorState.currentStock,
-                    onValueChange = { editorState = editorState.copy(currentStock = it) },
-                    label = "Current stock",
-                    modifier = Modifier.fillMaxWidth()
+            if (showError) {
+                Text(
+                    "Please fill required product name, sale price and purchase price before saving.",
+                    color = AppColors.error,
+                    fontSize = 12.sp
                 )
+            }
+        }
 
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppColors.cardBg)
+                .imePadding()
+        ) {
+            HorizontalDivider(color = ScreenBorder)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                PrimaryButton(
+                    label = if (mode == ProductSheetMode.EDIT) "Update Product" else "Save Product",
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth().testTag("save_product_button")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleSectionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+        border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Enable stock alerts", fontWeight = FontWeight.Medium)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AppColors.primary.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = AppColors.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
                         Text(
-                            if (editorState.enableStockAlert) "Alert will show when stock reaches threshold"
-                            else "This product will never raise low stock warnings",
+                            text = title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary
+                        )
+                        Text(
+                            text = subtitle,
                             fontSize = 12.sp,
                             color = AppColors.textSecondary
                         )
                     }
-                    Switch(
-                        checked = editorState.enableStockAlert,
-                        onCheckedChange = {
-                            editorState = editorState.copy(enableStockAlert = it)
-                        }
-                    )
                 }
-
-                // ponytail: threshold field stays visible even when alerts are off — upgrade: gate it behind the switch.
-                ProductOptionalFields(
-                    showHsn = false,
-                    hsnCode = editorState.hsnCode,
-                    onHsnChange = { editorState = editorState.copy(hsnCode = it) },
-                    onFindHsn = { showHsnDialog = true },
-                    batchEnabled = editorState.batchEnabled,
-                    onBatchEnabledChange = { editorState = editorState.copy(batchEnabled = it) },
-                    batchNumber = editorState.batchNumber,
-                    onBatchNumberChange = { editorState = editorState.copy(batchNumber = it) },
-                    expiryEnabled = editorState.expiryEnabled,
-                    onExpiryEnabledChange = { editorState = editorState.copy(expiryEnabled = it) },
-                    expiryDate = editorState.expiryDate,
-                    onExpiryDateChange = { editorState = editorState.copy(expiryDate = it) },
-                    serialEnabled = editorState.serialEnabled,
-                    onSerialEnabledChange = { editorState = editorState.copy(serialEnabled = it) }
+                Text(
+                    text = if (isExpanded) "−" else "+",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary,
+                    modifier = Modifier.padding(start = 8.dp)
                 )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = editorState.secondaryUnit,
-                        onValueChange = { editorState = editorState.copy(secondaryUnit = it.uppercase()) },
-                        label = { Text("Secondary Unit") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    DecimalField(
-                        value = editorState.conversionFactor,
-                        onValueChange = { editorState = editorState.copy(conversionFactor = it) },
-                        label = "Conversion factor",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (showError) {
-                    Text(
-                        "Please fill the required product details before saving.",
-                        color = AppColors.error,
-                        fontSize = 12.sp
-                    )
-                }
             }
-        }
-
-        Column(modifier = Modifier.fillMaxWidth().background(AppColors.cardBg)) {
-            HorizontalDivider(color = ScreenBorder)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SecondaryButton(
-                    label = "Cancel",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(modifier = Modifier.weight(1f).testTag("save_product_button")) {
-                    PrimaryButton(
-                        label = if (mode == ProductSheetMode.EDIT) "Update Product" else "Save Product",
-                        onClick = onSave
-                    )
-                }
+            if (isExpanded) {
+                Spacer(modifier = Modifier.height(16.dp))
+                content()
             }
         }
     }

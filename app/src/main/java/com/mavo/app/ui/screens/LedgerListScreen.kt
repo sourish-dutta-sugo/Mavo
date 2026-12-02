@@ -1,6 +1,7 @@
 ﻿package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.components.CircleIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -102,19 +103,26 @@ fun LedgerListScreen(
             }
         },
         topBar = {
-            TopAppBar(
-                title = { Text("Chart of Accounts", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textSecondary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppColors.topBarBg,
-                    titleContentColor = AppColors.textPrimary,
-                    navigationIconContentColor = AppColors.textSecondary
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircleIconButton(
+                    icon = AppIcons.Back,
+                    contentDescription = "Back",
+                    onClick = onNavigateBack
                 )
-            )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Chart of Accounts",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            }
         }
     ) { innerPadding ->
         Box(

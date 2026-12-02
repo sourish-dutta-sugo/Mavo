@@ -2,6 +2,7 @@
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.StockReportScreen
+import androidx.activity.compose.BackHandler
 
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -20,9 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,6 +43,7 @@ import com.mavo.app.data.*
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.components.UiLoadStateNotice
+import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.theme.AppColors
@@ -90,6 +92,10 @@ fun TabletReportsScreen(
     val financialYear by viewModel.financialYear.collectAsState()
 
     var activeReport by remember { mutableStateOf(if (isDesktop) "TRIAL" else "MENU") }
+
+    BackHandler(enabled = !isDesktop && activeReport != "MENU") {
+        activeReport = "MENU"
+    }
 
     val context = LocalContext.current
 
@@ -2171,18 +2177,13 @@ private fun MinimalReportsMenuContent(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            CircleIconButton(
+                icon = AppIcons.Back,
+                contentDescription = "Back",
                 onClick = onNavigateBack,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = AppIcons.Back,
-                    contentDescription = "Back",
-                    tint = AppColors.textPrimary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(20.dp))
+                size = 40
+            )
+            Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = "Reports",
                 fontSize = 22.sp,
@@ -2237,10 +2238,10 @@ private fun MinimalReportsMenuContent(
             }
         }
 
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(columns),
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalItemSpacing = 14.dp,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -2268,7 +2269,7 @@ private fun MinimalReportCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 128.dp)
+            .height(148.dp)
             .premiumClickable { report.onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
