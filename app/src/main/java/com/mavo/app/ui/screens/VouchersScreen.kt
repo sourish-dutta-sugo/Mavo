@@ -145,6 +145,41 @@ private data class VoucherTabGroup(
     val types: List<VoucherTypeCardData>
 )
 
+private fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
+    // Row 1
+    VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", AppIcons.RequestQuote, voucherBadgeColor("QUOTATION")),
+    VoucherTypeCardData("SALES_ORDER", "Sales Order", "Confirm customer order", AppIcons.ArrowsLeftRight, voucherBadgeColor("SALES_ORDER")),
+    VoucherTypeCardData("PROFORMA", "Proforma Invoice", "Draft invoice for approval", AppIcons.ClipboardText, voucherBadgeColor("PROFORMA")),
+
+    // Row 2
+    VoucherTypeCardData("DELIVERY_CHALLAN", "Delivery Challan", "Record goods dispatch", AppIcons.Truck, voucherBadgeColor("DELIVERY_CHALLAN")),
+    VoucherTypeCardData("SALE", "Tax Invoice", "Record sales to customers", AppIcons.ReceiptLong, voucherBadgeColor("SALE")),
+    VoucherTypeCardData("RECEIPT", "Receipt", "Receive customer payments", AppIcons.Money, voucherBadgeColor("RECEIPT")),
+
+    // Row 3
+    VoucherTypeCardData("CREDIT_NOTE", "Credit Note", "Issue credit to party", AppIcons.Description, voucherBadgeColor("CREDIT_NOTE")),
+    VoucherTypeCardData("DEBIT_NOTE", "Debit Note", "Raise debit against party", AppIcons.Description, voucherBadgeColor("DEBIT_NOTE")),
+    VoucherTypeCardData("INCOME", "Income", "Track incoming funds", AppIcons.Money, voucherBadgeColor("INCOME")),
+
+    // Row 4
+    VoucherTypeCardData("EXPENSE", "Expense", "Record a business expense", AppIcons.Items, voucherBadgeColor("EXPENSE")),
+    VoucherTypeCardData("PAYMENT", "Payment", "Record outgoing payments", AppIcons.Card, voucherBadgeColor("PAYMENT")),
+    VoucherTypeCardData("PETTY_CASH", "Petty Cash", "Record small cash expenses", AppIcons.Money, voucherBadgeColor("PETTY_CASH")),
+
+    // Row 5
+    VoucherTypeCardData("PURCHASE_ORDER", "Purchase Order", "Place order with supplier", AppIcons.Store, voucherBadgeColor("PURCHASE_ORDER")),
+    VoucherTypeCardData("GOODS_RECEIPT_NOTE", "Goods Receipt Note", "Record goods received", AppIcons.Items, voucherBadgeColor("GOODS_RECEIPT_NOTE")),
+    VoucherTypeCardData("PURCHASE", "Purchase Invoice", "Record purchases from suppliers", AppIcons.Store, voucherBadgeColor("PURCHASE")),
+
+    // Row 6
+    VoucherTypeCardData("MATERIAL_NOTE", "Material In/Out", "Transfer stock between godowns", AppIcons.Items, voucherBadgeColor("MATERIAL_NOTE")),
+    VoucherTypeCardData("REJECTION_NOTE", "Rejection In/Out", "Record rejected items", AppIcons.ArrowsLeftRight, voucherBadgeColor("REJECTION_NOTE")),
+    VoucherTypeCardData("INQUIRY", "Inquiry / RFQ", "Request price from supplier", AppIcons.RequestQuote, voucherBadgeColor("INQUIRY")),
+
+    // Row 7
+    VoucherTypeCardData("JOURNAL", "Journal", "Manual ledger adjustment", AppIcons.Edit, voucherBadgeColor("JOURNAL"))
+)
+
 private fun voucherTypeTabs(): List<VoucherTabGroup> = listOf(
     VoucherTabGroup("Sales & Orders", AppIcons.ReceiptLong, listOf(
         VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", AppIcons.RequestQuote, voucherBadgeColor("QUOTATION")),
@@ -1653,85 +1688,122 @@ fun NewVoucherScreen(
     }
 
     if (step == 1) {
-        // ponytail: flat 3-col grid matches mockup 13 (no tabs, no Quick Sale tile);
-        // content-driven height so 2-line labels never clip.
-        val typeTiles = voucherTypeTabs().flatMap { it.types }
+        var searchQuery by remember { mutableStateOf("") }
+        val typeTiles = remember(searchQuery) {
+            if (searchQuery.isBlank()) orderedVoucherTypeTiles()
+            else {
+                val q = searchQuery.lowercase().trim()
+                orderedVoucherTypeTiles().filter {
+                    it.title.lowercase().contains(q) ||
+                    it.description.lowercase().contains(q) ||
+                    it.key.lowercase().contains(q)
+                }
+            }
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Create new",
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            Text(
-                                "Choose a voucher type",
-                                fontSize = 15.sp,
-                                color = AppColors.textSecondary
-                            )
-                        }
-                        CircleIconButton(
-                            icon = AppIcons.Close,
-                            contentDescription = "Close",
-                            onClick = onNavigateBack
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onNavigateBack
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "Create new entries",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CircleIconButton(
+                        icon = AppIcons.Close,
+                        contentDescription = "Close",
+                        onClick = onNavigateBack
+                    )
                 }
             }
         ) { innerPadding ->
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(if (isTablet) 4 else 3),
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(innerPadding)
             ) {
-                items(typeTiles.size) { index ->
-                    val type = typeTiles[index]
-                    Column(
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    SearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Search voucher types...",
+                        shape = RoundedCornerShape(28.dp)
+                    )
+                }
+
+                if (typeTiles.isEmpty()) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-                            .clickable {
-                                selectedType = type.key
-                                formStep = 1
-                                step = 2
-                            }
-                            .padding(vertical = 20.dp, horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(top = 32.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            type.icon,
-                            contentDescription = type.title,
-                            tint = AppColors.textPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            type.title,
+                            text = "No matching voucher types found",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.textPrimary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = AppColors.textTertiary
                         )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isTablet) 4 else 3),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(typeTiles.size) { index ->
+                            val type = typeTiles[index]
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(108.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        selectedType = type.key
+                                        formStep = 1
+                                        step = 2
+                                    }
+                                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    type.icon,
+                                    contentDescription = type.title,
+                                    tint = AppColors.textPrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    type.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AppColors.textPrimary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }

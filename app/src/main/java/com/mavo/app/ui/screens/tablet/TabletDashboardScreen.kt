@@ -485,6 +485,8 @@ fun TabletDashboardScreen(
                         // Portrait: Stacked layout with tablet sizing
                         TabletQuickAccessCard(onQuickAction = onQuickAction)
 
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         TabletRecentTransactionsSection(
                             recentTransactions = recentTransactions,
                             partyNameMap = partyNameMap,
@@ -550,14 +552,14 @@ private fun TabletRecentTransactionsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Recent Transactions",
+                text = "Recent",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "See all",
+                text = "View all",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.textSecondary,
@@ -580,46 +582,51 @@ private fun TabletRecentTransactionsSection(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No transactions yet.",
+                        text = "No recent items yet.",
                         fontSize = 15.sp,
                         color = AppColors.textTertiary
                     )
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 472.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            val recentScrollState = rememberScrollState()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                elevation = CardDefaults.cardElevation(0.dp),
+                shape = RoundedCornerShape(16.dp)
             ) {
-                recentTransactions.forEach { voucher ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                        elevation = CardDefaults.cardElevation(0.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(380.dp)
+                        .verticalScroll(recentScrollState)
+                        .scrollBlurEffect(recentScrollState)
+                ) {
+                    recentTransactions.forEachIndexed { index, voucher ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = AppColors.divider,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = getVoucherDisplayName(voucher, partyNameMap),
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${tabletDashboardTypeLabel(voucher.type)} · " +
-                                        "${voucher.voucherNo.ifBlank { "\u2014" }} · " +
-                                        Utils.formatDate(voucher.date),
+                                    text = "${tabletDashboardTypeLabel(voucher.type)} · ${voucher.voucherNo.ifBlank { "\u2014" }}",
                                     fontSize = 13.sp,
                                     color = AppColors.textSecondary
                                 )
@@ -627,7 +634,7 @@ private fun TabletRecentTransactionsSection(
                             Spacer(modifier = Modifier.width(16.dp))
                             Text(
                                 text = "${tabletDashboardAmountSign(voucher.type)}${Utils.formatIndianCurrency(voucher.netAmount)}",
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
                             )
@@ -887,9 +894,9 @@ private fun TabletKpiAnalyticsPopup(
     ) {
         Card(
             modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth(0.85f)
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.85f)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth(0.92f)
+                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.88f)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .zIndex(101f),
             shape = RoundedCornerShape(24.dp),
@@ -1208,7 +1215,7 @@ private fun getVoucherDisplayName(voucher: Voucher, partyNameMap: Map<String, St
     val partyName = voucher.partyId?.let { partyNameMap[it] }?.ifBlank { null }
     if (partyName != null) return partyName
     if (voucher.narration.isNotBlank()) return voucher.narration.trim()
-    return when (voucher.type.uppercase(Locale.getDefault())) {
+    return when (voucher.type.uppercase(java.util.Locale.getDefault())) {
         "SALE" -> "Cash Sale"
         "PURCHASE" -> "Cash Purchase"
         "PAYMENT" -> "Cash Payment"

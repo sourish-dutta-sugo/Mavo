@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.mavo.app.R
 import com.mavo.app.data.AppPreferences
@@ -457,20 +458,22 @@ fun MobileDashboardScreen(
                         }
                     }
 
-                    // Recent Transactions
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Recent Section
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Recent Transactions",
+                            text = "Recent",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = "See all",
+                            text = "View all",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                             color = AppColors.textSecondary,
@@ -493,7 +496,7 @@ fun MobileDashboardScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No transactions yet.",
+                                    text = "No recent items yet.",
                                     fontSize = 14.sp,
                                     color = AppColors.textTertiary
                                 )
@@ -501,48 +504,51 @@ fun MobileDashboardScreen(
                         }
                     } else {
                         val recentScrollState = rememberScrollState()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 472.dp)
-                                .verticalScroll(recentScrollState)
-                                .scrollBlurEffect(recentScrollState),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                            elevation = CardDefaults.cardElevation(0.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            recentTransactions.forEach { voucher ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                                    elevation = CardDefaults.cardElevation(0.dp),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(380.dp)
+                                    .verticalScroll(recentScrollState)
+                                    .scrollBlurEffect(recentScrollState)
+                            ) {
+                                recentTransactions.forEachIndexed { index, voucher ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = AppColors.divider,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        )
+                                    }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = getVoucherDisplayName(voucher, partyNameMap),
-                                                fontSize = 16.sp,
+                                                fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = AppColors.textPrimary
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "${mobileDashboardTypeLabel(voucher.type)} · " +
-                                                    "${voucher.voucherNo.ifBlank { "\u2014" }} · " +
-                                                    Utils.formatDate(voucher.date),
-                                                fontSize = 13.sp,
+                                                text = "${mobileDashboardTypeLabel(voucher.type)} · ${voucher.voucherNo.ifBlank { "\u2014" }}",
+                                                fontSize = 12.sp,
                                                 color = AppColors.textSecondary
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
                                             text = "${mobileDashboardAmountSign(voucher.type)}${Utils.formatIndianCurrency(voucher.netAmount)}",
-                                            fontSize = 16.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AppColors.textPrimary
                                         )
@@ -886,7 +892,8 @@ private fun MobileKpiAnalyticsPopup(
         onDismissRequest = onDismiss,
         confirmButton = {},
         containerColor = AppColors.screenBg,
-        modifier = modifier,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = modifier.fillMaxWidth(0.92f),
         text = {
             val popupScrollState = rememberScrollState()
             Column(
@@ -1193,7 +1200,7 @@ private fun getVoucherDisplayName(voucher: Voucher, partyNameMap: Map<String, St
     val partyName = voucher.partyId?.let { partyNameMap[it] }?.ifBlank { null }
     if (partyName != null) return partyName
     if (voucher.narration.isNotBlank()) return voucher.narration.trim()
-    return when (voucher.type.uppercase(Locale.getDefault())) {
+    return when (voucher.type.uppercase(java.util.Locale.getDefault())) {
         "SALE" -> "Cash Sale"
         "PURCHASE" -> "Cash Purchase"
         "PAYMENT" -> "Cash Payment"
