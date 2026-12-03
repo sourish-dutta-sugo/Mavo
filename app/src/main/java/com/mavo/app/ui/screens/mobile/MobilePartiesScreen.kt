@@ -1027,15 +1027,33 @@ fun AddPartyForm(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.screenBg,
         topBar = {
-            TopAppBar(
-                title = { Text("Add New Party", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppColors.screenBg)
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onDismiss
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = "Add New Party",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -1539,15 +1557,33 @@ fun EditPartyForm(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.screenBg,
         topBar = {
-            TopAppBar(
-                title = { Text("Edit Party", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppColors.screenBg)
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onDismiss
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = "Edit Party",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         Column(

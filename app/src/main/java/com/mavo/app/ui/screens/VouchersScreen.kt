@@ -73,6 +73,7 @@ import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.SearchField
 import com.mavo.app.ui.components.SegmentedTabs
 import com.mavo.app.ui.components.CircleIconButton
+import com.mavo.app.ui.components.LabeledStepProgress
 import com.mavo.app.ui.components.PrimaryButton
 import com.mavo.app.ui.components.SecondaryButton
 import com.mavo.app.ui.components.StepProgress
@@ -2106,17 +2107,9 @@ fun NewVoucherScreen(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                Column(modifier = Modifier.background(AppColors.cardBg)) {
+                Column(modifier = Modifier) {
                     WizardHeader(
-                        stepLabel = if (isThreeStepVoucher) {
-                            "Step $formStep of 3"
-                        } else if (isEditMode) {
-                            // ponytail: no undo/redo or revision timeline â€” needs a revisions table.
-                            // upgrade path: voucher_revisions migration + restore actions.
-                            "Editing"
-                        } else {
-                            ""
-                        },
+                        title = voucherTypeLabel(selectedType),
                         onBack = {
                             if (isThreeStepVoucher && pagerState.currentPage > 0) {
                                 coroutineScope.launch {
@@ -2126,19 +2119,21 @@ fun NewVoucherScreen(
                         },
                         onClose = onNavigateBack
                     )
-                    Column(
-                        modifier = Modifier.padding(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = if (isThreeStepVoucher) 96.dp else 8.dp,
-                            bottom = 20.dp
-                        )
-                    ) {
-                        if (isThreeStepVoucher) {
-                            StepProgress(step = formStep)
-                            Spacer(modifier = Modifier.height(16.dp))
+                    if (isThreeStepVoucher) {
+                        Column(
+                            modifier = Modifier.padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 28.dp
+                            )
+                        ) {
+                            LabeledStepProgress(
+                                step = formStep,
+                                total = 3,
+                                stepLabels = listOf("Details", "Items", "Review")
+                            )
                         }
-                        WizardTitle(text = wizardTitle, subtitle = wizardSubtitle)
                     }
                     HorizontalDivider(color = ScreenBorder)
                     if (isDesktop && isThreeStepVoucher) {
@@ -2168,23 +2163,13 @@ fun NewVoucherScreen(
                         ) {
                             Column {
                                 HorizontalDivider(color = ScreenBorder)
-                                TextButton(
-                                    onClick = { saveTheVoucher(false, true) },
-                                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                                ) {
-                                    Text(if (isEditMode) "Update Draft" else "Save Draft")
-                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     SecondaryButton(
-                                        label = "Back",
-                                        onClick = {
-                                            if (pagerState.currentPage > 0) {
-                                                coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                                            } else step = 1
-                                        },
+                                        label = if (isEditMode) "Update Draft" else "Save Draft",
+                                        onClick = { saveTheVoucher(false, true) },
                                         modifier = Modifier.weight(1f)
                                     )
                                     PrimaryButton(
@@ -2194,7 +2179,7 @@ fun NewVoucherScreen(
                                                 pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(2))
                                             }
                                         },
-                                        modifier = Modifier.weight(2f)
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -2244,13 +2229,6 @@ fun NewVoucherScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                     if (showDetailsStep) {
-                    Text(
-                        text = "Voucher identity",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.textTertiary,
-                        letterSpacing = 0.sp
-                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RetailTextField(
                             value = voucherNo,

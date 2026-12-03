@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.mavo.app.ui.theme.AppIcons
@@ -39,6 +40,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,8 +116,88 @@ fun StepProgress(
 }
 
 @Composable
+fun LabeledStepProgress(
+    step: Int,
+    total: Int = 3,
+    stepLabels: List<String> = listOf("Details", "Items", "Review"),
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = AppColors.cardBg,
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Step",
+                    fontSize = TextSizeTokens.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Text(
+                    text = "$step of $total",
+                    fontSize = TextSizeTokens.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.textSecondary
+                )
+            }
+            Spacer(modifier = Modifier.height(LayoutTokens.small))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LayoutTokens.medium)
+            ) {
+                repeat(total) { index ->
+                    val currentStepIndex = index + 1
+                    val isCompletedOrActive = currentStepIndex <= step
+                    val isActive = currentStepIndex == step
+                    val label = stepLabels.getOrNull(index) ?: ""
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(ShapeTokens.badge)
+                                .background(
+                                    if (isCompletedOrActive) AppColors.primary else FieldBorder
+                                )
+                        )
+                        if (label.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = label,
+                                fontSize = TextSizeTokens.caption,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isActive) AppColors.primary else if (isCompletedOrActive) AppColors.textPrimary else AppColors.textSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun WizardHeader(
-    stepLabel: String,
+    stepLabel: String = "",
+    title: String = "",
     onBack: (() -> Unit)?,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -137,13 +219,16 @@ fun WizardHeader(
             Spacer(modifier = Modifier.width(44.dp))
         }
         Spacer(modifier = Modifier.weight(1f))
-        Text(
-            text = stepLabel,
-            fontSize = TextSizeTokens.caption,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.textSecondary,
-            textAlign = TextAlign.Center
-        )
+        val displayText = title.ifBlank { stepLabel }
+        if (displayText.isNotBlank()) {
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(modifier = Modifier.weight(1f))
         if (onClose != null) {
             CircleIconButton(
@@ -239,9 +324,9 @@ fun ZbField(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
-            fontSize = TextSizeTokens.caption,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.textSecondary
+            fontSize = TextSizeTokens.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.textPrimary
         )
         Spacer(modifier = Modifier.height(LayoutTokens.small))
         OutlinedTextField(
