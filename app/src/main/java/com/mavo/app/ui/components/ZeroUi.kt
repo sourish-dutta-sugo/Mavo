@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,10 +47,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -305,6 +309,7 @@ fun SecondaryButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ZbField(
     value: String,
@@ -321,6 +326,41 @@ fun ZbField(
     supportingText: @Composable (() -> Unit)? = null,
     fieldModifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(isImeVisible) {
+        if (!isImeVisible) {
+            focusManager.clearFocus()
+        }
+    }
+
+    val mergedKeyboardActions = remember(keyboardActions, focusManager) {
+        KeyboardActions(
+            onDone = {
+                keyboardActions.onDone?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onNext = {
+                keyboardActions.onNext?.invoke(this)
+            },
+            onSearch = {
+                keyboardActions.onSearch?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onSend = {
+                keyboardActions.onSend?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onGo = {
+                keyboardActions.onGo?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onPrevious = {
+                keyboardActions.onPrevious?.invoke(this)
+            }
+        )
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -341,7 +381,7 @@ fun ZbField(
             textStyle = TextStyle(color = AppColors.inputText, fontSize = TextSizeTokens.bodyLarge),
             trailingIcon = trailingIcon,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = mergedKeyboardActions,
             shape = ShapeTokens.input,
             isError = isError,
             supportingText = supportingText,

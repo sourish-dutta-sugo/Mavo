@@ -2156,42 +2156,57 @@ fun NewVoucherScreen(
             },
             bottomBar = {
                 if (!isDesktop) {
-                    if (isThreeStepVoucher && formStep < 3) {
+                    if (isThreeStepVoucher) {
                         Surface(
                             color = AppColors.cardBg,
                             modifier = Modifier.fillMaxWidth().navigationBarsPadding()
                         ) {
                             Column {
                                 HorizontalDivider(color = ScreenBorder)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 16.dp)
                                 ) {
-                                    SecondaryButton(
-                                        label = if (isEditMode) "Update Draft" else "Save Draft",
-                                        onClick = { saveTheVoucher(false, true) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    PrimaryButton(
-                                        label = if (formStep == 1) "Continue to items" else "Review & post",
-                                        onClick = {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(2))
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    when (formStep) {
+                                        1 -> {
+                                            PrimaryButton(
+                                                label = "Continue",
+                                                onClick = {
+                                                    coroutineScope.launch {
+                                                        pagerState.animateScrollToPage(1)
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        2 -> {
+                                            PrimaryButton(
+                                                label = "Review",
+                                                onClick = {
+                                                    coroutineScope.launch {
+                                                        pagerState.animateScrollToPage(2)
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        else -> {
+                                            PrimaryButton(
+                                                label = if (isEditMode) "Update Draft" else "Save Draft",
+                                                onClick = { validateAndSave(false) },
+                                                modifier = Modifier.fillMaxWidth().testTag("save_voucher_button")
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     } else {
                         StickyBottomBar(
                             selectedType = selectedType,
-                            onSaveDraft = if (isThreeStepVoucher) {
-                                { saveTheVoucher(false, true) }
-                            } else null,
                             saveButtonLabel = if (selectedType in setOf("QUOTATION", "DELIVERY_CHALLAN", "SALES_ORDER", "PURCHASE_ORDER", "INQUIRY", "PROFORMA")) {
-                                if (isEditMode) "Update Draft" else "Save Draft"
+                                if (isEditMode) "Update" else "Save"
                             } else {
                                 if (isEditMode) "Update & Post" else "Save & Post"
                             },
