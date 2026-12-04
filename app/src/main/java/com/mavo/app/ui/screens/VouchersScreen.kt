@@ -2503,110 +2503,90 @@ fun NewVoucherScreen(
                             }
                         }
                     } else if (selectedType != "JOURNAL") {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("select_party_input")
-                            .clickable(enabled = !(selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") || selectedSourceVoucherId == null) {
-                                partySearchQuery = ""
-                                showPartyPickerSheet = true
-                            },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selectedParty == null) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-                        )
-                    ) {
+                        val isPartyLocked = (selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && selectedSourceVoucherId != null
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Select Party",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                if (selectedParty == null) {
-                                    Text(
-                                        text = "Tap to select or add party",
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    val selectedBalance = partyBalanceMap[selectedParty?.id].orEmptyBalance()
-                                    Text(
-                                        text = selectedParty?.name.orEmpty(),
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = listOf(
-                                            selectedParty?.phone?.takeIf { it.isNotBlank() },
-                                            "Balance ${Utils.formatIndianCurrency(selectedBalance)}"
-                                        ).joinToString("  â€¢  "),
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Party/Customer", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = com.mavo.app.ui.theme.TextDark)
                             }
-                            IconButton(
-                                onClick = {
-                                    if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && selectedSourceVoucherId != null) {
-                                        showReturnInvoiceSheet = true
-                                    } else if (selectedParty == null) {
-                                        partySearchQuery = ""
-                                        showPartyPickerSheet = true
-                                    } else {
-                                        selectedParty = null
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (!isPartyLocked) {
+                                    Button(
+                                        onClick = {
+                                            partySearchQuery = ""
+                                            showPartyPickerSheet = true
+                                        },
+                                        shape = RoundedCornerShape(4.dp),
+                                        modifier = Modifier.testTag("select_party_button")
+                                    ) {
+                                        Text(if (selectedParty == null) "Add Party" else "Change", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
                                     }
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = if (selectedParty == null) AppIcons.Search else AppIcons.Close,
-                                    contentDescription = if (selectedParty == null) "Search party" else "Clear party",
-                                    tint = if (selectedParty == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-                                )
                             }
                         }
-                    }
 
-                    if (selectedParty != null) {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .testTag("select_party_input"),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                            border = BorderStroke(1.dp, AppColors.border)
+                            elevation = CardDefaults.cardElevation(0.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (selectedParty == null) AppColors.border else AppColors.primary)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(selectedParty?.name.orEmpty(), fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                            if (selectedParty == null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(90.dp)
+                                        .clickable(enabled = !isPartyLocked) {
+                                            partySearchQuery = ""
+                                            showPartyPickerSheet = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
-                                        "Balance ${Utils.formatIndianCurrency(partyBalanceMap[selectedParty?.id].orEmptyBalance())} | ${selectedParty?.phone.orEmpty()}",
-                                        fontSize = 11.sp,
-                                        color = AppColors.textSecondary
-                                    )
-                                    Text(
-                                        "Party State: ${selectedParty?.state} | Interstate/IGST: ${if (isInterstate) "YES" else "NO"}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isInterstate) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                                        text = "add party/customer to appear here......",
+                                        color = AppColors.textTertiary,
+                                        fontSize = 13.sp
                                     )
                                 }
-                                TextButton(
-                                    onClick = { selectedParty?.id?.let(onNavigateToPartyDetail) }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("View")
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(selectedParty?.name.orEmpty(), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = com.mavo.app.ui.theme.TextDark)
+                                        Text(
+                                            "Balance ${Utils.formatIndianCurrency(partyBalanceMap[selectedParty?.id].orEmptyBalance())}",
+                                            fontSize = 11.sp,
+                                            color = AppColors.textSecondary
+                                        )
+                                    }
+                                    if (!isPartyLocked) {
+                                        IconButton(
+                                            onClick = { selectedParty = null },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.Close,
+                                                contentDescription = "Clear party",
+                                                tint = AppColors.error,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
                     }
 
                     val isPurchaseType = selectedType == "PURCHASE" || selectedType == "PURCHASE_RETURN"
@@ -3713,6 +3693,12 @@ fun NewVoucherScreen(
                 }
 
                 if (showReviewStep) {
+                    val totalGst = cgst.value + sgst.value + igst.value
+                    val totalDiscount = lineItems.sumOf { item ->
+                        val gross = item.rate * item.qty
+                        if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
+                    }
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -3720,30 +3706,48 @@ fun NewVoucherScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Review Before Saving", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.textPrimary)
-                            Text(
-                                when (selectedType) {
-                                    "SALE" -> "Check party, payment mode, items, and final total before posting the sale."
-                                    "PURCHASE" -> "Check supplier, bill attachment, items, and final total before posting the purchase."
-                                    "JOURNAL" -> "Confirm that each account is correct and total debits equal total credits."
-                                    "INCOME", "EXPENSE" -> "Review the category, payment account, and amount before posting."
-                                    else -> "Review the voucher details before saving."
-                                },
-                                fontSize = 12.sp,
-                                color = AppColors.textSecondary
-                            )
-                            if (selectedType == "JOURNAL") {
-                                Text("Total DR: ${Utils.formatIndianCurrency(journalRows.sumOf { it.debitText.toDoubleOrNull() ?: 0.0 })}", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Total CR: ${Utils.formatIndianCurrency(journalRows.sumOf { it.creditText.toDoubleOrNull() ?: 0.0 })}", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Ledger rows: ${journalRows.count { it.accountHead.isNotBlank() }}", fontSize = 12.sp, color = AppColors.textPrimary)
-                            } else if (selectedType == "INCOME" || selectedType == "EXPENSE") {
-                                Text("Category: $financialCategory", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Mode: $paymentMode", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Amount: ${Utils.formatIndianCurrency(netAmount.value)}", fontSize = 12.sp, color = AppColors.textPrimary)
-                            } else {
-                                Text("Party: ${selectedParty?.name ?: "Cash / Walk-in Customer"}", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Mode: $paymentMode", fontSize = 12.sp, color = AppColors.textPrimary)
-                                Text("Items: ${lineItems.size}", fontSize = 12.sp, color = AppColors.textPrimary)
+                            Text("Summary", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.textPrimary)
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Customer Name:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text(selectedParty?.name ?: "Cash / Walk-in Customer", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Voucher No:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text(voucherNo, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Date:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text(Utils.formatDate(voucherDate), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("No of Items:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text("${lineItems.size}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Mode of Payment:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text(paymentMode, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            }
+                            if (hasGst) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Total GST:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                    Text(Utils.formatIndianCurrency(totalGst), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                                }
+                            }
+                            if (totalDiscount > 0.0) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Total Discount:", fontSize = 12.sp, color = AppColors.textSecondary)
+                                    Text(Utils.formatIndianCurrency(totalDiscount), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                                }
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = AppColors.divider)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Net Total:", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.textPrimary)
+                                Text(Utils.formatIndianCurrency(netAmount.value), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -3773,86 +3777,6 @@ fun NewVoucherScreen(
                             netAmount = netAmount.value,
                             selectedType = selectedType
                         )
-                    }
-
-                    // GST Live Summary Panel
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, AppColors.border, RoundedCornerShape(0.dp)),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Summary", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-                            if (selectedType == "JOURNAL") {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Total DR:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(journalRows.sumOf { it.debitText.toDoubleOrNull() ?: 0.0 }), fontSize = 12.sp, color = AppColors.textSecondary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Total CR:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(journalRows.sumOf { it.creditText.toDoubleOrNull() ?: 0.0 }), fontSize = 12.sp, color = AppColors.textSecondary)
-                                }
-                            } else if (selectedType == "INCOME" || selectedType == "EXPENSE") {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Category:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(financialCategory, fontSize = 12.sp, color = AppColors.textPrimary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Payment account:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(paymentMode, fontSize = 12.sp, color = AppColors.textPrimary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Amount:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(netAmount.value), fontSize = 12.sp, color = AppColors.textPrimary)
-                                }
-                            } else {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Taxable Amount:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                Text(Utils.formatIndianCurrency(taxableAmount.value), fontSize = 11.sp, color = AppColors.textSecondary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Voucher:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                Text(voucherNo, fontSize = 11.sp, color = AppColors.textSecondary)
-                            }
-                            additionalCharges.forEach { charge ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(charge.label.ifBlank { "Other" }, fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(charge.amount), fontSize = 11.sp, color = AppColors.textSecondary)
-                                }
-                            }
-                            if (isInterstate) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("IGST:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(igst.value), fontSize = 11.sp, color = AppColors.textSecondary)
-                                }
-                            } else {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("CGST:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(cgst.value), fontSize = 11.sp, color = AppColors.textSecondary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("SGST:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(sgst.value), fontSize = 11.sp, color = AppColors.textSecondary)
-                                }
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Round Off:", fontSize = 11.sp, color = AppColors.textSecondary)
-                                Text(Utils.formatIndianCurrency(roundOff.value), fontSize = 11.sp, color = AppColors.textSecondary)
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Net Total Owed:", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(Utils.formatIndianCurrency(netAmount.value), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                            }
-                        }
                     }
                 }
                     }
