@@ -4515,7 +4515,7 @@ fun NewVoucherScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(245.dp)
+                                .height(215.dp) // Max 4 items visible at a time with generous tap targets
                                 .verticalScroll(partyScrollState)
                         ) {
                             if (filteredParties.isEmpty()) {
@@ -4543,7 +4543,7 @@ fun NewVoucherScreen(
                                                 selectedParty = party
                                                 showPartyPickerSheet = false
                                             }
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            .padding(horizontal = 16.dp, vertical = 14.dp), // Generous tap target
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
