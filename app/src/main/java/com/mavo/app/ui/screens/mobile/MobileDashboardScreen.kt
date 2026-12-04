@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -511,47 +512,86 @@ fun MobileDashboardScreen(
                             shape = RoundedCornerShape(24.dp),
                             border = BorderStroke(1.dp, AppColors.border)
                         ) {
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(380.dp)
-                                    .verticalScroll(recentScrollState)
-                                    .scrollBlurEffect(recentScrollState)
                             ) {
-                                recentTransactions.forEachIndexed { index, voucher ->
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            color = AppColors.divider,
-                                            modifier = Modifier.padding(horizontal = 16.dp)
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = getVoucherDisplayName(voucher, partyNameMap),
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = AppColors.textPrimary
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = "${mobileDashboardTypeLabel(voucher.type)} · ${voucher.voucherNo.ifBlank { "\u2014" }}",
-                                                fontSize = 12.sp,
-                                                color = AppColors.textSecondary
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight()
+                                        .verticalScroll(recentScrollState)
+                                        .scrollBlurEffect(recentScrollState)
+                                ) {
+                                    recentTransactions.forEachIndexed { index, voucher ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                color = AppColors.divider,
+                                                modifier = Modifier.padding(horizontal = 16.dp)
                                             )
                                         }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = "${mobileDashboardAmountSign(voucher.type)}${Utils.formatIndianCurrency(voucher.netAmount)}",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = AppColors.textPrimary
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = getVoucherDisplayName(voucher, partyNameMap),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = AppColors.textPrimary
+                                                )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = "${mobileDashboardTypeLabel(voucher.type)} · ${voucher.voucherNo.ifBlank { "\u2014" }}",
+                                                    fontSize = 12.sp,
+                                                    color = AppColors.textSecondary
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text(
+                                                text = "${mobileDashboardAmountSign(voucher.type)}${Utils.formatIndianCurrency(voucher.netAmount)}",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AppColors.textPrimary
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val maxValue = recentScrollState.maxValue.toFloat()
+                                val value = recentScrollState.value.toFloat()
+                                if (maxValue > 0f) {
+                                    val scrollFraction = (value / maxValue).coerceIn(0f, 1f)
+                                    val viewportHeight = recentScrollState.viewportSize.toFloat()
+                                    val contentHeight = viewportHeight + maxValue
+                                    val thumbHeightFraction = (viewportHeight / contentHeight).coerceIn(0.15f, 0.8f)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .padding(end = 6.dp, top = 24.dp, bottom = 24.dp)
+                                            .fillMaxHeight()
+                                            .width(4.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.border.copy(alpha = 0.3f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(thumbHeightFraction)
+                                                .align(
+                                                    BiasAlignment(
+                                                        horizontalBias = 0f,
+                                                        verticalBias = (scrollFraction * 2f - 1f).coerceIn(-1f, 1f)
+                                                    )
+                                                )
+                                                .clip(CircleShape)
+                                                .background(AppColors.primary)
                                         )
                                     }
                                 }

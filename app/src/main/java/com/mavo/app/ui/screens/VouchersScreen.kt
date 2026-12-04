@@ -1041,6 +1041,37 @@ fun NewVoucherScreen(
     var inlineCreatedProductId by remember { mutableStateOf<String?>(null) }
     var inlineEditProductId by remember { mutableStateOf<String?>(null) }
 
+    var wasAddingParty by remember { mutableStateOf(false) }
+    var previousPartyIds by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(showQuickAddPartyDialog) {
+        if (showQuickAddPartyDialog) {
+            wasAddingParty = true
+            previousPartyIds = parties.map { it.id }.toSet()
+        } else if (wasAddingParty) {
+            wasAddingParty = false
+            val newParty = parties.firstOrNull { it.id !in previousPartyIds }
+            if (newParty != null) {
+                selectedParty = newParty
+            }
+        }
+    }
+
+    var wasAddingProduct by remember { mutableStateOf(false) }
+    var previousProductIds by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(showQuickAddProductDialog) {
+        if (showQuickAddProductDialog) {
+            wasAddingProduct = true
+            previousProductIds = products.map { it.id }.toSet()
+        } else if (wasAddingProduct) {
+            wasAddingProduct = false
+            val newProduct = products.firstOrNull { it.id !in previousProductIds }
+            if (newProduct != null) {
+                pendingSelectedProduct = newProduct
+                showItemEntrySheet = true
+            }
+        }
+    }
+
     // Dialog trigger flags
     var showUpiPaymentDialog by remember { mutableStateOf(false) }
     var showConfirmSaveDialog by remember { mutableStateOf(false) }
@@ -1551,7 +1582,7 @@ fun NewVoucherScreen(
                 documentType = if (selectedType == "PROFORMA") "PROFORMA" else "",
                 status = when {
                     saveAsDraft -> "DRAFT"
-                    selectedType in setOf("QUOTATION", "DELIVERY_CHALLAN", "SALES_ORDER", "PURCHASE_ORDER", "INQUIRY", "PROFORMA") -> "DRAFT"
+                    selectedType in setOf("QUOTATION", "DELIVERY_CHALLAN", "SALES_ORDER", "PURCHASE_ORDER", "INQUIRY") -> "DRAFT"
                     else -> "POSTED"
                 },
                 receiptImagePath = null,
@@ -2195,7 +2226,7 @@ fun NewVoucherScreen(
                                         }
                                         else -> {
                                             PrimaryButton(
-                                                label = if (isEditMode) "Update Draft" else "Save Draft",
+                                                label = if (isEditMode) "Update" else "Post",
                                                 onClick = { validateAndSave(false) },
                                                 modifier = Modifier.fillMaxWidth().testTag("save_voucher_button")
                                             )
@@ -2864,17 +2895,35 @@ fun NewVoucherScreen(
                             border = BorderStroke(1.dp, AppColors.border)
                         ) {
                             if (lineItems.isEmpty()) {
-                                Box(
+                                Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(90.dp),
-                                    contentAlignment = Alignment.Center
+                                        .clickable {
+                                            if (!isReturnType) {
+                                                editingItemIndex = null
+                                                showItemEntrySheet = true
+                                            }
+                                        },
+                                    color = AppColors.cardBg
                                 ) {
-                                    Text(
-                                        text = "add items/products to appear here......",
-                                        color = AppColors.textTertiary,
-                                        fontSize = 13.sp
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(90.dp)
+                                            .padding(horizontal = 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "add items / products to appear here.....",
+                                                color = AppColors.textTertiary,
+                                                fontSize = 13.sp,
+                                            )
+                                        }
+                                    }
                                 }
                             } else {
                                 val itemScrollState = rememberScrollState()
@@ -3807,11 +3856,11 @@ fun NewVoucherScreen(
                 ) {
                     StickyBottomBar(
                         selectedType = selectedType,
-                        onSaveDraft = if (isThreeStepVoucher) {
+                        onSaveDraft = if (isThreeStepVoucher && selectedType != "PROFORMA") {
                             { saveTheVoucher(false, true) }
                         } else null,
-                        saveButtonLabel = if (selectedType == "QUOTATION" || selectedType == "DELIVERY_CHALLAN") {
-                            if (isEditMode) "Update Draft" else "Save Draft"
+                        saveButtonLabel = if (selectedType in setOf("QUOTATION", "DELIVERY_CHALLAN", "SALES_ORDER", "PURCHASE_ORDER", "INQUIRY", "PROFORMA")) {
+                            if (isEditMode) "Update" else "Save"
                         } else {
                             if (isEditMode) "Update & Post" else "Save & Post"
                         },
@@ -4330,15 +4379,8 @@ fun NewVoucherScreen(
     }
 
     if (showQuickAddPartyDialog) {
-        val inlinePartyType = if (isCustomerVoucher) "CUSTOMER" else "SUPPLIER"
-        CreatePartyInlineSheet(
-            partyType = inlinePartyType,
-            onSave = { partyObj ->
-                viewModel.saveParty(partyObj) {
-                    selectedParty = partyObj
-                    showQuickAddPartyDialog = false
-                }
-            },
+        AddPartyForm(
+            viewModel = viewModel,
             onDismiss = { showQuickAddPartyDialog = false }
         )
     }
@@ -4666,223 +4708,15 @@ fun NewVoucherScreen(
     }
 
     if (showQuickAddProductDialog) {
-        var newProdName by remember(showQuickAddProductDialog) { mutableStateOf(quickAddInitialProductName) }
-        var newProdHsn by remember { mutableStateOf("") }
-        var showQuickHsnDialog by remember { mutableStateOf(false) }
-        var newProdUnit by remember { mutableStateOf("PCS") }
-        var newProdSaleRate by remember { mutableStateOf("") }
-        var newProdPurchaseRate by remember { mutableStateOf("") }
-        var newProdGstRate by remember { mutableStateOf("18.0") }
-        var batchEnabled by remember { mutableStateOf(false) }
-        var batchNumber by remember { mutableStateOf("") }
-        var expiryEnabled by remember { mutableStateOf(false) }
-        var expiryDate by remember { mutableStateOf("") }
-        var serialEnabled by remember { mutableStateOf(false) }
-        var unitExpanded by remember { mutableStateOf(false) }
-        var gstExpanded by remember { mutableStateOf(false) }
-
-        val units = listOf("PCS", "KG", "GM", "MG", "LTR", "ML", "BOX", "BAG", "NOS", "MTR")
-        val gstRates = listOf("0.0", "5.0", "12.0", "18.0", "28.0")
-
-        AlertDialog(
-            onDismissRequest = {
+        ProductEditorScreen(
+            viewModel = viewModel,
+            mode = ProductSheetMode.ADD,
+            existingProduct = null,
+            onDismiss = {
                 showQuickAddProductDialog = false
                 quickAddInitialProductName = ""
-            },
-            containerColor = AppColors.cardBg,
-            titleContentColor = AppColors.textPrimary,
-            textContentColor = AppColors.textSecondary,
-            title = { Text("Quick Add Product", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                ) {
-                    RetailTextField(
-                        value = newProdName,
-                        onValueChange = { newProdName = it },
-                        label = "Product Name *"
-                    )
-
-                    ProductOptionalFields(
-                        hsnCode = newProdHsn,
-                        onHsnChange = { newProdHsn = it },
-                        onFindHsn = {
-                            showQuickHsnDialog = true
-                        },
-                        batchEnabled = batchEnabled,
-                        onBatchEnabledChange = { batchEnabled = it },
-                        batchNumber = batchNumber,
-                        onBatchNumberChange = { batchNumber = it },
-                        expiryEnabled = expiryEnabled,
-                        onExpiryEnabledChange = { expiryEnabled = it },
-                        expiryDate = expiryDate,
-                        onExpiryDateChange = { expiryDate = it },
-                        serialEnabled = serialEnabled,
-                        onSerialEnabledChange = { serialEnabled = it }
-                    )
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            RetailTextField(
-                                value = newProdUnit,
-                                onValueChange = { newProdUnit = it.uppercase() },
-                                label = "Unit *",
-                                readOnly = false,
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.ChevronDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.clickable { unitExpanded = true }.padding(4.dp)
-                                    )
-                                }
-                            )
-                            DropdownMenu(
-                                expanded = unitExpanded,
-                                onDismissRequest = { unitExpanded = false },
-                                modifier = Modifier.background(AppColors.cardBg)
-                            ) {
-                                units.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item, color = AppColors.textPrimary) },
-                                        onClick = {
-                                            newProdUnit = item
-                                            unitExpanded = false
-                                        },
-                                        colors = MenuDefaults.itemColors(textColor = AppColors.textPrimary)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (hasGst) {
-                            Box(modifier = Modifier.weight(1.2f)) {
-                                RetailTextField(
-                                    value = "$newProdGstRate%",
-                                    onValueChange = {},
-                                    label = "GST Rate *",
-                                    readOnly = true,
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = AppIcons.ChevronDown,
-                                            contentDescription = null,
-                                            modifier = Modifier.clickable { gstExpanded = true }
-                                        )
-                                    }
-                                )
-                                DropdownMenu(
-                                    expanded = gstExpanded,
-                                    onDismissRequest = { gstExpanded = false },
-                                    modifier = Modifier.background(AppColors.cardBg)
-                                ) {
-                                    gstRates.forEach { rate ->
-                                        DropdownMenuItem(
-                                            text = { Text("$rate%", color = AppColors.textPrimary) },
-                                            onClick = {
-                                                newProdGstRate = rate
-                                                gstExpanded = false
-                                            },
-                                            colors = MenuDefaults.itemColors(textColor = AppColors.textPrimary)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RetailTextField(
-                            value = newProdSaleRate,
-                            onValueChange = { newProdSaleRate = filterDecimalInput(it) },
-                            label = "Sale Rate (â‚¹) *",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                            fieldModifier = Modifier.onFocusChanged { focusState ->
-                                if (focusState.isFocused) {
-                                    if (newProdSaleRate == "0" || newProdSaleRate == "0.0" || newProdSaleRate == "0.00") {
-                                        newProdSaleRate = ""
-                                    }
-                                } else if (newProdSaleRate.isBlank()) {
-                                    newProdSaleRate = "0"
-                                }
-                            }
-                        )
-
-                        RetailTextField(
-                            value = newProdPurchaseRate,
-                            onValueChange = { newProdPurchaseRate = filterDecimalInput(it) },
-                            label = "Purchase Rate (â‚¹) *",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                            fieldModifier = Modifier.onFocusChanged { focusState ->
-                                if (focusState.isFocused) {
-                                    if (newProdPurchaseRate == "0" || newProdPurchaseRate == "0.0" || newProdPurchaseRate == "0.00") {
-                                        newProdPurchaseRate = ""
-                                    }
-                                } else if (newProdPurchaseRate.isBlank()) {
-                                    newProdPurchaseRate = "0"
-                                }
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val sRate = newProdSaleRate.toDoubleOrNull() ?: 0.0
-                        val pRate = newProdPurchaseRate.toDoubleOrNull() ?: 0.0
-                        if (newProdName.isNotBlank()) {
-                            val prodObj = Product(
-                                id = UUID.randomUUID().toString(),
-                                name = newProdName.trim(),
-                                hsnCode = newProdHsn.trim(),
-                                unit = newProdUnit,
-                                saleRate = sRate,
-                                purchaseRate = pRate,
-                                gstRate = if (hasGst) (newProdGstRate.toDoubleOrNull() ?: 0.0) else 0.0,
-                                openingStock = 0.0,
-                                batchEnabled = batchEnabled,
-                                batchNumber = if (batchEnabled) batchNumber.trim() else "",
-                                expiryEnabled = expiryEnabled,
-                                expiryDate = if (expiryEnabled) expiryDate.trim() else "",
-                                serialEnabled = serialEnabled,
-                                createdAt = System.currentTimeMillis()
-                            )
-                            viewModel.saveProduct(prodObj) {
-                                pendingSelectedProduct = prodObj
-                                inlineCreatedProductId = prodObj.id
-                                showQuickAddProductDialog = false
-                                quickAddInitialProductName = ""
-                                showItemEntrySheet = true
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
-                ) {
-                    Text("Save & Add")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showQuickAddProductDialog = false
-                    quickAddInitialProductName = ""
-                }) {
-                    Text("Cancel", color = AppColors.primary)
-                }
             }
         )
-
-        if (showQuickHsnDialog) {
-            HsnSearchDialog(
-                onDismiss = { showQuickHsnDialog = false },
-                onSelect = { result ->
-                    newProdHsn = result.hsnCode
-                    showQuickHsnDialog = false
-                },
-                initialQuery = newProdName
-            )
-        }
     }
 }
 
