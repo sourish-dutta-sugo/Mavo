@@ -345,8 +345,11 @@ private fun EditLedgerSheet(
     var email by remember(ledger.id) { mutableStateOf(ledger.email) }
     var address by remember(ledger.id) { mutableStateOf(ledger.address) }
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         modifier = modifier,
+        sheetState = sheetState,
         onDismissRequest = onDismiss,
         containerColor = AppColors.cardBg
     ) {

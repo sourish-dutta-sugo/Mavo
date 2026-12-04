@@ -93,13 +93,18 @@ fun CreatePartyInlineSheet(
             pinLookupSuccess = true
         },
         onFailed = {
-            pinLookupMessage = "City not found — enter manually"
+            pinLookupMessage = "City not found ï¿½ enter manually"
             pinLookupSuccess = false
         }
     )
 
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    )
+
     ModalBottomSheet(
         modifier = modifier,
+        sheetState = sheetState,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {

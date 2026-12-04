@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.*
@@ -4397,7 +4399,9 @@ fun NewVoucherScreen(
     }
 
     if (showPartyPickerSheet) {
+        val partySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
+            sheetState = partySheetState,
             onDismissRequest = { showPartyPickerSheet = false },
             containerColor = AppColors.cardBg
         ) {
@@ -4408,106 +4412,159 @@ fun NewVoucherScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(
+                    text = "Add Customer/Party",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+
                 OutlinedTextField(
                     value = partySearchQuery,
                     onValueChange = { partySearchQuery = it },
                     placeholder = { Text("Search customer name or phone", color = AppColors.textTertiary) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
                     leadingIcon = {
                         Icon(AppIcons.Search, contentDescription = null, tint = AppColors.textTertiary)
                     },
                     colors = mavoInputColors()
                 )
 
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    item {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedParty = null
-                                    showPartyPickerSheet = false
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AppColors.cardBg,
-                            border = BorderStroke(1.dp, AppColors.inputBorder)
+                    Surface(
+                        modifier = Modifier
+                            .clickable {
+                                selectedParty = null
+                                showPartyPickerSheet = false
+                            },
+                        shape = RoundedCornerShape(8.dp),
+                        color = AppColors.cardBg,
+                        border = BorderStroke(1.dp, AppColors.inputBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Cash / Bank (Walk-in Customer)",
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                text = "Cash / Bank (Walk-in)",
                                 color = AppColors.textPrimary,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1
                             )
                         }
                     }
 
-                    items(filteredParties, key = { it.id }) { party ->
-                        val partyBalance = partyBalanceMap[party.id].orEmptyBalance()
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedParty = party
-                                    showPartyPickerSheet = false
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFFFFFF),
-                            border = BorderStroke(1.dp, AppColors.inputBorder)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = party.name,
-                                        color = AppColors.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = party.phone.ifBlank { "No phone" },
-                                        color = AppColors.textHint,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                Text(
-                                    text = Utils.formatIndianCurrency(partyBalance),
-                                    color = AppColors.primary,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
+                    Button(
+                        onClick = {
+                            showPartyPickerSheet = false
+                            showQuickAddPartyDialog = true
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = AppColors.textOnPrimary)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Create new",
+                            color = AppColors.textOnPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
                     }
+                }
 
-                    item {
-                        Surface(
+                val partyScrollState = rememberScrollState()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                    elevation = CardDefaults.cardElevation(0.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, AppColors.border)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    showPartyPickerSheet = false
-                                    showQuickAddPartyDialog = true
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AppColors.cardBg,
-                            border = BorderStroke(1.dp, AppColors.inputBorder)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(AppIcons.Add, contentDescription = null, tint = AppColors.primary)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = createPartyLabel,
-                                    color = AppColors.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
+                            Text(
+                                text = "Customer",
+                                color = AppColors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = "Balance",
+                                color = AppColors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                        }
+                        HorizontalDivider(color = AppColors.divider)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(245.dp)
+                                .verticalScroll(partyScrollState)
+                        ) {
+                            if (filteredParties.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("No parties found", color = AppColors.textTertiary, fontSize = 12.sp)
+                                }
+                            } else {
+                                filteredParties.forEachIndexed { index, party ->
+                                    val partyBalance = partyBalanceMap[party.id].orEmptyBalance()
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = AppColors.divider,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedParty = party
+                                                showPartyPickerSheet = false
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = party.name,
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = Utils.formatIndianCurrency(partyBalance),
+                                            color = AppColors.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
