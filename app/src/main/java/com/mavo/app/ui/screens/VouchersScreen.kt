@@ -2833,17 +2833,13 @@ fun NewVoucherScreen(
 
                     if (showsItemsPanel) {
                         val isReturnType = selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN"
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Items Included", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = com.mavo.app.ui.theme.TextDark)
-                                TextButton(onClick = { showStockReportSheet = true }) {
-                                    Text("Stock")
-                                }
+                                Text("Items", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = com.mavo.app.ui.theme.TextDark)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (!isReturnType) {
@@ -2861,134 +2857,157 @@ fun NewVoucherScreen(
                             }
                         }
 
-                        if (lineItems.isEmpty()) {
-                            Text(
-                                "No items yet. Tap Add Item to add products.",
-                                color = AppColors.textTertiary,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-
-                        lineItems.forEachIndexed { index, item ->
-                            key(item.id) {
-                            val originalItem = originalReturnItems[item.id]
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .clickable(enabled = !isReturnType) {
-                                        editingItemIndex = index
-                                        showItemEntrySheet = true
-                                    },
-                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                                border = BorderStroke(1.dp, AppColors.border),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Row(
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                            elevation = CardDefaults.cardElevation(0.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, AppColors.border)
+                        ) {
+                            if (lineItems.isEmpty()) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .height(90.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            item.productName,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = com.mavo.app.ui.theme.TextDark
-                                        )
-                                        if (item.hsnCode.isNotBlank()) {
-                                            Text(
-                                                "HSN ${item.hsnCode}",
-                                                fontSize = 10.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Text(
-                                            "${item.qty} ${item.unit} Ã— ${Utils.formatIndianCurrency(item.rate)}",
-                                            fontSize = 11.sp,
-                                            color = AppColors.textSecondary
-                                        )
-                                        if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && originalItem != null) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Original Qty: ${originalItem.qty}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                OutlinedTextField(
-                                                    value = if (item.qty == 0.0) "" else item.qty.toString(),
-                                                    onValueChange = { qtyText ->
-                                                        val parsedQty = filterDecimalInput(qtyText).toDoubleOrNull() ?: 0.0
-                                                        val newQty = parsedQty.coerceIn(0.0, originalItem.qty)
-                                                        val ratio = if (originalItem.qty <= 0.0) 0.0 else newQty / originalItem.qty
-                                                        lineItems[index] = item.copy(
-                                                            qty = newQty,
-                                                            taxableAmount = originalItem.taxableAmount * ratio,
-                                                            cgstAmount = originalItem.cgstAmount * ratio,
-                                                            sgstAmount = originalItem.sgstAmount * ratio,
-                                                            igstAmount = originalItem.igstAmount * ratio,
-                                                            totalAmount = originalItem.totalAmount * ratio
-                                                        )
-                                                    },
-                                                    label = { Text("Return Qty", fontSize = 10.sp) },
-                                                    modifier = Modifier.width(120.dp),
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                                    singleLine = true,
-                                                    colors = OutlinedTextFieldDefaults.colors(
-                                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                                                    )
+                                    Text(
+                                        text = "add items/products to appear here......",
+                                        color = AppColors.textTertiary,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            } else {
+                                val itemScrollState = rememberScrollState()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 200.dp)
+                                        .verticalScroll(itemScrollState)
+                                ) {
+                                    lineItems.forEachIndexed { index, item ->
+                                        key(item.id) {
+                                            val originalItem = originalReturnItems[item.id]
+                                            if (index > 0) {
+                                                HorizontalDivider(
+                                                    color = AppColors.divider,
+                                                    modifier = Modifier.padding(horizontal = 16.dp)
                                                 )
                                             }
-                                            Text(
-                                                "Return quantity cannot exceed the original invoice quantity.",
-                                                fontSize = 10.sp,
-                                                color = AppColors.textTertiary
-                                            )
-                                        }
-                                        if (hasGst && item.gstRate > 0) {
-                                            Text(
-                                                "GST ${item.gstRate.toInt()}%",
-                                                fontSize = 10.sp,
-                                                color = AppColors.textTertiary
-                                            )
-                                        }
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            Utils.formatIndianCurrency(item.totalAmount),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = com.mavo.app.ui.theme.TextDark
-                                        )
-                                        if (!isReturnType) {
-                                            IconButton(
-                                                onClick = { lineItems.removeAt(index) },
-                                                modifier = Modifier.size(28.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable(enabled = !isReturnType) {
+                                                        editingItemIndex = index
+                                                        showItemEntrySheet = true
+                                                    }
+                                                    .padding(12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    AppIcons.Delete,
-                                                    contentDescription = "Remove",
-                                                    tint = AppColors.error,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        item.productName,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 13.sp,
+                                                        color = com.mavo.app.ui.theme.TextDark
+                                                    )
+                                                    if (item.hsnCode.isNotBlank()) {
+                                                        Text(
+                                                            "HSN ${item.hsnCode}",
+                                                            fontSize = 10.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Text(
+                                                        "${item.qty} ${item.unit} × ${Utils.formatIndianCurrency(item.rate)}",
+                                                        fontSize = 11.sp,
+                                                        color = AppColors.textSecondary
+                                                    )
+                                                    if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && originalItem != null) {
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Text("Original Qty: ${originalItem.qty}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                            OutlinedTextField(
+                                                                value = if (item.qty == 0.0) "" else item.qty.toString(),
+                                                                onValueChange = { qtyText ->
+                                                                    val parsedQty = filterDecimalInput(qtyText).toDoubleOrNull() ?: 0.0
+                                                                    val newQty = parsedQty.coerceIn(0.0, originalItem.qty)
+                                                                    val ratio = if (originalItem.qty <= 0.0) 0.0 else newQty / originalItem.qty
+                                                                    lineItems[index] = item.copy(
+                                                                        qty = newQty,
+                                                                        taxableAmount = originalItem.taxableAmount * ratio,
+                                                                        cgstAmount = originalItem.cgstAmount * ratio,
+                                                                        sgstAmount = originalItem.sgstAmount * ratio,
+                                                                        igstAmount = originalItem.igstAmount * ratio,
+                                                                        totalAmount = originalItem.totalAmount * ratio
+                                                                    )
+                                                                },
+                                                                label = { Text("Return Qty", fontSize = 10.sp) },
+                                                                modifier = Modifier.width(120.dp),
+                                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                                singleLine = true,
+                                                                colors = OutlinedTextFieldDefaults.colors(
+                                                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                            )
+                                                        }
+                                                        Text(
+                                                            "Return quantity cannot exceed the original invoice quantity.",
+                                                            fontSize = 10.sp,
+                                                            color = AppColors.textTertiary
+                                                        )
+                                                    }
+                                                    if (hasGst && item.gstRate > 0) {
+                                                        Text(
+                                                            "GST ${item.gstRate.toInt()}%",
+                                                            fontSize = 10.sp,
+                                                            color = AppColors.textTertiary
+                                                        )
+                                                    }
+                                                }
+                                                Column(horizontalAlignment = Alignment.End) {
+                                                    Text(
+                                                        Utils.formatIndianCurrency(item.totalAmount),
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        color = com.mavo.app.ui.theme.TextDark
+                                                    )
+                                                    if (!isReturnType) {
+                                                        IconButton(
+                                                            onClick = { lineItems.removeAt(index) },
+                                                            modifier = Modifier.size(28.dp)
+                                                        ) {
+                                                            Icon(
+                                                                AppIcons.Delete,
+                                                                contentDescription = "Remove",
+                                                                tint = AppColors.error,
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                            }
                         }
 
                         if (isThreeStepVoucher) {
+                            val gstRateDisplay = if (globalGstEnabled) "${globalGstRate.toInt()}%" else "${lineItems.maxOfOrNull { it.gstRate }?.toInt() ?: globalGstRate.toInt()}%"
+                            val gstText = if (hasGst) " | GST $gstRateDisplay" else ""
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                 border = BorderStroke(1.dp, AppColors.border)
                             ) {
                                 Text(
-                                    text = "Items ${lineItems.size} | Taxable ${Utils.formatIndianCurrency(taxableAmount.value)} | GST ${Utils.formatIndianCurrency(cgst.value + sgst.value + igst.value)} | Total ${Utils.formatIndianCurrency(netAmount.value)}",
+                                    text = "Items ${lineItems.size} | Total ${Utils.formatIndianCurrency(netAmount.value)}$gstText",
                                     modifier = Modifier.padding(12.dp),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -3157,220 +3176,216 @@ fun NewVoucherScreen(
                 }
 
                 if (showPaymentChargesStep) {
-                // Payment Mode Selector (Moved to Summary Area)
+                // Payment Mode Selector (Individual chips at bottom, no container)
+                val modes = if (selectedType == "SALE") {
+                    listOf("CASH", "BANK", "UPI", "CHEQUE", "PART PAYMENT", "CREDIT")
+                } else {
+                    listOf("CASH", "BANK", "UPI", "CHEQUE")
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Mode:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
-                    val modes = if (selectedType == "SALE") {
-                        listOf("CASH", "BANK", "UPI", "CHEQUE", "PART PAYMENT", "CREDIT")
-                    } else {
-                        listOf("CASH", "BANK", "UPI", "CHEQUE")
-                    }
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        modes.forEach { mode ->
-                            FilterChip(
-                                selected = paymentMode == mode,
-                                onClick = { paymentMode = mode },
-                                label = { Text(mode, fontSize = 10.sp) },
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                        }
+                    Text(
+                        text = "Mode",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textSecondary
+                    )
+                    modes.forEach { mode ->
+                        FilterChip(
+                            selected = paymentMode == mode,
+                            onClick = { paymentMode = mode },
+                            label = {
+                                Text(
+                                    text = mode,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (paymentMode == mode) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AppColors.primary,
+                                selectedLabelColor = AppColors.textOnPrimary,
+                                containerColor = AppColors.cardBg,
+                                labelColor = AppColors.textPrimary
+                            ),
+                            shape = RoundedCornerShape(8.dp)
+                        )
                     }
                 }
 
                 // Payment Mode Details
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                    border = BorderStroke(1.dp, AppColors.inputBorder),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = "$paymentMode DETAILS",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = AppColors.primary,
-                            letterSpacing = 0.5.sp
-                        )
-                        
-                        if (paymentMode == "CASH") {
+                if (paymentMode != "CASH") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                        border = BorderStroke(1.dp, AppColors.inputBorder),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Payment will be registered instantly in the local Cash Ledger. Normal cash-in-hand flows apply.",
-                                fontSize = 11.sp,
-                                color = AppColors.textSecondary
+                                text = "Details",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = AppColors.primary,
+                                letterSpacing = 0.5.sp
                             )
-                        }
-                        
-                        if (paymentMode == "BANK") {
-                            RetailTextField(
-                                value = bankNameDetail,
-                                onValueChange = { bankNameDetail = it },
-                                label = "Bank Name *"
-                            )
-                            RetailTextField(
-                                value = bankAccountHolder,
-                                onValueChange = { bankAccountHolder = it },
-                                label = "Account Holder Name *"
-                            )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RetailTextField(
-                                    value = bankIfsc,
-                                    onValueChange = { bankIfsc = it },
-                                    label = "IFSC Code *",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RetailTextField(
-                                    value = branchName,
-                                    onValueChange = { branchName = it },
-                                    label = "Branch Name",
-                                    modifier = Modifier.weight(1.2f)
-                                )
-                            }
-                        }
-                        
-                        if (paymentMode == "CHEQUE") {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RetailTextField(
-                                    value = chequeNo,
-                                    onValueChange = { chequeNo = it },
-                                    label = "Cheque No *",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RetailTextField(
-                                    value = bankName,
-                                    onValueChange = { bankName = it },
-                                    label = "Bank Name *",
-                                    modifier = Modifier.weight(1.2f)
-                                )
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RetailTextField(
-                                    value = branchName,
-                                    onValueChange = { branchName = it },
-                                    label = "Branch Name",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RetailTextField(
-                                    value = memoNumber,
-                                    onValueChange = { memoNumber = it },
-                                    label = "Memo/Voucher No",
-                                    modifier = Modifier.weight(1.2f)
-                                )
-                            }
-                        }
-                        
-                        if (paymentMode == "UPI") {
-                            Text(
-                                text = "UPI mode is on. Saving the sale opens your UPI QR code on screen for the customer to scan, then prints the invoice.",
-                                fontSize = 11.sp,
-                                color = AppColors.textSecondary
-                            )
-                            RetailTextField(
-                                value = bankNameDetail,
-                                onValueChange = { bankNameDetail = it },
-                                label = "Paying UPI / Reference App ID (Optional)"
-                            )
-                        }
 
-                        if (paymentMode == "PART PAYMENT") {
-                            val paidNow = partialAmountPaidText.toDoubleOrNull() ?: 0.0
-                            val remainingDue = (netAmount.value - paidNow).coerceAtLeast(0.0)
-                            Text("Part Payment Details", fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                            RetailTextField(
-                                value = partialAmountPaidText,
-                                onValueChange = { partialAmountPaidText = filterDecimalInput(it) },
-                            label = "Amount Paid Now",
-                            fieldModifier = Modifier.onFocusChanged { focusState ->
-                                if (focusState.isFocused) {
-                                    if (partialAmountPaidText == "0" || partialAmountPaidText == "0.0" || partialAmountPaidText == "0.00") {
-                                        partialAmountPaidText = ""
+                            if (paymentMode == "BANK") {
+                                RetailTextField(
+                                    value = bankNameDetail,
+                                    onValueChange = { bankNameDetail = it },
+                                    label = "Bank Name"
+                                )
+                                RetailTextField(
+                                    value = bankAccountHolder,
+                                    onValueChange = { bankAccountHolder = it },
+                                    label = "Account Holder Name"
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RetailTextField(
+                                        value = bankIfsc,
+                                        onValueChange = { bankIfsc = it },
+                                        label = "IFSC Code",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    RetailTextField(
+                                        value = branchName,
+                                        onValueChange = { branchName = it },
+                                        label = "Branch Name",
+                                        modifier = Modifier.weight(1.2f)
+                                    )
+                                }
+                            }
+
+                            if (paymentMode == "CHEQUE") {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RetailTextField(
+                                        value = chequeNo,
+                                        onValueChange = { chequeNo = it },
+                                        label = "Cheque No",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    RetailTextField(
+                                        value = bankName,
+                                        onValueChange = { bankName = it },
+                                        label = "Bank Name",
+                                        modifier = Modifier.weight(1.2f)
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RetailTextField(
+                                        value = branchName,
+                                        onValueChange = { branchName = it },
+                                        label = "Branch Name",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    RetailTextField(
+                                        value = memoNumber,
+                                        onValueChange = { memoNumber = it },
+                                        label = "Memo/Voucher No",
+                                        modifier = Modifier.weight(1.2f)
+                                    )
+                                }
+                            }
+
+                            if (paymentMode == "UPI") {
+                                RetailTextField(
+                                    value = bankNameDetail,
+                                    onValueChange = { bankNameDetail = it },
+                                    label = "Paying UPI / Reference App ID"
+                                )
+                            }
+
+                            if (paymentMode == "PART PAYMENT") {
+                                val paidNow = partialAmountPaidText.toDoubleOrNull() ?: 0.0
+                                val remainingDue = (netAmount.value - paidNow).coerceAtLeast(0.0)
+                                RetailTextField(
+                                    value = partialAmountPaidText,
+                                    onValueChange = { partialAmountPaidText = filterDecimalInput(it) },
+                                    label = "Amount Paid Now",
+                                    fieldModifier = Modifier.onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            if (partialAmountPaidText == "0" || partialAmountPaidText == "0.0" || partialAmountPaidText == "0.00") {
+                                                partialAmountPaidText = ""
+                                            }
+                                        } else if (partialAmountPaidText.isBlank()) {
+                                            partialAmountPaidText = "0"
+                                        }
+                                    },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("CASH", "BANK", "UPI", "CHEQUE").forEach { mode ->
+                                        FilterChip(
+                                            selected = partialPaymentSubmode == mode,
+                                            onClick = { partialPaymentSubmode = mode },
+                                            label = { Text(mode, fontSize = 10.sp) }
+                                        )
                                     }
-                                } else if (partialAmountPaidText.isBlank()) {
-                                    partialAmountPaidText = "0"
                                 }
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                        )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("CASH", "BANK", "UPI", "CHEQUE").forEach { mode ->
-                                    FilterChip(
-                                        selected = partialPaymentSubmode == mode,
-                                        onClick = { partialPaymentSubmode = mode },
-                                        label = { Text(mode, fontSize = 10.sp) }
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Balance Due: ${Utils.formatIndianCurrency(remainingDue)}",
-                                color = AppColors.debit,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showDatePicker(creditDueDateText) { selectedMillis ->
-                                            creditDueDateText = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(selectedMillis))
-                                        }
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = AppColors.inputBg,
-                                border = BorderStroke(1.dp, AppColors.border)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                    Text("Credit due date for remaining amount", fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(
-                                        text = creditDueDateText.ifBlank { "Select optional due date" },
-                                        color = AppColors.textPrimary,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                Text(
+                                    text = "Balance Due: ${Utils.formatIndianCurrency(remainingDue)}",
+                                    color = AppColors.debit,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showDatePicker(creditDueDateText) { selectedMillis ->
+                                                creditDueDateText = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(selectedMillis))
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = AppColors.inputBg,
+                                    border = BorderStroke(1.dp, AppColors.border)
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                                        Text("Credit due date for remaining amount", fontSize = 11.sp, color = AppColors.textSecondary)
+                                        Text(
+                                            text = creditDueDateText.ifBlank { "Select optional due date" },
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        if (paymentMode == "CREDIT") {
-                            Text("Credit Sale", fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                            Text("Full amount on credit", color = AppColors.textSecondary, fontSize = 11.sp)
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showDatePicker(creditDueDateText) { selectedMillis ->
-                                            creditDueDateText = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(selectedMillis))
-                                        }
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = AppColors.inputBg,
-                                border = BorderStroke(1.dp, AppColors.border)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                    Text("Due Date", fontSize = 11.sp, color = AppColors.textSecondary)
-                                    Text(
-                                        text = creditDueDateText.ifBlank { "Select optional due date" },
-                                        color = AppColors.textPrimary,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                            if (paymentMode == "CREDIT") {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showDatePicker(creditDueDateText) { selectedMillis ->
+                                                creditDueDateText = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(selectedMillis))
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = AppColors.inputBg,
+                                    border = BorderStroke(1.dp, AppColors.border)
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                                        Text("Due Date", fontSize = 11.sp, color = AppColors.textSecondary)
+                                        Text(
+                                            text = creditDueDateText.ifBlank { "Select optional due date" },
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = "${Utils.formatIndianCurrency(netAmount.value)} due",
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            Text(
-                                text = "${Utils.formatIndianCurrency(netAmount.value)} due",
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
-
                 if (selectedType == "SALE") {
                     val chargeTypes = listOf(
                         "Transport",
