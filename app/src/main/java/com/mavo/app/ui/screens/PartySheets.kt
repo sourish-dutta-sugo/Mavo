@@ -112,8 +112,6 @@ fun CreatePartyInlineSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .imePadding()
                 .padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 32.dp)
         ) {
             Text(

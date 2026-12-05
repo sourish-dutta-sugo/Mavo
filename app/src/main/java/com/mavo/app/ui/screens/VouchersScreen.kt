@@ -3236,7 +3236,7 @@ fun NewVoucherScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Mode",
+                        text = "Mode of payment",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
@@ -3942,7 +3942,6 @@ fun NewVoucherScreen(
                     .fillMaxSize()
                     .background(AppColors.screenBg)
                     .padding(innerPadding)
-                    .imePadding()
             ) {
                 if (isThreeStepVoucher) {
                     HorizontalPager(state = pagerState) { page ->
@@ -4557,7 +4556,7 @@ fun NewVoucherScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(215.dp) // Max 4 items visible at a time with generous tap targets
+                                .height(320.dp) // Bounded region always scrollable inside
                                 .verticalScroll(partyScrollState)
                         ) {
                             if (filteredParties.isEmpty()) {
@@ -4585,7 +4584,7 @@ fun NewVoucherScreen(
                                                 selectedParty = party
                                                 showPartyPickerSheet = false
                                             }
-                                            .padding(horizontal = 16.dp, vertical = 14.dp), // Generous tap target
+                                            .padding(horizontal = 16.dp, vertical = 24.dp), // Generous tap target
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
