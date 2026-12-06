@@ -2,26 +2,13 @@ package com.mavo.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.mavo.app.R
 
-val DynaPuffFontFamily = FontFamily(
-    Font(R.font.dynapuff, FontWeight.Normal),
-    Font(R.font.dynapuff, FontWeight.Medium),
-    Font(R.font.dynapuff, FontWeight.SemiBold),
-    Font(R.font.dynapuff, FontWeight.Bold)
-)
+val DynaPuffFontFamily = FontFamily.Default
 
-val TomorrowFontFamily = FontFamily(
-    Font(R.font.tomorrow_regular, FontWeight.Normal),
-    Font(R.font.tomorrow_medium, FontWeight.Medium),
-    Font(R.font.tomorrow_semibold, FontWeight.SemiBold),
-    Font(R.font.tomorrow_bold, FontWeight.Bold),
-    Font(R.font.tomorrow_black, FontWeight.Black)
-)
+val TomorrowFontFamily = FontFamily.Default
 
 // Numerics: Tomorrow. Proportional figures.
 val NumericFontFamily = TomorrowFontFamily

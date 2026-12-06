@@ -885,3 +885,122 @@ fun BusinessProfileSettingsSection(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BankAndTaxSettingsSection(
+    viewModel: AppViewModel,
+    profile: BusinessProfile?,
+    isDesktop: Boolean = false,
+    onBackToMenu: () -> Unit
+) {
+    val context = LocalContext.current
+    val resolvedProfile = profile ?: BusinessProfile(
+        businessName = "",
+        ownerName = "",
+        address = "",
+        city = "",
+        state = "",
+        pin = "",
+        phone = "",
+        email = "",
+        gstin = "",
+        pan = "",
+        stateCode = "",
+        bankName = "",
+        accountNo = "",
+        ifsc = ""
+    )
+
+    var bankName by remember(resolvedProfile.bankName) { mutableStateOf(resolvedProfile.bankName) }
+    var accountNo by remember(resolvedProfile.accountNo) { mutableStateOf(resolvedProfile.accountNo) }
+    var ifsc by remember(resolvedProfile.ifsc) { mutableStateOf(resolvedProfile.ifsc) }
+    var branchName by remember(resolvedProfile.branchName) { mutableStateOf(resolvedProfile.branchName) }
+    var upiId by remember(resolvedProfile.upiId) { mutableStateOf(resolvedProfile.upiId) }
+    var gstin by remember(resolvedProfile.gstin) { mutableStateOf(resolvedProfile.gstin) }
+    var pan by remember(resolvedProfile.pan) { mutableStateOf(resolvedProfile.pan) }
+    var isEditing by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!isDesktop) {
+                CircleIconButton(
+                    icon = AppIcons.Back,
+                    contentDescription = "Back",
+                    onClick = onBackToMenu
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = "Bank & Tax Details",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            CircleIconButton(
+                icon = AppIcons.Edit,
+                contentDescription = "Edit",
+                onClick = { isEditing = !isEditing }
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SetupCard {
+                Text("Bank Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                Spacer(modifier = Modifier.height(8.dp))
+                ZbField(value = bankName, onValueChange = { if (isEditing) bankName = it }, label = "Bank Name", readOnly = !isEditing)
+                ZbField(value = accountNo, onValueChange = { if (isEditing) accountNo = it }, label = "Account Number", readOnly = !isEditing)
+                ZbField(value = ifsc, onValueChange = { if (isEditing) ifsc = it }, label = "IFSC Code", readOnly = !isEditing)
+                ZbField(value = branchName, onValueChange = { if (isEditing) branchName = it }, label = "Branch Name", readOnly = !isEditing)
+                ZbField(value = upiId, onValueChange = { if (isEditing) upiId = it }, label = "UPI ID", readOnly = !isEditing)
+            }
+
+            SetupCard {
+                Text("Tax Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                Spacer(modifier = Modifier.height(8.dp))
+                ZbField(value = gstin, onValueChange = { if (isEditing) gstin = it }, label = "GSTIN", readOnly = !isEditing)
+                ZbField(value = pan, onValueChange = { if (isEditing) pan = it }, label = "PAN", readOnly = !isEditing)
+            }
+
+            if (isEditing) {
+                Button(
+                    onClick = {
+                        val updated = resolvedProfile.copy(
+                            bankName = bankName,
+                            accountNo = accountNo,
+                            ifsc = ifsc,
+                            branchName = branchName,
+                            upiId = upiId,
+                            gstin = gstin,
+                            pan = pan
+                        )
+                        viewModel.updateProfile(updated) {
+                            isEditing = false
+                            Toast.makeText(context, "Bank & Tax details updated", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                ) {
+                    Text("Save Changes")
+                }
+            }
+        }
+    }
+}
