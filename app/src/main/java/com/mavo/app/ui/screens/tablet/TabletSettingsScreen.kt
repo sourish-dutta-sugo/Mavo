@@ -124,11 +124,7 @@ fun TabletSettingsScreen(
 
     var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
     BackHandler(enabled = !isDesktop && activeSubMode != "MENU") {
-        if (activeSubMode == "AUDIT") {
-            activeSubMode = "DATA"
-        } else {
-            activeSubMode = "MENU"
-        }
+        activeSubMode = "MENU"
     }
     var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
     var showChangelogDialog by remember { mutableStateOf(false) }
@@ -180,13 +176,7 @@ fun TabletSettingsScreen(
                 importCsv = importCsv,
                 recordCount = vouchersForExport.size + partiesForExport.size +
                     productsForExport.size + ledgerForExport.size,
-                onBack = { activeSubMode = "MENU" },
-                onAuditLog = { activeSubMode = "AUDIT" }
-            )
-        } else if (activeSubMode == "AUDIT") {
-            AuditLogContent(
-                viewModel = viewModel,
-                onBack = { activeSubMode = "DATA" }
+                onBack = { activeSubMode = "MENU" }
             )
         } else if (activeSubMode == "ABOUT") {
         // About & compliance view
@@ -291,12 +281,14 @@ fun TabletSettingsScreen(
             }.sortedDescending()
         }
         val fyRangeText = remember(currentFyLabel) {
-            runCatching {
-                val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
-                val s = FinancialYearUtils.startDateFor(currentFyLabel)
-                val e = FinancialYearUtils.endDateFor(currentFyLabel)
-                "${s.format(fmt)} – ${e.format(fmt)}"
-            }.getOrDefault("")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching {
+                    val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+                    val s = FinancialYearUtils.startDateFor(currentFyLabel)
+                    val e = FinancialYearUtils.endDateFor(currentFyLabel)
+                    "${s.format(fmt)} – ${e.format(fmt)}"
+                }.getOrDefault("")
+            } else ""
         }
 
         val previousFyLabel = remember(currentFyLabel) {
@@ -305,12 +297,14 @@ fun TabletSettingsScreen(
             String.format(Locale.getDefault(), "%04d-%02d", prevStart, (prevStart + 1) % 100)
         }
         val prevFyRangeText = remember(previousFyLabel) {
-            runCatching {
-                val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
-                val s = FinancialYearUtils.startDateFor(previousFyLabel)
-                val e = FinancialYearUtils.endDateFor(previousFyLabel)
-                "${s.format(fmt)} – ${e.format(fmt)}"
-            }.getOrDefault("")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching {
+                    val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+                    val s = FinancialYearUtils.startDateFor(previousFyLabel)
+                    val e = FinancialYearUtils.endDateFor(previousFyLabel)
+                    "${s.format(fmt)} – ${e.format(fmt)}"
+                }.getOrDefault("")
+            } else ""
         }
 
         Column(
@@ -883,8 +877,7 @@ private fun DataManagementContent(
     exportCsv: () -> Unit,
     importCsv: () -> Unit,
     recordCount: Int,
-    onBack: () -> Unit,
-    onAuditLog: () -> Unit
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -899,20 +892,32 @@ private fun DataManagementContent(
             .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
     }
     val dbSizeMb = dbFile.length() / (1024.0 * 1024.0)
-    val backupText = if (lastBackupAt > 0L) {
-        " · Last backup " + DateUtils.getRelativeTimeSpanString(
-            lastBackupAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
-        )
-    } else {
-        ""
-    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Transparent)
     ) {
-        WizardHeader(stepLabel = "", onBack = onBack, onClose = onBack)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircleIconButton(
+                icon = AppIcons.Back,
+                contentDescription = "Back",
+                onClick = onBack
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = "Data Management",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -920,13 +925,6 @@ private fun DataManagementContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
-            WizardTitle(
-                text = "Data Management",
-                subtitle = "Backup, restore, export & wipe",
-                modifier = Modifier.padding(top = 12.dp)
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = ScreenBorder)
             Spacer(modifier = Modifier.height(20.dp))
 
             ZbCard {
@@ -949,7 +947,10 @@ private fun DataManagementContent(
                             modifier = Modifier.size(24.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = "Local database",
                             fontSize = 16.sp,
@@ -957,8 +958,19 @@ private fun DataManagementContent(
                             color = AppColors.textPrimary
                         )
                         Text(
-                            text = "$recordCount records · %.1f MB%s".format(Locale.US, dbSizeMb, backupText),
+                            text = "$recordCount records · %.1f MB".format(Locale.US, dbSizeMb),
                             fontSize = 14.sp,
+                            color = AppColors.textSecondary
+                        )
+                        Text(
+                            text = if (lastBackupAt > 0L) {
+                                "Last backup " + DateUtils.getRelativeTimeSpanString(
+                                    lastBackupAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
+                                )
+                            } else {
+                                "Last backup: Never"
+                            },
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     }
@@ -987,38 +999,28 @@ private fun DataManagementContent(
                         }
                     }
                 )
-                HorizontalDivider(color = ScreenBorder)
+                HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
                     icon = AppIcons.Upload,
                     title = "Restore from backup",
                     subtitle = "Overwrites current data",
                     onClick = { restoreLauncher.launch(arrayOf("*/*")) }
                 )
-                HorizontalDivider(color = ScreenBorder)
+                HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
                     icon = AppIcons.Description,
                     title = "Export as CSV / Excel",
                     subtitle = "Vouchers, parties, stock",
                     onClick = exportCsv
                 )
-                HorizontalDivider(color = ScreenBorder)
+                HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
                     icon = AppIcons.Description,
                     title = "Import from CSV",
                     subtitle = "Add vouchers, parties, stock from a file",
                     onClick = importCsv
                 )
-                HorizontalDivider(color = ScreenBorder)
-                SettingsRow(
-                    icon = AppIcons.History,
-                    title = "Audit log",
-                    subtitle = "Financial year close events",
-                    onClick = onAuditLog
-                )
             }
-            // ponytail: the mockup's "Danger zone / Delete all data" card is omitted —
-            // wiping the database needs explicit developer approval (AGENTS.md).
-            // Upgrade path: build it behind a typed confirmation once approved.
 
             Spacer(modifier = Modifier.height(20.dp))
         }
@@ -1061,85 +1063,5 @@ private fun DataManagementContent(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun AuditLogContent(
-    viewModel: AppViewModel,
-    onBack: () -> Unit
-) {
-    val fy = viewModel.financialYear.collectAsState().value
-    val logs by remember(fy) { viewModel.auditLogsForYear(fy) }
-        .collectAsState(initial = emptyList())
-    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-    ) {
-        WizardHeader(stepLabel = "", onBack = onBack, onClose = onBack)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-        ) {
-            WizardTitle(
-                text = "Audit log",
-                subtitle = "Financial year close events",
-                modifier = Modifier.padding(top = 12.dp)
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = ScreenBorder)
-            Spacer(modifier = Modifier.height(20.dp))
-
-            if (logs.isEmpty()) {
-                EmptyState(
-                    icon = AppIcons.History,
-                    title = "No audit events",
-                    message = "Year close events for FY ${fy.replace('-', '–')} will appear here."
-                )
-            } else {
-                ZbCard(contentPadding = 0) {
-                    logs.forEachIndexed { index, log ->
-                        if (index > 0) HorizontalDivider(color = ScreenBorder)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = if (log.action == "YEAR_CLOSE_COMPLETED") "Year closed" else log.action,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = AppColors.textPrimary
-                                )
-                                Text(
-                                    text = "${log.financialYearCode.replace('-', '–')} → " +
-                                        (log.targetFinancialYearCode?.replace('-', '–') ?: "—"),
-                                    fontSize = 14.sp,
-                                    color = AppColors.textSecondary
-                                )
-                            }
-                            Text(
-                                text = dateFormat.format(Date(log.createdAt)),
-                                fontSize = 13.sp,
-                                color = AppColors.textTertiary
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-        }
     }
 }

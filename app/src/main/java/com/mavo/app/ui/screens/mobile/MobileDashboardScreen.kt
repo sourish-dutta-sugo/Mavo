@@ -574,7 +574,7 @@ fun MobileDashboardScreen(
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
-                                            .padding(end = 6.dp, top = 24.dp, bottom = 24.dp)
+                                            .padding(end = 6.dp, top = 12.dp, bottom = 12.dp)
                                             .fillMaxHeight()
                                             .width(4.dp)
                                             .clip(CircleShape)

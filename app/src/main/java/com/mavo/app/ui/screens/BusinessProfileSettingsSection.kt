@@ -352,9 +352,9 @@ fun BusinessProfileSettingsSection(
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Master data",
+                text = "Business profile",
                 fontSize = 16.sp,
-                color = AppColors.textSecondary
+                color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.weight(1f))
             CircleIconButton(
@@ -380,69 +380,6 @@ fun BusinessProfileSettingsSection(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Header Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(0.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(AppColors.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Business,
-                            contentDescription = null,
-                            tint = AppColors.textOnPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = resolvedProfile.businessName.ifBlank { "Business profile" },
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = listOfNotNull(
-                                resolvedProfile.city.ifBlank { null },
-                                resolvedProfile.state.ifBlank { null }
-                            ).joinToString(", ").ifBlank {
-                                resolvedProfile.address.ifBlank { null } ?: "Address not set"
-                            },
-                            fontSize = 15.sp,
-                            color = AppColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = resolvedProfile.ownerName.ifBlank { "Proprietor not set" },
-                            fontSize = 15.sp,
-                            color = AppColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
