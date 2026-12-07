@@ -3944,7 +3944,10 @@ fun NewVoucherScreen(
                     .padding(innerPadding)
             ) {
                 if (isThreeStepVoucher) {
-                    HorizontalPager(state = pagerState) { page ->
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = false
+                    ) { page ->
                         FormContent(showStickyBar = false, forcedStep = page + 1)
                     }
                 } else {

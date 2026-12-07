@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.layout.onSizeChanged
 import coil.compose.AsyncImage
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
@@ -164,6 +173,17 @@ fun BusinessProfileSettingsSection(
     var isLocationDetecting by remember { mutableStateOf(false) }
     var locationPopup by remember { mutableStateOf(false) }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
+    var showInvoicePreviewDialog by remember { mutableStateOf(false) }
+
+    if (showInvoicePreviewDialog) {
+        InvoicePreviewDialog(
+            businessName = businessName,
+            logoPath = logoPath,
+            signaturePath = uploadedSignaturePath,
+            terms = termsAndConditions,
+            onDismiss = { showInvoicePreviewDialog = false }
+        )
+    }
 
     BackHandler(enabled = isEditing) {
         showUnsavedChangesDialog = true
@@ -291,28 +311,68 @@ fun BusinessProfileSettingsSection(
         )
     }
 
-    val signatureUploadLauncher = rememberLauncherForActivityResult(
+    var pendingCropUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingCropIsLogo by remember { mutableStateOf(true) }
+
+    fun processPickedFile(uri: android.net.Uri, isLogo: Boolean) {
+        val mimeType = context.contentResolver.getType(uri) ?: ""
+        val isPdf = mimeType.contains("pdf", ignoreCase = true) || uri.path?.endsWith(".pdf", ignoreCase = true) == true
+        val isTextOrVideo = mimeType.contains("text", ignoreCase = true) || mimeType.contains("video", ignoreCase = true)
+
+        if (isTextOrVideo) {
+            Toast.makeText(context, "Text and video files are not supported", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (isPdf) {
+            profileScope.launch {
+                val prefix = if (isLogo) "business_logo_" else "business_signature_"
+                val path = withContext(Dispatchers.IO) {
+                    copyUriToInternalStorage(context, uri, "${prefix}${System.currentTimeMillis()}.pdf")
+                }
+                path?.let {
+                    if (isLogo) logoPath = it else uploadedSignaturePath = it
+                    Toast.makeText(context, "${if (isLogo) "Logo" else "Signature"} PDF attached (Auto layout applied)", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            pendingCropIsLogo = isLogo
+            pendingCropUri = uri
+        }
+    }
+
+    val logoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null && isEditing) {
-            profileScope.launch {
-                val ext = when {
-                    context.contentResolver.getType(uri)?.contains("pdf") == true -> ".pdf"
-                    else -> ".jpg"
-                }
-                val path = withContext(Dispatchers.IO) {
-                    copyUriToInternalStorage(
-                        context,
-                        uri,
-                        "business_signature_${System.currentTimeMillis()}$ext"
-                    )
-                }
-                path?.let {
-                    uploadedSignaturePath = it
-                    Toast.makeText(context, "Signature uploaded", Toast.LENGTH_SHORT).show()
-                }
-            }
+            processPickedFile(uri, isLogo = true)
         }
+    }
+
+    val signaturePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && isEditing) {
+            processPickedFile(uri, isLogo = false)
+        }
+    }
+
+    if (pendingCropUri != null) {
+        ImageCropDialog(
+            uri = pendingCropUri!!,
+            isLogo = pendingCropIsLogo,
+            onDismiss = { pendingCropUri = null },
+            onCropComplete = { savedPath: String ->
+                if (pendingCropIsLogo) {
+                    logoPath = savedPath
+                    Toast.makeText(context, "Logo updated", Toast.LENGTH_SHORT).show()
+                } else {
+                    uploadedSignaturePath = savedPath
+                    Toast.makeText(context, "Signature updated", Toast.LENGTH_SHORT).show()
+                }
+                pendingCropUri = null
+            }
+        )
     }
 
     val stateSuggestions = remember(selectedStateInfo.first) {
@@ -347,13 +407,14 @@ fun BusinessProfileSettingsSection(
                         }
                     }
                 )
+                Spacer(modifier = Modifier.width(12.dp))
             } else {
-                Spacer(modifier = Modifier.width(44.dp))
+                Spacer(modifier = Modifier.width(12.dp))
             }
-            Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Business profile",
-                fontSize = 16.sp,
+                text = "Business Profile",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -377,447 +438,614 @@ fun BusinessProfileSettingsSection(
                 .fillMaxWidth()
                 .verticalScroll(formScroll)
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = isEditing, onClick = {})
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    // Card 1: Basic Details
-                    SetupCard {
+                    // Section 1: Basic Details Card with Heading Outside
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Basic Details",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppColors.primary
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
-                        ZbField(
-                            value = businessName,
-                            onValueChange = { if (isEditing) businessName = it },
-                            label = "Business Name *",
-                            readOnly = !isEditing,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(businessNameFocusRequester)
-                                .testTag("edit_bname"),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                        )
-                        ZbField(
-                            value = ownerName,
-                            onValueChange = { if (isEditing) ownerName = it },
-                            label = "Owner / Signatory Name",
-                            readOnly = !isEditing,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                        )
-                        ZbField(
-                            value = phone,
-                            onValueChange = { input ->
-                                if (isEditing) {
-                                    phone = input.filter(Char::isDigit).take(15)
-                                }
-                            },
-                            label = "Phone Number",
-                            readOnly = !isEditing,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
-                        )
-
-                        if (showAltPhone || altPhone.isNotBlank()) {
+                        SetupCard {
                             ZbField(
-                                value = altPhone,
+                                value = businessName,
+                                onValueChange = { if (isEditing) businessName = it },
+                                label = "Business Name *",
+                                readOnly = !isEditing,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(businessNameFocusRequester)
+                                    .testTag("edit_bname"),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
+                            ZbField(
+                                value = ownerName,
+                                onValueChange = { if (isEditing) ownerName = it },
+                                label = "Owner / Signatory Name",
+                                readOnly = !isEditing,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
+                            ZbField(
+                                value = phone,
                                 onValueChange = { input ->
                                     if (isEditing) {
-                                        altPhone = input.filter(Char::isDigit).take(15)
+                                        phone = input.filter(Char::isDigit).take(15)
                                     }
                                 },
-                                label = "Alternate Phone Number",
+                                label = "Phone Number",
                                 readOnly = !isEditing,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                                trailingIcon = {
-                                    if (isEditing) {
-                                        IconButton(onClick = {
-                                            showAltPhone = false
-                                            altPhone = ""
-                                        }) {
-                                            Icon(
-                                                imageVector = AppIcons.Remove,
-                                                contentDescription = "Remove Alternate Phone",
-                                                tint = AppColors.textSecondary
-                                            )
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
+                            )
+
+                            if (showAltPhone || altPhone.isNotBlank()) {
+                                ZbField(
+                                    value = altPhone,
+                                    onValueChange = { input ->
+                                        if (isEditing) {
+                                            altPhone = input.filter(Char::isDigit).take(15)
+                                        }
+                                    },
+                                    label = "Alternate Phone Number",
+                                    readOnly = !isEditing,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                                    trailingIcon = {
+                                        if (isEditing) {
+                                            IconButton(onClick = {
+                                                showAltPhone = false
+                                                altPhone = ""
+                                            }) {
+                                                Icon(
+                                                    imageVector = AppIcons.Remove,
+                                                    contentDescription = "Remove Alternate Phone",
+                                                    tint = AppColors.textSecondary
+                                                )
+                                            }
                                         }
                                     }
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isEditing = true
+                                            showAltPhone = true
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Add,
+                                        contentDescription = null,
+                                        tint = AppColors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Add Alternate Phone Number",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppColors.primary
+                                    )
                                 }
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        isEditing = true
-                                        showAltPhone = true
-                                    }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Add,
-                                    contentDescription = null,
-                                    tint = AppColors.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Add Alternate Phone Number",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = AppColors.primary
-                                )
                             }
-                        }
 
-                        if (showEmail || email.isNotBlank()) {
-                            ZbField(
-                                value = email,
-                                onValueChange = { if (isEditing) email = it },
-                                label = "Email Address",
-                                readOnly = !isEditing,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                                trailingIcon = {
-                                    if (isEditing) {
-                                        IconButton(onClick = {
-                                            showEmail = false
-                                            email = ""
-                                        }) {
-                                            Icon(
-                                                imageVector = AppIcons.Remove,
-                                                contentDescription = "Remove Email",
-                                                tint = AppColors.textSecondary
-                                            )
+                            if (showEmail || email.isNotBlank()) {
+                                ZbField(
+                                    value = email,
+                                    onValueChange = { if (isEditing) email = it },
+                                    label = "Email Address",
+                                    readOnly = !isEditing,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                                    trailingIcon = {
+                                        if (isEditing) {
+                                            IconButton(onClick = {
+                                                showEmail = false
+                                                email = ""
+                                            }) {
+                                                Icon(
+                                                    imageVector = AppIcons.Remove,
+                                                    contentDescription = "Remove Email",
+                                                    tint = AppColors.textSecondary
+                                                )
+                                            }
                                         }
                                     }
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isEditing = true
+                                            showEmail = true
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Add,
+                                        contentDescription = null,
+                                        tint = AppColors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Add Email Address",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppColors.primary
+                                    )
                                 }
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        isEditing = true
-                                        showEmail = true
-                                    }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Add,
-                                    contentDescription = null,
-                                    tint = AppColors.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Add Email Address",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = AppColors.primary
-                                )
                             }
-                        }
 
-                        HorizontalDivider(color = AppColors.divider)
-                        ChoiceRow(
-                            label = "Type of Business",
-                            options = BUSINESS_TYPES,
-                            selected = businessType,
-                            enabled = isEditing,
-                            onSelect = { businessType = it }
-                        )
-                        ChoiceRow(
-                            label = "What do you sell?",
-                            options = SELLING_TYPES,
-                            selected = sellingType,
-                            enabled = isEditing,
-                            onSelect = { sellingType = it }
-                        )
+                            HorizontalDivider(color = AppColors.divider)
+                            ChoiceRow(
+                                label = "Type of Business",
+                                options = BUSINESS_TYPES,
+                                selected = businessType,
+                                enabled = isEditing,
+                                onSelect = { businessType = it }
+                            )
+                            ChoiceRow(
+                                label = "What do you sell?",
+                                options = SELLING_TYPES,
+                                selected = sellingType,
+                                enabled = isEditing,
+                                onSelect = { sellingType = it }
+                            )
+                        }
                     }
 
-                    // Card 2: Location
-                    SetupCard {
+                    // Section 2: Location & State Card with Heading Outside
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Location & State",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppColors.primary
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
-                        ZbField(
-                            value = address,
-                            onValueChange = { if (isEditing) address = it },
-                            label = "Address (Street / Area) *",
-                            readOnly = !isEditing,
-                            singleLine = false,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+                        SetupCard {
                             ZbField(
-                                value = pinCode,
-                                onValueChange = { input ->
-                                    if (isEditing) {
-                                        val clean = input.filter { it.isDigit() }
-                                        if (clean.length <= 6) pinCode = clean
-                                    }
-                                },
-                                label = "PIN Code (6-digit) *",
+                                value = address,
+                                onValueChange = { if (isEditing) address = it },
+                                label = "Address (Street / Area) *",
                                 readOnly = !isEditing,
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
-                            )
-                            ZbField(
-                                value = city,
-                                onValueChange = { if (isEditing) city = it },
-                                label = "City / District",
-                                readOnly = !isEditing,
-                                modifier = Modifier.weight(1f),
+                                singleLine = false,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                             )
-                        }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ZbField(
+                                    value = pinCode,
+                                    onValueChange = { input ->
+                                        if (isEditing) {
+                                            val clean = input.filter { it.isDigit() }
+                                            if (clean.length <= 6) pinCode = clean
+                                        }
+                                    },
+                                    label = "PIN Code (6-digit) *",
+                                    readOnly = !isEditing,
+                                    modifier = Modifier.weight(1f),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
+                                )
+                                ZbField(
+                                    value = city,
+                                    onValueChange = { if (isEditing) city = it },
+                                    label = "City / District",
+                                    readOnly = !isEditing,
+                                    modifier = Modifier.weight(1f),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                                )
+                            }
 
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            ZbField(
-                                value = selectedStateInfo.first,
-                                onValueChange = { input ->
-                                    if (isEditing) {
-                                        val matched = resolveIndianStateInfo(input)
-                                        selectedStateInfo = input to (matched?.second ?: selectedStateInfo.second)
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                ZbField(
+                                    value = selectedStateInfo.first,
+                                    onValueChange = { input ->
+                                        if (isEditing) {
+                                            val matched = resolveIndianStateInfo(input)
+                                            selectedStateInfo = input to (matched?.second ?: selectedStateInfo.second)
+                                        }
+                                    },
+                                    label = "State",
+                                    readOnly = !isEditing,
+                                    singleLine = true,
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronDown,
+                                            contentDescription = "Browse States",
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clickable(enabled = isEditing) { stateDropdownExpanded = true }
+                                        )
                                     }
-                                },
-                                label = "State",
-                                readOnly = !isEditing,
-                                singleLine = true,
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.ChevronDown,
-                                        contentDescription = "Browse States",
+                                )
+                                if (stateSuggestions.isNotEmpty() && isEditing) {
+                                    DropdownMenu(
+                                        expanded = true,
+                                        onDismissRequest = {},
+                                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                        modifier = Modifier.fillMaxWidth(0.92f)
+                                    ) {
+                                        stateSuggestions.forEach { suggestion ->
+                                            DropdownMenuItem(
+                                                text = { Text(suggestion.first, color = MaterialTheme.colorScheme.onSurface) },
+                                                onClick = {
+                                                    selectedStateInfo = suggestion
+                                                    focusManager.clearFocus()
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                StateDropdownMenu(
+                                    expanded = stateDropdownExpanded,
+                                    onDismissRequest = { stateDropdownExpanded = false },
+                                    onStateSelected = { pair ->
+                                        if (isEditing) {
+                                            selectedStateInfo = pair
+                                            stateDropdownExpanded = false
+                                            locationDetectionMessage = ""
+                                            focusManager.clearFocus()
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (isEditing) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.ACCESS_FINE_LOCATION
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        if (hasFine || hasCoarse) {
+                                            profileScope.launch { runLocationDetection() }
+                                        } else {
+                                            locationPopup = true
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (isLocationDetecting) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Text("Detect via Location", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+
+                            if (locationDetectionMessage.isNotBlank()) {
+                                Text(
+                                    text = locationDetectionMessage,
+                                    color = AppColors.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    // Section 3: Merged Card for Business Logo & Authorised Signature
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Business Logo & Signature",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            TextButton(
+                                onClick = { showInvoicePreviewDialog = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("Preview in Invoice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                            }
+                        }
+                        SetupCard {
+                            // Business Logo
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Business Logo",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = AppColors.textPrimary
+                                        )
+                                        Text(
+                                            text = "Appears on invoice header",
+                                            fontSize = 11.sp,
+                                            color = AppColors.textSecondary
+                                        )
+                                    }
+                                    if (isEditing) {
+                                        Button(
+                                            onClick = {
+                                                logoPickerLauncher.launch(arrayOf("image/*", "application/pdf"))
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                                        ) {
+                                            Text("Select Logo", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textOnPrimary)
+                                        }
+                                    }
+                                }
+
+                                val logoFile = logoPath?.let { java.io.File(it) }
+                                if (logoFile != null && logoFile.exists()) {
+                                    Row(
                                         modifier = Modifier
-                                            .size(24.dp)
-                                            .clickable(enabled = isEditing) { stateDropdownExpanded = true }
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (logoFile.extension.equals("pdf", ignoreCase = true)) {
+                                            Surface(
+                                                color = AppColors.primary.copy(alpha = 0.1f),
+                                                shape = RoundedCornerShape(6.dp),
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = AppIcons.FilePdf,
+                                                        contentDescription = "PDF Document",
+                                                        tint = AppColors.primary,
+                                                        modifier = Modifier.size(24.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = logoFile.name,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = AppColors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "PDF Document • Auto layout",
+                                                    fontSize = 10.sp,
+                                                    color = AppColors.textSecondary
+                                                )
+                                            }
+                                        } else {
+                                            AsyncImage(
+                                                model = logoFile,
+                                                contentDescription = "Logo Preview",
+                                                modifier = Modifier
+                                                    .size(56.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(AppColors.screenBg),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = logoFile.name,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = AppColors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Image format",
+                                                    fontSize = 10.sp,
+                                                    color = AppColors.textSecondary
+                                                )
+                                            }
+                                        }
+                                        if (isEditing) {
+                                            IconButton(onClick = { logoPath = null }) {
+                                                Icon(
+                                                    imageVector = AppIcons.Remove,
+                                                    contentDescription = "Remove Logo",
+                                                    tint = AppColors.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        text = "No logo selected",
+                                        fontSize = 12.sp,
+                                        color = AppColors.textSecondary
                                     )
                                 }
-                            )
-                            if (stateSuggestions.isNotEmpty() && isEditing) {
-                                DropdownMenu(
-                                    expanded = true,
-                                    onDismissRequest = {},
-                                    properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                                    modifier = Modifier.fillMaxWidth(0.92f)
+                            }
+
+                            HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(vertical = 4.dp))
+
+                            // Authorised Signature
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    stateSuggestions.forEach { suggestion ->
-                                        DropdownMenuItem(
-                                            text = { Text(suggestion.first, color = MaterialTheme.colorScheme.onSurface) },
-                                            onClick = {
-                                                selectedStateInfo = suggestion
-                                                focusManager.clearFocus()
-                                            }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Authorised Signature",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = AppColors.textPrimary
+                                        )
+                                        Text(
+                                            text = "Appears on invoice footer",
+                                            fontSize = 11.sp,
+                                            color = AppColors.textSecondary
                                         )
                                     }
-                                }
-                            }
-                            StateDropdownMenu(
-                                expanded = stateDropdownExpanded,
-                                onDismissRequest = { stateDropdownExpanded = false },
-                                onStateSelected = { pair ->
                                     if (isEditing) {
-                                        selectedStateInfo = pair
-                                        stateDropdownExpanded = false
-                                        locationDetectionMessage = ""
-                                        focusManager.clearFocus()
-                                    }
-                                }
-                            )
-                        }
-
-                        if (isEditing) {
-                            OutlinedButton(
-                                onClick = {
-                                    val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                    val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                    if (hasFine || hasCoarse) {
-                                        profileScope.launch { runLocationDetection() }
-                                    } else {
-                                        locationPopup = true
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                if (isLocationDetecting) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Text("Detect via Location", fontSize = 12.sp)
-                                }
-                            }
-                        }
-
-                        if (locationDetectionMessage.isNotBlank()) {
-                            Text(
-                                text = locationDetectionMessage,
-                                color = AppColors.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-
-                    // Branding & Invoice images section
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text("BRANDING & INVOICE IMAGES", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.textSecondary)
-                    }
-
-                    BusinessImageUploadSection(
-                        title = "Business Logo",
-                        subtitle = "Appears on invoice header. PNG or JPG recommended.",
-                        currentPath = logoPath,
-                        onImageSelected = { uri ->
-                            if (isEditing) {
-                                profileScope.launch {
-                                    val path = withContext(Dispatchers.IO) {
-                                        copyUriToInternalStorage(
-                                            context,
-                                            uri,
-                                            "business_logo_${System.currentTimeMillis()}.jpg"
-                                        )
-                                    }
-                                    path?.let { logoPath = it }
-                                }
-                            }
-                        }
-                    )
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(0.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(
-                                "Authorized Signature",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = TextDark
-                            )
-                            Text(
-                                "Upload a photo of your signature",
-                                fontSize = 11.sp,
-                                color = AppColors.textSecondary,
-                                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
-                            )
-                            val signatureFile = uploadedSignaturePath?.let { java.io.File(it) }
-                            if (signatureFile != null && signatureFile.exists() && !signatureFile.extension.equals("pdf", ignoreCase = true)) {
-                                AsyncImage(
-                                    model = signatureFile,
-                                    contentDescription = "Signature preview",
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(80.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(AppColors.screenBg),
-                                    contentScale = ContentScale.Fit
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                if (isEditing) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
+                                        Button(
                                             onClick = {
-                                                signatureUploadLauncher.launch(arrayOf("image/*", "application/pdf"))
+                                                signaturePickerLauncher.launch(arrayOf("image/*", "application/pdf"))
                                             },
-                                            modifier = Modifier.weight(1f)
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                                         ) {
-                                            Text("Change", color = TextDark, fontSize = 12.sp)
-                                        }
-                                        OutlinedButton(
-                                            onClick = { uploadedSignaturePath = null },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Remove", color = AppColors.error, fontSize = 12.sp)
+                                            Text("Select Signature", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textOnPrimary)
                                         }
                                     }
                                 }
-                            } else if (signatureFile != null && signatureFile.exists()) {
-                                Text("PDF signature uploaded: ${signatureFile.name}", color = TextDark, fontSize = 12.sp)
-                                Spacer(Modifier.height(8.dp))
-                                if (isEditing) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                signatureUploadLauncher.launch(arrayOf("image/*", "application/pdf"))
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Change", color = TextDark, fontSize = 12.sp)
-                                        }
-                                        OutlinedButton(
-                                            onClick = { uploadedSignaturePath = null },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Remove", color = AppColors.error, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-                            } else {
-                                if (isEditing) {
-                                    Button(
-                                        onClick = {
-                                            signatureUploadLauncher.launch(arrayOf("image/*", "application/pdf"))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+
+                                val sigFile = uploadedSignaturePath?.let { java.io.File(it) }
+                                if (sigFile != null && sigFile.exists()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text("Upload Signature", color = AppColors.textOnPrimary)
+                                        if (sigFile.extension.equals("pdf", ignoreCase = true)) {
+                                            Surface(
+                                                color = AppColors.primary.copy(alpha = 0.1f),
+                                                shape = RoundedCornerShape(6.dp),
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = AppIcons.FilePdf,
+                                                        contentDescription = "PDF Document",
+                                                        tint = AppColors.primary,
+                                                        modifier = Modifier.size(24.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = sigFile.name,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = AppColors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "PDF Document • Auto layout",
+                                                    fontSize = 10.sp,
+                                                    color = AppColors.textSecondary
+                                                )
+                                            }
+                                        } else {
+                                            AsyncImage(
+                                                model = sigFile,
+                                                contentDescription = "Signature Preview",
+                                                modifier = Modifier
+                                                    .height(56.dp)
+                                                    .widthIn(max = 120.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(AppColors.screenBg),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = sigFile.name,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = AppColors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Image format",
+                                                    fontSize = 10.sp,
+                                                    color = AppColors.textSecondary
+                                                )
+                                            }
+                                        }
+                                        if (isEditing) {
+                                            IconButton(onClick = { uploadedSignaturePath = null }) {
+                                                Icon(
+                                                    imageVector = AppIcons.Remove,
+                                                    contentDescription = "Remove Signature",
+                                                    tint = AppColors.error
+                                                )
+                                            }
+                                        }
                                     }
                                 } else {
-                                    Text("No signature uploaded", fontSize = 12.sp, color = AppColors.textSecondary)
+                                    Text(
+                                        text = "No signature selected",
+                                        fontSize = 12.sp,
+                                        color = AppColors.textSecondary
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // Invoice settings section
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text("INVOICE SETTINGS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.textSecondary)
+                    // Section 4: Merged Card for Terms & Conditions
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Terms & Conditions",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            TextButton(
+                                onClick = { showInvoicePreviewDialog = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("Preview in Invoice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                            }
+                        }
+                        SetupCard {
+                            ZbField(
+                                value = termsAndConditions,
+                                onValueChange = { if (isEditing) termsAndConditions = it },
+                                label = "Terms & Conditions / Declaration",
+                                placeholder = "Default terms printed on every invoice",
+                                readOnly = !isEditing,
+                                singleLine = false,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
-                    ZbField(
-                        value = termsAndConditions,
-                        onValueChange = { if (isEditing) termsAndConditions = it },
-                        label = "Terms & Conditions / Declaration",
-                        placeholder = "Default terms printed on every invoice",
-                        readOnly = !isEditing,
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth()
-                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -827,41 +1055,39 @@ fun BusinessProfileSettingsSection(
             if (isEditing) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
+                    onClick = {
+                        if (businessName.isBlank()) {
+                            Toast.makeText(context, "Business Name is required", Toast.LENGTH_SHORT).show()
+                        } else if (address.isBlank()) {
+                            Toast.makeText(context, "Address is required", Toast.LENGTH_SHORT).show()
+                        } else if (pinCode.isBlank()) {
+                            Toast.makeText(context, "PIN Code is required", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val nextProfile = resolvedProfile.copy(
+                                businessName = businessName,
+                                ownerName = ownerName,
+                                address = address,
+                                city = city,
+                                pin = pinCode,
+                                state = selectedStateInfo.first,
+                                stateCode = selectedStateInfo.second,
+                                phone = phone,
+                                altPhone = altPhone,
+                                email = email,
+                                businessType = businessType,
+                                sellingType = sellingType,
+                                logoPath = logoPath,
+                                signaturePath = uploadedSignaturePath,
+                                termsAndConditions = termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
+                            )
+                            viewModel.updateProfile(nextProfile) {
+                                isEditing = false
+                                Toast.makeText(context, "Business Profile successfully updated", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            onClick = {
-                                if (businessName.isBlank()) {
-                                    Toast.makeText(context, "Business Name is required", Toast.LENGTH_SHORT).show()
-                                } else if (address.isBlank()) {
-                                    Toast.makeText(context, "Address is required", Toast.LENGTH_SHORT).show()
-                                } else if (pinCode.isBlank()) {
-                                    Toast.makeText(context, "PIN Code is required", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    val nextProfile = resolvedProfile.copy(
-                                        businessName = businessName,
-                                        ownerName = ownerName,
-                                        address = address,
-                                        city = city,
-                                        pin = pinCode,
-                                        state = selectedStateInfo.first,
-                                        stateCode = selectedStateInfo.second,
-                                        phone = phone,
-                                        altPhone = altPhone,
-                                        email = email,
-                                        businessType = businessType,
-                                        sellingType = sellingType,
-                                        logoPath = logoPath,
-                                        signaturePath = uploadedSignaturePath,
-                                        termsAndConditions = termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
-                                    )
-                                    viewModel.updateProfile(nextProfile) {
-                                        isEditing = false
-                                        Toast.makeText(context, "Business Profile successfully updated", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            }
-                        )
                         .testTag("save_profile_button"),
                     shape = RoundedCornerShape(16.dp),
                     elevation = CardDefaults.cardElevation(0.dp),
@@ -884,6 +1110,458 @@ fun BusinessProfileSettingsSection(
             }
         }
     }
+}
+
+private enum class CropShape(val label: String, val aspectRatio: Float) {
+    CIRCLE("Circle", 1f),
+    SQUARE("Square", 1f),
+    RECTANGLE("Rectangle", 2.5f)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImageCropDialog(
+    uri: android.net.Uri,
+    isLogo: Boolean,
+    onDismiss: () -> Unit,
+    onCropComplete: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var selectedShape by remember { mutableStateOf(if (isLogo) CropShape.CIRCLE else CropShape.RECTANGLE) }
+    var bitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var isProcessing by remember { mutableStateOf(true) }
+
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    var containerSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+
+    LaunchedEffect(uri, selectedShape) {
+        scale = 1f
+        offset = Offset.Zero
+    }
+
+    LaunchedEffect(uri) {
+        withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            isProcessing = false
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color.Black.copy(alpha = 0.92f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Crop ${if (isLogo) "Logo" else "Authorised Signature"}",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = AppIcons.Remove,
+                            contentDescription = "Close",
+                            tint = Color.White
+                        )
+                    }
+                }
+
+                // Center Workspace
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isProcessing) {
+                        CircularProgressIndicator(color = AppColors.primary)
+                    } else if (bitmap != null) {
+                        val bmp = bitmap!!
+                        val isCircular = selectedShape == CropShape.CIRCLE
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .aspectRatio(selectedShape.aspectRatio)
+                                .onSizeChanged { size ->
+                                    containerSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+                                }
+                                .clip(if (isCircular) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(16.dp))
+                                .background(Color.DarkGray)
+                                .border(2.dp, AppColors.primary, if (isCircular) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(16.dp))
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        scale = (scale * zoom).coerceIn(0.5f, 5f)
+                                        offset += pan
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = bmp,
+                                contentDescription = "Interactive Crop Preview",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offset.x,
+                                        translationY = offset.y
+                                    ),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    } else {
+                        Text("Unable to load image", color = Color.White, fontSize = 14.sp)
+                    }
+                }
+
+                // Bottom Controls: Shape Selection & Actions
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        CropShape.values().forEach { shape ->
+                            FilterChip(
+                                selected = selectedShape == shape,
+                                onClick = { selectedShape = shape },
+                                label = { Text(shape.label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                scale = 1f
+                                offset = Offset.Zero
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f))
+                        ) {
+                            Text("Reset", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+
+                        Button(
+                            onClick = {
+                                val original = bitmap
+                                if (original != null && containerSize.width > 0f && containerSize.height > 0f) {
+                                    isProcessing = true
+                                    val targetScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
+                                    targetScope.launch {
+                                        val cropped = cropBitmapWithShape(
+                                            src = original,
+                                            shape = selectedShape,
+                                            scale = scale,
+                                            offset = offset,
+                                            containerW = containerSize.width,
+                                            containerH = containerSize.height
+                                        )
+                                        val prefix = if (isLogo) "business_logo_" else "business_signature_"
+                                        val fileName = "${prefix}${System.currentTimeMillis()}.png"
+                                        val dir = java.io.File(context.filesDir, "Mavo")
+                                        dir.mkdirs()
+                                        val destFile = java.io.File(dir, fileName)
+                                        java.io.FileOutputStream(destFile).use { out ->
+                                            cropped.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            onCropComplete(destFile.absolutePath)
+                                        }
+                                    }
+                                } else {
+                                    onDismiss()
+                                }
+                            },
+                            enabled = !isProcessing && bitmap != null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                        ) {
+                            Text("Crop & Save", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun cropBitmapWithShape(
+    src: android.graphics.Bitmap,
+    shape: CropShape,
+    scale: Float,
+    offset: Offset,
+    containerW: Float,
+    containerH: Float
+): android.graphics.Bitmap {
+    val targetRatio = shape.aspectRatio
+    val outWidth = 1024
+    val outHeight = (1024 / targetRatio).toInt()
+
+    val output = android.graphics.Bitmap.createBitmap(outWidth, outHeight, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(output)
+    canvas.drawColor(android.graphics.Color.TRANSPARENT)
+
+    if (shape == CropShape.CIRCLE) {
+        val path = android.graphics.Path().apply {
+            addCircle(outWidth / 2f, outHeight / 2f, Math.min(outWidth, outHeight) / 2f, android.graphics.Path.Direction.CW)
+        }
+        canvas.clipPath(path)
+    }
+
+    val srcWidth = src.width.toFloat()
+    val srcHeight = src.height.toFloat()
+    val srcRatio = srcWidth / srcHeight
+
+    val fitWidth: Float
+    val fitHeight: Float
+    if (srcRatio > targetRatio) {
+        fitWidth = containerW
+        fitHeight = containerW / srcRatio
+    } else {
+        fitHeight = containerH
+        fitWidth = containerH * srcRatio
+    }
+
+    val matrix = android.graphics.Matrix()
+    val cx = containerW / 2f
+    val cy = containerH / 2f
+
+    val scaleX = fitWidth / srcWidth
+    val scaleY = fitHeight / srcHeight
+
+    matrix.postScale(scaleX, scaleY)
+    matrix.postTranslate((containerW - fitWidth) / 2f, (containerH - fitHeight) / 2f)
+    matrix.postScale(scale, scale, cx, cy)
+    matrix.postTranslate(offset.x, offset.y)
+
+    val outScaleX = outWidth / containerW
+    val outScaleY = outHeight / containerH
+    matrix.postScale(outScaleX, outScaleY)
+
+    val paint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        isFilterBitmap = true
+        isDither = true
+    }
+
+    canvas.drawBitmap(src, matrix, paint)
+    return output
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvoicePreviewDialog(
+    businessName: String,
+    logoPath: String?,
+    signaturePath: String?,
+    terms: String,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(16.dp),
+        containerColor = AppColors.cardBg,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Invoice Preview",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = AppColors.textPrimary
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(imageVector = AppIcons.Remove, contentDescription = "Close", tint = AppColors.textSecondary)
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Previewing how Logo, Signature & Terms will appear inside invoices:",
+                    fontSize = 12.sp,
+                    color = AppColors.textSecondary
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, AppColors.border)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Header with Logo
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = businessName.ifBlank { "My Business Name" },
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textPrimary
+                                )
+                                Text(
+                                    text = "TAX INVOICE",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.primary
+                                )
+                            }
+                            val logoFile = logoPath?.let { java.io.File(it) }
+                            if (logoFile != null && logoFile.exists()) {
+                                AsyncImage(
+                                    model = logoFile,
+                                    contentDescription = "Logo Preview",
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(AppColors.screenBg),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(AppColors.screenBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Logo", fontSize = 10.sp, color = AppColors.textSecondary)
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = AppColors.divider)
+
+                        Text(
+                            text = "• Item 1 (Qty 1) - ₹1,000\n• Item 2 (Qty 2) - ₹3,000",
+                            fontSize = 12.sp,
+                            color = AppColors.textSecondary
+                        )
+
+                        HorizontalDivider(color = AppColors.divider)
+
+                        // Footer with Terms & Signature
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Terms & Conditions:",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textPrimary
+                                )
+                                Text(
+                                    text = terms.ifBlank { DEFAULT_TERMS_AND_CONDITIONS },
+                                    fontSize = 10.sp,
+                                    color = AppColors.textSecondary,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                val sigFile = signaturePath?.let { java.io.File(it) }
+                                if (sigFile != null && sigFile.exists()) {
+                                    AsyncImage(
+                                        model = sigFile,
+                                        contentDescription = "Signature Preview",
+                                        modifier = Modifier
+                                            .height(40.dp)
+                                            .widthIn(max = 90.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(70.dp)
+                                            .height(30.dp)
+                                            .background(AppColors.screenBg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Sign", fontSize = 9.sp, color = AppColors.textSecondary)
+                                    }
+                                }
+                                Text(
+                                    text = "Authorised Signatory",
+                                    fontSize = 9.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+            ) {
+                Text("Done")
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
