@@ -44,6 +44,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.onSizeChanged
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
+import com.mavo.app.services.configureInvoiceWebView
+import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.data.Voucher
+import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.Party
 import coil.compose.AsyncImage
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
@@ -169,15 +177,21 @@ fun BusinessProfileSettingsSection(
     var termsAndConditions by remember {
         mutableStateOf(resolvedProfile.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS })
     }
-    var locationDetectionMessage by remember { mutableStateOf("") }
-    var isLocationDetecting by remember { mutableStateOf(false) }
-    var locationPopup by remember { mutableStateOf(false) }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
     var showInvoicePreviewDialog by remember { mutableStateOf(false) }
 
     if (showInvoicePreviewDialog) {
-        InvoicePreviewDialog(
+        InvoicePreviewScreen(
+            profile = resolvedProfile,
             businessName = businessName,
+            ownerName = ownerName,
+            address = address,
+            city = city,
+            pin = pinCode,
+            state = selectedStateInfo.first,
+            stateCode = selectedStateInfo.second,
+            phone = phone,
+            email = email,
             logoPath = logoPath,
             signaturePath = uploadedSignaturePath,
             terms = termsAndConditions,
@@ -252,26 +266,6 @@ fun BusinessProfileSettingsSection(
 
     val businessNameFocusRequester = remember { FocusRequester() }
 
-    suspend fun runLocationDetection() {
-        isLocationDetecting = true
-        val detectedState = detectGstStateInfoFromLocation(context)
-        if (detectedState != null) {
-            selectedStateInfo = detectedState.state to detectedState.stateCode
-            locationDetectionMessage = "GST state code auto-detected via location."
-        } else {
-            locationDetectionMessage = ""
-        }
-        isLocationDetecting = false
-    }
-
-    val singleLocationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            profileScope.launch { runLocationDetection() }
-        }
-    }
-
     PinAutoFillEffect(
         pin = pinCode,
         onInvalid = {},
@@ -282,34 +276,6 @@ fun BusinessProfileSettingsSection(
         },
         onFailed = {}
     )
-
-    if (locationPopup) {
-        AlertDialog(
-            onDismissRequest = { locationPopup = false },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = AppColors.cardBg,
-            title = { Text("Location Access", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-            text = { Text("Allow location access to collect your real location, or enter manually?", color = AppColors.textSecondary) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        locationPopup = false
-                        singleLocationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
-                ) {
-                    Text("Allow Location")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    locationPopup = false
-                }) {
-                    Text("Enter Manually", color = AppColors.primary)
-                }
-            }
-        )
-    }
 
     var pendingCropUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingCropIsLogo by remember { mutableStateOf(true) }
@@ -419,14 +385,18 @@ fun BusinessProfileSettingsSection(
             )
             Spacer(modifier = Modifier.weight(1f))
             CircleIconButton(
-                icon = AppIcons.Edit,
-                contentDescription = "Edit",
+                icon = if (isEditing) AppIcons.Close else AppIcons.Edit,
+                contentDescription = if (isEditing) "Cancel" else "Edit",
                 onClick = {
-                    isEditing = true
-                    profileScope.launch {
-                        formScroll.animateScrollTo(0)
-                        businessNameFocusRequester.requestFocus()
-                        keyboardController?.show()
+                    if (isEditing) {
+                        showUnsavedChangesDialog = true
+                    } else {
+                        isEditing = true
+                        profileScope.launch {
+                            formScroll.animateScrollTo(0)
+                            businessNameFocusRequester.requestFocus()
+                            keyboardController?.show()
+                        }
                     }
                 }
             )
@@ -701,45 +671,9 @@ fun BusinessProfileSettingsSection(
                                         if (isEditing) {
                                             selectedStateInfo = pair
                                             stateDropdownExpanded = false
-                                            locationDetectionMessage = ""
                                             focusManager.clearFocus()
                                         }
                                     }
-                                )
-                            }
-
-                            if (isEditing) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.ACCESS_FINE_LOCATION
-                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                        val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                        if (hasFine || hasCoarse) {
-                                            profileScope.launch { runLocationDetection() }
-                                        } else {
-                                            locationPopup = true
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    if (isLocationDetecting) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Text("Detect via Location", fontSize = 12.sp)
-                                    }
-                                }
-                            }
-
-                            if (locationDetectionMessage.isNotBlank()) {
-                                Text(
-                                    text = locationDetectionMessage,
-                                    color = AppColors.textSecondary,
-                                    fontSize = 11.sp
                                 )
                             }
                         }
@@ -748,26 +682,13 @@ fun BusinessProfileSettingsSection(
                     Spacer(modifier = Modifier.height(16.dp))
                     // Section 3: Merged Card for Business Logo & Authorised Signature
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Business Logo & Signature",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            TextButton(
-                                onClick = { showInvoicePreviewDialog = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text("Preview in Invoice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
-                            }
-                        }
+                        Text(
+                            text = "Business Logo & Signature",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
                         SetupCard {
                             // Business Logo
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1014,26 +935,13 @@ fun BusinessProfileSettingsSection(
 
                     // Section 4: Merged Card for Terms & Conditions
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Terms & Conditions",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            TextButton(
-                                onClick = { showInvoicePreviewDialog = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text("Preview in Invoice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
-                            }
-                        }
+                        Text(
+                            text = "Terms & Conditions",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
                         SetupCard {
                             ZbField(
                                 value = termsAndConditions,
@@ -1044,6 +952,44 @@ fun BusinessProfileSettingsSection(
                                 singleLine = false,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                        }
+                    }
+
+                    // Single Sales Invoice Preview Background Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(0.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Sales Invoice Preview",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textPrimary
+                                )
+                                Text(
+                                    text = "View live Sales Invoice with current logo, signature & terms",
+                                    fontSize = 11.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
+                            Button(
+                                onClick = { showInvoicePreviewDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text("Preview", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textOnPrimary)
+                            }
                         }
                     }
 
@@ -1391,177 +1337,170 @@ private fun cropBitmapWithShape(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InvoicePreviewDialog(
+private fun InvoicePreviewScreen(
+    profile: BusinessProfile,
     businessName: String,
+    ownerName: String,
+    address: String,
+    city: String,
+    pin: String,
+    state: String,
+    stateCode: String,
+    phone: String,
+    email: String,
     logoPath: String?,
     signaturePath: String?,
     terms: String,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val previewBusiness = profile.copy(
+        businessName = businessName.ifBlank { "My Business" },
+        ownerName = ownerName,
+        address = address,
+        city = city,
+        pin = pin,
+        state = state,
+        stateCode = stateCode,
+        phone = phone,
+        email = email,
+        logoPath = logoPath,
+        signaturePath = signaturePath,
+        termsAndConditions = terms.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
+    )
+
+    val sampleVoucher = Voucher(
+        id = "preview-sale-1",
+        voucherNo = "INV-2025-001",
+        type = "SALE",
+        date = System.currentTimeMillis(),
+        partyId = "party-1",
+        narration = "Sample Invoice",
+        taxableAmount = 5000.0,
+        cgst = 250.0,
+        sgst = 250.0,
+        igst = 0.0,
+        roundOff = 0.0,
+        netAmount = 5500.0,
+        paymentMode = "CASH",
+        chequeNo = null,
+        chequeDate = null,
+        bankName = null,
+        isIgst = false,
+        status = "FINAL"
+    )
+
+    val sampleItems = listOf(
+        VoucherItem(
+            id = "item-1",
+            voucherId = "preview-sale-1",
+            productId = "prod-1",
+            productName = "Sample Product / Service A",
+            hsnCode = "8517",
+            qty = 2.0,
+            unit = "Nos",
+            rate = 2000.0,
+            discount = 0.0,
+            discountType = "AMOUNT",
+            taxableAmount = 4000.0,
+            gstRate = 5.0,
+            cgstAmount = 100.0,
+            sgstAmount = 100.0,
+            igstAmount = 0.0,
+            totalAmount = 4200.0
+        ),
+        VoucherItem(
+            id = "item-2",
+            voucherId = "preview-sale-1",
+            productId = "prod-2",
+            productName = "Sample Product / Service B",
+            hsnCode = "8471",
+            qty = 1.0,
+            unit = "Nos",
+            rate = 1000.0,
+            discount = 0.0,
+            discountType = "AMOUNT",
+            taxableAmount = 1000.0,
+            gstRate = 18.0,
+            cgstAmount = 90.0,
+            sgstAmount = 90.0,
+            igstAmount = 0.0,
+            totalAmount = 1180.0
+        )
+    )
+
+    val sampleParty = Party(
+        id = "party-1",
+        name = "Sample Customer Ltd.",
+        type = "CUSTOMER",
+        phone = "9876543210",
+        email = "customer@example.com",
+        address = "123 Market Street, City",
+        city = "City",
+        state = state,
+        stateCode = stateCode,
+        pin = "700001",
+        gstin = "19AAAAA0000A1Z5",
+        pan = "ABCDE1234F",
+        openingBalance = 0.0,
+        balanceType = "DR"
+    )
+
+    val html = remember(previewBusiness, sampleVoucher, sampleItems, sampleParty) {
+        InvoiceGenerator.buildInvoiceHtml(
+            voucher = sampleVoucher,
+            items = sampleItems,
+            business = previewBusiness,
+            party = sampleParty,
+            additionalCharges = emptyList()
+        )
+    }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(16.dp),
-        containerColor = AppColors.cardBg,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Invoice Preview",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = AppColors.textPrimary
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(imageVector = AppIcons.Remove, contentDescription = "Close", tint = AppColors.textSecondary)
-                }
-            }
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
-                Text(
-                    text = "Previewing how Logo, Signature & Terms will appear inside invoices:",
-                    fontSize = 12.sp,
-                    color = AppColors.textSecondary
+                TopAppBar(
+                    title = { Text("Sales Invoice Preview", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(imageVector = AppIcons.Back, contentDescription = "Back")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                 )
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, AppColors.border)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(Color.LightGray)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        // Header with Logo
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = businessName.ifBlank { "My Business Name" },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary
-                                )
-                                Text(
-                                    text = "TAX INVOICE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.primary
-                                )
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                configureInvoiceWebView(this)
+                                webViewClient = WebViewClient()
                             }
-                            val logoFile = logoPath?.let { java.io.File(it) }
-                            if (logoFile != null && logoFile.exists()) {
-                                AsyncImage(
-                                    model = logoFile,
-                                    contentDescription = "Logo Preview",
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(AppColors.screenBg),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(AppColors.screenBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("Logo", fontSize = 10.sp, color = AppColors.textSecondary)
-                                }
-                            }
+                        },
+                        update = { webView ->
+                            webView.loadDataWithBaseURL("file:///", html, "text/html", "UTF-8", null)
                         }
-
-                        HorizontalDivider(color = AppColors.divider)
-
-                        Text(
-                            text = "• Item 1 (Qty 1) - ₹1,000\n• Item 2 (Qty 2) - ₹3,000",
-                            fontSize = 12.sp,
-                            color = AppColors.textSecondary
-                        )
-
-                        HorizontalDivider(color = AppColors.divider)
-
-                        // Footer with Terms & Signature
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Terms & Conditions:",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary
-                                )
-                                Text(
-                                    text = terms.ifBlank { DEFAULT_TERMS_AND_CONDITIONS },
-                                    fontSize = 10.sp,
-                                    color = AppColors.textSecondary,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                val sigFile = signaturePath?.let { java.io.File(it) }
-                                if (sigFile != null && sigFile.exists()) {
-                                    AsyncImage(
-                                        model = sigFile,
-                                        contentDescription = "Signature Preview",
-                                        modifier = Modifier
-                                            .height(40.dp)
-                                            .widthIn(max = 90.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(70.dp)
-                                            .height(30.dp)
-                                            .background(AppColors.screenBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("Sign", fontSize = 9.sp, color = AppColors.textSecondary)
-                                    }
-                                }
-                                Text(
-                                    text = "Authorised Signatory",
-                                    fontSize = 9.sp,
-                                    color = AppColors.textSecondary
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
-            ) {
-                Text("Done")
-            }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
