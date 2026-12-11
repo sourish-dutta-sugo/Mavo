@@ -140,7 +140,6 @@ fun MobileDashboardScreen(
         }
     }
 
-    var searchQuery by remember { mutableStateOf("") }
     var selectedAnalyticsCard by remember { mutableStateOf<KpiDetails?>(null) }
     var analyticsFilterByCard by remember { mutableStateOf(mapOf<String, AnalyticsFilter>()) }
     var analyticsChartTypeByCard by remember { mutableStateOf(mapOf<String, ChartType>()) }
@@ -223,40 +222,11 @@ fun MobileDashboardScreen(
         derivedStateOf { vouchers.sortedByDescending { it.date }.take(25) }
     }
 
-    val searchResults by remember(searchQuery, vouchers, ledgerEntries, products) {
-        derivedStateOf {
-            if (searchQuery.isBlank()) MobileDashboardSearchResults()
-            else {
-                val q = searchQuery.lowercase()
-                MobileDashboardSearchResults(
-                    vouchers = vouchers.filter {
-                        it.voucherNo.lowercase().contains(q) ||
-                            (it.partyId?.lowercase()?.contains(q) == true) ||
-                            it.type.lowercase().contains(q) ||
-                            Utils.formatDate(it.date).lowercase().contains(q)
-                    }.take(5),
-                    ledgerEntries = ledgerEntries.filter {
-                        it.id.lowercase().contains(q) ||
-                            it.accountHead.lowercase().contains(q) ||
-                            (it.narration?.lowercase()?.contains(q) == true) ||
-                            Utils.formatDate(it.date).lowercase().contains(q)
-                    }.take(5),
-                    products = products.filter {
-                        it.id.lowercase().contains(q) ||
-                            it.name.lowercase().contains(q) ||
-                            (it.hsnCode?.lowercase()?.contains(q) == true)
-                    }.take(5)
-                )
-            }
-        }
-    }
-
     val showGstCard by remember(profile) { derivedStateOf { profile?.gstin?.isNotBlank() == true } }
     val inventoryValue by remember(products) {
         derivedStateOf { products.sumOf { it.currentStock * it.saleRate } }
     }
 
-    BackHandler(enabled = searchQuery.isNotBlank()) { searchQuery = "" }
     BackHandler(enabled = selectedAnalyticsCard != null) { selectedAnalyticsCard = null }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -334,13 +304,6 @@ fun MobileDashboardScreen(
                     .padding(top = 16.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SearchField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search vouchers, items, contacts",
-                    shape = RoundedCornerShape(28.dp)
-                )
-
                 if (hasCachedError || hasUncachedError) {
                     MobileDashboardReadStateCard(
                         isLoading = false,
@@ -378,71 +341,8 @@ fun MobileDashboardScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Search Results
-                if (searchQuery.isNotBlank()) {
-                    val foundVouchers = searchResults.vouchers
-                    val foundLedger = searchResults.ledgerEntries
-                    val foundProducts = searchResults.products
-
-                    if (foundVouchers.isEmpty() && foundLedger.isEmpty() && foundProducts.isEmpty()) {
-                        Text("No results found.", fontSize = 12.sp, color = AppColors.textTertiary, modifier = Modifier.padding(vertical = 8.dp))
-                    } else {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (foundVouchers.isNotEmpty()) {
-                                    Text("Vouchers", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.primary)
-                                    foundVouchers.forEach { v ->
-                                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text("${v.voucherNo} . ${v.type}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                                                Text("${getVoucherDisplayName(v, partyNameMap)} · ${Utils.formatDate(v.date)}", fontSize = 10.sp, color = AppColors.textTertiary)
-                                            }
-                                            Text(Utils.formatIndianCurrency(v.netAmount), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                                        }
-                                        HorizontalDivider(color = AppColors.divider)
-                                    }
-                                }
-                                if (foundLedger.isNotEmpty()) {
-                                    if (foundVouchers.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Ledger Entries", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.primary)
-                                    foundLedger.forEach { l ->
-                                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(l.accountHead, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                                                Text(l.narration ?: "No Narration", fontSize = 10.sp, color = AppColors.textTertiary)
-                                            }
-                                            val amt = if (l.debit > 0) "Dr. ${Utils.formatIndianCurrency(l.debit)}" else "Cr. ${Utils.formatIndianCurrency(l.credit)}"
-                                            Text(amt, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (l.debit > 0) AppColors.debit else AppColors.credit)
-                                        }
-                                        HorizontalDivider(color = AppColors.divider)
-                                    }
-                                }
-                                if (foundProducts.isNotEmpty()) {
-                                    if (foundVouchers.isNotEmpty() || foundLedger.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Stock Items", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.primary)
-                                    foundProducts.forEach { p ->
-                                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(p.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                                                Text("HSN: ${p.hsnCode ?: "N/A"} . Stock: ${p.openingStock}", fontSize = 10.sp, color = AppColors.textTertiary)
-                                            }
-                                            Text(Utils.formatIndianCurrency(p.saleRate), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                                        }
-                                        HorizontalDivider(color = AppColors.divider)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (searchQuery.isBlank()) {
-                    // Quick Access Panel
-                    Card(
+                // Quick Access Panel
+                Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AppColors.primary),
                         shape = RoundedCornerShape(24.dp)
@@ -600,24 +500,23 @@ fun MobileDashboardScreen(
                     }
                 }
             }
-        }
 
-        // Analytics Popup
-        if (selectedAnalyticsCard != null) {
-            MobileKpiAnalyticsPopup(
-                card = selectedAnalyticsCard!!,
-                vouchers = vouchers,
-                products = products,
-                ledgerEntries = ledgerEntries,
-                analyticsFilter = analyticsFilterByCard[selectedAnalyticsCard?.title] ?: AnalyticsFilter.THIS_MONTH,
-                chartType = analyticsChartTypeByCard[selectedAnalyticsCard?.title] ?: ChartType.LINE,
-                onFilterChange = { analyticsFilterByCard = analyticsFilterByCard + (selectedAnalyticsCard?.title.orEmpty() to it) },
-                onChartTypeChange = { analyticsChartTypeByCard = analyticsChartTypeByCard + (selectedAnalyticsCard?.title.orEmpty() to it) },
-                onDismiss = { selectedAnalyticsCard = null }
-            )
+            // Analytics Popup
+            if (selectedAnalyticsCard != null) {
+                MobileKpiAnalyticsPopup(
+                    card = selectedAnalyticsCard!!,
+                    vouchers = vouchers,
+                    products = products,
+                    ledgerEntries = ledgerEntries,
+                    analyticsFilter = analyticsFilterByCard[selectedAnalyticsCard?.title] ?: AnalyticsFilter.THIS_MONTH,
+                    chartType = analyticsChartTypeByCard[selectedAnalyticsCard?.title] ?: ChartType.LINE,
+                    onFilterChange = { analyticsFilterByCard = analyticsFilterByCard + (selectedAnalyticsCard?.title.orEmpty() to it) },
+                    onChartTypeChange = { analyticsChartTypeByCard = analyticsChartTypeByCard + (selectedAnalyticsCard?.title.orEmpty() to it) },
+                    onDismiss = { selectedAnalyticsCard = null }
+                )
+            }
         }
     }
-}
 
 @Immutable
 private data class MobileDashboardVoucherSummary(
@@ -1237,7 +1136,7 @@ private fun MobileAnalyticsStat(
     }
 }
 
-private fun getVoucherDisplayName(voucher: Voucher, partyNameMap: Map<String, String>): String {
+fun getVoucherDisplayName(voucher: Voucher, partyNameMap: Map<String, String>): String {
     val partyName = voucher.partyId?.let { partyNameMap[it] }?.ifBlank { null }
     if (partyName != null) return partyName
     if (voucher.narration.isNotBlank()) return voucher.narration.trim()

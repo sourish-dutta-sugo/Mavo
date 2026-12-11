@@ -184,7 +184,8 @@ fun AdaptiveNavigationBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onNewSale: () -> Unit = {}
+    onNewSale: () -> Unit = {},
+    usePadding: Boolean = true
 ) {
     if (destinations.isEmpty()) return
     val selectedIndex = remember(currentRoute, destinations) {
@@ -192,11 +193,15 @@ fun AdaptiveNavigationBar(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color.Transparent)
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 6.dp)
+        modifier = if (usePadding) {
+            modifier
+                .fillMaxWidth()
+                .background(Color.Transparent)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 6.dp)
+        } else {
+            modifier.background(Color.Transparent)
+        }
     ) {
         BoxWithConstraints(
             modifier = Modifier

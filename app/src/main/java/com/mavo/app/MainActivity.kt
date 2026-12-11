@@ -98,8 +98,12 @@ import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.ui.AppNavigationDestination
 import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.components.AdaptiveNavigationBar
 import com.mavo.app.ui.components.AdaptiveNavigationRail
+import com.mavo.app.ui.components.FloatingSearchButton
+import com.mavo.app.ui.components.UniversalSearchOverlay
+import com.mavo.app.ui.components.DashboardSearchResultsContent
 import com.mavo.app.ui.usesTwoPaneLayout
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.ScreenBorder
@@ -391,83 +395,155 @@ private fun AppContent(
                         }
                     }
 
-                    Scaffold(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding(),
-                        containerColor = AppColors.screenBg,
-                        bottomBar = {
-                            if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
-                                AdaptiveNavigationBar(
-                                    destinations = topLevelDestinations,
-                                    currentRoute = currentDestination?.route,
-                                    onNavigate = { navController.navigateToTopLevel(it) },
-                                    modifier = Modifier.navigationBarsPadding()
-                                )
-                            }
-                        }
-                    ) { innerPadding ->
-                        Row(
+                    val isSearchActive by dashboardViewModel.isSearchActive.collectAsState()
+                    val searchQuery by dashboardViewModel.searchQuery.collectAsState()
+
+                    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
+                    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+                    val productsReadState by viewModel.productsUiState.collectAsState()
+
+                    val vouchers = when (val state = vouchersReadState) {
+                        is UiLoadState.Content -> state.value
+                        is UiLoadState.Empty -> state.value
+                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                        UiLoadState.Loading -> emptyList()
+                    }
+                    val ledgerEntries = when (val state = ledgerEntriesReadState) {
+                        is UiLoadState.Content -> state.value
+                        is UiLoadState.Empty -> state.value
+                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                        UiLoadState.Loading -> emptyList()
+                    }
+                    val products = when (val state = productsReadState) {
+                        is UiLoadState.Content -> state.value
+                        is UiLoadState.Empty -> state.value
+                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                        UiLoadState.Loading -> emptyList()
+                    }
+                    val parties by viewModel.parties.collectAsState(initial = emptyList())
+                    val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Scaffold(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(innerPadding)
-                        ) {
-                            if (isTopLevel && windowWidthSizeClass.usesNavigationRail()) {
-                                AdaptiveNavigationRail(
-                                    destinations = topLevelDestinations,
-                                    currentRoute = currentDestination?.route,
-                                    onNavigate = { navController.navigateToTopLevel(it) },
-                                    onNewSale = { navController.navigate(newVoucherRoute()) }
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            ) {
-                                MavoNavHost(
-                                    navController = navController,
-                                    viewModel = viewModel,
-                                    themeViewModel = themeViewModel,
-                                    dashboardViewModel = dashboardViewModel
-                                )
-
+                                .statusBarsPadding(),
+                            containerColor = AppColors.screenBg,
+                            bottomBar = {
                                 if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
                                     val currentRoute = currentDestination?.route
-                                    if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties)) {
-                                        val isParties = currentRoute == Routes.Parties
-                                        Box(
+                                    if (currentRoute == Routes.Dashboard) {
+                                        Row(
                                             modifier = Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .padding(end = 16.dp, bottom = 12.dp)
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                                .padding(bottom = 6.dp)
+                                                .navigationBarsPadding(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
+                                            AdaptiveNavigationBar(
+                                                destinations = topLevelDestinations,
+                                                currentRoute = currentRoute,
+                                                onNavigate = { navController.navigateToTopLevel(it) },
+                                                modifier = Modifier.weight(1f),
+                                                usePadding = false
+                                            )
+                                            FloatingSearchButton(
+                                                onClick = { dashboardViewModel.setSearchActive(true) }
+                                            )
+                                        }
+                                    } else {
+                                        AdaptiveNavigationBar(
+                                            destinations = topLevelDestinations,
+                                            currentRoute = currentRoute,
+                                            onNavigate = { navController.navigateToTopLevel(it) },
+                                            modifier = Modifier.navigationBarsPadding()
+                                        )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                            ) {
+                                if (isTopLevel && windowWidthSizeClass.usesNavigationRail()) {
+                                    AdaptiveNavigationRail(
+                                        destinations = topLevelDestinations,
+                                        currentRoute = currentDestination?.route,
+                                        onNavigate = { navController.navigateToTopLevel(it) },
+                                        onNewSale = { navController.navigate(newVoucherRoute()) }
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    MavoNavHost(
+                                        navController = navController,
+                                        viewModel = viewModel,
+                                        themeViewModel = themeViewModel,
+                                        dashboardViewModel = dashboardViewModel
+                                    )
+
+                                    if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                        val currentRoute = currentDestination?.route
+                                        if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties)) {
+                                            val isParties = currentRoute == Routes.Parties
                                             Box(
                                                 modifier = Modifier
-                                                    .size(52.dp)
-                                                    .clip(CircleShape)
-                                                    .background(BrandColors.mangoPunch)
-                                                    .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
-                                                    .clickable(onClick = {
-                                                        if (isParties) {
-                                                            viewModel.setOpenCreateParty(true)
-                                                        } else {
-                                                            navController.navigate(newVoucherRoute())
-                                                        }
-                                                    })
-                                                    .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
-                                                contentAlignment = Alignment.Center
+                                                    .align(Alignment.BottomEnd)
+                                                    .padding(end = 16.dp, bottom = 12.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = AppIcons.Add,
-                                                    contentDescription = if (isParties) "Add Party" else "New Voucher",
-                                                    tint = BrandColors.aubergineInk,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(52.dp)
+                                                        .clip(CircleShape)
+                                                        .background(BrandColors.mangoPunch)
+                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
+                                                        .clickable(onClick = {
+                                                            if (isParties) {
+                                                                viewModel.setOpenCreateParty(true)
+                                                            } else {
+                                                                navController.navigate(newVoucherRoute())
+                                                            }
+                                                        })
+                                                        .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = AppIcons.Add,
+                                                        contentDescription = if (isParties) "Add Party" else "New Voucher",
+                                                        tint = BrandColors.aubergineInk,
+                                                        modifier = Modifier.size(26.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                        }
+
+                        if (currentDestination?.route == Routes.Dashboard && isSearchActive) {
+                            UniversalSearchOverlay(
+                                active = isSearchActive,
+                                onClose = { dashboardViewModel.setSearchActive(false) },
+                                query = searchQuery,
+                                onQueryChange = { dashboardViewModel.setSearchQuery(it) },
+                                resultsContent = {
+                                    DashboardSearchResultsContent(
+                                        query = searchQuery,
+                                        vouchers = vouchers,
+                                        ledgerEntries = ledgerEntries,
+                                        products = products,
+                                        partyNameMap = partyNameMap
+                                    )
+                                }
+                            )
                         }
                     }
 
