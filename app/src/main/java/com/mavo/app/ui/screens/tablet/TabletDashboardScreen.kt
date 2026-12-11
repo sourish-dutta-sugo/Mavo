@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.DashboardViewModel
+import com.mavo.app.ui.theme.DynaPuffFontFamily
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.animation.premiumClickable
@@ -418,22 +420,7 @@ fun TabletDashboardScreen(
 
 @Composable
 private fun TabletQuickAccessCard(onQuickAction: (String) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = AppColors.primary),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TabletHomeQuickAction("Products", AppIcons.Items, contentColor = AppColors.textOnPrimary) { onQuickAction("PRODUCTS") }
-            TabletHomeQuickAction("Chart of Accounts", AppIcons.BookOpen, contentColor = AppColors.textOnPrimary) { onQuickAction("LEDGER_BOOKS") }
-            TabletHomeQuickAction("Reports", AppIcons.ClipboardText, contentColor = AppColors.textOnPrimary) { onQuickAction("REPORTS") }
-        }
-    }
+    DashboardQuickActionsRow(onQuickAction = onQuickAction)
 }
 
 @Composable
@@ -633,34 +620,82 @@ private fun tabletDashboardAmountSign(type: String): String = when (type) {
 }
 
 @Composable
-private fun RowScope.TabletHomeQuickAction(
+private fun DashboardQuickActionsRow(
+    onQuickAction: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        DashboardQuickActionItem(
+            label = "Products",
+            icon = AppIcons.Items,
+            onClick = { onQuickAction("PRODUCTS") },
+            modifier = Modifier.weight(1f)
+        )
+        DashboardQuickActionItem(
+            label = "Chart of Accounts",
+            icon = AppIcons.BookOpen,
+            maxLines = 2,
+            onClick = { onQuickAction("LEDGER_BOOKS") },
+            modifier = Modifier.weight(1f)
+        )
+        DashboardQuickActionItem(
+            label = "Reports",
+            icon = AppIcons.ClipboardText,
+            onClick = { onQuickAction("REPORTS") },
+            modifier = Modifier.weight(1f)
+        )
+        DashboardQuickActionItem(
+            label = "Create",
+            icon = AppIcons.Add,
+            onClick = { onQuickAction("NEW_VOUCHER") },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun DashboardQuickActionItem(
     label: String,
     icon: ImageVector,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentColor: Color = AppColors.textPrimary,
-    onClick: () -> Unit
+    maxLines: Int = 1
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .weight(1f)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = contentColor,
-            modifier = Modifier.size(28.dp)
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(AppColors.primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = AppColors.textOnPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
+            fontFamily = DynaPuffFontFamily,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = AppColors.textPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -529,7 +529,7 @@ private fun AppContent(
 
                                     if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
                                         val currentRoute = currentDestination?.route
-                                        if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties)) {
+                                        if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
                                             Box(
                                                 modifier = Modifier
@@ -689,7 +689,7 @@ private fun MavoNavHost(
                 isDesktop = false,
                 onQuickAction = { action ->
                     when (action) {
-                        "SALE", "PURCHASE" -> navController.navigate(newVoucherRoute())
+                        "SALE", "PURCHASE", "NEW_VOUCHER", "CREATE" -> navController.navigate(newVoucherRoute())
                         "RECEIPT", "PAYMENT" -> navController.navigate(Routes.BankCash)
                         "REPORTS" -> navController.navigate(Routes.Reports)
                         "LOW_STOCK" -> navController.navigate(Routes.LowStock)
