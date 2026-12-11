@@ -19,6 +19,13 @@ data class DashboardHeaderState(
     val gstin: String = ""
 )
 
+enum class SearchContext {
+    DASHBOARD,
+    VOUCHERS,
+    PARTIES,
+    SETTINGS
+}
+
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(AppDatabase.getDatabase(application))
 
@@ -43,11 +50,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _searchContext = MutableStateFlow(SearchContext.DASHBOARD)
+    val searchContext: StateFlow<SearchContext> = _searchContext.asStateFlow()
+
     fun setSearchActive(active: Boolean) {
         _isSearchActive.value = active
         if (!active) {
             _searchQuery.value = ""
         }
+    }
+
+    fun setSearchContext(context: SearchContext) {
+        _searchContext.value = context
     }
 
     fun setSearchQuery(query: String) {

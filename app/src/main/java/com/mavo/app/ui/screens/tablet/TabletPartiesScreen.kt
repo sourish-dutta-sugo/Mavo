@@ -379,18 +379,6 @@ fun TabletPartiesScreen(
                             .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Search Box using RetailTextField
-
-                        // Search Box using RetailTextField
-                        RetailTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            label = "Search Parties",
-                            placeholder = "Search by name...",
-                            trailingIcon = { Icon(imageVector = AppIcons.Search, contentDescription = null, tint = AppColors.textSecondary) },
-                            modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
-                        )
-
                         // Filter Buttons Row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -558,14 +546,6 @@ fun TabletPartiesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        SearchField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "Search parties",
-                            shape = RoundedCornerShape(28.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("party_search_bar")
-                        )
-
                         // Filter Buttons Row
                         Row(
                             modifier = Modifier.fillMaxWidth(),

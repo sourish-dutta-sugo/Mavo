@@ -103,7 +103,8 @@ import com.mavo.app.ui.components.AdaptiveNavigationBar
 import com.mavo.app.ui.components.AdaptiveNavigationRail
 import com.mavo.app.ui.components.FloatingSearchButton
 import com.mavo.app.ui.components.UniversalSearchOverlay
-import com.mavo.app.ui.components.DashboardSearchResultsContent
+import com.mavo.app.ui.components.UniversalSearchResultsContent
+import com.mavo.app.ui.SearchContext
 import com.mavo.app.ui.usesTwoPaneLayout
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.ScreenBorder
@@ -397,6 +398,16 @@ private fun AppContent(
 
                     val isSearchActive by dashboardViewModel.isSearchActive.collectAsState()
                     val searchQuery by dashboardViewModel.searchQuery.collectAsState()
+                    val searchContext by dashboardViewModel.searchContext.collectAsState()
+
+                    val getSearchContext: (String?) -> SearchContext = { route ->
+                        when (route) {
+                            Routes.Vouchers -> SearchContext.VOUCHERS
+                            Routes.Parties -> SearchContext.PARTIES
+                            Routes.Settings -> SearchContext.SETTINGS
+                            else -> SearchContext.DASHBOARD
+                        }
+                    }
 
                     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
                     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
@@ -432,7 +443,7 @@ private fun AppContent(
                             bottomBar = {
                                 if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
                                     val currentRoute = currentDestination?.route
-                                    if (currentRoute == Routes.Dashboard) {
+                                    if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -450,7 +461,10 @@ private fun AppContent(
                                                 usePadding = false
                                             )
                                             FloatingSearchButton(
-                                                onClick = { dashboardViewModel.setSearchActive(true) },
+                                                onClick = {
+                                                    dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
+                                                    dashboardViewModel.setSearchActive(true)
+                                                },
                                                 modifier = Modifier.size(68.dp)
                                             )
                                         }
@@ -471,12 +485,35 @@ private fun AppContent(
                                     .padding(innerPadding)
                             ) {
                                 if (isTopLevel && windowWidthSizeClass.usesNavigationRail()) {
-                                    AdaptiveNavigationRail(
-                                        destinations = topLevelDestinations,
-                                        currentRoute = currentDestination?.route,
-                                        onNavigate = { navController.navigateToTopLevel(it) },
-                                        onNewSale = { navController.navigate(newVoucherRoute()) }
-                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxHeight(),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        AdaptiveNavigationRail(
+                                            destinations = topLevelDestinations,
+                                            currentRoute = currentDestination?.route,
+                                            onNavigate = { navController.navigateToTopLevel(it) },
+                                            onNewSale = { navController.navigate(newVoucherRoute()) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        val currentRoute = currentDestination?.route
+                                        if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(8.dp)
+                                                    .navigationBarsPadding(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FloatingSearchButton(
+                                                    onClick = {
+                                                        dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
+                                                        dashboardViewModel.setSearchActive(true)
+                                                    },
+                                                    modifier = Modifier.size(52.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                                 Box(
                                     modifier = Modifier
@@ -529,19 +566,43 @@ private fun AppContent(
                             }
                         }
 
-                        if (currentDestination?.route == Routes.Dashboard && isSearchActive) {
+                        if (isSearchActive) {
                             UniversalSearchOverlay(
                                 active = isSearchActive,
                                 onClose = { dashboardViewModel.setSearchActive(false) },
                                 query = searchQuery,
                                 onQueryChange = { dashboardViewModel.setSearchQuery(it) },
+                                placeholder = when (searchContext) {
+                                    SearchContext.DASHBOARD -> "Search vouchers, items, contacts, settings..."
+                                    SearchContext.VOUCHERS -> "Search vouchers & types..."
+                                    SearchContext.PARTIES -> "Search customers & suppliers..."
+                                    SearchContext.SETTINGS -> "Search settings & options..."
+                                },
                                 resultsContent = {
-                                    DashboardSearchResultsContent(
+                                    UniversalSearchResultsContent(
+                                        searchContext = searchContext,
                                         query = searchQuery,
                                         vouchers = vouchers,
-                                        ledgerEntries = ledgerEntries,
+                                        parties = parties,
                                         products = products,
-                                        partyNameMap = partyNameMap
+                                        ledgerEntries = ledgerEntries,
+                                        partyNameMap = partyNameMap,
+                                        onSelectVoucher = { voucherId ->
+                                            dashboardViewModel.setSearchActive(false)
+                                            navController.navigate(voucherDetailRoute(voucherId))
+                                        },
+                                        onSelectParty = { partyId ->
+                                            dashboardViewModel.setSearchActive(false)
+                                            navController.navigate(partyDetailRoute(partyId))
+                                        },
+                                        onSelectProduct = { productId ->
+                                            dashboardViewModel.setSearchActive(false)
+                                            navController.navigate(Routes.Products)
+                                        },
+                                        onSelectSettings = { actionKey ->
+                                            dashboardViewModel.setSearchActive(false)
+                                            navController.navigateToTopLevel(Routes.Settings)
+                                        }
                                     )
                                 }
                             )

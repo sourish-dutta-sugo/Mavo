@@ -324,19 +324,6 @@ fun TabletVouchersScreen(
                 .background(Color.Transparent)
                 .padding(innerPadding)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            SearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = "Search by no., party, amount",
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .testTag("voucher_search_bar")
-            )
-
             Spacer(modifier = Modifier.height(12.dp))
 
             SegmentedTabs(

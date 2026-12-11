@@ -321,19 +321,6 @@ fun MobileVouchersScreen(
                 .background(Color.Transparent)
                 .padding(innerPadding)
         ) {
-            item(key = "search_field") {
-                Spacer(modifier = Modifier.height(4.dp))
-                SearchField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search by no., party, amount",
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("voucher_search_bar")
-                )
-            }
-
             item(key = "segmented_tabs") {
                 Spacer(modifier = Modifier.height(12.dp))
                 SegmentedTabs(
