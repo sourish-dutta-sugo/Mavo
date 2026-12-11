@@ -450,7 +450,8 @@ private fun AppContent(
                                                 usePadding = false
                                             )
                                             FloatingSearchButton(
-                                                onClick = { dashboardViewModel.setSearchActive(true) }
+                                                onClick = { dashboardViewModel.setSearchActive(true) },
+                                                modifier = Modifier.size(68.dp)
                                             )
                                         }
                                     } else {
