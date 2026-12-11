@@ -542,7 +542,8 @@ fun SegmentedTabs(
             SegmentedButton(
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                border = BorderStroke(0.dp, Color.Transparent)
             ) {
                 Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

@@ -1,5 +1,6 @@
 package com.mavo.app.ui.screens.mobile
 
+import com.mavo.app.ui.components.SegmentedTabs
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.common.RetailTextField
 import com.mavo.app.ui.screens.common.PinAutoFillEffect
@@ -298,26 +299,20 @@ fun MobilePartiesScreen(
                             .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Filter Buttons Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val filters = listOf("ALL", "CUSTOMER", "SUPPLIER")
-                            filters.forEach { filter ->
-                                FilterChip(
-                                    selected = selectedTypeFilter == filter,
-                                    onClick = { selectedTypeFilter = filter },
-                                    label = { Text(filter, fontSize = 11.sp) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = AppColors.primary,
-                                        selectedLabelColor = AppColors.textOnPrimary
-                                    ),
-                                    modifier = Modifier.m3SpringPress()
-                                )
-                            }
-                        }
+                        // Filter Segmented Tabs
+                        SegmentedTabs(
+                            options = listOf("All", "Customer", "Supplier", "Overdue"),
+                            selectedIndex = when (selectedTypeFilter) {
+                                "CUSTOMER" -> 1
+                                "SUPPLIER" -> 2
+                                "OVERDUE" -> 3
+                                else -> 0
+                            },
+                            onSelect = { index ->
+                                selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -453,34 +448,24 @@ fun MobilePartiesScreen(
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Filter Buttons Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val filters = listOf(
-                            "ALL" to "All",
-                            "CUSTOMER" to "Customers",
-                            "SUPPLIER" to "Suppliers",
-                            "OVERDUE" to "Overdue"
-                        )
-                        filters.forEach { (filter, label) ->
-                            FilterChip(
-                                selected = selectedTypeFilter == filter,
-                                onClick = { selectedTypeFilter = filter },
-                                label = { Text(label, fontSize = 13.sp) },
-                                shape = RoundedCornerShape(999.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = AppColors.primary,
-                                    selectedLabelColor = AppColors.textOnPrimary
-                                ),
-                                modifier = Modifier.m3SpringPress()
-                            )
-                        }
-                    }
+                    SegmentedTabs(
+                        options = listOf("All", "Customer", "Supplier", "Overdue"),
+                        selectedIndex = when (selectedTypeFilter) {
+                            "CUSTOMER" -> 1
+                            "SUPPLIER" -> 2
+                            "OVERDUE" -> 3
+                            else -> 0
+                        },
+                        onSelect = { index ->
+                            selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
                     val totalPayables = partyBalances.values.filter { it < -0.005 }.sumOf { -it }
@@ -502,7 +487,7 @@ fun MobilePartiesScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Receivables",
+                                    text = "To Collect",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textTertiary,
@@ -531,7 +516,7 @@ fun MobilePartiesScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Payables",
+                                    text = "To Pay",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textTertiary,
@@ -553,12 +538,12 @@ fun MobilePartiesScreen(
 
                     // Bounded scrollable section
                     if (partyContentBlocked) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth())
+                        Box(modifier = Modifier.fillMaxWidth())
                     } else if (parties.isEmpty()) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Card(
@@ -590,8 +575,8 @@ fun MobilePartiesScreen(
                     } else if (filteredParties.isEmpty()) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Card(
@@ -611,7 +596,7 @@ fun MobilePartiesScreen(
                             partiesGroup = filteredParties,
                             partyBalances = partyBalances,
                             selectionController = selectionController,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             onPartySelected = { onPartySelected(it) }
                         )
                     }
@@ -706,16 +691,10 @@ private fun GroupedPartySurface(
         }
         HorizontalDivider(color = AppColors.divider)
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(bottom = 0.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            itemsIndexed(
-                items = partiesGroup,
-                key = { _, party -> party.id }
-            ) { index, party ->
+            partiesGroup.forEachIndexed { index, party ->
                 val currentBal = partyBalances[party.id] ?: 0.0
                 val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
                 PartyListRow(
