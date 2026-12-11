@@ -536,35 +536,28 @@ fun TabletPartiesScreen(
                         .fillMaxSize()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Filter Buttons Row
-                        SegmentedTabs(
-                            options = listOf("All", "Customer", "Supplier", "Overdue"),
-                            selectedIndex = when (selectedTypeFilter) {
-                                "CUSTOMER" -> 1
-                                "SUPPLIER" -> 2
-                                "OVERDUE" -> 3
-                                else -> 0
-                            },
-                            onSelect = { index ->
-                                selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    // Filter Buttons Row
+                    SegmentedTabs(
+                        options = listOf("All", "Customer", "Supplier", "Overdue"),
+                        selectedIndex = when (selectedTypeFilter) {
+                            "CUSTOMER" -> 1
+                            "SUPPLIER" -> 2
+                            "OVERDUE" -> 3
+                            else -> 0
+                        },
+                        onSelect = { index ->
+                            selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
                     val totalPayables = partyBalances.values.filter { it < -0.005 }.sumOf { -it }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Card(
                             modifier = Modifier
@@ -576,8 +569,8 @@ fun TabletPartiesScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = "To Collect",
@@ -589,8 +582,8 @@ fun TabletPartiesScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     Utils.formatIndianCurrency(totalReceivables),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
                             }
@@ -605,8 +598,8 @@ fun TabletPartiesScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = "To Pay",
@@ -618,8 +611,8 @@ fun TabletPartiesScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     Utils.formatIndianCurrency(totalPayables),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
                             }
@@ -631,41 +624,7 @@ fun TabletPartiesScreen(
 
                     if (partyContentBlocked) {
                         Box(modifier = Modifier.fillMaxWidth())
-                    } else if (parties.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Card(
-                                modifier = Modifier.padding(16.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.border),
-                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.padding(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.User,
-                                        contentDescription = null,
-                                        tint = AppColors.textTertiary,
-                                        modifier = Modifier.size(56.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = "No parties added yet. Tap + to add.",
-                                        color = AppColors.textPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    } else if (filteredParties.isEmpty()) {
+                    } else if (parties.isNotEmpty() && filteredParties.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -712,7 +671,8 @@ fun TabletPartiesScreen(
                             partyBalances = partyBalances,
                             selectionController = selectionController,
                             modifier = Modifier.fillMaxWidth(),
-                            onPartySelected = { onPartySelected(it) }
+                            onPartySelected = { onPartySelected(it) },
+                            onAddPartyClick = { showAddPartyForm = true }
                         )
                     }
                 }
@@ -757,7 +717,8 @@ private fun GroupedPartySurface(
     selectionController: UniversalSelectionController,
     modifier: Modifier = Modifier,
     selectedPartyId: String? = null,
-    onPartySelected: (String) -> Unit
+    onPartySelected: (String) -> Unit,
+    onAddPartyClick: () -> Unit = {}
 ) {
     ZbCard(
         modifier = modifier.fillMaxWidth(),
@@ -806,31 +767,54 @@ private fun GroupedPartySurface(
         }
         HorizontalDivider(color = AppColors.divider)
 
-        Column(
-            modifier = Modifier.fillMaxWidth()
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 440.dp),
+            contentPadding = PaddingValues(bottom = 0.dp)
         ) {
-            partiesGroup.forEachIndexed { index, party ->
-                val currentBal = partyBalances[party.id] ?: 0.0
-                val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
-                PartyListRow(
-                    party = party,
-                    currentBal = currentBal,
-                    isSelected = isSelected,
-                    selectionActive = selectionController.isSelectionActive,
-                    onClick = {
-                        if (selectionController.isSelectionActive) {
-                            selectionController.toggleSelection(party.id)
-                        } else {
-                            onPartySelected(party.id)
-                        }
-                    },
-                    onLongClick = { selectionController.enterSelection(party.id) }
-                )
-                if (index < partiesGroup.lastIndex) {
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+            if (partiesGroup.isEmpty()) {
+                item(key = "__placeholder__") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Add party to appear here....",
+                            fontSize = 14.sp,
+                            color = AppColors.textSecondary
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(
+                    items = partiesGroup,
+                    key = { _, party -> party.id }
+                ) { index, party ->
+                    val currentBal = partyBalances[party.id] ?: 0.0
+                    val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
+                    PartyListRow(
+                        party = party,
+                        currentBal = currentBal,
+                        isSelected = isSelected,
+                        selectionActive = selectionController.isSelectionActive,
+                        onClick = {
+                            if (selectionController.isSelectionActive) {
+                                selectionController.toggleSelection(party.id)
+                            } else {
+                                onPartySelected(party.id)
+                            }
+                        },
+                        onLongClick = { selectionController.enterSelection(party.id) }
                     )
+                    if (index < partiesGroup.lastIndex) {
+                        HorizontalDivider(
+                            color = AppColors.divider,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
         }

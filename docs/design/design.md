@@ -37,7 +37,7 @@ product and cart content functions and receive the same state callbacks.
 
 - Use semantic theme tokens (`DesignTokens.kt`, `Surface`, `TextColors`, `Semantic`), never raw hex values in a composable.
 - Use `LayoutTokens`, `ShapeTokens`, and `DimensionTokens` for geometry.
-- Use `MaterialTheme.typography` for all text (`DynaPuffFontFamily` for titles, `TomorrowFontFamily` for body/numerics).
+- Use `MaterialTheme.typography` for all text (`TomorrowFontFamily` for headings/titles, `DynaPuffFontFamily` for body/numerics).
 - Use `AppIcons` icons already present in the project.
 - Prefer `weight`, `fillMaxWidth`, `widthIn`, and `heightIn` to fixed sizes.
 

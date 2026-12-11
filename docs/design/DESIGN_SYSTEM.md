@@ -131,27 +131,27 @@ All layout padding, margins, gaps, and heights follow a 4 dp grid (4 / 8 / 12 / 
 - `micro`: 12 dp | `small`: 16 dp | `medium`: 20 dp | `standard`: 24 dp | `large`: 32 dp | `xl`: 40 dp | `xxl`: 48 dp | `hero`: 64 dp
 
 ### Typography (Source of truth: `Type.kt`)
-- **Display & Headings:** `DynaPuffFontFamily` (`res/font/dynapuff.ttf`)
-- **Body, Labels & Numerics:** `TomorrowFontFamily` (`res/font/tomorrow_*.ttf`)
-- `NumericFontFamily` = `TomorrowFontFamily` (proportional, highly legible financial figures).
+- **Display & Headings:** `TomorrowFontFamily` (`Tomorrow`)
+- **Body, Labels & Numerics:** `DynaPuffFontFamily` (`DynaPuff`)
+- `NumericFontFamily` = `DynaPuffFontFamily`
 
 | Style | Font Size | Line Height | Font Family | Weight | Letter Spacing |
 |-------|-----------|-------------|-------------|--------|----------------|
-| `displayLarge` | 32 sp | 40 sp | DynaPuff | Bold | -0.5 sp |
-| `displayMedium` | 28 sp | 36 sp | DynaPuff | Bold | -0.3 sp |
-| `displaySmall` | 24 sp | 32 sp | DynaPuff | Bold | 0 sp |
-| `headlineLarge` | 24 sp | 32 sp | DynaPuff | Bold | -0.3 sp |
-| `headlineMedium` | 20 sp | 28 sp | DynaPuff | SemiBold | 0 sp |
-| `headlineSmall` | 18 sp | 24 sp | DynaPuff | SemiBold | 0 sp |
-| `titleLarge` | 20 sp | 28 sp | DynaPuff | SemiBold | 0 sp |
-| `titleMedium` | 16 sp | 22 sp | DynaPuff | SemiBold | 0 sp |
-| `titleSmall` | 14 sp | 20 sp | DynaPuff | SemiBold | 0 sp |
-| `bodyLarge` | 16 sp | 24 sp | Tomorrow | Normal | 0.5 sp |
-| `bodyMedium` | 14 sp | 20 sp | Tomorrow | Normal | 0.2 sp |
-| `bodySmall` | 12 sp | 16 sp | Tomorrow | Normal | 0 sp |
-| `labelLarge` | 14 sp | 20 sp | Tomorrow | SemiBold | 0 sp |
-| `labelMedium` | 12 sp | 16 sp | Tomorrow | Medium | 0 sp |
-| `labelSmall` | 11 sp | 16 sp | Tomorrow | Medium | 0.5 sp |
+| `displayLarge` | 32 sp | 40 sp | Tomorrow | Bold | -0.5 sp |
+| `displayMedium` | 28 sp | 36 sp | Tomorrow | Bold | -0.3 sp |
+| `displaySmall` | 24 sp | 32 sp | Tomorrow | Bold | 0 sp |
+| `headlineLarge` | 24 sp | 32 sp | Tomorrow | Bold | -0.3 sp |
+| `headlineMedium` | 20 sp | 28 sp | Tomorrow | SemiBold | 0 sp |
+| `headlineSmall` | 18 sp | 24 sp | Tomorrow | SemiBold | 0 sp |
+| `titleLarge` | 20 sp | 28 sp | Tomorrow | SemiBold | 0 sp |
+| `titleMedium` | 16 sp | 22 sp | Tomorrow | SemiBold | 0 sp |
+| `titleSmall` | 14 sp | 20 sp | Tomorrow | SemiBold | 0 sp |
+| `bodyLarge` | 16 sp | 24 sp | DynaPuff | Normal | 0.5 sp |
+| `bodyMedium` | 14 sp | 20 sp | DynaPuff | Normal | 0.2 sp |
+| `bodySmall` | 12 sp | 16 sp | DynaPuff | Normal | 0 sp |
+| `labelLarge` | 14 sp | 20 sp | DynaPuff | SemiBold | 0 sp |
+| `labelMedium` | 12 sp | 16 sp | DynaPuff | Medium | 0 sp |
+| `labelSmall` | 11 sp | 16 sp | DynaPuff | Medium | 0.5 sp |
 
 ---
 
