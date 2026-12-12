@@ -1076,6 +1076,69 @@ fun AddPartyForm(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    val focusManager = LocalFocusManager.current
+                    val stateSuggestions = remember(stateInput) {
+                        if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
+                            emptyList()
+                        } else {
+                            Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = stateInput,
+                            onValueChange = { input ->
+                                val matched = resolveIndianStateInfo(input)
+                                stateInput = input
+                                stateCode = matched?.second ?: ""
+                            },
+                            label = { Text("State") },
+                            leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronDown,
+                                    contentDescription = "Browse States",
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clickable { dropdownExpanded = true }
+                                )
+                            }
+                        )
+                        if (stateSuggestions.isNotEmpty()) {
+                            DropdownMenu(
+                                expanded = true,
+                                onDismissRequest = {},
+                                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                modifier = Modifier.fillMaxWidth(0.92f)
+                            ) {
+                                stateSuggestions.forEach { suggestion ->
+                                    DropdownMenuItem(
+                                        text = { Text(suggestion.first, color = AppColors.textPrimary) },
+                                        onClick = {
+                                            stateInput = suggestion.first
+                                            stateCode = suggestion.second
+                                            focusManager.clearFocus()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        StateDropdownMenu(
+                            expanded = dropdownExpanded,
+                            onDismissRequest = { dropdownExpanded = false },
+                            onStateSelected = { pair ->
+                                stateInput = pair.first
+                                stateCode = pair.second
+                                dropdownExpanded = false
+                                focusManager.clearFocus()
+                            }
+                        )
+                    }
+
                     OutlinedTextField(
                         value = address,
                         onValueChange = { address = it },
@@ -1240,69 +1303,6 @@ fun AddPartyForm(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         shape = RoundedCornerShape(12.dp)
                     )
-
-                    val focusManager = LocalFocusManager.current
-                    val stateSuggestions = remember(stateInput) {
-                        if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
-                            emptyList()
-                        } else {
-                            Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
-                        }
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = stateInput,
-                            onValueChange = { input ->
-                                val matched = resolveIndianStateInfo(input)
-                                stateInput = input
-                                stateCode = matched?.second ?: ""
-                            },
-                            label = { Text("State") },
-                            leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronDown,
-                                    contentDescription = "Browse States",
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clickable { dropdownExpanded = true }
-                                )
-                            }
-                        )
-                        if (stateSuggestions.isNotEmpty()) {
-                            DropdownMenu(
-                                expanded = true,
-                                onDismissRequest = {},
-                                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                                modifier = Modifier.fillMaxWidth(0.92f)
-                            ) {
-                                stateSuggestions.forEach { suggestion ->
-                                    DropdownMenuItem(
-                                        text = { Text(suggestion.first, color = AppColors.textPrimary) },
-                                        onClick = {
-                                            stateInput = suggestion.first
-                                            stateCode = suggestion.second
-                                            focusManager.clearFocus()
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        StateDropdownMenu(
-                            expanded = dropdownExpanded,
-                            onDismissRequest = { dropdownExpanded = false },
-                            onStateSelected = { pair ->
-                                stateInput = pair.first
-                                stateCode = pair.second
-                                dropdownExpanded = false
-                                focusManager.clearFocus()
-                            }
-                        )
-                    }
                 }
             }
 
@@ -1606,6 +1606,69 @@ fun EditPartyForm(
                             shape = RoundedCornerShape(12.dp)
                         )
 
+                        val focusManager = LocalFocusManager.current
+                        val stateSuggestions = remember(stateInput) {
+                            if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
+                                emptyList()
+                            } else {
+                                Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
+                            }
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = stateInput,
+                                onValueChange = { input ->
+                                    val matched = resolveIndianStateInfo(input)
+                                    stateInput = input
+                                    stateCode = matched?.second ?: ""
+                                },
+                                label = { Text("State") },
+                                leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronDown,
+                                        contentDescription = "Browse States",
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clickable { dropdownExpanded = true }
+                                    )
+                                }
+                            )
+                            if (stateSuggestions.isNotEmpty()) {
+                                DropdownMenu(
+                                    expanded = true,
+                                    onDismissRequest = {},
+                                    properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                    modifier = Modifier.fillMaxWidth(0.92f)
+                                ) {
+                                    stateSuggestions.forEach { suggestion ->
+                                        DropdownMenuItem(
+                                            text = { Text(suggestion.first, color = AppColors.textPrimary) },
+                                            onClick = {
+                                                stateInput = suggestion.first
+                                                stateCode = suggestion.second
+                                                focusManager.clearFocus()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            StateDropdownMenu(
+                                expanded = dropdownExpanded,
+                                onDismissRequest = { dropdownExpanded = false },
+                                onStateSelected = { pair ->
+                                    stateInput = pair.first
+                                    stateCode = pair.second
+                                    dropdownExpanded = false
+                                    focusManager.clearFocus()
+                                }
+                            )
+                        }
+
                         OutlinedTextField(
                             value = address,
                             onValueChange = { address = it },
@@ -1770,69 +1833,6 @@ fun EditPartyForm(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             shape = RoundedCornerShape(12.dp)
                         )
-
-                        val focusManager = LocalFocusManager.current
-                        val stateSuggestions = remember(stateInput) {
-                            if (stateInput.isBlank() || Utils.INDIAN_STATES.any { it.first.equals(stateInput, ignoreCase = true) }) {
-                                emptyList()
-                            } else {
-                                Utils.INDIAN_STATES.filter { it.first.contains(stateInput, ignoreCase = true) }.take(5)
-                            }
-                        }
-
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = stateInput,
-                                onValueChange = { input ->
-                                    val matched = resolveIndianStateInfo(input)
-                                    stateInput = input
-                                    stateCode = matched?.second ?: ""
-                                },
-                                label = { Text("State") },
-                                leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.ChevronDown,
-                                        contentDescription = "Browse States",
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clickable { dropdownExpanded = true }
-                                    )
-                                }
-                            )
-                            if (stateSuggestions.isNotEmpty()) {
-                                DropdownMenu(
-                                    expanded = true,
-                                    onDismissRequest = {},
-                                    properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                                    modifier = Modifier.fillMaxWidth(0.92f)
-                                ) {
-                                    stateSuggestions.forEach { suggestion ->
-                                        DropdownMenuItem(
-                                            text = { Text(suggestion.first, color = AppColors.textPrimary) },
-                                            onClick = {
-                                                stateInput = suggestion.first
-                                                stateCode = suggestion.second
-                                                focusManager.clearFocus()
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            StateDropdownMenu(
-                                expanded = dropdownExpanded,
-                                onDismissRequest = { dropdownExpanded = false },
-                                onStateSelected = { pair ->
-                                    stateInput = pair.first
-                                    stateCode = pair.second
-                                    dropdownExpanded = false
-                                    focusManager.clearFocus()
-                                }
-                            )
-                        }
                     }
                 }
 

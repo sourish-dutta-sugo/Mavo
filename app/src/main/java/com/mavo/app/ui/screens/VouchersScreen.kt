@@ -1156,9 +1156,18 @@ fun NewVoucherScreen(
     }
 
     val isInterstate = remember(selectedParty, profile) {
-        val pstate = selectedParty?.stateCode ?: ""
-        val bstate = profile?.stateCode ?: ""
-        pstate.isNotEmpty() && pstate != bstate
+        val party = selectedParty
+        if (party == null) {
+            false
+        } else {
+            val pstate = party.stateCode.ifBlank { party.state }
+            val bstate = profile?.stateCode?.ifBlank { profile?.state } ?: ""
+            when {
+                bstate.isNotEmpty() && pstate.isEmpty() -> true
+                pstate.isNotEmpty() && bstate.isNotEmpty() && pstate != bstate -> true
+                else -> false
+            }
+        }
     }
     val isCustomerVoucher = selectedType in setOf("SALE", "RECEIPT", "SALE_RETURN", "SALES_ORDER", "PROFORMA")
     // Edit mode stays on one page; new vouchers use the three-step phone flow.

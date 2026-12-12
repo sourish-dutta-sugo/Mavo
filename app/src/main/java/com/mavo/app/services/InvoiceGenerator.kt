@@ -754,11 +754,15 @@ object InvoiceGenerator {
 
     private fun buildChargeSummaryHtml(document: InvoiceDocument, isQuotation: Boolean): String {
         val totals = document.totals
-        val igstRow = if (document.voucher.isIgst && totals.igst > 0.0) {
-            "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>IGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.igst)}</td></tr>"
+        val isInterstate = document.voucher.isIgst
+        val cgstRow = if (!isInterstate && totals.cgst > 0.0) {
+            "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>CGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.cgst)}</td></tr>"
         } else ""
-        val sgstRow = if (!document.voucher.isIgst) {
-            "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>SGST / UTGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.sgst)}</td></tr>"
+        val sgstRow = if (!isInterstate && totals.sgst > 0.0) {
+            "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>SGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.sgst)}</td></tr>"
+        } else ""
+        val igstRow = if (isInterstate && totals.igst > 0.0) {
+            "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>IGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.igst)}</td></tr>"
         } else ""
         val taxableLabel = if (isQuotation) "Quoted Amount" else "Taxable Amount"
         val totalLabel = if (isQuotation) "Quoted Total" else "Grand Total"
@@ -766,7 +770,7 @@ object InvoiceGenerator {
         <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
           <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>Items Quantity</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatQty(totals.totalQuantity)}</td></tr>
           <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>$taxableLabel</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.taxableAmount)}</td></tr>
-          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>CGST</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.cgst)}</td></tr>
+          $cgstRow
           $sgstRow
           $igstRow
           ${document.additionalCharges.joinToString("") { "<tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>${escapeHtml(it.label.ifBlank { "Other" })}</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(it.amount)}</td></tr>" }}

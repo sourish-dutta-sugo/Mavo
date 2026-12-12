@@ -176,6 +176,30 @@ fun CreatePartyInlineSheet(
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors
             )
+            Spacer(Modifier.height(8.dp))
+
+            Text("State (optional)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            OutlinedTextField(
+                value = state,
+                onValueChange = { v ->
+                    state = v
+                    stateCode = stateGstCodes[v] ?: stateCode
+                },
+                placeholder = { Text("State", color = AppColors.inputPlaceholder) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Text("Address (optional)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                placeholder = { Text("Street address", color = AppColors.inputPlaceholder) },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
                 color = MaterialTheme.colorScheme.outlineVariant
@@ -253,31 +277,14 @@ fun CreatePartyInlineSheet(
             }
             Spacer(Modifier.height(8.dp))
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("City (optional)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    OutlinedTextField(
-                        value = city,
-                        onValueChange = { city = it },
-                        placeholder = { Text("City", color = AppColors.inputPlaceholder) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = fieldColors
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("State (optional)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    OutlinedTextField(
-                        value = state,
-                        onValueChange = { v ->
-                            state = v
-                            stateCode = stateGstCodes[v] ?: stateCode
-                        },
-                        placeholder = { Text("State", color = AppColors.inputPlaceholder) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = fieldColors
-                    )
-                }
-            }
+            Text("City (optional)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            OutlinedTextField(
+                value = city,
+                onValueChange = { city = it },
+                placeholder = { Text("City", color = AppColors.inputPlaceholder) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
             Spacer(Modifier.height(8.dp))
 
             Text("State Code (auto-filled)", color = AppColors.labelText, fontSize = 12.sp, fontWeight = FontWeight.Medium)

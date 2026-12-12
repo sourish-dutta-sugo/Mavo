@@ -296,13 +296,14 @@ class TaxInvoiceGenerator : DocumentGenerator {
     }
     
     private fun buildChargeSummaryHtml(voucher: Voucher, totalQuantity: Double): String {
+        val isInterstate = voucher.isIgst
         return """
         <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
           <tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>Items Quantity</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatQty(totalQuantity)}</td></tr>
           <tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>Taxable Amount</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.taxableAmount)}</td></tr>
-          <tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>CGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.cgst)}</td></tr>
-          ${if (!voucher.isIgst) "<tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>SGST / UTGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.sgst)}</td></tr>" else ""}
-          ${if (voucher.isIgst) "<tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>IGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.igst)}</td></tr>" else ""}
+          ${if (!isInterstate) "<tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>CGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.cgst)}</td></tr>" else ""}
+          ${if (!isInterstate) "<tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>SGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.sgst)}</td></tr>" else ""}
+          ${if (isInterstate) "<tr><td style='border:1px solid #000;padding:3px 5px;font-size:10px;'>IGST</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(voucher.igst)}</td></tr>" else ""}
           <tr><td style='border:1px solid #000;padding:4px 5px;font-weight:bold;font-size:11px;'>Grand Total</td><td style='border:1px solid #000;padding:4px 5px;text-align:right;font-weight:bold;font-size:13px;' class='num'>${formatMoney(voucher.netAmount)}</td></tr>
         </table>
         """.trimIndent()
