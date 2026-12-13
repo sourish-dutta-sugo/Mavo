@@ -60,6 +60,11 @@ import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.ZbField
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.Lime
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.theme.TextDark
 import com.mavo.app.utils.copyUriToInternalStorage
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +96,17 @@ private fun ChoiceRow(
                     onClick = { if (enabled) onSelect(option) },
                     enabled = enabled,
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    border = BorderStroke(1.dp, Surface.borderLight),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Lime.lime100,
+                        activeContentColor = Lime.lime900,
+                        inactiveContainerColor = Surface.card,
+                        inactiveContentColor = AppColors.textSecondary,
+                        disabledActiveContainerColor = Lime.lime100,
+                        disabledActiveContentColor = Lime.lime900,
+                        disabledInactiveContainerColor = Surface.card,
+                        disabledInactiveContentColor = AppColors.textSecondary
+                    ),
                     label = { Text(option, fontSize = 13.sp) }
                 )
             }
@@ -104,7 +120,8 @@ private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(0.dp),
-        shape = RoundedCornerShape(16.dp)
+        shape = ShapeTokens.card,
+        border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -500,14 +517,14 @@ fun BusinessProfileSettingsSection(
                                     Icon(
                                         imageVector = AppIcons.Add,
                                         contentDescription = null,
-                                        tint = AppColors.primary,
+                                        tint = AppColors.textPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = "Add Alternate Phone Number",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = AppColors.primary
+                                        color = AppColors.textPrimary
                                     )
                                 }
                             }
@@ -549,14 +566,14 @@ fun BusinessProfileSettingsSection(
                                     Icon(
                                         imageVector = AppIcons.Add,
                                         contentDescription = null,
-                                        tint = AppColors.primary,
+                                        tint = AppColors.textPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = "Add Email Address",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = AppColors.primary
+                                        color = AppColors.textPrimary
                                     )
                                 }
                             }
@@ -714,11 +731,14 @@ fun BusinessProfileSettingsSection(
                                             onClick = {
                                                 logoPickerLauncher.launch(arrayOf("image/*", "application/pdf"))
                                             },
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                                            shape = ShapeTokens.pillShape,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = ThemeColors.utilityBg,
+                                                contentColor = ThemeColors.utilityContent
+                                            )
                                         ) {
-                                            Text("Select Logo", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textOnPrimary)
+                                            Text("Select Logo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -736,7 +756,7 @@ fun BusinessProfileSettingsSection(
                                     ) {
                                         if (logoFile.extension.equals("pdf", ignoreCase = true)) {
                                             Surface(
-                                                color = AppColors.primary.copy(alpha = 0.1f),
+                                                color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(6.dp),
                                                 modifier = Modifier.size(48.dp)
                                             ) {
@@ -744,7 +764,7 @@ fun BusinessProfileSettingsSection(
                                                     Icon(
                                                         imageVector = AppIcons.FilePdf,
                                                         contentDescription = "PDF Document",
-                                                        tint = AppColors.primary,
+                                                        tint = AppColors.textPrimary,
                                                         modifier = Modifier.size(24.dp)
                                                     )
                                                 }
@@ -835,11 +855,14 @@ fun BusinessProfileSettingsSection(
                                             onClick = {
                                                 signaturePickerLauncher.launch(arrayOf("image/*", "application/pdf"))
                                             },
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                                            shape = ShapeTokens.pillShape,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = ThemeColors.utilityBg,
+                                                contentColor = ThemeColors.utilityContent
+                                            )
                                         ) {
-                                            Text("Select Signature", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textOnPrimary)
+                                            Text("Select Signature", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -857,7 +880,7 @@ fun BusinessProfileSettingsSection(
                                     ) {
                                         if (sigFile.extension.equals("pdf", ignoreCase = true)) {
                                             Surface(
-                                                color = AppColors.primary.copy(alpha = 0.1f),
+                                                color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(6.dp),
                                                 modifier = Modifier.size(48.dp)
                                             ) {
@@ -865,7 +888,7 @@ fun BusinessProfileSettingsSection(
                                                     Icon(
                                                         imageVector = AppIcons.FilePdf,
                                                         contentDescription = "PDF Document",
-                                                        tint = AppColors.primary,
+                                                        tint = AppColors.textPrimary,
                                                         modifier = Modifier.size(24.dp)
                                                     )
                                                 }
@@ -960,7 +983,8 @@ fun BusinessProfileSettingsSection(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(0.dp),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = ShapeTokens.card,
+                        border = BorderStroke(1.dp, Surface.cardBorder)
                     ) {
                         Row(
                             modifier = Modifier
@@ -984,11 +1008,14 @@ fun BusinessProfileSettingsSection(
                             }
                             Button(
                                 onClick = { showInvoicePreviewDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ThemeColors.utilityBg,
+                                    contentColor = ThemeColors.utilityContent
+                                ),
+                                shape = ShapeTokens.pillShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
-                                Text("Preview", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textOnPrimary)
+                                Text("Preview", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1147,7 +1174,7 @@ private fun ImageCropDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isProcessing) {
-                        CircularProgressIndicator(color = AppColors.primary)
+                        CircularProgressIndicator(color = AppColors.textPrimary)
                     } else if (bitmap != null) {
                         val bmp = bitmap!!
                         val isCircular = selectedShape == CropShape.CIRCLE
@@ -1579,7 +1606,7 @@ fun BankAndTaxSettingsSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SetupCard {
-                Text("Bank Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                Text("Bank Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
                 ZbField(value = bankName, onValueChange = { if (isEditing) bankName = it }, label = "Bank Name", readOnly = !isEditing)
                 ZbField(value = accountNo, onValueChange = { if (isEditing) accountNo = it }, label = "Account Number", readOnly = !isEditing)
@@ -1589,7 +1616,7 @@ fun BankAndTaxSettingsSection(
             }
 
             SetupCard {
-                Text("Tax Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.primary)
+                Text("Tax Details", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
                 ZbField(value = gstin, onValueChange = { if (isEditing) gstin = it }, label = "GSTIN", readOnly = !isEditing)
                 ZbField(value = pan, onValueChange = { if (isEditing) pan = it }, label = "PAN", readOnly = !isEditing)

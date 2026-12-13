@@ -2,11 +2,11 @@
 
 ## Direction
 
-Mavo uses a quiet ledger-inspired surface built on the **60:30:10 Mavo Loop** color system:
-- **60% Peach Paper canvas** (`#F6E0CF`) with high-contrast financial numbers
-- **30% Aubergine Ink** (`#3A263A`) for crisp structure, text, and headings
-- **10% Mango Punch** (`#F2A83B`) as the primary accent color
-- **Accounting Statuses:** Distinct green (`#386641` credit/paid) and red (`#9E2A2B` debit/overdue)
+Mavo uses a quiet ledger-inspired surface built on the **Cross-Platform 60:30:10** color system with Samsung One UI polish:
+- **60% Soft Off-White canvas** (`#F9F9F6`) with Elev-1 cards (`#F8F9FA`) and high-contrast financial numbers
+- **30% Structural Deep Blacks** (`#1A1D20` headings, `#121212` icons) for crisp structure and text
+- **10% Electric Lime** (`#A8F542` hero / `#8CE025` flow, always with Jet text) as the single focal accent per screen
+- **Accounting Statuses:** Distinct green (`#198754` credit/paid) and red (`#DC3545` debit/overdue)
 
 The mobile counter is deliberately dense enough for speed; expanded layouts
 open into a calm two-pane workspace (`ResponsivePaneLayout`) rather than stretching mobile controls.
@@ -37,7 +37,7 @@ product and cart content functions and receive the same state callbacks.
 
 - Use semantic theme tokens (`DesignTokens.kt`, `Surface`, `TextColors`, `Semantic`), never raw hex values in a composable.
 - Use `LayoutTokens`, `ShapeTokens`, and `DimensionTokens` for geometry.
-- Use `MaterialTheme.typography` for all text (`TomorrowFontFamily` for headings/titles, `DynaPuffFontFamily` for body/numerics).
+- Use `MaterialTheme.typography` for all text (`ManropeFontFamily` for headings/titles, `InterFontFamily` for body/numerics; bundled in `res/font/`).
 - Use `AppIcons` icons already present in the project.
 - Prefer `weight`, `fillMaxWidth`, `widthIn`, and `heightIn` to fixed sizes.
 

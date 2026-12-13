@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
@@ -158,7 +158,7 @@ fun LowStockScreen(
                                 text = "Reorder",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AppColors.primary
+                                color = AppColors.primaryText
                             )
                         }
                     }

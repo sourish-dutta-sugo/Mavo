@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens.mobile
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.BusinessProfileSettingsSection
@@ -184,17 +184,28 @@ fun MobileSettingsScreen(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = { Text("About Mavo Detail", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-                    navigationIcon = {
-                        if (!isDesktop) {
-                            IconButton(onClick = { activeSubMode = "MENU" }) {
-                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!isDesktop) {
+                        CircleIconButton(
+                            icon = AppIcons.Back,
+                            contentDescription = "Back",
+                            onClick = { activeSubMode = "MENU" }
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                    }
+                    Text(
+                        text = "About Mavo Detail",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = AppColors.textPrimary
+                    )
+                }
             }
         ) { innerPadding ->
             Column(
@@ -327,7 +338,7 @@ fun MobileSettingsScreen(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = "Financial",
+                    text = "Financial Year",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
@@ -386,7 +397,7 @@ fun MobileSettingsScreen(
                                     selectedFyToSwitch = currentFyLabel
                                     showSwitchPopup = true
                                 },
-                                shape = RoundedCornerShape(24.dp),
+                                shape = ShapeTokens.card,
                                 border = BorderStroke(1.dp, AppColors.border),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = AppColors.cardBg)
                             ) {
@@ -440,7 +451,7 @@ fun MobileSettingsScreen(
                                 text = "View All >",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = AppColors.primary
+                                color = AppColors.primaryText
                             )
                         }
 
@@ -504,13 +515,13 @@ fun MobileSettingsScreen(
                                     text = fy.replace('-', '–'),
                                     fontSize = 16.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) AppColors.primary else AppColors.textPrimary
+                                    color = if (isSelected) AppColors.primaryText else AppColors.textPrimary
                                 )
                                 if (isSelected) {
                                     Icon(
                                         imageVector = AppIcons.Check,
                                         contentDescription = null,
-                                        tint = AppColors.primary,
+                                        tint = AppColors.primaryText,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -560,7 +571,9 @@ fun MobileSettingsScreen(
                             currentThemeLabel = currentTheme.name.lowercase()
                                 .replaceFirstChar { it.uppercase(Locale.getDefault()) },
                             onSelect = { activeSubMode = it },
-                            onNavigateBack = onNavigateBack
+                            onNavigateBack = onNavigateBack,
+                            isDarkMode = currentTheme.isDark,
+                            onDarkModeChange = { themeViewModel.setDarkMode(it) }
                         )
                     }
                 }
@@ -579,7 +592,9 @@ fun MobileSettingsScreen(
                 currentThemeLabel = currentTheme.name.lowercase()
                     .replaceFirstChar { it.uppercase(Locale.getDefault()) },
                 onSelect = { activeSubMode = it },
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                isDarkMode = currentTheme.isDark,
+                onDarkModeChange = { themeViewModel.setDarkMode(it) }
             )
         } else {
             DetailContent()
@@ -634,7 +649,9 @@ fun SettingsMenuSection(
     viewModel: AppViewModel,
     currentThemeLabel: String,
     onSelect: (String) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    isDarkMode: Boolean = false,
+    onDarkModeChange: (Boolean) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val profile by viewModel.profile.collectAsState()
@@ -681,7 +698,7 @@ fun SettingsMenuSection(
                 .padding(horizontal = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             border = BorderStroke(1.dp, AppColors.border),
-            shape = RoundedCornerShape(28.dp)
+            shape = ShapeTokens.card
         ) {
             Row(
                 modifier = Modifier
@@ -727,7 +744,7 @@ fun SettingsMenuSection(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(AppColors.primary),
+                            .background(Lime.lime400),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -754,7 +771,7 @@ fun SettingsMenuSection(
             // Profile Container (Business Profile + Bank & Tax)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = ShapeTokens.card,
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 border = BorderStroke(1.dp, AppColors.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -782,7 +799,7 @@ fun SettingsMenuSection(
             // Financial Container (Financial Year)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = ShapeTokens.card,
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 border = BorderStroke(1.dp, AppColors.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -795,10 +812,61 @@ fun SettingsMenuSection(
                 )
             }
 
+            // Appearance Container (Dark Mode)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = ShapeTokens.card,
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                border = BorderStroke(1.dp, AppColors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Moon,
+                        contentDescription = null,
+                        tint = AppColors.textSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Dark Mode",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
+                        Text(
+                            text = if (isDarkMode) "Dark theme on" else "Light theme",
+                            fontSize = 13.sp,
+                            color = AppColors.textSecondary
+                        )
+                    }
+                    Switch(
+                        checked = isDarkMode,
+                        onCheckedChange = { onDarkModeChange(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = AppColors.primary,
+                            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                            uncheckedTrackColor = Surface.sectionHeaderBg,
+                            uncheckedThumbColor = AppColors.textPrimary,
+                            uncheckedBorderColor = Surface.cardBorder
+                        )
+                    )
+                }
+            }
+
             // Data & About Container (Data Management + About Mavo)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = ShapeTokens.card,
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 border = BorderStroke(1.dp, AppColors.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)

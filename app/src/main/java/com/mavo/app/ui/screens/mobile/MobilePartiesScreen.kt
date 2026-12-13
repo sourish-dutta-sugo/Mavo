@@ -480,7 +480,8 @@ fun MobilePartiesScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { activeReceivablesPayablesScreen = "RECEIVABLES" },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = ShapeTokens.card,
+                            border = BorderStroke(1.dp, Surface.cardBorder),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                         ) {
                             Column(
@@ -509,7 +510,8 @@ fun MobilePartiesScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { activeReceivablesPayablesScreen = "PAYABLES" },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = ShapeTokens.card,
+                            border = BorderStroke(1.dp, Surface.cardBorder),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                         ) {
                             Column(
@@ -584,14 +586,21 @@ fun MobilePartiesScreen(
             title = { Text(if (deleteCount == 1) "Delete this party?" else "Delete $deleteCount selected parties?") },
             text = { Text("This action cannot be undone.") },
             confirmButton = {
-                Button(onClick = {
-                    deleteConfirmPartyIds.forEach { id -> viewModel.deleteParty(id) }
-                    selectionController.exitSelection()
-                    deleteConfirmPartyIds = emptyList()
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted.")
-                    }
-                }) {
+                Button(
+                    onClick = {
+                        deleteConfirmPartyIds.forEach { id -> viewModel.deleteParty(id) }
+                        selectionController.exitSelection()
+                        deleteConfirmPartyIds = emptyList()
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted.")
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.deleteBg,
+                        contentColor = AppColors.error
+                    ),
+                    shape = ShapeTokens.pillShape
+                ) {
                     Text("Delete")
                 }
             },
@@ -825,7 +834,7 @@ private fun CollapsibleSectionCard(
                             imageVector = icon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = AppColors.primary
+                            tint = AppColors.primaryText
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -1932,15 +1941,26 @@ fun PartyDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text(party?.name ?: "Party Ledger", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircleIconButton(
+                    icon = AppIcons.Back,
+                    contentDescription = "Back",
+                    onClick = onNavigateBack
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = party?.name ?: "Party Ledger",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = AppColors.textPrimary
+                )
+            }
         }
     ) { innerPadding ->
         if (party == null) {
@@ -2005,7 +2025,8 @@ fun PartyDetailScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            color = Surface.sectionHeaderBg,
+                            border = BorderStroke(1.dp, Surface.cardBorder)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -2015,7 +2036,11 @@ fun PartyDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Outstanding Balance:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                val color = if (finalOutstanding >= 0) AppColors.debit else AppColors.credit
+                                val color = when {
+                                    finalOutstanding == 0.0 -> AppColors.textPrimary
+                                    finalOutstanding > 0 -> AppColors.debit
+                                    else -> AppColors.credit
+                                }
                                 Text(
                                     text = Utils.formatIndianCurrency(Math.abs(finalOutstanding)) + if (finalOutstanding >= 0) " DR" else " CR",
                                     fontWeight = FontWeight.Bold,
@@ -2079,7 +2104,8 @@ fun PartyDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = ShapeTokens.card,
+                    border = BorderStroke(1.dp, Surface.cardBorder),
                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -2091,14 +2117,14 @@ fun PartyDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Date", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
-                            Text("Debit (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Credit (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Balance (?)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
+                            Text("Debit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Credit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Balance (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
                         }
 
                         if (statementRows.isEmpty()) {
                             Box(
-                                modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().height(140.dp).padding(16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("No ledger activities recorded", fontSize = 13.sp, color = AppColors.textSecondary)
@@ -2119,8 +2145,8 @@ fun PartyDetailScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(Utils.formatDate(row.entry.date), fontSize = 11.sp, modifier = Modifier.weight(0.9f))
-                                        Text(if (row.entry.debit > 0) String.format("%.2f", row.entry.debit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        Text(if (row.entry.credit > 0) String.format("%.2f", row.entry.credit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text(if (row.entry.debit > 0) Utils.formatIndianNumber(row.entry.debit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text(if (row.entry.credit > 0) Utils.formatIndianNumber(row.entry.credit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
                                         
                                         val rowBal = row.runningBalance
                                         val displayStr = Utils.formatIndianCurrency(Math.abs(rowBal)) + if (rowBal >= 0) " DR" else " CR"

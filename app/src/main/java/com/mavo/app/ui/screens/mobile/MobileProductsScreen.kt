@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens.mobile
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
@@ -111,6 +111,11 @@ import com.mavo.app.ui.selection.UniversalSelectionController
 import com.mavo.app.ui.selection.UniversalSelectionTopAppBar
 import com.mavo.app.ui.selection.UniversalSelectionIndicator
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.InterFontFamily
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.theme.mavoInputColors
 import java.util.Locale
 import java.util.UUID
@@ -384,13 +389,21 @@ fun MobileProductsScreen(
                         editingProductId = product.id
                         sheetMode = ProductSheetMode.EDIT
                     },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.deleteBg,
+                        contentColor = androidx.compose.ui.graphics.Color.White
+                    ),
+                    shape = ShapeTokens.pillShape,
                     modifier = Modifier.pressScale()
                 ) {
                     Text("Edit")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedProduct = null }) {
+                TextButton(
+                    onClick = { selectedProduct = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = AppColors.error)
+                ) {
                     Text("Close")
                 }
             }
@@ -405,14 +418,21 @@ fun MobileProductsScreen(
             title = { Text(if (deleteCount == 1) "Delete this product?" else "Delete $deleteCount selected products?") },
             text = { Text("This action cannot be undone.") },
             confirmButton = {
-                Button(onClick = {
-                    deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
-                    selectionController.exitSelection()
-                    deleteConfirmProductIds = emptyList()
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
-                    }
-                }) {
+                Button(
+                    onClick = {
+                        deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
+                        selectionController.exitSelection()
+                        deleteConfirmProductIds = emptyList()
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.deleteBg,
+                        contentColor = AppColors.error
+                    ),
+                    shape = ShapeTokens.pillShape
+                ) {
                     Text("Delete")
                 }
             },
@@ -484,21 +504,23 @@ private fun ProductRow(
             .fillMaxWidth()
             .widthIn(max = 680.dp)
             .then(
-                if (isSelected) {
-                    Modifier.border(1.5.dp, AppColors.primary, RoundedCornerShape(16.dp))
-                } else Modifier
+                Modifier.border(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) AppColors.primary else Surface.cardBorder,
+                    shape = ShapeTokens.card
+                )
             )
             .premiumCombinedClickable(
                 onClick = onOpenDetail,
                 onLongClick = onLongPress
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = ShapeTokens.card,
         colors = CardDefaults.cardColors(containerColor = if (isSelected) AppColors.primary.copy(alpha = 0.06f) else AppColors.cardBg)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -750,6 +772,7 @@ fun ProductEditorScreen(
                                 unitDropdownExpanded = true
                             },
                             label = "Unit",
+                            placeholder = "e.g. PCS",
                             modifier = Modifier.fillMaxWidth().menuAnchor().focusRequester(unitFocusRequester),
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitDropdownExpanded)
@@ -1003,7 +1026,7 @@ private fun CollapsibleSectionCard(
                             imageVector = icon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = AppColors.primary
+                            tint = AppColors.textPrimary
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -1047,10 +1070,9 @@ private fun DecimalField(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.sp,
-            color = AppColors.textSecondary
+            color = AppColors.labelText
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
@@ -1064,7 +1086,12 @@ private fun DecimalField(
                 }
             },
             singleLine = true,
-            textStyle = TextStyle(color = AppColors.inputText, fontSize = 15.sp),
+            textStyle = TextStyle(
+                color = AppColors.inputText,
+                fontFamily = InterFontFamily,
+                fontSize = 15.sp,
+                fontFeatureSettings = "tnum"
+            ),
             shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = mavoInputColors()

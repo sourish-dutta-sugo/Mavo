@@ -43,14 +43,17 @@
 
 ---
 
-## D6: Mavo Loop 60:30:10 Canonical Theme System
+## D6: Cross-Platform 60:30:10 Canonical Theme System (Electric Lime)
 
-**Chose:** A single canonical light theme (`MAVO`) built on the **60:30:10 Mavo Loop** color system:
-- **60% Peach Paper canvas** (`#F6E0CF`) & light peach cards (`#FAF0E6`)
-- **30% Aubergine Ink** (`#3A263A`) for structure, text, and headings (10.8:1 contrast)
-- **10% Mango Punch** (`#F2A83B`) as the primary accent color (6.9:1 text contrast)  
+**Chose:** A single canonical light theme (`MAVO`) built on the **Cross-Platform 60:30:10** color system (`color_design_system_specification.md`) with Samsung One UI component polish (flat canvas, 20dp focus-block cards, pill controls, hairline borders, near-flat elevation):
+- **60% Soft Off-White canvas** (`#F9F9F6`), Elev-1 cards (`#F8F9FA`), Elev-2 nested (`#F1F3F5`), Elev-3 inputs (`#E9ECEF`)
+- **30% Structural Deep Blacks** (`#121212` icons, `#1A1D20` headings 16.2:1, `#2B3035` body, `#495057` secondary 7.7:1, `#0B0E11` utility buttons)
+- **10% Electric Lime** — Lime-400 `#A8F542` hero creation, Lime-500 `#8CE025` flow CTAs (Material primary), Lime-600 `#74C119` pressed/focus, Lime-700 `#5C9E10` accent text/icons. Lime always carries Jet Black text (12.5:1), never white. One focal lime action per screen.
+
+Supersedes the previous Mavo Loop peach/aubergine/mango palette (2026-12-13). Two deliberate deviations from the spec hex table, documented in `docs/design/DESIGN_SYSTEM.md`: Lime-200 is not used as the input focus border (below 1.5:1 on Elev surfaces; Lime-600 used instead), and warning/error badge text uses the darker paired shades of the spec tints (bright primaries fail 4.5:1 on their own tints). Typography moved to bundled Manrope (display) + Inter with tabular figures (body/numerics) in `res/font/` — downloadable Google Fonts silently fell back to the device system font on real devices, destroying hierarchy.
+
 **Over:** Dynamic wallpaper colors (Material You) or multi-accent dark themes.  
-**Why:** Brand consistency and contrast are critical for accounting applications. Dynamic colors can produce low-contrast combinations that conflict with debit (red `#9E2A2B`) and credit (green `#386641`) semantic indicators. All theme selections (`ZERO`, `SAFFRON`, `SLATE`, `LEDGER`, `NIGHT`) resolve to `AppTheme.MAVO`.
+**Why:** Brand consistency and contrast are critical for accounting applications. Dynamic colors can produce low-contrast combinations that conflict with debit (red `#DC3545`) and credit (green `#198754`) semantic indicators. All theme selections (`ZERO`, `SAFFRON`, `SLATE`, `LEDGER`, `NIGHT`) resolve to `AppTheme.MAVO`.
 
 ---
 

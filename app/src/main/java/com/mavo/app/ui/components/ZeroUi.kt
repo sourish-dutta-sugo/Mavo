@@ -7,7 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.mavo.app.ui.animation.cardExpandClickable
+import com.mavo.app.ui.animation.pressScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -37,7 +40,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
@@ -60,9 +62,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.DimensionTokens
+import com.mavo.app.ui.theme.ElevationTokens
 import com.mavo.app.ui.theme.IconTokens
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.Lime
+import com.mavo.app.ui.theme.ThemeColors
 import com.mavo.app.ui.theme.LayoutTokens
 import com.mavo.app.ui.theme.ShapeTokens
 import com.mavo.app.ui.theme.Surface
@@ -70,7 +77,7 @@ import com.mavo.app.ui.theme.TextSizeTokens
 import com.mavo.app.ui.theme.mavoInputColors
 
 val ScreenBorder: Color = Color.Transparent
-val FieldBorder: Color = Surface.inputBorder
+val FieldBorder: Color get() = Surface.inputBorder
 
 @Composable
 fun CircleIconButton(
@@ -83,9 +90,11 @@ fun CircleIconButton(
 ) {
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier.size(size.coerceAtLeast(DimensionTokens.minTouchTarget.value.toInt()).dp),
+        modifier = modifier
+            .size(size.coerceAtLeast(DimensionTokens.minTouchTarget.value.toInt()).dp)
+            .border(DimensionTokens.borderThin, Surface.borderLight, CircleShape),
         colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = AppColors.cardBg,
+            containerColor = Surface.inputDisabled,
             contentColor = tint
         )
     ) {
@@ -113,7 +122,7 @@ fun StepProgress(
                     .weight(1f)
                     .height(LayoutTokens.micro)
                     .clip(ShapeTokens.badge)
-                    .background(if (index < step) AppColors.primary else FieldBorder)
+                    .background(if (index < step) ThemeColors.progressActive else FieldBorder)
             )
         }
     }
@@ -130,9 +139,11 @@ fun LabeledStepProgress(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = ShapeTokens.card,
         color = AppColors.cardBg,
-        tonalElevation = 2.dp
+        tonalElevation = 0.dp,
+        shadowElevation = ElevationTokens.card,
+        border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -178,7 +189,7 @@ fun LabeledStepProgress(
                                 .height(6.dp)
                                 .clip(ShapeTokens.badge)
                                 .background(
-                                    if (isCompletedOrActive) AppColors.primary else FieldBorder
+                                    if (isCompletedOrActive) ThemeColors.progressActive else FieldBorder
                                 )
                         )
                         if (label.isNotBlank()) {
@@ -187,7 +198,7 @@ fun LabeledStepProgress(
                                 text = label,
                                 fontSize = TextSizeTokens.caption,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isActive) AppColors.primary else if (isCompletedOrActive) AppColors.textPrimary else AppColors.textSecondary,
+                                color = if (isActive) ThemeColors.progressActive else if (isCompletedOrActive) AppColors.textPrimary else AppColors.textSecondary,
                                 maxLines = 1
                             )
                         }
@@ -277,19 +288,29 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    // Flow progression action (Save / Continue): Lime-500 with Jet text, pill, 56dp.
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(DimensionTokens.buttonHeightLarge),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(DimensionTokens.buttonHeightLarge)
+            .pressScale(enabled = enabled, interactionSource = interactionSource),
+        interactionSource = interactionSource,
         enabled = enabled,
         shape = ShapeTokens.button,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = Lime.lime500,
+            contentColor = LimeTextOnAccent,
+            disabledContainerColor = Surface.inputDisabled,
+            disabledContentColor = AppColors.textTertiary
         )
     ) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }
 }
+
+private val LimeTextOnAccent = Color(0xFF121212)
 
 @Composable
 fun SecondaryButton(
@@ -298,12 +319,23 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    OutlinedButton(
+    // Utility action: flat tonal Elev-2 pill (Samsung secondary-button pattern).
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(DimensionTokens.buttonHeightLarge),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(DimensionTokens.buttonHeightLarge)
+            .pressScale(enabled = enabled, interactionSource = interactionSource),
+        interactionSource = interactionSource,
         enabled = enabled,
         shape = ShapeTokens.button,
-        border = BorderStroke(DimensionTokens.borderThin, AppColors.primary.copy(alpha = 0.4f))
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Surface.sectionHeaderBg,
+            contentColor = AppColors.textPrimary,
+            disabledContainerColor = Surface.inputDisabled,
+            disabledContentColor = AppColors.textTertiary
+        )
     ) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }
@@ -365,20 +397,25 @@ fun ZbField(
         Text(
             text = label,
             fontSize = TextSizeTokens.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = AppColors.textPrimary
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.labelText
         )
         Spacer(modifier = Modifier.height(LayoutTokens.small))
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = fieldModifier.fillMaxWidth(),
+            modifier = fieldModifier.fillMaxWidth().heightIn(min = DimensionTokens.inputHeight),
             placeholder = placeholder?.let {
                 { Text(text = it, fontSize = TextSizeTokens.bodyLarge, color = AppColors.inputPlaceholder) }
             },
             readOnly = readOnly,
             singleLine = singleLine,
-            textStyle = TextStyle(color = AppColors.inputText, fontSize = TextSizeTokens.bodyLarge),
+            textStyle = TextStyle(
+                color = AppColors.inputText,
+                fontFamily = com.mavo.app.ui.theme.InterFontFamily,
+                fontSize = TextSizeTokens.bodyLarge,
+                fontFeatureSettings = "tnum"
+            ),
             trailingIcon = trailingIcon,
             keyboardOptions = keyboardOptions,
             keyboardActions = mergedKeyboardActions,
@@ -397,7 +434,7 @@ fun SearchField(
     modifier: Modifier = Modifier,
     placeholder: String = "Search",
     readOnly: Boolean = false,
-    shape: Shape = ShapeTokens.input,
+    shape: Shape = ShapeTokens.pillShape,
     onClick: (() -> Unit)? = null
 ) {
     val field: @Composable () -> Unit = {
@@ -419,14 +456,20 @@ fun SearchField(
             readOnly = readOnly,
             singleLine = true,
             enabled = onClick == null,
-            textStyle = TextStyle(color = AppColors.inputText, fontSize = TextSizeTokens.bodyLarge),
+            textStyle = TextStyle(
+                color = AppColors.inputText,
+                fontFamily = com.mavo.app.ui.theme.InterFontFamily,
+                fontSize = TextSizeTokens.bodyLarge,
+                fontFeatureSettings = "tnum"
+            ),
             shape = shape,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AppColors.primary,
-                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = Surface.inputBorderFocus,
+                unfocusedBorderColor = Surface.borderLight,
                 focusedContainerColor = AppColors.cardBg,
                 unfocusedContainerColor = AppColors.cardBg,
-                disabledContainerColor = AppColors.cardBg
+                disabledContainerColor = Surface.inputDisabled,
+                cursorColor = Lime.lime700
             )
         )
     }
@@ -452,6 +495,13 @@ fun ZbCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = ElevationTokens.card,
+                shape = ShapeTokens.card,
+                clip = false,
+                ambientColor = Surface.shadowDeep.copy(alpha = ElevationTokens.spotShadowAlpha),
+                spotColor = Surface.shadowDeep.copy(alpha = ElevationTokens.spotShadowAlpha)
+            )
             .clip(ShapeTokens.card)
             .background(Surface.card)
             .border(DimensionTokens.borderThin, Surface.cardBorder, ShapeTokens.card)
@@ -475,7 +525,8 @@ fun SectionLabel(
             text = text,
             fontSize = TextSizeTokens.caption,
             fontWeight = FontWeight.SemiBold,
-            color = AppColors.textTertiary
+            letterSpacing = 0.4.sp,
+            color = AppColors.textSecondary
         )
         Spacer(modifier = Modifier.weight(1f))
         action?.invoke()
@@ -500,8 +551,10 @@ fun ChoiceChipRow(
                 label = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.weight(1f),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = Surface.card,
+                    labelColor = AppColors.textSecondary,
+                    selectedContainerColor = ThemeColors.chipSelectedBg,
+                    selectedLabelColor = ThemeColors.chipSelectedContent
                 )
             )
         }
@@ -524,7 +577,13 @@ fun ChipRow(
             FilterChip(
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
-                label = { Text(options[index], maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                label = { Text(options[index], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Surface.card,
+                    labelColor = AppColors.textSecondary,
+                    selectedContainerColor = ThemeColors.chipSelectedBg,
+                    selectedLabelColor = ThemeColors.chipSelectedContent
+                )
             )
         }
     }
@@ -537,15 +596,31 @@ fun SegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                border = BorderStroke(0.dp, Color.Transparent)
-            ) {
-                Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Light Elev-2 track (same treatment as the Reports tabs) with a white
+    // selected segment — selection reads as the raised white pill, never lime.
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = ShapeTokens.pillShape,
+        color = Surface.sectionHeaderBg,
+        border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
+    ) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(2.dp)) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.weight(1f),
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color.White,
+                        activeContentColor = Ink.jet,
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = AppColors.textSecondary
+                    )
+                ) {
+                    Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -576,7 +651,7 @@ fun EmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AppColors.textSecondary,
+                tint = Ink.jet,
                 modifier = Modifier.size(IconTokens.standard)
             )
         }
@@ -597,7 +672,10 @@ fun EmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(LayoutTokens.large))
-            TextButton(onClick = onAction) {
+            TextButton(
+                onClick = onAction,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Lime.lime700)
+            ) {
                 Text(actionLabel)
             }
         }

@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens.mobile
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.StockReportScreen
@@ -470,38 +470,42 @@ fun MobileReportsScreen(
             Scaffold(
                 containerColor = AppColors.screenBg,
                 topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(
-                                    text = when (activeReport) {
-                                        "TRIAL" -> "Trial Balance"
-                                        "PL" -> "Trading & Profit & Loss Statement"
-                                        "BALANCE" -> "Balance Sheet Statement"
-                                        "GST" -> "GST Register Summary"
-                                        "RECEIVABLES" -> "Outstanding Receivables Ledger"
-                                        "PAYABLES" -> "Outstanding Payables Ledger"
-                                        "STOCK" -> "Stock Report"
-                                        else -> activeReport
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    color = AppColors.textPrimary,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = "Mavo • Financial Year $financialYear",
-                                    fontSize = 11.sp,
-                                    color = AppColors.textTertiary
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { activeReport = "MENU" }) {
-                                Icon(imageVector = AppIcons.Back, contentDescription = "Back", tint = AppColors.textPrimary)
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircleIconButton(
+                            icon = AppIcons.Back,
+                            contentDescription = "Back",
+                            onClick = { activeReport = "MENU" }
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = when (activeReport) {
+                                    "TRIAL" -> "Trial Balance"
+                                    "PL" -> "Trading & Profit & Loss Statement"
+                                    "BALANCE" -> "Balance Sheet Statement"
+                                    "GST" -> "GST Register Summary"
+                                    "RECEIVABLES" -> "Outstanding Receivables Ledger"
+                                    "PAYABLES" -> "Outstanding Payables Ledger"
+                                    "STOCK" -> "Stock Report"
+                                    else -> activeReport
+                                },
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary,
+                                fontSize = 20.sp
+                            )
+                            Text(
+                                text = "Mavo • Financial Year $financialYear",
+                                fontSize = 12.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                    }
                 }
             ) { innerPadding ->
                 Column(
@@ -832,13 +836,13 @@ fun TrialBalanceView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AppColors.primary)
+                .background(AppColors.sectionHeaderBg)
                 .padding(vertical = 12.dp, horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("PARTICULARS", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textOnPrimary, modifier = Modifier.weight(1.5f))
-            Text("DEBIT DR (₹)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textOnPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-            Text("CREDIT CR (₹)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textOnPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text("PARTICULARS", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textPrimary, modifier = Modifier.weight(1.5f))
+            Text("DEBIT DR (₹)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text("CREDIT CR (₹)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
         }
 
         // Expanded Group helper
@@ -862,7 +866,7 @@ fun TrialBalanceView(
                 Icon(
                     imageVector = if (isExpanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
                     contentDescription = null,
-                    tint = AppColors.primaryText,
+                    tint = AppColors.textSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -870,7 +874,7 @@ fun TrialBalanceView(
                     text = name,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = AppColors.primaryText,
+                    color = AppColors.textPrimary,
                     modifier = Modifier.weight(1.5f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1088,20 +1092,22 @@ fun TrialBalanceView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isBalanced) AppColors.primary else AppColors.error)
+                .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                .background(if (isBalanced) Lime.lime100 else Semantic.errorBg)
                 .padding(vertical = 12.dp, horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val totalsFg = if (isBalanced) Lime.lime900 else Badge.overdueText
             Text(
                 if (isBalanced) "GRAND TOTALS (BALANCED)" else "GRAND TOTALS (NOT BALANCED — REVIEW)",
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
-                color = AppColors.textOnPrimary,
+                color = totalsFg,
                 modifier = Modifier.weight(1.5f)
             )
-            Text(Utils.formatIndianCurrency(finalDrSum), fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textOnPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-            Text(Utils.formatIndianCurrency(finalCrSum), fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = AppColors.textOnPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text(Utils.formatIndianCurrency(finalDrSum), fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = totalsFg, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text(Utils.formatIndianCurrency(finalCrSum), fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = totalsFg, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
         }
     }
 }
@@ -1129,14 +1135,16 @@ fun TradingAndPLView(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+            shape = ShapeTokens.card,
+            border = BorderStroke(1.dp, Surface.cardBorder)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     "PART I: TRADING ACCOUNT (Gross Margin Analysis)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
-                    color = AppColors.primary
+                    color = AppColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1213,14 +1221,16 @@ fun TradingAndPLView(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+            shape = ShapeTokens.card,
+            border = BorderStroke(1.dp, Surface.cardBorder)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     "PART II: PROFIT & LOSS ACCOUNT (Business Net Margin)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
-                    color = AppColors.primary
+                    color = AppColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1333,7 +1343,7 @@ fun PLColumnItem(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = String.format("%.2f", amount),
+                text = Utils.formatIndianNumber(amount),
                 fontSize = 10.sp,
                 fontFamily = NumericFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -1357,13 +1367,13 @@ fun PLTotalItem(total: Double, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Total", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = AppColors.primary)
+        Text("Total", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = AppColors.primaryText)
         Text(
             text = Utils.formatIndianCurrency(total),
             fontFamily = NumericFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,
-            color = AppColors.primary,
+            color = AppColors.primaryText,
             textAlign = TextAlign.End
         )
     }
@@ -1526,7 +1536,7 @@ fun GSTSummaryView(
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("OUTWARD SUPPLY LIABILITIES (OUTPUT TAX)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.primary)
+                Text("OUTWARD SUPPLY LIABILITIES (OUTPUT TAX)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.textPrimary)
                 HorizontalDivider()
 
                 ReportRow("CGST Output Collector", cgstPay)
@@ -1545,7 +1555,7 @@ fun GSTSummaryView(
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("INWARD SUPPLY CREDIT offsets (INPUT TAX CREDIT)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.primary)
+                Text("INWARD SUPPLY CREDIT offsets (INPUT TAX CREDIT)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.textPrimary)
                 HorizontalDivider()
 
                 ReportRow("CGST Input credits", cgstRec)
@@ -1564,7 +1574,7 @@ fun GSTSummaryView(
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("GST PAYABLE POSITION (NET TO FILE)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.primary)
+                Text("GST PAYABLE POSITION (NET TO FILE)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppColors.textPrimary)
                 HorizontalDivider()
 
                 val label = if (netPayable >= 0) "Net Payable GST to Government:" else "Carryover ITC balance (Asset Credit):"
@@ -1601,7 +1611,7 @@ fun ReportRow(label: String, amount: Double, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, fontSize = 11.sp, color = AppColors.textTertiary)
-        Text(String.format("%.2f", amount), fontFamily = NumericFontFamily, fontSize = 11.sp, color = AppColors.textSecondary)
+        Text(Utils.formatIndianNumber(amount), fontFamily = NumericFontFamily, fontSize = 11.sp, color = AppColors.textSecondary)
     }
     HorizontalDivider(color = AppColors.divider)
 }
@@ -1747,14 +1757,14 @@ fun ReportMenuCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (isSelected) AppColors.primary else AppColors.textPrimary,
+                        tint = if (isSelected) AppColors.primaryText else AppColors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = if (isSelected) AppColors.primary else AppColors.textPrimary,
+                        color = if (isSelected) AppColors.primaryText else AppColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1770,7 +1780,7 @@ fun ReportMenuCard(
                     val gapLength = 3.dp.toPx()
                     val pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
                     drawLine(
-                        color = if (isSelected) AppColors.primary else AppColors.border,
+                        color = if (isSelected) AppColors.primaryText else AppColors.border,
                         start = Offset(0f, size.height / 2),
                         end = Offset(size.width, size.height / 2),
                         strokeWidth = strokeWidth,
@@ -2260,17 +2270,16 @@ private fun MinimalReportCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(148.dp)
             .premiumClickable { report.onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = ShapeTokens.card,
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-        border = BorderStroke(1.dp, AppColors.border)
+        border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(15.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -2306,16 +2315,14 @@ private fun MinimalReportCard(
                 )
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "View Report",
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )
                     Icon(

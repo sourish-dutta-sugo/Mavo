@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import android.Manifest
@@ -292,7 +292,7 @@ private fun OnboardingNotesScreen(
                         text = "Terms & Conditions",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primary,
+                        color = AppColors.primaryText,
                         modifier = Modifier.clickable { readingDoc = "terms" }
                     )
                     Text(
@@ -304,7 +304,7 @@ private fun OnboardingNotesScreen(
                         text = "Privacy Policy",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primary,
+                        color = AppColors.primaryText,
                         modifier = Modifier.clickable { readingDoc = "privacy" }
                     )
                 }

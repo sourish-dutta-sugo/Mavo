@@ -132,12 +132,12 @@ class TaxInvoiceGenerator : DocumentGenerator {
             .title { text-align:center; font-size:16px; font-weight:700; letter-spacing:0.5px; padding:4px 0 12px 0; }
             .num { white-space:nowrap; font-size:10px; }
             .meta-subtext { font-size:9px; color:#444; margin-top:3px; line-height:1.35; }
-            .items-header th { background:#eef2fa; font-size:10px; font-weight:700; text-align:center; }
+            .items-header th { background:#f1f3f5; font-size:10px; font-weight:700; text-align:center; }
             .amount-words .value { display:block; font-size:11px; font-weight:700; margin-top:4px; line-height:1.45; }
             .snapshot-table td, .gst-table td, .gst-table th, .meta-table td, .meta-table th { font-size:10px; line-height:1.25; }
-            .snapshot-table .grand { background:#eef2fa; font-weight:700; }
-            .snapshot-table .heading { background:#f8f8f8; font-weight:700; }
-            .gst-table th { background:#e8e8e8; font-size:10px; font-weight:700; text-align:center; }
+            .snapshot-table .grand { background:#f1f3f5; font-weight:700; }
+            .snapshot-table .heading { background:#f8f9fa; font-weight:700; }
+            .gst-table th { background:#e9ecef; font-size:10px; font-weight:700; text-align:center; }
             .meta-table { width:100%; border-collapse:collapse; table-layout:fixed; }
             .meta-table td, .meta-table th { border:1px solid #000; padding:6px 8px; vertical-align:top; }
             .meta-table .wrap-cell { word-wrap:break-word; overflow-wrap:break-word; }
@@ -380,7 +380,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
         return when (paymentMode) {
             "CREDIT" -> """
             <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
-              <tr><td colspan='2' style='border:1px solid #000;padding:3px 5px;font-weight:bold;background:#f8f8f8;'>Balance Snapshot</td></tr>
+              <tr><td colspan='2' style='border:1px solid #000;padding:3px 5px;font-weight:bold;background:#f8f9fa;'>Balance Snapshot</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Previous Due</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(0.0)}</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Current Invoice</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(voucher.netAmount)}</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Advance Received</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(if (extras.isAdvance) voucher.netAmount else 0.0)}</td></tr>

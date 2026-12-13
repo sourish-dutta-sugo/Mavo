@@ -25,7 +25,7 @@ product behavior for shop owners working quickly on touch devices.
    Never place adjacent destructive actions without clear separation.
 9. **Respect readable contrast.** Normal text targets at least 4.5:1 contrast.
    Important icons, borders, focus states, and control states target at least
-   3:1. Mavo's 60:30:10 palette provides 10.8:1 contrast for Aubergine text on Peach Paper canvas and 6.9:1 contrast for Aubergine text on Mango Punch.
+   3:1. Mavo's 60:30:10 palette provides 16.2:1 contrast for Deep Charcoal headings on the Soft Off-White canvas, 7.7:1 for secondary text, and 12.5:1 for Jet Black text on any Lime fill (never white on Lime).
 10. **Support assistive technology.** Every meaningful icon has a content
     description (`AppIcons`). Custom controls expose role, state, value, and action through
     Compose semantics.

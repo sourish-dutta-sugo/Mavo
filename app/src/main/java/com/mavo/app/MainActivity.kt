@@ -197,7 +197,9 @@ class MainActivity : ComponentActivity() {
 
             @Suppress("DEPRECATION")
             SideEffect {
-                window.statusBarColor = Color.Transparent.toArgb()
+                val barBg = currentTheme.statusBarColor
+                window.statusBarColor = barBg.toArgb()
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barBg.toArgb()))
                 windowInsetsController.isAppearanceLightStatusBars = currentTheme.statusBarDarkIcons
                 window.navigationBarColor = Color.Transparent.toArgb()
                 windowInsetsController.isAppearanceLightNavigationBars = currentTheme.statusBarDarkIcons
@@ -236,7 +238,7 @@ fun MainAppEntry(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = AppColors.primary)
+                    CircularProgressIndicator(color = AppColors.primaryText)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "Initializing Secure Database...",
@@ -376,7 +378,7 @@ private fun AppContent(
                                 .width(200.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp)),
-                            color = AppColors.primary,
+                            color = AppColors.primaryText,
                             trackColor = AppColors.border
                         )
                     }
@@ -534,14 +536,14 @@ private fun AppContent(
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .padding(end = 16.dp, bottom = 12.dp)
+                                                    .padding(end = 20.dp, bottom = 16.dp)
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(52.dp)
-                                                        .clip(CircleShape)
+                                                        .size(56.dp)
+                                                        .clip(RoundedCornerShape(20.dp))
                                                         .background(BrandColors.mangoPunch)
-                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.2f), CircleShape)
+                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
                                                         .clickable(onClick = {
                                                             if (isParties) {
                                                                 viewModel.setOpenCreateParty(true)

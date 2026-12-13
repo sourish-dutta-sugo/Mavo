@@ -137,7 +137,7 @@ internal fun quotationFamilyHtml(
         td, th { border:1px solid #000; padding:6px 8px; vertical-align:top; word-wrap:break-word; overflow-wrap:break-word; }
         .title { text-align:center; font-size:18px; font-weight:700; letter-spacing:0.5px; padding:8px 0; border:2px solid #000; margin-bottom:12px; }
         .notice { text-align:center; font-size:11px; font-weight:bold; color:#000; margin:8px 0; padding:4px; border:1px solid #000; }
-        .items-header th { background:#eef2fa; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
+        .items-header th { background:#f1f3f5; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
         .terms-line { display:block; line-height:1.5; font-size:10px; }
         .signature { margin-top:40px; text-align:right; }
         .signature-line { border-top:1px solid #000; width:200px; display:inline-block; margin-top:60px; }

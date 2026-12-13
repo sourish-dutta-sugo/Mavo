@@ -1,4 +1,4 @@
-﻿package com.mavo.app.services
+package com.mavo.app.services
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -581,12 +581,12 @@ object InvoiceGenerator {
             .meta-subtext { font-size:9px; color:#444444; margin-top:3px; line-height:1.35; }
             .company-name { font-size:15px; font-weight:700; color:#000000; display:block; margin-bottom:4px; }
             .buyer-name { font-size:12px; font-weight:700; margin-bottom:3px; }
-            .items-header th { background:#eef2fa; font-size:9.5px; font-weight:700; text-align:center; }
+            .items-header th { background:#f1f3f5; font-size:9.5px; font-weight:700; text-align:center; }
             .amount-words .value { display:block; font-size:11px; font-weight:700; margin-top:4px; line-height:1.45; }
             .snapshot-table td, .gst-table td, .gst-table th, .meta-table td, .meta-table th { font-size:10px; line-height:1.25; }
-            .snapshot-table .grand { background:#eef2fa; font-weight:700; }
-            .snapshot-table .heading { background:#f8f8f8; font-weight:700; }
-            .gst-table th { background:#e8e8e8; font-size:10px; font-weight:700; text-align:center; }
+            .snapshot-table .grand { background:#f1f3f5; font-weight:700; }
+            .snapshot-table .heading { background:#f8f9fa; font-weight:700; }
+            .gst-table th { background:#e9ecef; font-size:10px; font-weight:700; text-align:center; }
             .meta-table { width:100%; border-collapse:collapse; table-layout:fixed; }
             .meta-table td, .meta-table th { border:1px solid #000000; padding:6px 8px; vertical-align:top; }
             .meta-table .wrap-cell { word-wrap:break-word; overflow-wrap:break-word; }
@@ -788,7 +788,7 @@ object InvoiceGenerator {
         return when (document.voucher.paymentMode.normalizedPaymentMode()) {
             "CREDIT" -> """
         <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
-          <tr><td colspan='2' style='border:1px solid #000000;padding:3px 5px;font-weight:bold;background:#f8f8f8;'>Balance Snapshot</td></tr>
+          <tr><td colspan='2' style='border:1px solid #000000;padding:3px 5px;font-weight:bold;background:#f8f9fa;'>Balance Snapshot</td></tr>
           <tr><td style='border:1px solid #000000;padding:3px 5px;'>Previous Due</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(snapshot.previousDue)}</td></tr>
           <tr><td style='border:1px solid #000000;padding:3px 5px;'>Current Invoice</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(snapshot.currentInvoiceAmount)}</td></tr>
           <tr><td style='border:1px solid #000000;padding:3px 5px;'>Advance Received</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;' class='num'>${formatMoney(snapshot.advanceReceived)}</td></tr>
@@ -834,15 +834,15 @@ object InvoiceGenerator {
         return """
         <table class='gst-table' style='width:100%;border-collapse:collapse;table-layout:fixed;'>
           <tr>
-            <th style='width:10%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>HSN/SAC</th>
-            <th style='width:14%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>Taxable Value</th>
-            <th style='width:7%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>CGST Rate</th>
-            <th style='width:10%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>CGST Amount</th>
-            <th style='width:7%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>SGST Rate</th>
-            <th style='width:10%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>SGST Amount</th>
-            <th style='width:7%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>IGST Rate</th>
-            <th style='width:10%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>IGST Amount</th>
-            <th style='width:15%;background:#e8e8e8;border:1px solid #000000;text-align:center;font-size:10px;'>Total Tax Amount</th>
+            <th style='width:10%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>HSN/SAC</th>
+            <th style='width:14%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>Taxable Value</th>
+            <th style='width:7%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>CGST Rate</th>
+            <th style='width:10%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>CGST Amount</th>
+            <th style='width:7%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>SGST Rate</th>
+            <th style='width:10%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>SGST Amount</th>
+            <th style='width:7%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>IGST Rate</th>
+            <th style='width:10%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>IGST Amount</th>
+            <th style='width:15%;background:#e9ecef;border:1px solid #000000;text-align:center;font-size:10px;'>Total Tax Amount</th>
           </tr>
           $taxRows
           <tr>

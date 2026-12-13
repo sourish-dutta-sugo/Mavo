@@ -8,41 +8,44 @@ object AppColors {
 
     val screenBg get() = theme.backgroundPrimary
     val cardBg get() = theme.backgroundSecondary
-    val inputBg get() = theme.backgroundTertiary
-    val sectionHeaderBg get() = theme.accentLight
-    val tableHeaderBg get() = theme.accentLight
+    val inputBg get() = Surface.input
+    val sectionHeaderBg get() = theme.backgroundTertiary
+    val tableHeaderBg get() = theme.backgroundTertiary
     val tableRowEven get() = theme.backgroundSecondary
     val tableRowOdd get() = theme.backgroundPrimary
     val bottomBarBg get() = theme.backgroundSecondary
-    val topBarBg get() = theme.backgroundSecondary
-    val divider get() = theme.textTertiary.copy(alpha = 0.22f)
-    val shimmerBg get() = theme.accentLight.copy(alpha = 0.45f)
+    val topBarBg get() = theme.backgroundPrimary
+    val divider get() = Surface.divider
+    val shimmerBg get() = Surface.shimmer
 
     val textPrimary get() = theme.textPrimary
     val textSecondary get() = theme.textSecondary
     val textTertiary get() = theme.textTertiary
     val textHint get() = theme.textTertiary
-    // Aubergine on Mango accent (6.9:1). Never white text on Mango!
-    val textOnPrimary get() = Color(0xFF3A263A)
-    val textOnDark = Color(0xFFFFFFFF)
-    val textDisabled = Color(0xFFA693A6)
+    // Jet Black on Lime (12.5:1). Never white text on Lime!
+    val textOnPrimary get() = if (theme.isDark) Color(0xFF0E1012) else Color(0xFF121212)
+    val textOnDark get() = if (theme.isDark) Color(0xFFF4F5F7) else Color(0xFFF9F9F6)
+    val textDisabled get() = if (theme.isDark) Color(0xFF636B75) else Color(0xFFADB5BD)
 
+    // Filled-container accent (buttons, FABs, tracks): Lime-500 flow CTA.
+    // For text/icons/links on light surfaces use primaryText (Lime-700) —
+    // Lime-400/500 as text on the off-white canvas fall below 2:1 contrast.
     val primary get() = theme.accentPrimary
-    val primaryDark get() = Color(0xFFD68E28)
+    val primaryDark get() = Color(0xFF44770B)
     val primaryLight get() = theme.accentLight
-    val primaryText get() = theme.accentPrimary
+    val primaryText get() = if (theme.isDark) Color(0xFFB5F75E) else Color(0xFF5C9E10)
 
-    val border get() = theme.textTertiary.copy(alpha = 0.22f)
-    val borderFocus get() = theme.accentPrimary
-    val borderLight get() = theme.backgroundTertiary
+    val border get() = Surface.borderLight
+    val borderFocus get() = Surface.inputBorderFocus
+    val borderLight get() = Surface.borderLight
 
     val debit = Semantic.debit
     val debitBg get() = Semantic.debitBg
     val credit = Semantic.credit
     val creditBg get() = Semantic.creditBg
 
-    val gold = Color(0xFFF2A83B)
-    val goldLight = Color(0xFFFADAA8)
+    val gold get() = Lime.lime400
+    val goldLight get() = Lime.lime100
 
     val badgeSaleBg = Badge.saleBg
     val badgeSaleText = Badge.saleText
@@ -64,8 +67,8 @@ object AppColors {
     val inputText get() = theme.textPrimary
     val inputPlaceholder get() = theme.textTertiary
     val inputBorder get() = border
-    val inputBorderFocus get() = theme.accentPrimary
-    val labelText get() = theme.textSecondary
+    val inputBorderFocus get() = Surface.inputBorderFocus
+    val labelText get() = TextColors.label
 
     val success = Semantic.success
     val successBg get() = Semantic.successBg

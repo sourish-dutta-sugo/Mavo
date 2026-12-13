@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
@@ -170,7 +170,7 @@ fun LedgerListScreen(
                                     groupName,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
-                                    color = AppColors.primaryText
+                                    color = AppColors.textPrimary
                                 )
                             }
                         }
@@ -206,13 +206,13 @@ fun LedgerListScreen(
                         .imePadding(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Group: ${account.groupName}", color = AppColors.textPrimary)
-                    Text("Opening Balance: ${account.openingBalance}", color = AppColors.textPrimary)
-                    Text("Balance Type: ${account.balanceType}", color = AppColors.textPrimary)
+                    LedgerInfoRow("Group", account.groupName)
+                    LedgerInfoRow("Opening Balance", Utils.formatIndianCurrency(account.openingBalance))
+                    LedgerInfoRow("Balance Type", account.balanceType)
                     if (account.isParty == 1) {
-                        if (account.phone.isNotBlank()) Text("Phone: ${account.phone}", color = AppColors.textPrimary)
-                        if (account.email.isNotBlank()) Text("Email: ${account.email}", color = AppColors.textPrimary)
-                        if (account.address.isNotBlank()) Text("Address: ${account.address}", color = AppColors.textPrimary)
+                        if (account.phone.isNotBlank()) LedgerInfoRow("Phone", account.phone)
+                        if (account.email.isNotBlank()) LedgerInfoRow("Email", account.email)
+                        if (account.address.isNotBlank()) LedgerInfoRow("Address", account.address)
                     }
                     if (account.isSystem == 1) {
                         Text("System account - name cannot be changed", color = AppColors.textTertiary, fontSize = 12.sp)
@@ -224,7 +224,7 @@ fun LedgerListScreen(
                     viewingLedger = null
                     editingLedger = account
                 }) {
-                    Text("Edit", color = AppColors.primary)
+                    Text("Edit", color = AppColors.primaryText)
                 }
             },
             dismissButton = {
@@ -243,6 +243,25 @@ fun LedgerListScreen(
                 viewModel.insertLedgerAccount(updated)
                 editingLedger = null
             }
+        )
+    }
+}
+
+@Composable
+private fun LedgerInfoRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = AppColors.textSecondary,
+            modifier = Modifier.width(130.dp)
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = AppColors.textPrimary,
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -275,7 +294,7 @@ private fun LedgerAccountRow(
             fontSize = 12.sp,
             color = when {
                 absBal < 0.01 -> AppColors.credit
-                isDr -> AppColors.debit
+                isDr -> AppColors.textPrimary
                 else -> AppColors.credit
             }
         )
@@ -318,12 +337,12 @@ private fun EditableLedgerAccountRow(
                 fontSize = 12.sp,
                 color = when {
                     absBal < 0.01 -> AppColors.credit
-                    isDr -> AppColors.debit
+                    isDr -> AppColors.textPrimary
                     else -> AppColors.credit
                 }
             )
             IconButton(onClick = onEdit) {
-                Icon(AppIcons.Edit, contentDescription = "Edit ledger", tint = AppColors.primary)
+                Icon(AppIcons.Edit, contentDescription = "Edit ledger", tint = AppColors.textPrimary)
             }
         }
     }

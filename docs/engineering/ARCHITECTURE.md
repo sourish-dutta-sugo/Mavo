@@ -40,7 +40,7 @@ app/src/main/java/com/mavo/app/
 │   ├── UiDataCache.kt        # Process-local cached UI snapshots & read states
 │   ├── components/
 │   │   ├── AdaptiveAppShell.kt # Material 3 bottom navigation bar & rail
-│   │   ├── GraphPaperBackground.kt # 60% Peach Paper background canvas (#F6E0CF)
+│   │   ├── (flat canvas in MainActivity) # 60% Soft Off-White canvas (#F9F9F6)
 │   │   ├── LoadingIndicator.kt   # Shimmer & skeleton loading composables
 │   │   ├── UiLoadStateNotice.kt  # Loading, empty, and retryable error state UI
 │   │   └── ZeroUi.kt             # Atomic design system controls (ZbField, buttons, cards)

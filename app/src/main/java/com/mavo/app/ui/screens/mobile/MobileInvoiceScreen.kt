@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens.mobile
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.Intent
@@ -179,7 +179,7 @@ fun MobileInvoiceScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = AppColors.primary)
+                CircularProgressIndicator(color = AppColors.primaryText)
             }
         } else {
             Column(
@@ -212,7 +212,7 @@ fun MobileInvoiceScreen(
                 }
 
                 if (isWorking) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AppColors.primary)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AppColors.primaryText)
                 }
 
                 Surface(
@@ -239,7 +239,7 @@ fun MobileInvoiceScreen(
                         MobileInvoiceActionButton(
                             icon = AppIcons.Download,
                             label = "Save As",
-                            tint = AppColors.primary,
+                            tint = AppColors.primaryText,
                             enabled = !isWorking,
                             onClick = {
                                 runPdfAction { _, pdfFile ->

@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
@@ -12,13 +12,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,10 +32,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.Utils
-import com.mavo.app.ui.components.PrimaryButton
+import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.components.SecondaryButton
 import com.mavo.app.ui.components.ZbCard
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.Semantic
+import com.mavo.app.ui.theme.ShapeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,13 +69,13 @@ fun VoucherDeleteSheet(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(AppColors.primary),
+                    .background(Semantic.errorBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = AppIcons.Delete,
                     contentDescription = null,
-                    tint = AppColors.textOnPrimary,
+                    tint = Semantic.error,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -100,7 +109,19 @@ fun VoucherDeleteSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 SecondaryButton(label = "Cancel", onClick = onDismiss, modifier = Modifier.weight(1f))
-                PrimaryButton(label = "Delete", onClick = onConfirm, modifier = Modifier.weight(1f))
+                val deleteInteractionSource = remember { MutableInteractionSource() }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f).height(56.dp).pressScale(interactionSource = deleteInteractionSource),
+                    interactionSource = deleteInteractionSource,
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.deleteBg,
+                        contentColor = Semantic.error
+                    )
+                ) {
+                    Text("Delete", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

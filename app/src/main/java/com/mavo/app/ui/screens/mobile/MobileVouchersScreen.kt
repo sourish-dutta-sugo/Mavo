@@ -185,7 +185,7 @@ fun MobileVouchersScreen(
                         ) {
                             Text(option.label, color = AppColors.textPrimary)
                             if (pendingFilterOption == option.value) {
-                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.primary)
+                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.textPrimary)
                             }
                         }
                     }
@@ -227,7 +227,7 @@ fun MobileVouchersScreen(
                         ) {
                             Text(option.label, color = AppColors.textPrimary)
                             if (pendingSortOption == option.value) {
-                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.primary)
+                                Icon(AppIcons.Check, contentDescription = null, tint = AppColors.textPrimary)
                             }
                         }
                     }
@@ -619,8 +619,8 @@ private fun voucherBadgeColor(type: String): Color = when (type) {
     "QUOTATION", "SALES_ORDER", "PURCHASE_ORDER", "PROFORMA", "INQUIRY" -> AppColors.warning
     "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> Color(0xFF0F766E)
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.textSecondary
-    "PETTY_CASH" -> AppColors.gold
-    else -> AppColors.primary
+    "PETTY_CASH" -> AppColors.primaryText
+    else -> AppColors.primaryText
 }
 
 @Composable

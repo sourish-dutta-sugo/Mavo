@@ -89,7 +89,7 @@ class DeliveryChallanGenerator : DocumentGenerator {
             .title { text-align:center; font-size:18px; font-weight:700; letter-spacing:0.5px; padding:8px 0; border:2px solid #000; margin-bottom:8px; }
             .subtitle { text-align:center; font-size:12px; font-weight:700; margin-bottom:4px; }
             .notice { text-align:center; font-size:11px; font-weight:bold; text-decoration:underline; margin:8px 0; }
-            .items-header th { background:#eef2fa; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
+            .items-header th { background:#f1f3f5; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
             .purpose-section { margin:12px 0; }
             .purpose-label { font-weight:bold; margin-bottom:6px; }
             .checkbox-group { display:flex; gap:16px; flex-wrap:wrap; }

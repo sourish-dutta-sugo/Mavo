@@ -51,7 +51,11 @@ import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.ZbCard
+import androidx.compose.foundation.BorderStroke
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Badge
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,7 +110,7 @@ fun VoucherDetailScreen(
         },
         bottomBar = {
             Column(modifier = Modifier.background(AppColors.cardBg)) {
-                HorizontalDivider(color = ScreenBorder)
+                HorizontalDivider(color = AppColors.divider)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -134,8 +138,10 @@ fun VoucherDetailScreen(
                     .fillMaxWidth()
                     .padding(top = 16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
-                tonalElevation = 0.dp
+                shape = ShapeTokens.card,
+                tonalElevation = 0.dp,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, Surface.cardBorder)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -318,16 +324,19 @@ private fun DetailHeader(
 
 @Composable
 private fun StatusPill(status: String) {
+    val isDraft = status == "DRAFT"
     Box(
         modifier = Modifier
-            .border(1.dp, ScreenBorder, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (isDraft) Badge.partialBg else Badge.paidBg)
+            .border(1.dp, Surface.cardBorder, RoundedCornerShape(999.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Text(
-            text = if (status == "DRAFT") "Draft" else "Posted",
+            text = if (isDraft) "Draft" else "Posted",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = AppColors.textPrimary
+            color = if (isDraft) Badge.partialText else Badge.paidText
         )
     }
 }
@@ -348,7 +357,8 @@ private fun DetailAction(
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, ScreenBorder, RoundedCornerShape(16.dp)),
+                .background(Surface.sectionHeaderBg)
+                .border(1.dp, Surface.cardBorder, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

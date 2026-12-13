@@ -97,7 +97,7 @@ class CreditNoteGenerator : DocumentGenerator {
             td, th { border:1px solid #000; padding:6px 8px; vertical-align:top; word-wrap:break-word; overflow-wrap:break-word; }
             .title { text-align:center; font-size:18px; font-weight:700; letter-spacing:0.5px; padding:8px 0; border:2px solid #000; margin-bottom:4px; }
             .subtitle { text-align:center; font-size:10px; margin-bottom:8px; }
-            .items-header th { background:#eef2fa; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
+            .items-header th { background:#f1f3f5; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
             .totals-table { width:50%; margin-left:auto; }
             .totals-table td { padding:4px 8px; }
             .signature { margin-top:40px; text-align:right; }

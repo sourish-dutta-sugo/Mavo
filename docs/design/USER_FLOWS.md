@@ -2,7 +2,7 @@
 
 > Last updated: 2026-11-04
 
-All flows run on the 60% Peach Paper canvas (`#F6E0CF`) with 30% Aubergine Ink (`#3A263A`) and 10% Mango Punch accents (`#F2A83B`).
+All flows run on the flat 60% Soft Off-White canvas (`#F9F9F6`) with 30% Deep Charcoal structure (`#1A1D20`) and a single 10% Electric Lime focal action per screen (Lime-400 hero / Lime-500 flow, Jet text).
 
 ---
 

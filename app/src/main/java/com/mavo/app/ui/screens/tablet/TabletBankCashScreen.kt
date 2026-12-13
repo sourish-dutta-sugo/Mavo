@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.tablet
+package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.res.Configuration
@@ -196,7 +196,7 @@ fun TabletBankCashScreen(
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
                     if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AppColors.primary)
+                            CircularProgressIndicator(color = AppColors.primaryText)
                         }
                     } else if (matchedTransactions.isEmpty()) {
                         Box(

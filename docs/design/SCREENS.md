@@ -2,7 +2,7 @@
 
 > Last updated: 2026-11-04
 
-All screens share the 60% Peach Paper canvas (`#F6E0CF`). Content sits on opaque paper cards (`#FAF0E6`) with Aubergine Ink text (`#3A263A`) and 10% Mango Punch accents (`#F2A83B`). Theme selection uses the canonical Mavo Loop theme system.
+All screens share the flat 60% Soft Off-White canvas (`#F9F9F6`). Content sits on Elev-1 cards (`#F8F9FA`, 20dp radius, hairline border + soft shadow) with Deep Charcoal text (`#1A1D20`) and a single 10% Electric Lime focal action per screen (Lime-400 hero / Lime-500 flow, Jet text). Theme selection uses the canonical Cross-Platform 60:30:10 theme system with Samsung One UI polish.
 
 ---
 
@@ -10,7 +10,7 @@ All screens share the 60% Peach Paper canvas (`#F6E0CF`). Content sits on opaque
 
 ```
 App Launch
-  ├─ SplashScreen (Mavo logo & wordmark on Peach Paper canvas)
+  ├─ SplashScreen (Mavo logo & wordmark on Soft Off-White canvas)
   ├─ Initialising (Database migration check & setup status verification)
   ├─ (no profile) → FirstRunFlow wizard
   │     Onboarding 1 → Onboarding 2 (pager dots, pill Next)

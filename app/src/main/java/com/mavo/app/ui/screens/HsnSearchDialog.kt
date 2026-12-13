@@ -135,7 +135,7 @@ fun HsnSearchDialog(
                                         Icon(
                                             imageVector = AppIcons.Check,
                                             contentDescription = "Selected",
-                                            tint = AppColors.primary
+                                            tint = AppColors.primaryText
                                         )
                                     }
                                 }

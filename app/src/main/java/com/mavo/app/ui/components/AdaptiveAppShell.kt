@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,6 +50,8 @@ import com.mavo.app.ui.theme.BrandColors
 import com.mavo.app.ui.theme.DimensionTokens
 import com.mavo.app.ui.theme.IconTokens
 import com.mavo.app.ui.theme.LayoutTokens
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.Lime
 import com.mavo.app.ui.theme.ShapeTokens
 import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.theme.TextSizeTokens
@@ -206,9 +209,16 @@ fun AdaptiveNavigationBar(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 3.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = Surface.shadowDeep.copy(alpha = 0.08f),
+                    spotColor = Surface.shadowDeep.copy(alpha = 0.10f)
+                )
                 .clip(CircleShape)
-                .background(Surface.card)
-                .border(DimensionTokens.borderThin, Surface.cardBorder, CircleShape)
+                .background(Ink.borderDark)
+                .border(DimensionTokens.borderThin, Ink.slate, CircleShape)
                 .padding(horizontal = LayoutTokens.small, vertical = LayoutTokens.small)
         ) {
             val count = destinations.size
@@ -230,7 +240,7 @@ fun AdaptiveNavigationBar(
                     .height(52.dp)
                     .padding(horizontal = LayoutTokens.micro)
                     .clip(CircleShape)
-                    .background(BrandColors.peachDarker)
+                    .background(Color.White)
             )
 
             // Navigation items layout
@@ -249,12 +259,12 @@ fun AdaptiveNavigationBar(
                         label = "nav_item_scale"
                     )
                     val iconColor by animateColorAsState(
-                        targetValue = if (selected) BrandColors.mangoPunch else AppColors.textSecondary,
+                        targetValue = if (selected) Ink.jet else Surface.inputDisabled,
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_icon_color"
                     )
                     val textColor by animateColorAsState(
-                        targetValue = if (selected) AppColors.textPrimary else AppColors.textSecondary,
+                        targetValue = if (selected) Ink.jet else Surface.inputDisabled,
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_text_color"
                     )
@@ -315,27 +325,36 @@ fun AdaptiveNavigationRail(
 
     HorizontalStartHeaderCard(
         modifier = modifier.fillMaxHeight(),
-        baseColor = Surface.card,
+        baseColor = Ink.borderDark,
         blurWidth = 16.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(DimensionTokens.railWidth)
-                .background(Surface.card)
-                .border(width = DimensionTokens.borderThin, color = Surface.cardBorder)
+                .background(Ink.borderDark)
+                .border(width = DimensionTokens.borderThin, color = Ink.slate)
                 .padding(vertical = LayoutTokens.large, horizontal = LayoutTokens.small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LayoutTokens.large)
         ) {
             FloatingActionButton(
                 onClick = onNewSale,
-                containerColor = BrandColors.mangoPunch,
+                containerColor = Lime.lime400,
                 contentColor = BrandColors.aubergineInk,
                 shape = ShapeTokens.card,
-                modifier = Modifier.size(DimensionTokens.fabSize)
+                modifier = Modifier.size(DimensionTokens.fabSize),
+                elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 3.dp,
+                    pressedElevation = 4.dp
+                )
             ) {
-                Icon(AppIcons.Add, contentDescription = "New Voucher", tint = BrandColors.aubergineInk)
+                Icon(
+                    AppIcons.Add,
+                    contentDescription = "New Voucher",
+                    tint = BrandColors.aubergineInk,
+                    modifier = Modifier.size(IconTokens.standard)
+                )
             }
 
             Spacer(modifier = Modifier.height(LayoutTokens.small))
@@ -361,7 +380,7 @@ fun AdaptiveNavigationRail(
                         .fillMaxWidth()
                         .height(itemHeight)
                         .clip(RoundedCornerShape(ShapeTokens.navItem))
-                        .background(BrandColors.peachDarker)
+                        .background(Color.White)
                 )
 
                 Column(
@@ -379,12 +398,12 @@ fun AdaptiveNavigationRail(
                             label = "rail_item_scale"
                         )
                         val iconColor by animateColorAsState(
-                            targetValue = if (selected) BrandColors.mangoPunch else AppColors.textSecondary,
+                            targetValue = if (selected) Ink.jet else Surface.inputDisabled,
                             animationSpec = tween(durationMillis = 200),
                             label = "rail_icon_color"
                         )
                         val textColor by animateColorAsState(
-                            targetValue = if (selected) AppColors.textPrimary else AppColors.textSecondary,
+                            targetValue = if (selected) Ink.jet else Surface.inputDisabled,
                             animationSpec = tween(durationMillis = 200),
                             label = "rail_text_color"
                         )

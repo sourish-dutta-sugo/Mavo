@@ -1,4 +1,4 @@
-﻿@file:Suppress("DEPRECATION")
+@file:Suppress("DEPRECATION")
 
 package com.mavo.app.ui.screens
 
@@ -29,6 +29,11 @@ import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.filterHsnInput
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.InterFontFamily
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.theme.TextDark
 import com.mavo.app.ui.theme.TextGray
 import com.mavo.app.ui.theme.TextHint
@@ -160,16 +165,18 @@ fun VoucherItemEntrySheet(
                 Text("Item / Product Name", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Button(
                     onClick = { onCreateProduct(productName) },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(28.dp)
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.utilityBg,
+                        contentColor = ThemeColors.utilityContent
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
                 ) {
                     Text(
                         text = "+ Create new",
-                        color = AppColors.textOnPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -290,7 +297,7 @@ fun VoucherItemEntrySheet(
                         modifier = Modifier.fillMaxWidth(),
                         colors = fieldColors,
                         singleLine = true,
-                        textStyle = TextStyle(color = AppColors.textPrimary, fontSize = 15.sp)
+                        textStyle = TextStyle(color = AppColors.textPrimary, fontFamily = InterFontFamily, fontSize = 15.sp, fontFeatureSettings = "tnum")
                     )
                 }
             }
@@ -377,9 +384,10 @@ fun VoucherItemEntrySheet(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 elevation = CardDefaults.cardElevation(0.dp),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Surface.cardBorder)
             ) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(16.dp)) {
                     CalcLine("Net Item total", Utils.formatIndianCurrency(itemTotal), bold = true)
                 }
             }
@@ -496,6 +504,6 @@ fun DecimalInputField(
         prefix = prefix,
         suffix = suffix,
         colors = mavoInputColors(),
-        textStyle = TextStyle(color = AppColors.textPrimary, fontSize = 15.sp)
+        textStyle = TextStyle(color = AppColors.textPrimary, fontFamily = InterFontFamily, fontSize = 15.sp, fontFeatureSettings = "tnum")
     )
 }

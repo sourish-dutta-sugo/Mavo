@@ -32,8 +32,11 @@ import coil.compose.AsyncImage
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.Party
 import com.mavo.app.data.Utils
+import androidx.compose.ui.graphics.Color
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.GstinValidationFeedback
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
 import com.mavo.app.ui.theme.parseGstinInput
 import com.mavo.app.ui.theme.mavoInputColors
 import kotlinx.coroutines.Dispatchers
@@ -144,8 +147,8 @@ fun CreatePartyInlineSheet(
                         onClick = { type = option },
                         label = { Text(option) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AppColors.primary,
-                            selectedLabelColor = AppColors.textOnPrimary,
+                            selectedContainerColor = ThemeColors.chipSelectedBg,
+                            selectedLabelColor = ThemeColors.chipSelectedContent,
                             labelColor = AppColors.textPrimary
                         )
                     )
@@ -329,8 +332,8 @@ fun CreatePartyInlineSheet(
                             onClick = { balanceType = bt },
                             label = { Text(bt) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AppColors.primary,
-                                selectedLabelColor = AppColors.textOnPrimary,
+                                selectedContainerColor = ThemeColors.chipSelectedBg,
+                                selectedLabelColor = ThemeColors.chipSelectedContent,
                                 labelColor = AppColors.textPrimary
                             )
                         )
@@ -477,9 +480,9 @@ fun BusinessImageUploadSection(
                         modifier = Modifier.fillMaxWidth(),
                         border = BorderStroke(1.dp, AppColors.primary)
                     ) {
-                        Icon(AppIcons.Image, null, tint = AppColors.primary, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Image, null, tint = AppColors.primaryText, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Gallery / Image", color = AppColors.primary, fontSize = 12.sp)
+                        Text("Gallery / Image", color = AppColors.primaryText, fontSize = 12.sp)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
@@ -512,7 +515,7 @@ fun BusinessImageUploadSection(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Close", color = AppColors.primary) }
+                TextButton(onClick = { showDialog = false }) { Text("Close", color = AppColors.primaryText) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -520,7 +523,7 @@ fun BusinessImageUploadSection(
                     imageLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                }) { Text("Change", color = AppColors.primary) }
+                }) { Text("Change", color = AppColors.primaryText) }
             }
         )
     }

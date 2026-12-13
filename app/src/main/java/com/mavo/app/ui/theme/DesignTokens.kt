@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.sp
 /**
  * Spacing and gap design tokens for consistent component layouts.
  * Change values here to update spacing, gaps, and margins globally.
+ * Samsung One UI-inspired rhythm: 20dp screen/card inset, 16dp card gap,
+ * 24dp section gap (all on the 4dp grid).
  */
 object LayoutTokens {
     val hairline: Dp = 1.dp
@@ -26,14 +28,14 @@ object LayoutTokens {
     val paneGap: Dp = 16.dp
     val compactPaneGap: Dp = 12.dp
 
-    val screenPadding: Dp = 16.dp
-    val cardPadding: Dp = 16.dp
-    val cardCompactPadding: Dp = 12.dp
-    val cardGap: Dp = 12.dp
+    val screenPadding: Dp = 20.dp
+    val cardPadding: Dp = 20.dp
+    val cardCompactPadding: Dp = 16.dp
+    val cardGap: Dp = 16.dp
     val itemGap: Dp = 8.dp
     val iconGap: Dp = 8.dp
     val rowGap: Dp = 8.dp
-    val sectionGap: Dp = 16.dp
+    val sectionGap: Dp = 24.dp
     val dialogPadding: Dp = 24.dp
 }
 
@@ -56,26 +58,28 @@ object SpacingTokens {
 
 /**
  * Corner radii and shape design tokens.
- * Single place to adjust rounding for cards, buttons, inputs, dialogs, sheets, badges.
+ * One UI scale: small controls stay tight (8/12), cards open up to 20dp,
+ * dialogs/sheets to 28dp, and pressable controls (buttons, chips, nav
+ * indicators) are fully-rounded pills.
  */
 object ShapeTokens {
     val none: Dp = 0.dp
     val xs: Dp = 4.dp
     val small: Dp = 8.dp
     val medium: Dp = 12.dp
-    val navItem: Dp = 14.dp
-    val large: Dp = 16.dp
+    val navItem: Dp = 999.dp
+    val large: Dp = 20.dp
     val xl: Dp = 24.dp
     val xxl: Dp = 28.dp
     val pill: Dp = 999.dp
 
     val cardRadius: Dp = large
-    val buttonRadius: Dp = medium
-    val inputRadius: Dp = medium
-    val chipRadius: Dp = small
+    val buttonRadius: Dp = pill
+    val inputRadius: Dp = 16.dp
+    val chipRadius: Dp = pill
     val badgeRadius: Dp = pill
-    val dialogRadius: Dp = large
-    val sheetRadius: Dp = xl
+    val dialogRadius: Dp = xxl
+    val sheetRadius: Dp = xxl
     val barRadius: Dp = xxl
 
     val card: Shape = RoundedCornerShape(cardRadius)
@@ -104,22 +108,38 @@ object IconTokens {
 
 /**
  * Dimension tokens for heights, widths, borders, touch targets.
+ * Primary controls are 56dp (One UI / Material large-button height);
+ * nothing interactive sits below the 48dp touch-target floor except
+ * compact 40dp toolbar actions.
  */
 object DimensionTokens {
     val borderThin: Dp = 1.dp
     val borderThick: Dp = 2.dp
-    val buttonHeightSmall: Dp = 36.dp
-    val buttonHeightMedium: Dp = 44.dp
-    val buttonHeightLarge: Dp = 52.dp
-    val buttonHeightHero: Dp = 56.dp
-    val inputHeight: Dp = 52.dp
+    val buttonHeightSmall: Dp = 40.dp
+    val buttonHeightMedium: Dp = 48.dp
+    val buttonHeightLarge: Dp = 56.dp
+    val buttonHeightHero: Dp = 60.dp
+    val inputHeight: Dp = 56.dp
     val minTouchTarget: Dp = 48.dp
     val barHeight: Dp = 56.dp
     val railWidth: Dp = 88.dp
     val avatarSmall: Dp = 32.dp
     val avatarMedium: Dp = 40.dp
     val avatarLarge: Dp = 48.dp
-    val fabSize: Dp = 52.dp
+    val fabSize: Dp = 56.dp
+}
+
+/**
+ * Elevation tokens. Samsung polish is near-flat: cards lift 1dp with a
+ * soft deep-shadow tint, sheets/dialogs lift further. Never stack a
+ * heavy shadow on a bordered card.
+ */
+object ElevationTokens {
+    val none: Dp = 0.dp
+    val card: Dp = 1.dp
+    val raised: Dp = 3.dp
+    val modal: Dp = 6.dp
+    val spotShadowAlpha: Float = 0.10f
 }
 
 /**
@@ -167,106 +187,170 @@ object MavoTokens {
     val Icons = IconTokens
     val Dimensions = DimensionTokens
     val TextSizes = TextSizeTokens
+    val Elevations = ElevationTokens
 }
 
-// 60:30:10 Mavo Loop Color Scheme
-// 60% Peach Paper: #F6E0CF
-// 30% Aubergine Ink: #3A263A
-// 10% Mango Punch: #F2A83B
+// ---------------------------------------------------------------------------
+// Cross-Platform Color System (60-30-10), spec: color_design_system_specification.md
+// 60% Dominant: Soft Off-White #F9F9F6 canvas, elevating light neutrals
+// 30% Structural: Jet/Charcoal/Slate blacks for text, icons, dark buttons
+// 10% Accent: Electric Lime / Acid Green #A8F542 — one focal action per screen
+// Lime always pairs with Jet Black text (#121212), never white.
+// ---------------------------------------------------------------------------
+
+private fun isDarkMode(): Boolean = ThemeRuntime.currentTheme.value.isDark
+
+/** Electric Lime accent ramp. 400 = hero CTA, 500 = flow CTA, 600 = pressed/focus.
+ * 50/100/700 have dark-mode variants per the dark spec (deep tints, luminous text). */
+object Lime {
+    val lime50 get() = if (isDarkMode()) Color(0xFF19240D) else Color(0xFFF6FFE6)
+    val lime100 get() = if (isDarkMode()) Color(0xFF263B11) else Color(0xFFE7FFB8)
+    val lime200 = Color(0xFFD3FF85)
+    val lime300 = Color(0xFFBEFF52)
+    val lime400 = Color(0xFFA8F542)
+    val lime500 = Color(0xFF8CE025)
+    val lime600 = Color(0xFF74C119)
+    val lime700 get() = if (isDarkMode()) Color(0xFFB5F75E) else Color(0xFF5C9E10)
+    val lime800 = Color(0xFF44770B)
+    val lime900 = Color(0xFF2C5204)
+}
+
+/** Structural deep-black ramp for typography, icons, and utility (dark) actions. */
+object Ink {
+    val jet = Color(0xFF121212)
+    val charcoal = Color(0xFF1A1D20)
+    val slate = Color(0xFF2B3035)
+    val neutralDark = Color(0xFF495057)
+    val muted = Color(0xFF6C757D)
+    val darkAccent = Color(0xFF0B0E11)
+    val borderDark = Color(0xFF212529)
+}
+
+// ponytail: legacy token names kept so existing call sites compile unchanged;
+// values now point at the Lime system above. New code should use Lime/Ink/Surface.
 object BrandColors {
-    val peachPaper = Color(0xFFF6E0CF)
-    val peachSurface = Color(0xFFFAF0E6)
-    val peachDarker = Color(0xFFEED6C2)
-    val aubergineInk = Color(0xFF3A263A)
-    val mangoPunch = Color(0xFFF2A83B)
+    val peachPaper get() = Surface.paperBackground
+    val peachSurface get() = Surface.card
+    val peachDarker get() = Surface.sectionHeaderBg
+    val aubergineInk = Color(0xFF121212)
+    val mangoPunch get() = Lime.lime400
 }
 
-// Accounting status colors remain separate utility tokens paired with text/icons
+// Accounting status colors remain separate utility tokens paired with text/icons.
+// Foregrounds are the spec primaries; badge text uses the darker paired shade
+// from the same tint families because the bright primaries fail 4.5:1 on their tints.
 object Semantic {
-    val success = Color(0xFF386641)
-    val successBg = Color(0xFFE4EFE2)
-    val error = Color(0xFF9E2A2B)
-    val errorBg = Color(0xFFF9E8E8)
-    val warning = Color(0xFFB5651D)
-    val warningBg = Color(0xFFF9EFE6)
-    val info = Color(0xFF5A485A)
-    val infoBg = Color(0xFFECE3EC)
+    val success = Color(0xFF198754)
+    val successBg = Color(0xFFD1E7DD)
+    val error = Color(0xFFDC3545)
+    val errorBg = Color(0xFFF8D7DA)
+    val warning = Color(0xFF8A6100)
+    val warningBg = Color(0xFFFFF3CD)
+    val info = Color(0xFF0D6EFD)
+    val infoBg = Color(0xFFCFE2FF)
 
-    val debit = Color(0xFF9E2A2B)
-    val debitBg = Color(0xFFF9E8E8)
-    val credit = Color(0xFF386641)
-    val creditBg = Color(0xFFE4EFE2)
+    val debit = Color(0xFFDC3545)
+    val debitBg = Color(0xFFF8D7DA)
+    val credit = Color(0xFF198754)
+    val creditBg = Color(0xFFD1E7DD)
 
-    val balancePositive = Color(0xFF386641)
-    val balanceNegative = Color(0xFF9E2A2B)
-    val balanceNeutral = Color(0xFF3A263A)
+    val balancePositive = Color(0xFF198754)
+    val balanceNegative = Color(0xFFDC3545)
+    val balanceNeutral = Color(0xFF1A1D20)
 
-    val chartIncome = Color(0xFF386641)
-    val chartExpense = Color(0xFF9E2A2B)
-    val chartPending = Color(0xFFB5651D)
-    val chartNeutral = Color(0xFF705B70)
+    val chartIncome = Color(0xFF198754)
+    val chartExpense = Color(0xFFDC3545)
+    val chartPending = Color(0xFF8A6100)
+    val chartNeutral = Color(0xFF495057)
 }
 
 object Surface {
-    // 60% Soft Peach Surfaces
-    val background = Color(0xFFF6E0CF)
-    val paperBackground = Color(0xFFF6E0CF)
-    val card = Color(0xFFFAF0E6)
-    val cardBorder = Color(0xFFE5CCA8)
-    val input = Color(0xFFFAF0E6)
-    val inputBorder = Color(0xFFDEC3B1)
-    val inputBorderFocus = Color(0xFFF2A83B)
-    val divider = Color(0xFFE6CCA8)
-    val border = Color(0xFFDFC4AF)
-    val borderLight = Color(0xFFEED6C2)
-    val shimmer = Color(0xFFE8D2C1)
+    // 60% Dominant — elevation ladder, theme-aware.
+    // Light: Soft Off-White canvas -> white card -> Elev-2 wells -> Elev-3 inputs.
+    // Dark (spec): Deep Obsidian canvas -> Elev-1 card -> Elev-2 nested -> Elev-3 inputs,
+    // lightness increases with elevation instead of drop shadows.
+    val background get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFF9F9F6)
+    val paperBackground get() = background
+    val card get() = if (isDarkMode()) Color(0xFF16191D) else Color(0xFFFFFFFF)
+    val cardBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
+    val input get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFF1F3F5)
+    val inputDisabled get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFE9ECEF)
+    val inputBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
+    // Light: lime-600 (lime-200 is <1.5:1 there). Dark: spec lime-200 focus border.
+    val inputBorderFocus get() = if (isDarkMode()) Color(0xFFD3FF85) else Color(0xFF74C119)
+    val divider get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
+    val border get() = if (isDarkMode()) Color(0xFF3B424D) else Color(0xFFCED4DA)
+    val borderLight get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
+    val shimmer get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFE9ECEF)
 
-    val sectionHeaderBg = Color(0xFFEED6C2)
-    val sectionHeaderText = Color(0xFF3A263A)
-    val tableHeaderText = Color(0xFF5E455E)
-    val tableRowEven = Color(0xFFFAF0E6)
-    val tableRowOdd = Color(0xFFF4DDD0)
+    val sectionHeaderBg get() = if (isDarkMode()) Color(0xFF1E2228) else Color(0xFFF1F3F5)
+    val sectionHeaderText get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFF1A1D20)
+    val tableHeaderText get() = if (isDarkMode()) Color(0xFF9099A4) else Color(0xFF495057)
+    val tableRowEven get() = if (isDarkMode()) Color(0xFF16191D) else Color(0xFFFFFFFF)
+    val tableRowOdd get() = if (isDarkMode()) Color(0xFF1E2228) else Color(0xFFF1F3F5)
+
+    // Lime-tinted surfaces for active/selected states (use sparingly, 10% rule)
+    val tinted get() = if (isDarkMode()) Color(0xFF161D13) else Color(0xFFF4F8F0)
+    val tintedStrong get() = if (isDarkMode()) Color(0xFF1E2918) else Color(0xFFEBF3E3)
+
+    val shadowDeep get() = if (isDarkMode()) Color(0xFF050607) else Color(0xFF151515)
 }
 
 object TextColors {
-    // 30% Aubergine Ink Hierarchy
-    val primary = Color(0xFF3A263A)      // Aubergine Ink (10.8:1 contrast on Peach)
-    val secondary = Color(0xFF5E455E)    // Medium Aubergine
-    val tertiary = Color(0xFF8A718A)     // Soft Aubergine
-    val onPrimary = Color(0xFF3A263A)    // Never white on Mango! Aubergine on Mango 6.9:1
-    val onDark = Color(0xFFFFFFFF)
-    val disabled = Color(0xFFA693A6)
-    val label = Color(0xFF5E455E)
+    // 30% Structural hierarchy, theme-aware getters.
+    val primary get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFF1A1D20)
+    val secondary get() = if (isDarkMode()) Color(0xFF9099A4) else Color(0xFF495057)
+    val tertiary get() = if (isDarkMode()) Color(0xFF636B75) else Color(0xFF6C757D)
+    val onPrimary get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFF121212)
+    val onDark get() = if (isDarkMode()) Color(0xFFF4F5F7) else Color(0xFFF9F9F6)
+    val disabled get() = if (isDarkMode()) Color(0xFF636B75) else Color(0xFFADB5BD)
+    val label get() = if (isDarkMode()) Color(0xFFC5CCD4) else Color(0xFF2B3035)
+}
+
+/**
+ * Theme-aware action colours. Utility buttons invert per mode (dark pill with
+ * white text in light, light-accent pill with obsidian text in dark — spec
+ * §3.3.1); delete buttons keep a dark ground with red text in both modes;
+ * progress uses Jet in light and Crisp White in dark.
+ */
+object ThemeColors {
+    val utilityBg get() = if (isDarkMode()) Color(0xFFF8F9FA) else Ink.darkAccent
+    val utilityContent get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFFFFFFF)
+    val deleteBg get() = if (isDarkMode()) Color(0xFF272C33) else Ink.darkAccent
+    val deleteContent get() = Semantic.error
+    val progressActive get() = if (isDarkMode()) Color(0xFFF4F5F7) else Ink.jet
+    val chipSelectedBg get() = if (isDarkMode()) Color(0xFFFFFFFF) else Ink.darkAccent
+    val chipSelectedContent get() = if (isDarkMode()) Ink.jet else Color(0xFFFFFFFF)
 }
 
 // Retain CafePalette for backwards compat with components transitioning to BrandColors
 object CafePalette {
-    val creamBase = Color(0xFFF6E0CF)
-    val cardSurface = Color(0xFFFAF0E6)
-    val coffeeStructure = Color(0xFF3A263A)
-    val espressoDeep = Color(0xFF3A263A)
-    val caramelAccent = Color(0xFFF2A83B)
-    val caramelGlow = Color(0xFFF2A83B)
-    val latteParchment = Color(0xFFEED6C2)
+    val creamBase get() = Surface.paperBackground
+    val cardSurface get() = Surface.card
+    val coffeeStructure = Color(0xFF121212)
+    val espressoDeep = Color(0xFF0B0E11)
+    val caramelAccent get() = Lime.lime400
+    val caramelGlow get() = Lime.lime500
+    val latteParchment get() = Surface.sectionHeaderBg
 }
 
 object Badge {
-    val saleBg = Color(0xFFE4EFE2)
-    val saleText = Color(0xFF386641)
-    val purchaseBg = Color(0xFFF9E8E8)
-    val purchaseText = Color(0xFF9E2A2B)
-    val receiptBg = Color(0xFFF9EFE6)
-    val receiptText = Color(0xFFB5651D)
-    val paymentBg = Color(0xFFECE3EC)
-    val paymentText = Color(0xFF5E455E)
-    val returnBg = Color(0xFFF9E8E8)
-    val returnText = Color(0xFF9E2A2B)
-    val overdueBg = Color(0xFFF9E8E8)
-    val overdueText = Color(0xFF9E2A2B)
-    val partialBg = Color(0xFFF9EFE6)
-    val partialText = Color(0xFFB5651D)
-    val paidBg = Color(0xFFE4EFE2)
-    val paidText = Color(0xFF386641)
+    val saleBg = Color(0xFFD1E7DD)
+    val saleText = Color(0xFF146C43)
+    val purchaseBg = Color(0xFFF8D7DA)
+    val purchaseText = Color(0xFF842029)
+    val receiptBg = Color(0xFFFFF3CD)
+    val receiptText = Color(0xFF664D03)
+    val paymentBg = Color(0xFFF1F3F5)
+    val paymentText = Color(0xFF1A1D20)
+    val returnBg = Color(0xFFF8D7DA)
+    val returnText = Color(0xFF842029)
+    val overdueBg = Color(0xFFF8D7DA)
+    val overdueText = Color(0xFF842029)
+    val partialBg = Color(0xFFFFF3CD)
+    val partialText = Color(0xFF664D03)
+    val paidBg = Color(0xFFD1E7DD)
+    val paidText = Color(0xFF146C43)
 }
 
 object ThemeNames {

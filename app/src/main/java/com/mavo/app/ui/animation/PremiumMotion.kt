@@ -359,7 +359,7 @@ fun NavBarContent(
         } else snap(),
         label = "bottom_nav_scale"
     )
-    val contentColor = if (selected) AppColors.primary else AppColors.textTertiary
+    val contentColor = if (selected) com.mavo.app.ui.theme.Lime.lime700 else AppColors.textTertiary
 
     Column(
         modifier = modifier

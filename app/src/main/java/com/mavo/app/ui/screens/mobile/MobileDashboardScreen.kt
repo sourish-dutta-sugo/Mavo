@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -54,7 +55,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.DashboardViewModel
-import com.mavo.app.ui.theme.DynaPuffFontFamily
+import com.mavo.app.ui.theme.InterFontFamily
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.components.ChoiceChipRow
@@ -67,6 +68,9 @@ import com.mavo.app.ui.screens.ChartType
 import com.mavo.app.ui.screens.DashboardBalanceSnapshot
 import com.mavo.app.ui.screens.KpiDetails
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Lime
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -275,17 +279,18 @@ fun MobileDashboardScreen(
                     Spacer(modifier = Modifier.weight(1f))
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(AppColors.primary)
+                            .background(Surface.sectionHeaderBg)
+                            .border(1.dp, Surface.borderLight, CircleShape)
                             .clickable { },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = AppIcons.Notification,
                             contentDescription = "Notifications",
-                            tint = AppColors.textOnPrimary,
-                            modifier = Modifier.size(20.dp)
+                            tint = AppColors.textPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -322,7 +327,7 @@ fun MobileDashboardScreen(
                     add(KpiDetails("Payables", Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable), AppColors.error))
                     add(KpiDetails("Cash Account", Utils.formatIndianCurrency(balanceSnapshot.cashBalance), Color(0xFF1A5C4B)))
                     add(KpiDetails("Bank & UPI", Utils.formatIndianCurrency(balanceSnapshot.bankBalance), Color(0xFF22755F)))
-                    add(KpiDetails("Inventory", Utils.formatIndianCurrency(inventoryValue), AppColors.gold))
+                    add(KpiDetails("Inventory", Utils.formatIndianCurrency(inventoryValue), AppColors.primaryText))
                     if (showGstCard) {
                         add(KpiDetails("GST", Utils.formatIndianCurrency(voucherSummary.gstValue), AppColors.success))
                     }
@@ -398,8 +403,8 @@ fun MobileDashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(24.dp),
-                            border = BorderStroke(1.dp, AppColors.border)
+                            shape = ShapeTokens.card,
+                            border = BorderStroke(1.dp, Surface.cardBorder)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -465,9 +470,9 @@ fun MobileDashboardScreen(
                                             .align(Alignment.CenterEnd)
                                             .padding(end = 6.dp, top = 12.dp, bottom = 12.dp)
                                             .fillMaxHeight()
-                                            .width(4.dp)
+                                            .width(3.dp)
                                             .clip(CircleShape)
-                                            .background(AppColors.border.copy(alpha = 0.3f))
+                                            .background(AppColors.border.copy(alpha = 0.18f))
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -480,7 +485,7 @@ fun MobileDashboardScreen(
                                                     )
                                                 )
                                                 .clip(CircleShape)
-                                                .background(AppColors.primary)
+                                                .background(AppColors.textTertiary.copy(alpha = 0.4f))
                                         )
                                     }
                                 }
@@ -625,6 +630,7 @@ private fun DashboardQuickActionsRow(
         DashboardQuickActionItem(
             label = "Create",
             icon = AppIcons.Add,
+            hero = true,
             onClick = { onQuickAction("NEW_VOUCHER") },
             modifier = Modifier.weight(1f)
         )
@@ -637,7 +643,8 @@ private fun DashboardQuickActionItem(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    maxLines: Int = 1
+    maxLines: Int = 1,
+    hero: Boolean = false
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -645,24 +652,30 @@ private fun DashboardQuickActionItem(
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp)
     ) {
+        // One focal point rule: only the hero Create tile is Lime-400;
+        // shortcut tiles are flat Elev-1 cards with Jet icons.
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(AppColors.primary),
+                .size(60.dp)
+                .clip(ShapeTokens.card)
+                .background(if (hero) Lime.lime400 else Surface.card)
+                .then(
+                    if (hero) Modifier
+                    else Modifier.border(1.dp, Surface.cardBorder, ShapeTokens.card)
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = AppColors.textOnPrimary,
-                modifier = Modifier.size(24.dp)
+                tint = AppColors.textPrimary,
+                modifier = Modifier.size(26.dp)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
-            fontFamily = DynaPuffFontFamily,
+            fontFamily = InterFontFamily,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             color = AppColors.textPrimary,
@@ -707,16 +720,17 @@ private fun CompactKpiCard(
     Card(
         modifier = modifier
             .width(165.dp)
-            .height(82.dp)
+            .height(88.dp)
             .premiumClickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = ShapeTokens.card,
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -728,29 +742,13 @@ private fun CompactKpiCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                ) {
-                    val strokeWidth = 1.dp.toPx()
-                    val dashLength = 4.dp.toPx()
-                    val gapLength = 3.dp.toPx()
-                    val pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
-                    drawLine(
-                        color = AppColors.border,
-                        start = Offset(0f, size.height / 2),
-                        end = Offset(size.width, size.height / 2),
-                        strokeWidth = strokeWidth,
-                        pathEffect = pathEffect
-                    )
-                }
+                HorizontalDivider(color = AppColors.divider)
             }
             Text(
                 text = details.amount,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = AppColors.textPrimary,
+                color = details.highlight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -914,20 +912,22 @@ private fun MobileKpiAnalyticsPopup(
                 ) {
                     Button(
                         onClick = { tempFilter = analyticsFilter; showFilterDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.cardBg),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary),
+                        shape = ShapeTokens.pillShape,
+                        border = BorderStroke(1.dp, Surface.cardBorder),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Filter: ${analyticsFilter.label}", color = AppColors.textPrimary, fontSize = 12.sp)
+                        Text("Filter: ${analyticsFilter.label}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { tempChartType = chartType; showChartDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.cardBg),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary),
+                        shape = ShapeTokens.pillShape,
+                        border = BorderStroke(1.dp, Surface.cardBorder),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Sort: ${chartType.name}", color = AppColors.textPrimary, fontSize = 12.sp)
+                        Text("Sort: ${chartType.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 

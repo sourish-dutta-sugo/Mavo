@@ -10,16 +10,15 @@
 - **Purpose:** Central semantic Lucide icon repository (`com.composables.icons.lucide`). Supplies icon glyphs across all screens, dialogs, sheets, navigation, and billing.
 - **Where used:** Throughout all app UI screens, dialogs, sheets, navigation bar/rail, and action bars.
 
-### GraphPaperBackground
+### Flat Canvas Background
 
-- **File:** `ui/components/GraphPaperBackground.kt`
-- **Purpose:** Renders the 60% Peach Paper background canvas (`#F6E0CF`) with a subtle grid overlay.
-- **Where used:** Root content in `MainActivity.kt`, drawn behind all routes and system bars.
+- **File:** `MainActivity.kt` (root `Box` modifiers — no separate background component)
+- **Purpose:** Flat 60% Soft Off-White canvas (`#F9F9F6`) behind all routes and system bars. No texture/grid overlay (One UI flat-canvas rule); definition comes from bordered Elev-1 cards.
 
 ### AdaptiveAppShell
 
 - **File:** `ui/components/AdaptiveAppShell.kt`
-- **Purpose:** Material 3 adaptive layout shell that switches between a compact bottom navigation bar (Home, Vouchers, Parties, More, New Sale) and a medium/expanded navigation rail with a New Sale FAB.
+- **Purpose:** Material 3 adaptive layout shell that switches between a compact floating pill bottom navigation bar (Elev-1 bar with soft shadow, Lime-100 selection pill, Lime-900 selected labels; Home, Vouchers, Parties, More, New Sale) and a medium/expanded navigation rail with a Lime-400 New Sale FAB (20dp radius, Jet icon).
 - **Actions:** Home (`dashboard`), Vouchers (`vouchers`), Parties (`parties`), More (`settings`), and New Sale FAB/tab.
 - **Where used:** `MainActivity.kt` wrapping top-level screen destinations.
 
@@ -33,23 +32,24 @@
 ### LoadingIndicator
 
 - **File:** `ui/components/LoadingIndicator.kt`
-- **Purpose:** Theme-aware shimmer and skeleton loading placeholders using `Surface.shimmer` (`#E8D2C1`).
+- **Purpose:** Theme-aware shimmer and skeleton loading placeholders using `Surface.shimmer` (`#E9ECEF`).
 - **States:** Shimmer animation during asynchronous data reads, replaced seamlessly by content when loaded.
 - **Where used:** List screens, dashboard summary cards, reports, and detail sheets.
 
 ### ZeroUi Kit
 
 - **File:** `ui/components/ZeroUi.kt`
-- **Purpose:** Material 3 expressively styled atomic controls matching the Mavo Loop 60:30:10 design tokens:
-  - `CircleIconButton`: 48 dp touch target icon button.
-  - `StepProgress`: Multi-step wizard indicator.
+- **Purpose:** Material 3 styled atomic controls matching the Cross-Platform 60:30:10 (Electric Lime) tokens with Samsung One UI polish:
+  - `CircleIconButton`: 48 dp tonal Elev-2 circle icon button with hairline border.
+  - `StepProgress`: Multi-step wizard indicator (Lime-500 active, Elev-3 inactive).
   - `WizardHeader` & `WizardTitle`: Standardized step headers with back/close navigation.
-  - `ZbField`: Standardized 52 dp text field with 10% Mango Punch focus outline.
-  - `PrimaryButton` & `SecondaryButton`: Standard CTA buttons with 12 dp rounded corners.
-  - `FilterChip` & `SegmentedTabs`: Tabbed and filtered data controls.
-  - `ZbCard`: Bordered paper surface cards (`#FAF0E6`).
-  - `SearchField`: Standardized search bar with leading search icon and clear button.
-  - `SectionLabel` & `EmptyState`: Standard section headers and empty list illustrations.
+  - `ZbField`: Standardized 56 dp-minimum text field, Elev-2 container, Lime-600 focus border, Lime-700 cursor/focused label, tabular figures.
+  - `PrimaryButton`: Lime-500 flow CTA, pill shape, 56 dp height, Jet text, 0.97 press-scale feedback.
+  - `SecondaryButton`: Tonal Elev-2 pill, 56 dp height, charcoal text.
+  - `FilterChip` & `SegmentedTabs`: Selected state is Lime-100 fill with Lime-900 label; unselected are Elev-1 with hairline borders.
+  - `ZbCard`: Elev-1 cards (`#F8F9FA`), 20 dp radius, 1 dp `border-light`, 1 dp soft deep-shadow, 20 dp padding.
+  - `SearchField`: Pill search field with leading search icon, clear button, visible hairline border.
+  - `SectionLabel` & `EmptyState`: Muted tracked section headers; empty states use a lime-700 icon on an Elev-2 disc.
 - **Where used:** First-run setup wizard, settings, vouchers, parties, products, and ledger screens.
 
 ### SharedComponents
@@ -111,13 +111,13 @@
 ### MavoTheme
 
 - **File:** `ui/theme/AppTheme.kt`
-- **Purpose:** Root composition wrapper applying the 60:30:10 Mavo Loop palette (Peach Paper `#F6E0CF`, Aubergine Ink `#3A263A`, Mango Punch `#F2A83B`) to Material 3 `ColorScheme` and providing custom CompositionLocals.
+- **Purpose:** Root composition wrapper applying the Cross-Platform 60:30:10 Electric Lime palette (Soft Off-White `#F9F9F6`, Deep Charcoal `#1A1D20`, Lime-500 `#8CE025` / Lime-400 `#A8F542`) to Material 3 `ColorScheme` (surface-container roles mapped to the Elev-1/2/3 ladder, `surfaceTint` pinned to Elev-1) and `Shapes` (One UI radius scale), and providing custom CompositionLocals.
 - **Where used:** `MainActivity.kt` (root of composition hierarchy).
 
 ### mavoInputColors / MavoTextFieldDefaults
 
 - **File:** `ui/theme/AppTheme.kt`
-- **Purpose:** Pre-configured `TextFieldColors` matching the 60% Peach input container (`#FAF0E6`), Aubergine text (`#3A263A`), and Mango Punch focus border (`#F2A83B`).
+- **Purpose:** Pre-configured `TextFieldColors` matching the Elev-2 input container (`#F1F3F5`, disabled `#E9ECEF`), Charcoal text (`#1A1D20`), Lime-600 focus border (`#74C119`), and Lime-700 cursor/focused label.
 - **Where used:** All `OutlinedTextField` and `ZbField` inputs in the app.
 
 ### PremiumMotion

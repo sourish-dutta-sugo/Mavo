@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.tablet
+package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
@@ -380,7 +380,7 @@ private fun LedgerListScreen(
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalAlignment = Alignment.End
                                 ) {
-                                    Text(Utils.formatIndianCurrency(row.amount), fontWeight = FontWeight.Bold, color = AppColors.primary)
+                                    Text(Utils.formatIndianCurrency(row.amount), fontWeight = FontWeight.Bold, color = AppColors.primaryText)
                                     if (row.referenceNo.isNotBlank()) Text(row.referenceNo, color = AppColors.textSecondary)
                                     }
                                 }

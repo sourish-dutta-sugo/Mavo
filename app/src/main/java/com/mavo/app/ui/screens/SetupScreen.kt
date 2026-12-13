@@ -69,7 +69,7 @@ import com.mavo.app.ui.theme.parseGstinInput
 import java.io.Serializable
 
 /**
- * State shared by every setup step — one object, so stepping Back never drops
+ * State shared by every setup step ï¿½ one object, so stepping Back never drops
  * what the user already typed.
  * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
  * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
@@ -257,14 +257,14 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primary,
+                        tint = AppColors.primaryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Alternate Phone Number",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primary
+                        color = AppColors.primaryText
                     )
                 }
             }
@@ -300,14 +300,14 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primary,
+                        tint = AppColors.primaryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Email Address",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primary
+                        color = AppColors.primaryText
                     )
                 }
             }
@@ -394,7 +394,7 @@ fun SetupLocationScreen(
                 TextButton(onClick = {
                     showLocationPopup = false
                 }) {
-                    Text("Enter Manually", color = AppColors.primary)
+                    Text("Enter Manually", color = AppColors.primaryText)
                 }
             }
         )
@@ -573,7 +573,7 @@ fun SetupTaxBankScreen(
                 text = "Bank Details for Invoice Payments",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = AppColors.primary
+                color = AppColors.primaryText
             )
 
             // Bank Name first (open text field)
@@ -616,14 +616,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primary,
+                        tint = AppColors.primaryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Account Number",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primary
+                        color = AppColors.primaryText
                     )
                 }
             }
@@ -677,14 +677,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primary,
+                        tint = AppColors.primaryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add IFSC Code",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primary
+                        color = AppColors.primaryText
                     )
                 }
             }
@@ -701,7 +701,7 @@ fun SetupTaxBankScreen(
             )
 
             if (ifscMessage.isNotBlank()) {
-                Text(text = ifscMessage, color = AppColors.primary, fontSize = 12.sp)
+                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 12.sp)
             }
 
             // Optional Bank Branch
@@ -736,14 +736,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primary,
+                        tint = AppColors.primaryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Bank Branch",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primary
+                        color = AppColors.primaryText
                     )
                 }
             }
@@ -756,7 +756,7 @@ fun SetupTaxBankScreen(
                     text = "Tax Details (GST)",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AppColors.primary
+                    color = AppColors.primaryText
                 )
 
                 // GSTIN remains open
@@ -833,14 +833,14 @@ fun SetupTaxBankScreen(
                         Icon(
                             imageVector = AppIcons.Add,
                             contentDescription = null,
-                            tint = AppColors.primary,
+                            tint = AppColors.primaryText,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Add PAN",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = AppColors.primary
+                            color = AppColors.primaryText
                         )
                     }
                 }
@@ -873,7 +873,7 @@ fun SetupTaxBankScreen(
             },
             dismissButton = {
                 TextButton(onClick = { onFinish(false) }) {
-                    Text("No, Start Clean", color = AppColors.primary)
+                    Text("No, Start Clean", color = AppColors.primaryText)
                 }
             }
         )

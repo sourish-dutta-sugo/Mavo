@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.tablet
+package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.Intent
@@ -184,7 +184,7 @@ fun TabletInvoiceScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = AppColors.primary)
+                CircularProgressIndicator(color = AppColors.primaryText)
             }
         } else {
             Column(
@@ -217,7 +217,7 @@ fun TabletInvoiceScreen(
                 }
 
                 if (isWorking) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AppColors.primary)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AppColors.primaryText)
                 }
 
                 Surface(
@@ -244,7 +244,7 @@ fun TabletInvoiceScreen(
                         TabletInvoiceActionButton(
                             icon = AppIcons.Download,
                             label = "Save As",
-                            tint = AppColors.primary,
+                            tint = AppColors.primaryText,
                             enabled = !isWorking,
                             onClick = {
                                 runPdfAction { _, pdfFile ->

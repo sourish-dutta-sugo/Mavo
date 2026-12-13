@@ -97,6 +97,10 @@ import com.mavo.app.ui.selection.UniversalSelectionController
 import com.mavo.app.ui.selection.UniversalSelectionIndicator
 import com.mavo.app.ui.selection.UniversalSelectionTopAppBar
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.components.LoadingCard
 import com.mavo.app.ui.components.LoadingRoundedPlaceholder
 import com.mavo.app.ui.components.LoadingText
@@ -283,8 +287,8 @@ private fun voucherBadgeColor(type: String): Color = when (type) {
     "QUOTATION", "SALES_ORDER", "PURCHASE_ORDER", "PROFORMA", "INQUIRY" -> AppColors.warning
     "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> Color(0xFF0F766E)
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
-    "PETTY_CASH" -> AppColors.gold
-    else -> AppColors.primary
+    "PETTY_CASH" -> AppColors.primaryText
+    else -> AppColors.primaryText
 }
 
 private fun voucherSortLabel(sortOption: String): String =
@@ -732,6 +736,7 @@ private fun VoucherSelectionBar(
                 icon = AppIcons.Delete,
                 label = "Delete",
                 onClick = onDelete,
+                isDestructive = true,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -743,12 +748,14 @@ private fun SelectionTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isDestructive: Boolean = false
 ) {
+    val contentTint = if (isDestructive) AppColors.error else MaterialTheme.colorScheme.onPrimaryContainer
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(if (isDestructive) ThemeColors.deleteBg else MaterialTheme.colorScheme.primaryContainer)
             .clickable(onClick = onClick)
             .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -756,7 +763,7 @@ private fun SelectionTile(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = contentTint,
             modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -764,7 +771,7 @@ private fun SelectionTile(
             text = label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = contentTint
         )
     }
 }
@@ -2586,10 +2593,19 @@ fun NewVoucherScreen(
                                             partySearchQuery = ""
                                             showPartyPickerSheet = true
                                         },
-                                        shape = RoundedCornerShape(4.dp),
+                                        shape = ShapeTokens.pillShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = ThemeColors.utilityBg,
+                                            contentColor = ThemeColors.utilityContent
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                         modifier = Modifier.testTag("select_party_button")
                                     ) {
-                                        Text(if (selectedParty == null) "Add Party" else "Change", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
+                                        Text(
+                                            if (selectedParty == null) "Add Party" else "Change",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                     }
                                 }
                             }
@@ -2602,25 +2618,52 @@ fun NewVoucherScreen(
                                 .testTag("select_party_input"),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, if (selectedParty == null) AppColors.border else AppColors.primary)
                         ) {
                             if (selectedParty == null) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(90.dp)
+                                        .height(84.dp)
                                         .clickable(enabled = !isPartyLocked) {
                                             partySearchQuery = ""
                                             showPartyPickerSheet = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "add party/customer to appear here......",
-                                        color = AppColors.textTertiary,
-                                        fontSize = 13.sp
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(Surface.sectionHeaderBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.User,
+                                                contentDescription = null,
+                                                tint = AppColors.textSecondary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "No party selected",
+                                                color = AppColors.textPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "Tap to add a customer",
+                                                color = AppColors.textTertiary,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
                                 }
                             } else {
                                 Row(
@@ -2698,11 +2741,11 @@ fun NewVoucherScreen(
                                             .background(AppColors.primaryLight, RoundedCornerShape(8.dp))
                                             .padding(12.dp)
                                     ) {
-                                        Icon(AppIcons.Paperclip, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
+                                        Icon(AppIcons.Paperclip, null, tint = AppColors.primaryText, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             attachmentName,
-                                            color = AppColors.primary,
+                                            color = AppColors.primaryText,
                                             fontSize = 12.sp,
                                             modifier = Modifier.weight(1f),
                                             maxLines = 1,
@@ -2767,9 +2810,9 @@ fun NewVoucherScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         border = BorderStroke(1.dp, AppColors.primary)
                                     ) {
-                                        Icon(AppIcons.Upload, null, tint = AppColors.primary, modifier = Modifier.size(20.dp))
+                                        Icon(AppIcons.Upload, null, tint = AppColors.primaryText, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Upload Supplier Bill", color = AppColors.primary)
+                                        Text("Upload Supplier Bill", color = AppColors.primaryText)
                                     }
                                 }
                             }
@@ -2856,8 +2899,8 @@ fun NewVoucherScreen(
                                                     )
                                                 },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = AppColors.primary,
-                                                    selectedLabelColor = AppColors.textOnPrimary,
+                                                    selectedContainerColor = ThemeColors.chipSelectedBg,
+                                                    selectedLabelColor = ThemeColors.chipSelectedContent,
                                                     containerColor = AppColors.cardBg,
                                                     labelColor = AppColors.textPrimary
                                                 )
@@ -2895,10 +2938,15 @@ fun NewVoucherScreen(
                                             editingItemIndex = null
                                             showItemEntrySheet = true
                                         },
-                                        shape = RoundedCornerShape(4.dp),
+                                        shape = ShapeTokens.pillShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = ThemeColors.utilityBg,
+                                            contentColor = ThemeColors.utilityContent
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                         modifier = Modifier.testTag("add_item_button")
                                     ) {
-                                        Text("Add Item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
+                                        Text("Add Item", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -2910,7 +2958,7 @@ fun NewVoucherScreen(
                                 .padding(top = 8.dp),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, AppColors.border)
                         ) {
                             if (lineItems.isEmpty()) {
@@ -2928,19 +2976,41 @@ fun NewVoucherScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(90.dp)
+                                            .height(84.dp)
                                             .padding(horizontal = 16.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
-                                            Text(
-                                                text = "add items / products to appear here.....",
-                                                color = AppColors.textTertiary,
-                                                fontSize = 13.sp,
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Surface.sectionHeaderBg),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = AppIcons.Items,
+                                                    contentDescription = null,
+                                                    tint = AppColors.textSecondary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = "No items yet",
+                                                    color = AppColors.textPrimary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "Tap to add an item",
+                                                    color = AppColors.textTertiary,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -3208,7 +3278,7 @@ fun NewVoucherScreen(
                             val statusColor = when {
                                 amountValue == checkedInvoicesTotal -> AppColors.success
                                 amountValue < checkedInvoicesTotal -> AppColors.warning
-                                else -> AppColors.primary
+                                else -> AppColors.primaryText
                             }
                             Text(statusText, color = statusColor, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                         }
@@ -3220,9 +3290,9 @@ fun NewVoucherScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                         border = BorderStroke(1.dp, AppColors.inputBorder),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("References", fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                             RetailTextField(
                                 value = saleReferenceNo,
@@ -3247,19 +3317,20 @@ fun NewVoucherScreen(
                 } else {
                     listOf("CASH", "BANK", "UPI", "CHEQUE")
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Mode of payment",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     modes.forEach { mode ->
                         FilterChip(
                             selected = paymentMode == mode,
@@ -3272,13 +3343,14 @@ fun NewVoucherScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AppColors.primary,
-                                selectedLabelColor = AppColors.textOnPrimary,
+                                selectedContainerColor = ThemeColors.chipSelectedBg,
+                                selectedLabelColor = ThemeColors.chipSelectedContent,
                                 containerColor = AppColors.cardBg,
                                 labelColor = AppColors.textPrimary
                             ),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = ShapeTokens.pillShape
                         )
+                    }
                     }
                 }
 
@@ -3288,14 +3360,14 @@ fun NewVoucherScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                         border = BorderStroke(1.dp, AppColors.inputBorder),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 text = "Details",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
-                                color = AppColors.primary,
+                                color = AppColors.primaryText,
                                 letterSpacing = 0.5.sp
                             )
 
@@ -4038,7 +4110,7 @@ fun NewVoucherScreen(
                             text = "AMOUNT DUE: ${Utils.formatIndianCurrency(netAmount.value)}",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AppColors.primary
+                            color = AppColors.primaryText
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         val upiId = "${profile?.accountNo?.ifBlank { "98700" } ?: "98700"}@${profile?.bankName?.lowercase()?.filter { it.isLetter() }?.ifBlank { "icici" } ?: "icici"}"
@@ -4083,7 +4155,7 @@ fun NewVoucherScreen(
                     // Backup manual confirm override
                     saveTheVoucher(true, false)
                 }) {
-                    Text("Manual Code Override (Bypass)", color = AppColors.primary, fontWeight = FontWeight.Bold)
+                    Text("Manual Code Override (Bypass)", color = AppColors.primaryText, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -4309,7 +4381,7 @@ fun NewVoucherScreen(
                         saveTheVoucher(saveShouldPrint, false)
                     }
                 }) {
-                    Text(if (isEditMode) "Update" else "Save", color = AppColors.primary, fontWeight = FontWeight.Bold)
+                    Text(if (isEditMode) "Update" else "Save", color = AppColors.primaryText, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -4450,16 +4522,18 @@ fun NewVoucherScreen(
                             showPartyPickerSheet = false
                             showQuickAddPartyDialog = true
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        shape = ShapeTokens.pillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ThemeColors.utilityBg,
+                            contentColor = ThemeColors.utilityContent
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = AppColors.textOnPrimary)
+                        Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Create new",
-                            color = AppColors.textOnPrimary,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp
                         )
                     }
@@ -4543,7 +4617,7 @@ fun NewVoucherScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
                                             text = Utils.formatIndianCurrency(partyBalance),
-                                            color = AppColors.primary,
+                                            color = AppColors.primaryText,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp
                                         )
@@ -5129,7 +5203,7 @@ fun VoucherTicketPreview(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(AppColors.primary)
+                        .background(AppColors.goldLight)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -5319,7 +5393,8 @@ private fun ParsedBillItemsDialog(
                                 Text("Include", fontSize = 12.sp, color = AppColors.textSecondary)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
-                                    onClick = { onItemsChange(items.filterNot { it.id == item.id }) }
+                                    onClick = { onItemsChange(items.filterNot { it.id == item.id }) },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = AppColors.error)
                                 ) { Text("Delete") }
                             }
                             RetailTextField(
@@ -5403,7 +5478,7 @@ fun StickyBottomBar(
                     onClick = onSaveDraft,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Text("Save Draft", color = AppColors.primary)
+                    Text("Save Draft", color = AppColors.primaryText)
                 }
             }
             Row(

@@ -85,7 +85,7 @@ class SalesOrderGenerator : DocumentGenerator {
             table { width:100%; border-collapse:collapse; }
             td, th { border:1px solid #000; padding:6px 8px; vertical-align:top; word-wrap:break-word; overflow-wrap:break-word; }
             .title { text-align:center; font-size:18px; font-weight:700; letter-spacing:0.5px; padding:8px 0; border:2px solid #000; margin-bottom:12px; }
-            .items-header th { background:#eef2fa; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
+            .items-header th { background:#f1f3f5; font-size:10px; font-weight:700; text-align:center; border:1px solid #000; }
             .confirm-text { font-size:11px; font-weight:bold; margin:12px 0; }
             .accept-text { font-size:11px; margin:12px 0; }
             .signature-section { display:flex; justify-content:space-between; margin-top:60px; }

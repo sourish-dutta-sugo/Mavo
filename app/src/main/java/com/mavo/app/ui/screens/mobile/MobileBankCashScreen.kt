@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens.mobile
 
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
@@ -180,7 +180,7 @@ fun MobileBankCashScreen(
                 UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
                 if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AppColors.primary)
+                        CircularProgressIndicator(color = AppColors.primaryText)
                     }
                 } else if (matchedTransactions.isEmpty()) {
                     Box(
