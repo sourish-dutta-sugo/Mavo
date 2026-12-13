@@ -4692,10 +4692,7 @@ private fun TableRowLayout(
 
 class TicketShape(
     private val sideCutoutY: Float = 0f,
-    private val sideCutoutRadiusPx: Float = 9f,
-    private val cornerRadiusPx: Float = 16f,
-    private val toothWidthPx: Float = 14f,
-    private val toothDepthPx: Float = 10f
+    private val sideCutoutRadiusPx: Float = 9f
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -4710,41 +4707,39 @@ class TicketShape(
         }
 
         val sideR = sideCutoutRadiusPx
-        val cornerR = cornerRadiusPx
-        val tWidth = toothWidthPx
-        val tDepth = toothDepthPx
-
         val targetCutoutY = if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
 
+        val cutoutCount = 8
+        val step = width / cutoutCount
+        val radius = (step * 0.38f).coerceIn(4f, 8f * density.density)
+
         val path = Path().apply {
-            moveTo(cornerR, 0f)
+            // 1. Top Edge with 8 inward cutouts (tracing from left to right)
+            moveTo(0f, 0f)
+            for (i in 0 until cutoutCount) {
+                val xc = (i + 0.5f) * step
+                val xStart = (xc - radius).coerceAtLeast(i * step)
+                val xEnd = (xc + radius).coerceAtMost((i + 1) * step)
+                val r = (xEnd - xStart) / 2f
 
-            // Top Geometric Trapezoidal Perforations (exactly 9 evenly distributed cutouts)
-            val topSpan = width - 2 * cornerR
-            val numTeeth = 9
-            val actualToothW = topSpan / numTeeth
-
-            for (i in 0 until numTeeth) {
-                val startX = cornerR + i * actualToothW
-                val x1 = startX + actualToothW * 0.25f
-                val x2 = startX + actualToothW * 0.4f
-                val x3 = startX + actualToothW * 0.6f
-                val x4 = startX + actualToothW * 0.75f
-                val endX = startX + actualToothW
-
-                lineTo(x1, 0f)
-                lineTo(x2, tDepth)
-                lineTo(x3, tDepth)
-                lineTo(x4, 0f)
-                lineTo(endX, 0f)
+                lineTo(xStart, 0f)
+                arcTo(
+                    rect = Rect(
+                        left = xStart,
+                        top = 0f,
+                        right = xEnd,
+                        bottom = r
+                    ),
+                    startAngleDegrees = 180f,
+                    sweepAngleDegrees = -180f,
+                    forceMoveTo = false
+                )
             }
+            lineTo(width, 0f)
 
-            lineTo(width - cornerR, 0f)
-            quadraticTo(width, 0f, width, cornerR)
-
-            // Right Edge & Right Side Cutout (centered at targetCutoutY)
-            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
-            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
+            // 2. Right Edge & Right Side Cutout
+            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
+            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
 
             lineTo(width, rightCutoutTop)
             arcTo(
@@ -4758,32 +4753,34 @@ class TicketShape(
                 sweepAngleDegrees = -180f,
                 forceMoveTo = false
             )
-            lineTo(width, height - cornerR)
-            quadraticTo(width, height, width - cornerR, height)
+            lineTo(width, height)
 
-            // Bottom Geometric Trapezoidal Perforations (exactly 9 evenly distributed cutouts)
-            for (i in 0 until numTeeth) {
-                val startX = width - cornerR - i * actualToothW
-                val x1 = startX - actualToothW * 0.25f
-                val x2 = startX - actualToothW * 0.4f
-                val x3 = startX - actualToothW * 0.6f
-                val x4 = startX - actualToothW * 0.75f
-                val endX = startX - actualToothW
+            // 3. Bottom Edge with 8 inward cutouts (tracing from right to left)
+            lineTo(width, height)
+            for (i in (cutoutCount - 1) downTo 0) {
+                val xc = (i + 0.5f) * step
+                val xStart = (xc - radius).coerceAtLeast(i * step)
+                val xEnd = (xc + radius).coerceAtMost((i + 1) * step)
+                val r = (xEnd - xStart) / 2f
 
-                lineTo(x1, height)
-                lineTo(x1, height - tDepth)
-                lineTo(x2, height - tDepth)
-                lineTo(x3, height - tDepth)
-                lineTo(x4, height)
-                lineTo(endX, height)
+                lineTo(xEnd, height)
+                arcTo(
+                    rect = Rect(
+                        left = xStart,
+                        top = height - r,
+                        right = xEnd,
+                        bottom = height
+                    ),
+                    startAngleDegrees = 0f,
+                    sweepAngleDegrees = -180f,
+                    forceMoveTo = false
+                )
             }
+            lineTo(0f, height)
 
-            lineTo(cornerR, height)
-            quadraticTo(0f, height, 0f, height - cornerR)
-
-            // Left Edge & Left Side Cutout (centered at targetCutoutY)
-            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
-            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
+            // 4. Left Edge & Left Side Cutout
+            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
+            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
 
             lineTo(0f, leftCutoutBottom)
             arcTo(
@@ -4797,8 +4794,7 @@ class TicketShape(
                 sweepAngleDegrees = -180f,
                 forceMoveTo = false
             )
-            lineTo(0f, cornerR)
-            quadraticTo(0f, 0f, cornerR, 0f)
+            lineTo(0f, 0f)
 
             close()
         }
@@ -4806,6 +4802,8 @@ class TicketShape(
         return Outline.Generic(path)
     }
 }
+
+
 
 @Composable
 fun VoucherTicketPreview(
@@ -4846,6 +4844,8 @@ fun VoucherTicketPreview(
 
     val subtotal = taxableAmount
     var sideCutoutY by remember { mutableStateOf(0f) }
+    var ticketCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var spacerCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
     val sideCutoutRadiusPx = with(density) { 9.dp.toPx() }
@@ -4853,24 +4853,34 @@ fun VoucherTicketPreview(
     val toothWidthPx = with(density) { 14.dp.toPx() }
     val toothDepthPx = with(density) { 10.dp.toPx() }
 
-    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx, cornerRadiusPx, toothWidthPx, toothDepthPx) {
-        TicketShape(
-            sideCutoutY = sideCutoutY,
-            sideCutoutRadiusPx = sideCutoutRadiusPx,
-            cornerRadiusPx = cornerRadiusPx,
-            toothWidthPx = toothWidthPx,
-            toothDepthPx = toothDepthPx
-        )
+    val updateCutoutY = {
+        val ticket = ticketCoordinates
+        val spacer = spacerCoordinates
+        if (ticket != null && spacer != null && ticket.isAttached && spacer.isAttached) {
+            try {
+                val localOffset = ticket.localPositionOf(spacer, Offset(0f, spacer.size.height / 2f))
+                val offsetPx = with(density) { 2.dp.toPx() }
+                sideCutoutY = localOffset.y + offsetPx
+            } catch (e: Exception) {
+                // ignore if unattached
+            }
+        }
     }
 
-    var ticketTopY by remember { mutableStateOf(0f) }
+    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx) {
+        TicketShape(
+            sideCutoutY = sideCutoutY,
+            sideCutoutRadiusPx = sideCutoutRadiusPx
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .onGloballyPositioned { coords ->
-                ticketTopY = coords.positionInParent().y
+                ticketCoordinates = coords
+                updateCutoutY()
             }
             .graphicsLayer {
                 shape = ticketShape
@@ -5188,8 +5198,8 @@ fun VoucherTicketPreview(
                     .fillMaxWidth()
                     .height(28.dp)
                     .onGloballyPositioned { coords ->
-                        val offsetPx = with(density) { 2.dp.toPx() }
-                        sideCutoutY = coords.positionInParent().y + coords.size.height / 2f - ticketTopY + offsetPx
+                        spacerCoordinates = coords
+                        updateCutoutY()
                     },
                 contentAlignment = Alignment.Center
             ) {
