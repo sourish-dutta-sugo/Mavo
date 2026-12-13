@@ -34,6 +34,9 @@ import java.io.File
 import java.security.MessageDigest
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -128,9 +131,9 @@ object InvoiceGenerator {
     )
 
     private val invoiceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val invoiceDateFormat = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH)
+    // DateTimeFormatter is immutable and thread-safe; SimpleDateFormat is not.
+    private val invoiceDateFormat = DateTimeFormatter.ofPattern("dd-MMM-yy", Locale.ENGLISH)
     private val pdfResolution = PrintAttributes.Resolution("mavo", "mavo", 300, 300)
-    private val decimalFormat = DecimalFormat("#,##0.00")
     private val ones = arrayOf(
         "", "One", "Two", "Three", "Four", "Five",
         "Six", "Seven", "Eight", "Nine", "Ten",
@@ -306,7 +309,7 @@ object InvoiceGenerator {
             financialYearCode = voucher.financialYearCode,
             invoiceNumber = voucher.voucherNo,
             displayTitle = if (voucher.documentType.equals("PROFORMA", ignoreCase = true)) "PROFORMA INVOICE" else "TAX INVOICE",
-            issuedAtLabel = invoiceDateFormat.format(Date(voucher.date)),
+            issuedAtLabel = invoiceDateFormat.format(Instant.ofEpochMilli(voucher.date).atZone(ZoneId.systemDefault())),
             dueDateLabel = "",
             business = business,
             buyer = party,
@@ -409,7 +412,7 @@ object InvoiceGenerator {
             financialYearCode = source.voucher.financialYearCode,
             invoiceNumber = source.voucher.voucherNo,
             displayTitle = title,
-            issuedAtLabel = invoiceDateFormat.format(Date(source.voucher.date)),
+            issuedAtLabel = invoiceDateFormat.format(Instant.ofEpochMilli(source.voucher.date).atZone(ZoneId.systemDefault())),
             dueDateLabel = dueDateLabel,
             business = source.profile,
             buyer = source.party,

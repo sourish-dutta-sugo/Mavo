@@ -523,6 +523,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun backupDatabase(context: Context): ExportStorageManager.ExportResult? {
         return try {
+            // Flush the write-ahead log into the main file so the copy includes recent writes.
+            runCatching {
+                AppDatabase.getDatabase(context).openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            }
             val dbFile = context.getDatabasePath("Mavo.db").let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
             if (dbFile.exists()) {
                 ExportStorageManager.exportFile(
@@ -543,14 +548,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restoreDatabase(context: Context, backupFile: File): Boolean {
         return try {
-            val dbFile = context.getDatabasePath("Mavo.db")
-            if (dbFile.exists()) dbFile.delete()
-            val oldDbFile = context.getDatabasePath("ZeroBook.db")
-            if (oldDbFile.exists()) oldDbFile.delete()
+            val header = ByteArray(16)
+            val isSqlite = FileInputStream(backupFile).use { input ->
+                input.read(header) == 16 && header.decodeToString().startsWith("SQLite format 3")
+            }
+            if (!isSqlite) return false
+
+            val dbDir = context.getDatabasePath("Mavo.db").parentFile
+            val dbFile = File(dbDir, "Mavo.db")
+            val tempFile = File(dbDir, "Mavo_restore_tmp.db")
             FileInputStream(backupFile).use { input ->
-                FileOutputStream(dbFile).use { output ->
+                FileOutputStream(tempFile).use { output ->
                     input.copyTo(output)
                 }
+            }
+
+            AppDatabase.closeAndReset()
+            listOf(
+                "Mavo.db", "Mavo.db-wal", "Mavo.db-shm",
+                "ZeroBook.db", "ZeroBook.db-wal", "ZeroBook.db-shm"
+            ).forEach { File(dbDir, it).delete() }
+            if (!tempFile.renameTo(dbFile)) {
+                FileInputStream(tempFile).use { input ->
+                    FileOutputStream(dbFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                tempFile.delete()
             }
             true
         } catch (e: Exception) {

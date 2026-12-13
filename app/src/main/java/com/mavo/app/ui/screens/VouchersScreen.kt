@@ -1246,7 +1246,7 @@ fun NewVoucherScreen(
         visibleParties.associate { party ->
             val openingSign = if (party.balanceType == "CR") -1 else 1
             val runningBalance = ledgerEntries
-                .filter { it.accountHead == "Party: ${party.name}" }
+                .filter { it.partyId == party.id }
                 .sumOf { it.debit - it.credit }
             party.id to (party.openingBalance * openingSign + runningBalance)
         }

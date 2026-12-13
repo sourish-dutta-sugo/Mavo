@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
 import androidx.sqlite.db.SimpleSQLiteQuery
+import org.json.JSONArray
 import org.json.JSONObject
 
 class AppRepository(private val db: AppDatabase) {
@@ -128,7 +129,7 @@ class AppRepository(private val db: AppDatabase) {
     suspend fun insertAllocation(allocation: ReceiptAllocation) {
         ensureFinancialYearExists(allocation.financialYearCode)
         db.receiptAllocationDao().insertAllocation(allocation)
-        recalculateOutstandings()
+        recalculateOutstandingForVoucher(allocation.invoiceId)
     }
 
     // Retrieve specific items
@@ -556,21 +557,64 @@ class AppRepository(private val db: AppDatabase) {
             "EXPENSE" -> "EXP"
             else -> "VCH"
         }
+        fun sequenceOf(latestNo: String?): Int {
+            if (latestNo == null) return 0
+            val parts = latestNo.split("/")
+            return if (parts.size >= 3) parts.last().toIntOrNull() ?: 0 else 0
+        }
+
         val pattern = "$prefix/$fy/%"
         val latestNo = db.voucherDao().getLatestVoucherNo(type, fy, pattern)
-        val sequenceNum = if (latestNo != null) {
-            val parts = latestNo.split("/")
-            if (parts.size >= 3) {
-                val lastPart = parts.last().toIntOrNull() ?: 0
-                lastPart + 1
-            } else {
-                1
-            }
-        } else {
-            1
-        }
+        // Vouchers issued before the FY-format fix carry "2026 to 2027" inside the number;
+        // continue that sequence instead of restarting at 0001.
+        val startYear = fy.takeWhile { it.isDigit() }.toIntOrNull()
+        val legacyPattern = if (startYear != null) "$prefix/$startYear to ${startYear + 1}/%" else pattern
+        val latestLegacyNo = db.voucherDao().getLatestVoucherNo(type, fy, legacyPattern)
+        val sequenceNum = maxOf(sequenceOf(latestNo), sequenceOf(latestLegacyNo)) + 1
         val formattedSeq = String.format("%04d", sequenceNum)
         return "$prefix/$fy/$formattedSeq"
+    }
+
+    private fun additionalChargesTotal(voucher: Voucher): Double {
+        if (voucher.additionalChargesJson.isBlank()) return 0.0
+        return try {
+            val array = JSONArray(voucher.additionalChargesJson)
+            (0 until array.length()).sumOf { index ->
+                array.optJSONObject(index)?.optDouble("amount", 0.0) ?: 0.0
+            }
+        } catch (_: Exception) {
+            0.0
+        }
+    }
+
+    private fun additionalChargesEntry(voucher: Voucher, accountHead: String, isCredit: Boolean): LedgerEntry? {
+        val charges = additionalChargesTotal(voucher)
+        if (charges <= 0.0) return null
+        return LedgerEntry(
+            id = UUID.randomUUID().toString(),
+            accountHead = accountHead,
+            voucherId = voucher.id,
+            date = voucher.date,
+            debit = if (isCredit) 0.0 else charges,
+            credit = if (isCredit) charges else 0.0,
+            narration = "Additional charges",
+            createdAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun roundOffEntry(voucher: Voucher, positiveIsDebit: Boolean): LedgerEntry? {
+        val amount = voucher.roundOff
+        if (amount == 0.0) return null
+        return LedgerEntry(
+            id = UUID.randomUUID().toString(),
+            accountHead = "Round Off Account",
+            voucherId = voucher.id,
+            date = voucher.date,
+            debit = if (positiveIsDebit) maxOf(amount, 0.0) else maxOf(-amount, 0.0),
+            credit = if (positiveIsDebit) maxOf(-amount, 0.0) else maxOf(amount, 0.0),
+            narration = "Round Off adjust",
+            createdAt = System.currentTimeMillis()
+        )
     }
 
     // Comprehensive Voucher Post Logic
@@ -591,6 +635,11 @@ class AppRepository(private val db: AppDatabase) {
             }
             val resolvedVoucher = voucher.copy(financialYearCode = resolvedFinancialYearCode)
 
+            // Capture affected rows before the old version is deleted, so only they are recalculated below.
+            val previousVoucher = db.voucherDao().getVoucherById(resolvedVoucher.id)
+            val previousProductIds = db.voucherItemDao().getItemsForVoucherSync(resolvedVoucher.id).map { it.productId }.toSet()
+            val previousAllocatedInvoiceIds = db.receiptAllocationDao().getAllocationsForReceiptSync(resolvedVoucher.id).map { it.invoiceId }.toSet()
+
             // 1. Delete if existing
             db.voucherDao().deleteVoucher(resolvedVoucher.id)
             db.voucherItemDao().deleteItemsForVoucher(resolvedVoucher.id)
@@ -601,6 +650,14 @@ class AppRepository(private val db: AppDatabase) {
             db.billReceivableDao().deleteBillByVoucherId(resolvedVoucher.id)
             db.expenseDao().deleteExpense(resolvedVoucher.id)
             db.incomeDao().deleteIncome(resolvedVoucher.id)
+
+            require(
+                db.voucherDao().countDuplicateVoucherNo(
+                    resolvedVoucher.type,
+                    resolvedFinancialYearCode,
+                    resolvedVoucher.voucherNo
+                ) == 0
+            ) { "Voucher number ${resolvedVoucher.voucherNo} already exists for this financial year." }
 
             // 2. Insert Voucher & Items
             db.voucherDao().insertVoucher(resolvedVoucher)
@@ -784,21 +841,10 @@ class AppRepository(private val db: AppDatabase) {
                             )
                         }
                     }
-                    // DR/CR: Round Off
-                    if (voucher.roundOff != 0.0) {
-                        ledgerList.add(
-                            LedgerEntry(
-                                id = UUID.randomUUID().toString(),
-                                accountHead = "Round Off Account",
-                                voucherId = voucher.id,
-                                date = voucher.date,
-                                debit = if (voucher.roundOff > 0) voucher.roundOff else 0.0,
-                                credit = if (voucher.roundOff < 0) -voucher.roundOff else 0.0,
-                                narration = "Round Off adjust",
-                                createdAt = System.currentTimeMillis()
-                            )
-                        )
-                    }
+                    // CR: Additional charges
+                    additionalChargesEntry(voucher, "Additional Charges Income", isCredit = true)?.let(ledgerList::add)
+                    // CR/DR: Round Off (positive round-off means bill rounded up, so credit it)
+                    roundOffEntry(voucher, positiveIsDebit = false)?.let(ledgerList::add)
                 }
 
                 "PURCHASE" -> {
@@ -876,6 +922,8 @@ class AppRepository(private val db: AppDatabase) {
                             )
                         )
                     }
+                    // DR: Additional charges (part of purchase cost)
+                    additionalChargesEntry(voucher, "Additional Charges", isCredit = false)?.let(ledgerList::add)
                     // Purchase invoices stay payable to the supplier until a Payment voucher settles them.
                     val crHead = "Party: $partyDesc"
                     ledgerList.add(
@@ -1033,6 +1081,9 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
+                    // DR: Additional charges reversal
+                    additionalChargesEntry(voucher, "Additional Charges Income", isCredit = false)?.let(ledgerList::add)
+                    roundOffEntry(voucher, positiveIsDebit = true)?.let(ledgerList::add)
                 }
 
                 "PURCHASE_RETURN" -> {
@@ -1112,6 +1163,9 @@ class AppRepository(private val db: AppDatabase) {
                             )
                         }
                     }
+                    // CR: Additional charges reversal
+                    additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(ledgerList::add)
+                    roundOffEntry(voucher, positiveIsDebit = false)?.let(ledgerList::add)
                 }
 
                 "CREDIT_NOTE" -> {
@@ -1190,6 +1244,9 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
+                    // DR: Additional charges reversal
+                    additionalChargesEntry(voucher, "Additional Charges Income", isCredit = false)?.let(ledgerList::add)
+                    roundOffEntry(voucher, positiveIsDebit = true)?.let(ledgerList::add)
                 }
 
                 "DEBIT_NOTE" -> {
@@ -1268,6 +1325,9 @@ class AppRepository(private val db: AppDatabase) {
                             )
                         }
                     }
+                    // CR: Additional charges
+                    additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(ledgerList::add)
+                    roundOffEntry(voucher, positiveIsDebit = false)?.let(ledgerList::add)
                 }
 
                 "BILLS_RECEIVABLE" -> {
@@ -1339,6 +1399,55 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
+                    // DR: GST receivable (mirrors PURCHASE so the entry balances)
+                    if (voucher.isIgst) {
+                        if (voucher.igst > 0) {
+                            ledgerList.add(
+                                LedgerEntry(
+                                    id = UUID.randomUUID().toString(),
+                                    accountHead = "IGST Receivable",
+                                    voucherId = voucher.id,
+                                    date = voucher.date,
+                                    debit = voucher.igst,
+                                    credit = 0.0,
+                                    narration = "IGST receivable",
+                                    createdAt = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    } else {
+                        if (voucher.cgst > 0) {
+                            ledgerList.add(
+                                LedgerEntry(
+                                    id = UUID.randomUUID().toString(),
+                                    accountHead = "CGST Receivable",
+                                    voucherId = voucher.id,
+                                    date = voucher.date,
+                                    debit = voucher.cgst,
+                                    credit = 0.0,
+                                    narration = "CGST receivable",
+                                    createdAt = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        if (voucher.sgst > 0) {
+                            ledgerList.add(
+                                LedgerEntry(
+                                    id = UUID.randomUUID().toString(),
+                                    accountHead = "SGST Receivable",
+                                    voucherId = voucher.id,
+                                    date = voucher.date,
+                                    debit = voucher.sgst,
+                                    credit = 0.0,
+                                    narration = "SGST receivable",
+                                    createdAt = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    }
+                    // DR: Additional charges
+                    additionalChargesEntry(voucher, "Additional Charges", isCredit = false)?.let(ledgerList::add)
+                    roundOffEntry(voucher, positiveIsDebit = true)?.let(ledgerList::add)
                     val crHead = "Party: $partyDesc"
                     ledgerList.add(
                         LedgerEntry(
@@ -1539,19 +1648,29 @@ class AppRepository(private val db: AppDatabase) {
                 db.billReceivableDao().insertBill(bill)
             }
 
-            // 6. Recalculate everything
-            recalculateOutstandings()
-            recalculateProductStocks(resolvedFinancialYearCode)
-            updatePartyAnalytics(resolvedFinancialYearCode)
+            // 6. Recalculate only affected rows
+            recalculateOutstandingForVoucher(resolvedVoucher.id)
+            previousAllocatedInvoiceIds.forEach { invoiceId ->
+                if (invoiceId != resolvedVoucher.id) recalculateOutstandingForVoucher(invoiceId)
+            }
+            recalculateProductStocks(resolvedFinancialYearCode, previousProductIds + items.map { it.productId }.toSet())
+            updatePartyAnalytics(resolvedFinancialYearCode, listOfNotNull(previousVoucher?.partyId, resolvedVoucher.partyId).toSet())
         }
     }
 
-    suspend fun recalculateOutstandings() {
-        val yearCodes = db.financialYearDao().getAllFinancialYearsSync().map { it.code }.ifEmpty {
-            listOf(FinancialYearUtils.currentFinancialYearCode())
+    suspend fun recalculateOutstandingForVoucher(voucherId: String) {
+        val bill = db.billReceivableDao().getBillByVoucherId(voucherId)
+        if (bill != null) {
+            recalculateBillOutstanding(bill)
+            return
         }
-        val bills = yearCodes.flatMap { db.billReceivableDao().getAllBillsSync(it) }
-        for (bill in bills) {
+        val voucher = db.voucherDao().getVoucherById(voucherId) ?: return
+        if (voucher.type in setOf("PURCHASE", "GOODS_RECEIPT_NOTE") && voucher.status == "POSTED") {
+            recalculatePurchaseOutstanding(voucher)
+        }
+    }
+
+    private suspend fun recalculateBillOutstanding(bill: BillReceivable) {
             val billAllocations = db.receiptAllocationDao().getAllocationsForInvoiceSync(bill.voucherId)
             val totalAllocated = billAllocations.sumOf { it.allocatedAmount }
             val sourceVoucher = db.voucherDao().getVoucherById(bill.voucherId)
@@ -1594,18 +1713,7 @@ class AppRepository(private val db: AppDatabase) {
             }
         }
 
-        val purchaseVoucherIds = mutableListOf<String>()
-        val purchaseCursor = db.openHelper.readableDatabase.query(
-            "SELECT id FROM vouchers WHERE type IN (?, ?) AND status = ? AND partyId IS NOT NULL",
-            arrayOf("PURCHASE", "GOODS_RECEIPT_NOTE", "POSTED")
-        )
-        purchaseCursor.use { cursor ->
-            while (cursor.moveToNext()) {
-                purchaseVoucherIds += cursor.getString(0)
-            }
-        }
-        for (purchaseVoucherId in purchaseVoucherIds) {
-            val purchaseVoucher = db.voucherDao().getVoucherById(purchaseVoucherId) ?: continue
+    private suspend fun recalculatePurchaseOutstanding(purchaseVoucher: Voucher) {
             val allocations = db.receiptAllocationDao().getAllocationsForInvoiceSync(purchaseVoucher.id)
             val allocatedAmount = allocations.sumOf { it.allocatedAmount }
             val outstanding = maxOf(0.0, purchaseVoucher.netAmount - allocatedAmount)
@@ -1614,12 +1722,13 @@ class AppRepository(private val db: AppDatabase) {
                 db.voucherDao().insertVoucher(purchaseVoucher.copy(outstandingAmount = outstanding))
                 saveVoucherExtras(purchaseVoucher.id, purchaseVoucher.paymentMode, voucherExtras)
             }
-        }
     }
 
     suspend fun deleteVoucher(id: String) {
         db.withTransaction {
             val voucher = db.voucherDao().getVoucherById(id)
+            val deletedProductIds = db.voucherItemDao().getItemsForVoucherSync(id).map { it.productId }.toSet()
+            val allocatedInvoiceIds = db.receiptAllocationDao().getAllocationsForReceiptSync(id).map { it.invoiceId }.toSet()
             db.voucherDao().deleteVoucher(id)
             db.voucherItemDao().deleteItemsForVoucher(id)
             db.journalDraftLineDao().deleteLinesForVoucher(id)
@@ -1630,10 +1739,10 @@ class AppRepository(private val db: AppDatabase) {
             db.receiptAllocationDao().deleteAllocationsByReceipt(id)
             db.receiptAllocationDao().deleteAllocationsByInvoice(id)
             db.billReceivableDao().deleteBillByVoucherId(id)
-            recalculateOutstandings()
+            allocatedInvoiceIds.forEach { recalculateOutstandingForVoucher(it) }
             voucher?.financialYearCode?.let {
-                recalculateProductStocks(it)
-                updatePartyAnalytics(it)
+                recalculateProductStocks(it, deletedProductIds)
+                updatePartyAnalytics(it, setOfNotNull(voucher.partyId))
             }
         }
     }
@@ -1655,6 +1764,13 @@ class AppRepository(private val db: AppDatabase) {
             db.bankCashDao().deleteTransactionsByVoucher(voucher.id)
 
             val resolvedVoucher = voucher.copy(type = "JOURNAL", financialYearCode = resolvedFinancialYearCode)
+            require(
+                db.voucherDao().countDuplicateVoucherNo(
+                    resolvedVoucher.type,
+                    resolvedFinancialYearCode,
+                    resolvedVoucher.voucherNo
+                ) == 0
+            ) { "Voucher number ${resolvedVoucher.voucherNo} already exists for this financial year." }
             db.voucherDao().insertVoucher(resolvedVoucher)
             if (resolvedVoucher.status == "DRAFT") {
                 if (lines.isNotEmpty()) {
@@ -1692,13 +1808,19 @@ class AppRepository(private val db: AppDatabase) {
         }
     }
 
-    private suspend fun recalculateProductStocks(financialYearCode: String) {
-        val products = db.productDao().getAllProductsSync()
-        val vouchersById = db.voucherDao().getAllVouchersForYearSync(financialYearCode).associateBy { it.id }
+    private suspend fun recalculateProductStocks(financialYearCode: String, productIds: Set<String>) {
+        if (productIds.isEmpty()) return
+        val products = db.productDao().getAllProductsSync().filter { it.id in productIds }
+        val items = db.voucherItemDao().getItemsForProductsForYearSync(financialYearCode, productIds.toList())
+        val vouchersById = if (items.isEmpty()) {
+            emptyMap()
+        } else {
+            db.voucherDao().getVouchersByIdsSync(items.map { it.voucherId }.distinct()).associateBy { it.id }
+        }
         val openingBalances = db.productFinancialYearBalanceDao()
             .getBalancesForYearSync(financialYearCode)
             .associateBy { it.productId }
-        val movements = db.voucherItemDao().getAllItemsForYearSync(financialYearCode)
+        val movements = items
             .groupBy { it.productId }
             .mapValues { (_, productItems) ->
                 productItems.sumOf { item ->
@@ -1725,13 +1847,13 @@ class AppRepository(private val db: AppDatabase) {
         }
     }
 
-    private suspend fun updatePartyAnalytics(financialYearCode: String) {
+    private suspend fun updatePartyAnalytics(financialYearCode: String, partyIds: Set<String>) {
+        if (partyIds.isEmpty()) return
         val formatter = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH)
-        val saleVouchersByParty = db.voucherDao().getAllVouchersForYearSync(financialYearCode)
-            .filter { it.status == "POSTED" && it.type == "SALE" && it.partyId != null }
+        val saleVouchersByParty = db.voucherDao().getPostedSalesForPartiesSync(financialYearCode, partyIds.toList())
             .groupBy { it.partyId.orEmpty() }
 
-        db.partyDao().getAllPartiesSync().forEach { party ->
+        db.partyDao().getAllPartiesSync().filter { it.id in partyIds }.forEach { party ->
             val partySales = saleVouchersByParty[party.id].orEmpty().sortedBy { it.date }
             val totalPurchasesAmount = partySales.sumOf { it.netAmount }
             db.openHelper.writableDatabase.execSQL(
@@ -1902,8 +2024,14 @@ class AppRepository(private val db: AppDatabase) {
                 )
                 closingLedgerBalances[account.id] = openingSigned
             }
+            val accountIdByName = ledgerAccounts.associateBy { it.name }
+            val accountIdByPartyId = ledgerAccounts.mapNotNull { account ->
+                account.partyId?.let { it to account.id }
+            }.toMap()
             ledgerEntries.forEach { entry ->
-                val accountId = ledgerAccounts.find { it.name == entry.accountHead }?.id ?: return@forEach
+                val accountId = entry.partyId?.let { accountIdByPartyId[it] }
+                    ?: accountIdByName[entry.accountHead]?.id
+                    ?: return@forEach
                 closingLedgerBalances[accountId] = (closingLedgerBalances[accountId] ?: 0.0) + (entry.debit - entry.credit)
             }
 
@@ -1925,7 +2053,7 @@ class AppRepository(private val db: AppDatabase) {
                     balanceType = openingRow?.balanceType ?: party.balanceType
                 )
                 val movement = ledgerEntries
-                    .filter { it.accountHead == "Party: ${party.name}" }
+                    .filter { it.partyId == party.id }
                     .sumOf { it.debit - it.credit }
                 val closingSigned = signedOpening + movement
                 PartyFinancialYearBalance(
@@ -1941,12 +2069,11 @@ class AppRepository(private val db: AppDatabase) {
                 val openingRow = productBalances[product.id]
                 val openingStock = openingRow?.openingStock ?: product.openingStock
                 val movementQty = voucherItems
-                    .filter { it.productId == product.id }
+                    .filter { it.productId == product.id && voucherMap[it.voucherId]?.status == "POSTED" }
                     .sumOf { item ->
                         when (voucherMap[item.voucherId]?.type) {
-                            "PURCHASE", "PURCHASE_RETURN_IN" -> item.qty
-                            "SALE_RETURN" -> item.qty
-                            "SALE", "PURCHASE_RETURN" -> -item.qty
+                            "PURCHASE", "SALE_RETURN", "GOODS_RECEIPT_NOTE" -> item.qty
+                            "SALE", "PURCHASE_RETURN", "DELIVERY_CHALLAN", "REJECTION_NOTE" -> -item.qty
                             else -> 0.0
                         }
                     }

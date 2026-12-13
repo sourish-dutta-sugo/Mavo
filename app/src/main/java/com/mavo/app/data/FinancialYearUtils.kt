@@ -16,8 +16,8 @@ object FinancialYearUtils {
 
     fun financialYearCodeFor(date: LocalDate): String {
         val startYear = if (date.monthValue >= 4) date.year else date.year - 1
-        val endYear = startYear + 1
-        return "$startYear to $endYear"
+        val endYear = (startYear + 1) % 100
+        return "$startYear-${endYear.toString().padStart(2, '0')}"
     }
 
     fun startDateFor(code: String): LocalDate {

@@ -132,15 +132,6 @@ fun ensureProductExtensionColumns(db: SupportSQLiteDatabase) {
     ensureColumn("barcode_value", "ALTER TABLE products ADD COLUMN barcode_value TEXT NOT NULL DEFAULT ''")
     ensureColumn("secondary_unit", "ALTER TABLE products ADD COLUMN secondary_unit TEXT NOT NULL DEFAULT ''")
     ensureColumn("conversion_factor", "ALTER TABLE products ADD COLUMN conversion_factor REAL NOT NULL DEFAULT 1.0")
-    db.execSQL(
-        """
-        UPDATE products
-        SET current_stock = CASE
-            WHEN current_stock = 0 AND openingStock > 0 THEN openingStock
-            ELSE current_stock
-        END
-        """.trimIndent()
-    )
     db.execSQL("UPDATE products SET stock_unit = unit WHERE stock_unit IS NULL OR stock_unit = ''")
 }
 
@@ -285,6 +276,17 @@ fun ensureEmailAutomationTables(db: SupportSQLiteDatabase) {
         )
         """.trimIndent()
     )
+}
+
+fun ensureVoucherNoUniqueIndex(db: SupportSQLiteDatabase) {
+    try {
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS index_vouchers_type_fy_no ON vouchers(type, financialYearCode, voucherNo)"
+        )
+    } catch (_: Exception) {
+        // Pre-existing duplicate voucher numbers block index creation; the repository
+        // duplicate check still prevents new ones. Never block database open for this.
+    }
 }
 
 fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
@@ -439,9 +441,35 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
         END
         """.trimIndent()
 
+    // Legacy codes were written as "2026 to 2027"; canonical format is "2026-27".
+    // The LIKE guard makes this a no-op once rows are normalized.
+    fun normalizeFinancialYearCode(tableName: String, columnName: String) {
+        if (!tableExists(tableName) || columnName !in tableColumns(tableName)) return
+        db.execSQL(
+            "UPDATE OR IGNORE $tableName SET $columnName = substr($columnName, 1, 4) || '-' || substr($columnName, 11, 2) " +
+                "WHERE $columnName LIKE '% to %'"
+        )
+        // PK tables: a both-formats duplicate blocks the update above; canonical row wins.
+        db.execSQL("DELETE FROM $tableName WHERE $columnName LIKE '% to %'")
+    }
+
+    normalizeFinancialYearCode("vouchers", "financialYearCode")
+    normalizeFinancialYearCode("voucher_items", "financialYearCode")
+    normalizeFinancialYearCode("ledger_entries", "financialYearCode")
+    normalizeFinancialYearCode("bank_cash_transactions", "financialYearCode")
+    normalizeFinancialYearCode("receipt_allocations", "financialYearCode")
+    normalizeFinancialYearCode("bills_receivable", "financialYearCode")
+    normalizeFinancialYearCode("financial_years", "code")
+    normalizeFinancialYearCode("party_financial_year_balances", "financialYearCode")
+    normalizeFinancialYearCode("product_financial_year_balances", "financialYearCode")
+    normalizeFinancialYearCode("ledger_account_financial_year_balances", "financialYearCode")
+    normalizeFinancialYearCode("expenses", "fyLabel")
+    normalizeFinancialYearCode("incomes", "fyLabel")
+    normalizeFinancialYearCode("business_profile", "fyLabel")
+
+    // Blank legacy codes only; valid rows are never rewritten here.
     if (tableExists("vouchers")) {
-        db.execSQL("UPDATE vouchers SET financialYearCode = '$currentFinancialYear' WHERE financialYearCode IS NULL OR financialYearCode = ''")
-        db.execSQL("UPDATE vouchers SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0")
+        db.execSQL("UPDATE vouchers SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0 AND (financialYearCode IS NULL OR financialYearCode = '')")
     }
     if (tableExists("voucher_items")) {
         db.execSQL(
@@ -452,16 +480,15 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
                 financialYearCode,
                 '$currentFinancialYear'
             )
+            WHERE financialYearCode IS NULL OR financialYearCode = ''
             """.trimIndent()
         )
     }
     if (tableExists("ledger_entries")) {
-        db.execSQL("UPDATE ledger_entries SET financialYearCode = '$currentFinancialYear' WHERE financialYearCode IS NULL OR financialYearCode = ''")
-        db.execSQL("UPDATE ledger_entries SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0")
+        db.execSQL("UPDATE ledger_entries SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0 AND (financialYearCode IS NULL OR financialYearCode = '')")
     }
     if (tableExists("bank_cash_transactions")) {
-        db.execSQL("UPDATE bank_cash_transactions SET financialYearCode = '$currentFinancialYear' WHERE financialYearCode IS NULL OR financialYearCode = ''")
-        db.execSQL("UPDATE bank_cash_transactions SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0")
+        db.execSQL("UPDATE bank_cash_transactions SET financialYearCode = ${financialYearSql.replace("COLUMN", "date")} WHERE date > 0 AND (financialYearCode IS NULL OR financialYearCode = '')")
     }
     if (tableExists("receipt_allocations")) {
         db.execSQL(
@@ -473,12 +500,12 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
                 financialYearCode,
                 '$currentFinancialYear'
             )
+            WHERE financialYearCode IS NULL OR financialYearCode = ''
             """.trimIndent()
         )
     }
     if (tableExists("bills_receivable")) {
-        db.execSQL("UPDATE bills_receivable SET financialYearCode = '$currentFinancialYear' WHERE financialYearCode IS NULL OR financialYearCode = ''")
-        db.execSQL("UPDATE bills_receivable SET financialYearCode = ${financialYearSql.replace("COLUMN", "billDate")} WHERE billDate > 0")
+        db.execSQL("UPDATE bills_receivable SET financialYearCode = ${financialYearSql.replace("COLUMN", "billDate")} WHERE billDate > 0 AND (financialYearCode IS NULL OR financialYearCode = '')")
     }
 
     if (tableExists("financial_years")) {

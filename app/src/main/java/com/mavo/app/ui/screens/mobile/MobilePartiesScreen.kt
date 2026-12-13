@@ -107,11 +107,14 @@ fun MobilePartiesScreen(
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeReceivablesPayablesScreen by remember { mutableStateOf<String?>(null) }
 
-    // Computes dynamic balances per party
-    val ledgerBalancesByAccountHead by remember(ledgerEntries) {
+    // Computes dynamic balances per party (party entries keyed by current party name via partyId)
+    val ledgerBalancesByAccountHead by remember(parties, ledgerEntries) {
         derivedStateOf {
+            val partyNameById = parties.associate { it.id to it.name }
             ledgerEntries
-                .groupBy { it.accountHead }
+                .groupBy { entry ->
+                    entry.partyId?.let { partyNameById[it] }?.let { "Party: $it" } ?: entry.accountHead
+                }
                 .mapValues { (_, entries) -> entries.sumOf { it.debit - it.credit } }
         }
     }

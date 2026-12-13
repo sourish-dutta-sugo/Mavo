@@ -133,8 +133,17 @@ interface VoucherDao {
     @Query("SELECT * FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     fun getVouchersByType(type: String, financialYearCode: String): Flow<List<Voucher>>
 
-    @Query("SELECT voucherNo FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo LIKE :pattern ORDER BY voucherNo DESC LIMIT 1")
+    @Query("SELECT voucherNo FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo LIKE :pattern ORDER BY LENGTH(voucherNo) DESC, voucherNo DESC LIMIT 1")
     suspend fun getLatestVoucherNo(type: String, financialYearCode: String, pattern: String): String?
+
+    @Query("SELECT COUNT(*) FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo = :voucherNo")
+    suspend fun countDuplicateVoucherNo(type: String, financialYearCode: String, voucherNo: String): Int
+
+    @Query("SELECT * FROM vouchers WHERE id IN (:ids)")
+    suspend fun getVouchersByIdsSync(ids: List<String>): List<Voucher>
+
+    @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode AND type = 'SALE' AND status = 'POSTED' AND partyId IN (:partyIds)")
+    suspend fun getPostedSalesForPartiesSync(financialYearCode: String, partyIds: List<String>): List<Voucher>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertVoucher(voucher: Voucher)
@@ -153,6 +162,9 @@ interface VoucherItemDao {
 
     @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode")
     suspend fun getAllItemsForYearSync(financialYearCode: String): List<VoucherItem>
+
+    @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode AND productId IN (:productIds)")
+    suspend fun getItemsForProductsForYearSync(financialYearCode: String, productIds: List<String>): List<VoucherItem>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<VoucherItem>)
@@ -234,6 +246,9 @@ interface ReceiptAllocationDao {
 
     @Query("SELECT * FROM receipt_allocations WHERE invoiceId = :invoiceId")
     suspend fun getAllocationsForInvoiceSync(invoiceId: String): List<ReceiptAllocation>
+
+    @Query("SELECT * FROM receipt_allocations WHERE receiptId = :receiptId")
+    suspend fun getAllocationsForReceiptSync(receiptId: String): List<ReceiptAllocation>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllocation(allocation: ReceiptAllocation)

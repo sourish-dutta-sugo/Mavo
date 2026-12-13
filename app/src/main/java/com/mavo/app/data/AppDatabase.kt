@@ -79,6 +79,13 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        fun closeAndReset() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 context.getDatabasePath("Mavo.db").parentFile?.let { migrateLegacyDbFiles(it) }
@@ -91,6 +98,7 @@ abstract class AppDatabase : RoomDatabase() {
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
+                        ensureVoucherNoUniqueIndex(db)
                         ensureVoucherExtensionColumns(db)
                         ensureBusinessProfileExtensionColumns(db)
                         ensurePartyExtensionColumns(db)
@@ -105,6 +113,7 @@ abstract class AppDatabase : RoomDatabase() {
 
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
+                        ensureVoucherNoUniqueIndex(db)
                         ensureVoucherExtensionColumns(db)
                         ensureBusinessProfileExtensionColumns(db)
                         ensurePartyExtensionColumns(db)

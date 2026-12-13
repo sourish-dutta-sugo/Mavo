@@ -10,8 +10,6 @@ import java.text.DecimalFormat
  */
 object DocumentHtmlComponents {
     
-    private val decimalFormat = DecimalFormat("#,##0.00")
-    
     /**
      * Escape HTML special characters.
      */
@@ -27,7 +25,8 @@ object DocumentHtmlComponents {
      * Format a number as currency.
      */
     fun formatMoney(value: Double): String {
-        return decimalFormat.format(value)
+        // DecimalFormat is not thread-safe; create one per call.
+        return DecimalFormat("#,##0.00").format(value)
     }
     
     /**

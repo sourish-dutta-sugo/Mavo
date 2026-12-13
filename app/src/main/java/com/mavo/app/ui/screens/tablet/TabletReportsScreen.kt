@@ -107,7 +107,7 @@ fun TabletReportsScreen(
         balances["Cash"] = 0.0
         balances["Bank"] = 0.0
         balances["Sales Account"] = 0.0
-        balances["Purchases Account"] = 0.0
+        balances["Purchase Account"] = 0.0
         balances["CGST Payable"] = 0.0
         balances["SGST Payable"] = 0.0
         balances["IGST Payable"] = 0.0
@@ -122,9 +122,11 @@ fun TabletReportsScreen(
             balances["Party: ${p.name}"] = initialVal
         }
 
-        // 3. Accumulate ledger entries
+        // 3. Accumulate ledger entries (party entries keyed by current party name via partyId,
+        // so a renamed party keeps its history under the new name)
+        val partyNameById = parties.associate { it.id to it.name }
         ledgerEntries.forEach { entry ->
-            val head = entry.accountHead
+            val head = entry.partyId?.let { partyNameById[it] }?.let { "Party: $it" } ?: entry.accountHead
             val current = balances[head] ?: 0.0
             balances[head] = current + (entry.debit - entry.credit)
         }
@@ -147,11 +149,11 @@ fun TabletReportsScreen(
 
     // Compute shared balances & items
     val currentStockValue = remember(products) {
-        products.sumOf { it.openingStock * it.purchaseRate }
+        products.sumOf { it.currentStock * it.purchaseRate }
     }
 
     val salesRevenue = Math.abs(ledgerBalances["Sales Account"] ?: 0.0)
-    val purchasesCost = ledgerBalances["Purchases Account"] ?: 0.0
+    val purchasesCost = ledgerBalances["Purchase Account"] ?: 0.0
 
     val cgstPayable = ledgerBalances["CGST Payable"] ?: 0.0
     val sgstPayable = ledgerBalances["SGST Payable"] ?: 0.0
