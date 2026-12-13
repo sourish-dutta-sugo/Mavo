@@ -53,6 +53,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -106,7 +116,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -2120,7 +2129,8 @@ fun NewVoucherScreen(
             return
         }
         val listState = rememberLazyListState()
-        val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: viewModel.financialYear.value
+        val financialYearState by viewModel.financialYear.collectAsState()
+        val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: financialYearState
         // ponytail: wizard chrome only â€” list/detail screens keep voucherTypeLabel wording.
         val wizardName = when (selectedType) {
             "SALE" -> "Sales"
@@ -3768,91 +3778,21 @@ fun NewVoucherScreen(
                 }
 
                 if (showReviewStep) {
-                    val totalGst = cgst.value + sgst.value + igst.value
-                    val totalDiscount = lineItems.sumOf { item ->
-                        val gross = item.rate * item.qty
-                        if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
-                    }
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                        border = BorderStroke(1.dp, AppColors.border),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Summary", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.textPrimary)
-
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Customer Name:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                Text(selectedParty?.name ?: "Cash / Walk-in Customer", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Voucher No:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                Text(voucherNo, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Date:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                Text(Utils.formatDate(voucherDate), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("No of Items:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                Text("${lineItems.size}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Mode of Payment:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                Text(paymentMode, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                            }
-                            if (hasGst) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Total GST:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(totalGst), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                                }
-                            }
-                            if (totalDiscount > 0.0) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Total Discount:", fontSize = 12.sp, color = AppColors.textSecondary)
-                                    Text(Utils.formatIndianCurrency(totalDiscount), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-                                }
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = AppColors.divider)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Net Total:", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppColors.textPrimary)
-                                Text(Utils.formatIndianCurrency(netAmount.value), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-
-                    if (!isDesktop && selectedType !in setOf("JOURNAL", "INCOME", "EXPENSE")) {
-                        LiveInvoicePreview(
-                            profile = profile,
-                            party = selectedParty,
-                            voucherNo = voucherNo.trim(),
-                            voucherDate = voucherDate,
-                            paymentMode = paymentMode,
-                            creditDueDate = creditDueDateText,
-                            partialAmountPaid = partialAmountPaidText.toDoubleOrNull() ?: 0.0,
-                            partialPaymentSubmode = partialPaymentSubmode,
-                            remainingCreditAmount = when {
-                                selectedType == "SALE" && paymentMode == "PART PAYMENT" -> (netAmount.value - (partialAmountPaidText.toDoubleOrNull() ?: 0.0)).coerceAtLeast(0.0)
-                                selectedType == "SALE" && paymentMode == "CREDIT" -> netAmount.value
-                                else -> 0.0
-                            },
-                            lineItems = lineItems,
-                            additionalCharges = additionalCharges.toList(),
-                            taxableAmount = taxableAmount.value,
-                            cgst = cgst.value,
-                            sgst = sgst.value,
-                            igst = igst.value,
-                            roundOff = roundOff.value,
-                            netAmount = netAmount.value,
-                            selectedType = selectedType
-                        )
-                    }
+                    VoucherTicketPreview(
+                        profile = profile,
+                        party = selectedParty,
+                        voucherNo = voucherNo.trim(),
+                        voucherDate = voucherDate,
+                        lineItems = lineItems,
+                        additionalCharges = additionalCharges.toList(),
+                        taxableAmount = taxableAmount.value,
+                        cgst = cgst.value,
+                        sgst = sgst.value,
+                        igst = igst.value,
+                        netAmount = netAmount.value,
+                        selectedType = selectedType,
+                        narration = narration
+                    )
                 }
                     }
                     }
@@ -3897,29 +3837,20 @@ fun NewVoucherScreen(
                         .background(AppColors.screenBg)
                 ) {
                     if (!isThreeStepVoucher || formStep == 3) {
-                        LiveInvoicePreview(
+                        VoucherTicketPreview(
                             profile = profile,
                             party = selectedParty,
                             voucherNo = voucherNo.trim(),
                             voucherDate = voucherDate,
-                            paymentMode = paymentMode,
-                            creditDueDate = creditDueDateText,
-                            partialAmountPaid = partialAmountPaidText.toDoubleOrNull() ?: 0.0,
-                            partialPaymentSubmode = partialPaymentSubmode,
-                            remainingCreditAmount = when {
-                                selectedType == "SALE" && paymentMode == "PART PAYMENT" -> (netAmount.value - (partialAmountPaidText.toDoubleOrNull() ?: 0.0)).coerceAtLeast(0.0)
-                                selectedType == "SALE" && paymentMode == "CREDIT" -> netAmount.value
-                                else -> 0.0
-                            },
                             lineItems = lineItems,
                             additionalCharges = additionalCharges.toList(),
                             taxableAmount = taxableAmount.value,
                             cgst = cgst.value,
                             sgst = sgst.value,
                             igst = igst.value,
-                            roundOff = roundOff.value,
                             netAmount = netAmount.value,
-                            selectedType = selectedType
+                            selectedType = selectedType,
+                            narration = narration
                         )
                     } else {
                         Card(
@@ -4732,129 +4663,568 @@ fun NewVoucherScreen(
 }
 
 @Composable
-fun LiveInvoicePreview(
+private fun TableRowLayout(
+    col1: @Composable () -> Unit,
+    col2: @Composable () -> Unit,
+    col3: @Composable () -> Unit,
+    col4: @Composable () -> Unit,
+    col5: @Composable () -> Unit,
+    backgroundColor: Color = Color.Transparent
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(backgroundColor)
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.width(32.dp).padding(vertical = 8.dp), contentAlignment = Alignment.Center) { col1() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { col2() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(40.dp).padding(vertical = 8.dp), contentAlignment = Alignment.Center) { col3() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(78.dp).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) { col4() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(86.dp).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) { col5() }
+    }
+}
+
+class TicketShape(
+    private val sideCutoutY: Float = 0f,
+    private val sideCutoutRadiusPx: Float = 9f,
+    private val cornerRadiusPx: Float = 16f,
+    private val toothWidthPx: Float = 14f,
+    private val toothDepthPx: Float = 10f
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val width = size.width
+        val height = size.height
+
+        if (width <= 0f || height <= 0f) {
+            return Outline.Rectangle(Rect(0f, 0f, width.coerceAtLeast(1f), height.coerceAtLeast(1f)))
+        }
+
+        val sideR = sideCutoutRadiusPx
+        val cornerR = cornerRadiusPx
+        val tWidth = toothWidthPx
+        val tDepth = toothDepthPx
+
+        val targetCutoutY = if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
+
+        val path = Path().apply {
+            moveTo(cornerR, 0f)
+
+            // Top Geometric Trapezoidal Perforations (exactly 9 evenly distributed cutouts)
+            val topSpan = width - 2 * cornerR
+            val numTeeth = 9
+            val actualToothW = topSpan / numTeeth
+
+            for (i in 0 until numTeeth) {
+                val startX = cornerR + i * actualToothW
+                val x1 = startX + actualToothW * 0.25f
+                val x2 = startX + actualToothW * 0.4f
+                val x3 = startX + actualToothW * 0.6f
+                val x4 = startX + actualToothW * 0.75f
+                val endX = startX + actualToothW
+
+                lineTo(x1, 0f)
+                lineTo(x2, tDepth)
+                lineTo(x3, tDepth)
+                lineTo(x4, 0f)
+                lineTo(endX, 0f)
+            }
+
+            lineTo(width - cornerR, 0f)
+            quadraticTo(width, 0f, width, cornerR)
+
+            // Right Edge & Right Side Cutout (centered at targetCutoutY)
+            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
+            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
+
+            lineTo(width, rightCutoutTop)
+            arcTo(
+                rect = Rect(
+                    left = width - sideR,
+                    top = rightCutoutTop,
+                    right = width + sideR,
+                    bottom = rightCutoutBottom
+                ),
+                startAngleDegrees = -90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
+            )
+            lineTo(width, height - cornerR)
+            quadraticTo(width, height, width - cornerR, height)
+
+            // Bottom Geometric Trapezoidal Perforations (exactly 9 evenly distributed cutouts)
+            for (i in 0 until numTeeth) {
+                val startX = width - cornerR - i * actualToothW
+                val x1 = startX - actualToothW * 0.25f
+                val x2 = startX - actualToothW * 0.4f
+                val x3 = startX - actualToothW * 0.6f
+                val x4 = startX - actualToothW * 0.75f
+                val endX = startX - actualToothW
+
+                lineTo(x1, height)
+                lineTo(x1, height - tDepth)
+                lineTo(x2, height - tDepth)
+                lineTo(x3, height - tDepth)
+                lineTo(x4, height)
+                lineTo(endX, height)
+            }
+
+            lineTo(cornerR, height)
+            quadraticTo(0f, height, 0f, height - cornerR)
+
+            // Left Edge & Left Side Cutout (centered at targetCutoutY)
+            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
+            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
+
+            lineTo(0f, leftCutoutBottom)
+            arcTo(
+                rect = Rect(
+                    left = -sideR,
+                    top = leftCutoutTop,
+                    right = sideR,
+                    bottom = leftCutoutBottom
+                ),
+                startAngleDegrees = 90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
+            )
+            lineTo(0f, cornerR)
+            quadraticTo(0f, 0f, cornerR, 0f)
+
+            close()
+        }
+
+        return Outline.Generic(path)
+    }
+}
+
+@Composable
+fun VoucherTicketPreview(
     profile: com.mavo.app.data.BusinessProfile?,
     party: com.mavo.app.data.Party?,
     voucherNo: String,
     voucherDate: Long,
-    paymentMode: String,
-    creditDueDate: String,
-    partialAmountPaid: Double,
-    partialPaymentSubmode: String,
-    remainingCreditAmount: Double,
     lineItems: List<com.mavo.app.data.VoucherItem>,
     additionalCharges: List<com.mavo.app.data.AdditionalCharge>,
     taxableAmount: Double,
     cgst: Double,
     sgst: Double,
     igst: Double,
-    roundOff: Double,
     netAmount: Double,
-    selectedType: String
+    selectedType: String,
+    narration: String
 ) {
-    val context = LocalContext.current
-    val previewBusiness = profile ?: BusinessProfile(
-        businessName = "Mavo Business",
-        ownerName = "",
-        address = "",
-        city = "",
-        state = "",
-        pin = "",
-        phone = "",
-        email = "",
-        gstin = "",
-        pan = "",
-        stateCode = "",
-        bankName = "",
-        accountNo = "",
-        ifsc = ""
-    )
-    val previewVoucher = remember(
-        voucherNo,
-        voucherDate,
-        paymentMode,
-        selectedType,
-        taxableAmount,
-        cgst,
-        sgst,
-        igst,
-        roundOff,
-        netAmount,
-        party
-    ) {
-        Voucher(
-            id = "preview-$voucherNo",
-            voucherNo = voucherNo.trim(),
-            type = selectedType,
-            date = voucherDate,
-            partyId = party?.id,
-            narration = "",
-            taxableAmount = taxableAmount,
-            cgst = cgst,
-            sgst = sgst,
-            igst = igst,
-            roundOff = roundOff,
-            netAmount = netAmount,
-            paymentMode = paymentMode,
-            chequeNo = null,
-            chequeDate = null,
-            bankName = null,
-            isIgst = igst > 0.0,
-            status = "DRAFT"
+    val voucherTitle = when {
+        selectedType.equals("PROFORMA", ignoreCase = true) || selectedType.equals("PRO_FORMA_INVOICE", ignoreCase = true) -> "PROFORMA INVOICE"
+        selectedType.equals("QUOTATION", ignoreCase = true) -> "QUOTATION"
+        selectedType.equals("DELIVERY_CHALLAN", ignoreCase = true) -> "DELIVERY CHALLAN"
+        selectedType.equals("SALES_ORDER", ignoreCase = true) -> "SALES ORDER"
+        selectedType.equals("PURCHASE_ORDER", ignoreCase = true) -> "PURCHASE ORDER"
+        selectedType.equals("CREDIT_NOTE", ignoreCase = true) -> "CREDIT NOTE"
+        selectedType.equals("DEBIT_NOTE", ignoreCase = true) -> "DEBIT NOTE"
+        selectedType.equals("RECEIPT", ignoreCase = true) -> "SALES RECEIPT"
+        selectedType.equals("PURCHASE", ignoreCase = true) -> "PURCHASE INVOICE"
+        else -> if (profile?.gstin?.isNotBlank() == true) "TAX INVOICE" else "INVOICE"
+    }
+
+    val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH)
+    val dateStr = dateFormat.format(java.util.Date(voucherDate))
+
+    val totalDiscount = lineItems.sumOf { item ->
+        val gross = item.rate * item.qty
+        if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
+    }
+
+    val subtotal = taxableAmount
+    var sideCutoutY by remember { mutableStateOf(0f) }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sideCutoutRadiusPx = with(density) { 9.dp.toPx() }
+    val cornerRadiusPx = with(density) { 16.dp.toPx() }
+    val toothWidthPx = with(density) { 14.dp.toPx() }
+    val toothDepthPx = with(density) { 10.dp.toPx() }
+
+    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx, cornerRadiusPx, toothWidthPx, toothDepthPx) {
+        TicketShape(
+            sideCutoutY = sideCutoutY,
+            sideCutoutRadiusPx = sideCutoutRadiusPx,
+            cornerRadiusPx = cornerRadiusPx,
+            toothWidthPx = toothWidthPx,
+            toothDepthPx = toothDepthPx
         )
     }
-    val html = remember(
-        previewVoucher,
-        lineItems,
-        previewBusiness,
-        party,
-        additionalCharges
-    ) {
-        InvoiceGenerator.buildInvoiceHtml(
-            voucher = previewVoucher,
-            items = lineItems,
-            business = previewBusiness,
-            party = party,
-            additionalCharges = additionalCharges,
-            renderExtras = InvoiceGenerator.VoucherRenderExtras(
-                partialAmountPaid = partialAmountPaid,
-                partialPaymentSubmode = partialPaymentSubmode,
-                creditDueDate = creditDueDate,
-                remainingCreditAmount = remainingCreditAmount
-            )
-        )
-    }
-    Card(
+
+    var ticketTopY by remember { mutableStateOf(0f) }
+
+    Box(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .onGloballyPositioned { coords ->
+                ticketTopY = coords.positionInParent().y
+            }
+            .graphicsLayer {
+                shape = ticketShape
+                clip = true
+            }
+            .background(Color.White)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = "Live invoice preview",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.primary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = {
-                    WebView(context).apply {
-                        configureInvoiceWebView(this)
-                        webViewClient = WebViewClient()
-                    }
-                },
-                update = { webView ->
-                    webView.loadDataWithBaseURL("file:///", html, "text/html", "UTF-8", null)
+            // 1. Black Ticket Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(24.dp)
+                            .background(AppColors.success, RoundedCornerShape(2.dp))
+                    )
+                    Text(
+                        text = voucherTitle.uppercase(java.util.Locale.ENGLISH),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
-            )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(20.dp)
+                            .background(Color.White.copy(alpha = 0.5f))
+                    )
+                    Text(
+                        text = if (voucherNo.isNotBlank()) "#$voucherNo" else "#PI-2026-0012",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            // 2. Customer and Date Grid (Strict alignment)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color.Black),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Customer",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF666666)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = party?.name ?: "Cash / Walk-in Customer",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(Color.Black.copy(alpha = 0.3f))
+                    )
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Date",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF666666)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dateStr,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            // 3. Single Dynamic Product Table
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+            ) {
+                TableRowLayout(
+                    col1 = { Text("#", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col2 = { Text("Item", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col3 = { Text("Qty", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col4 = { Text("Unit Price", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col5 = { Text("Total", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    backgroundColor = Color(0xFFF0F0F0)
+                )
+                HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+
+                if (lineItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No items added yet", fontSize = 12.sp, color = Color.Gray)
+                    }
+                } else {
+                    lineItems.forEachIndexed { index, item ->
+                        val lineTotal = item.taxableAmount + item.cgstAmount + item.sgstAmount + item.igstAmount
+                        TableRowLayout(
+                            col1 = { Text("${index + 1}", fontSize = 13.sp, color = Color.Black) },
+                            col2 = { Text(item.productName.ifBlank { "Product" }, fontSize = 13.sp, color = Color.Black) },
+                            col3 = { Text("${item.qty}", fontSize = 13.sp, color = Color.Black) },
+                            col4 = { Text(Utils.formatIndianCurrency(item.rate), fontSize = 13.sp, color = Color.Black) },
+                            col5 = { Text(Utils.formatIndianCurrency(lineTotal), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black) }
+                        )
+                        if (index < lineItems.size - 1) {
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                        }
+                    }
+                }
+            }
+
+            // 4. Financial Breakdown & Net Total
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        Text("Sub Total", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    }
+                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                    Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        Text(Utils.formatIndianCurrency(subtotal), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                    }
+                }
+
+                if (totalDiscount > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Discount", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(totalDiscount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (cgst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("CGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(cgst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (sgst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("SGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(sgst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (igst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("IGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(igst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                additionalCharges.forEach { charge ->
+                    if (charge.amount > 0.0) {
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                                Text(charge.label.ifBlank { "Other Charge" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            }
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                            Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                                Text(Utils.formatIndianCurrency(charge.amount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppColors.primary)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Net Total",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                    Text(
+                        text = Utils.formatIndianCurrency(netAmount),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
+            }
+
+            // Cutout Gap & Dotted Tear Line Spacer (positioned between Net Total and Description)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .onGloballyPositioned { coords ->
+                        val offsetPx = with(density) { 2.dp.toPx() }
+                        sideCutoutY = coords.positionInParent().y + coords.size.height / 2f - ticketTopY + offsetPx
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                    )
+                }
+            }
+
+            // 6. Description Section (Below Tear Line)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color.Black),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Description", fontSize = 12.sp, color = Color(0xFF666666), fontWeight = FontWeight.Medium)
+                    Text(
+                        text = narration.ifBlank { "Thank you for your business!" },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
+                    )
+                }
+            }
         }
     }
 }
