@@ -4709,32 +4709,9 @@ class TicketShape(
         val sideR = sideCutoutRadiusPx
         val targetCutoutY = if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
 
-        val cutoutCount = 8
-        val step = width / cutoutCount
-        val radius = (step * 0.38f).coerceIn(4f, 8f * density.density)
-
         val path = Path().apply {
-            // 1. Top Edge with 8 inward cutouts (tracing from left to right)
+            // 1. Top Edge: plain straight line
             moveTo(0f, 0f)
-            for (i in 0 until cutoutCount) {
-                val xc = (i + 0.5f) * step
-                val xStart = (xc - radius).coerceAtLeast(i * step)
-                val xEnd = (xc + radius).coerceAtMost((i + 1) * step)
-                val r = (xEnd - xStart) / 2f
-
-                lineTo(xStart, 0f)
-                arcTo(
-                    rect = Rect(
-                        left = xStart,
-                        top = 0f,
-                        right = xEnd,
-                        bottom = r
-                    ),
-                    startAngleDegrees = 180f,
-                    sweepAngleDegrees = -180f,
-                    forceMoveTo = false
-                )
-            }
             lineTo(width, 0f)
 
             // 2. Right Edge & Right Side Cutout
@@ -4755,27 +4732,7 @@ class TicketShape(
             )
             lineTo(width, height)
 
-            // 3. Bottom Edge with 8 inward cutouts (tracing from right to left)
-            lineTo(width, height)
-            for (i in (cutoutCount - 1) downTo 0) {
-                val xc = (i + 0.5f) * step
-                val xStart = (xc - radius).coerceAtLeast(i * step)
-                val xEnd = (xc + radius).coerceAtMost((i + 1) * step)
-                val r = (xEnd - xStart) / 2f
-
-                lineTo(xEnd, height)
-                arcTo(
-                    rect = Rect(
-                        left = xStart,
-                        top = height - r,
-                        right = xEnd,
-                        bottom = height
-                    ),
-                    startAngleDegrees = 0f,
-                    sweepAngleDegrees = -180f,
-                    forceMoveTo = false
-                )
-            }
+            // 3. Bottom Edge: plain straight line
             lineTo(0f, height)
 
             // 4. Left Edge & Left Side Cutout
