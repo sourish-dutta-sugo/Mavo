@@ -872,13 +872,8 @@ fun SettingsMenuSection(
                 )
             }
 
-            // Customization Container (Dark Mode + Animations)
-            Text(
-                text = "Customization",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.textPrimary
-            )
+            // Dark Mode + Animations container (no group heading, like the
+            // other groups).
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = ShapeTokens.card,

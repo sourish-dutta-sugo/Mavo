@@ -1,4 +1,6 @@
 package com.mavo.app.ui.screens.tablet
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import com.mavo.app.ui.components.SegmentedTabs
 import com.mavo.app.ui.theme.AppIcons
@@ -99,6 +101,7 @@ fun TabletPartiesScreen(
         derivedStateOf { parties.associateBy { it.id } }
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf("ALL") } // "ALL", "CUSTOMER", "SUPPLIER"
     var showAddPartyForm by remember { mutableStateOf(false) }
@@ -158,12 +161,13 @@ fun TabletPartiesScreen(
     }
 
     var selectedPartyId by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(filteredParties, isDesktop) {
-        if (isDesktop && selectedPartyId == null && filteredParties.isNotEmpty()) {
-            selectedPartyId = filteredParties.first().id
-        }
-    }
+    // Landscape two-pane master width, adjustable via the divider drag handle
+    // and persisted until dragged again (same formula as Vouchers).
+    val partiesConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    var masterWidthDp by com.mavo.app.ui.rememberDividerWidth(
+        "parties_master",
+        (partiesConfig.screenWidthDp * 0.46f).coerceIn(340f, 560f)
+    )
 
     if (activeReceivablesPayablesScreen != null) {
         val isReceivables = activeReceivablesPayablesScreen == "RECEIVABLES"
@@ -192,7 +196,7 @@ fun TabletPartiesScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = title,
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -273,7 +277,7 @@ fun TabletPartiesScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = title,
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -330,7 +334,7 @@ fun TabletPartiesScreen(
     if (isDesktop) {
         Row(modifier = modifier.fillMaxSize()) {
             // Master Pane (Parties List)
-            Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+            Box(modifier = Modifier.width(masterWidthDp.dp).fillMaxHeight()) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
@@ -366,15 +370,9 @@ fun TabletPartiesScreen(
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(
                                     text = "Parties",
-                                    fontSize = 20.sp,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                                Text(
-                                    text = if (parties.size == 1) "1 ledger" else "${parties.size} ledgers",
-                                    fontSize = 15.sp,
-                                    color = AppColors.textSecondary
                                 )
                             }
                         }
@@ -390,7 +388,7 @@ fun TabletPartiesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
+                            .padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                     Column(
@@ -398,7 +396,7 @@ fun TabletPartiesScreen(
                             .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Filter Segmented Tabs
+                        // Filter Segmented Tabs (compact: list pane is ~350dp wide)
                         SegmentedTabs(
                             options = listOf("All", "Customer", "Supplier", "Overdue"),
                             selectedIndex = when (selectedTypeFilter) {
@@ -410,8 +408,75 @@ fun TabletPartiesScreen(
                             onSelect = { index ->
                                 selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 13.sp
                         )
+                    }
+
+                    val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
+                    val totalPayables = partyBalances.values.filter { it < -0.005 }.sumOf { -it }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .premiumClickable { activeReceivablesPayablesScreen = "RECEIVABLES" },
+                            shape = ShapeTokens.card,
+                            border = BorderStroke(1.dp, Surface.cardBorder),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "To Collect",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textTertiary,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    Utils.formatIndianCurrency(totalReceivables),
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .premiumClickable { activeReceivablesPayablesScreen = "PAYABLES" },
+                            shape = ShapeTokens.card,
+                            border = BorderStroke(1.dp, Surface.cardBorder),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "To Pay",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.textTertiary,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    Utils.formatIndianCurrency(totalPayables),
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -453,6 +518,31 @@ fun TabletPartiesScreen(
                 }
             }
 
+            // Draggable divider between list and detail.
+            Box(
+                modifier = Modifier
+                    .width(16.dp)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                com.mavo.app.ui.saveDividerWidth(context, "parties_master", masterWidthDp)
+                            }
+                        ) { change, drag ->
+                            change.consume()
+                            masterWidthDp = (masterWidthDp + drag).coerceIn(300f, 620f)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(AppColors.border)
+                )
+            }
+
             // Detail Pane
             Box(
                 modifier = Modifier
@@ -482,7 +572,20 @@ fun TabletPartiesScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Select a party to see detailed layout.", color = AppColors.textSecondary)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "No party selected",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppColors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Select a party to see its details here.",
+                                fontSize = 14.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
                     }
                 }
             }
@@ -523,20 +626,15 @@ fun TabletPartiesScreen(
                             CircleIconButton(
                                 icon = AppIcons.Back,
                                 contentDescription = "Back",
-                                onClick = onNavigateBack
+                                onClick = onNavigateBack,
+                                size = 56
                             )
                             Spacer(modifier = Modifier.width(16.dp))
                             Text(
                                 text = "Parties",
-                                fontSize = 20.sp,
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Text(
-                                text = if (parties.size == 1) "1 ledger" else "${parties.size} ledgers",
-                                fontSize = 15.sp,
-                                color = AppColors.textSecondary
                             )
                         }
                     }
@@ -552,7 +650,7 @@ fun TabletPartiesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -568,7 +666,8 @@ fun TabletPartiesScreen(
                         onSelect = { index ->
                             selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 16.sp
                     )
 
                     val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
@@ -593,7 +692,7 @@ fun TabletPartiesScreen(
                             ) {
                                 Text(
                                     text = "To Collect",
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textTertiary,
                                     letterSpacing = 0.5.sp
@@ -601,7 +700,7 @@ fun TabletPartiesScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     Utils.formatIndianCurrency(totalReceivables),
-                                    fontSize = 18.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
@@ -623,7 +722,7 @@ fun TabletPartiesScreen(
                             ) {
                                 Text(
                                     text = "To Pay",
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textTertiary,
                                     letterSpacing = 0.5.sp
@@ -631,7 +730,7 @@ fun TabletPartiesScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     Utils.formatIndianCurrency(totalPayables),
-                                    fontSize = 18.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
@@ -854,8 +953,8 @@ private fun PartyListRow(
             .fillMaxWidth()
             .background(if (isSelected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
             .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionActive) {
@@ -866,7 +965,7 @@ private fun PartyListRow(
         }
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(52.dp)
                 .clip(CircleShape)
                 .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
@@ -874,14 +973,14 @@ private fun PartyListRow(
             Icon(
                 imageVector = AppIcons.User,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(26.dp),
                 tint = AppColors.textPrimary
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = party.name,
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.textPrimary,
                 maxLines = 1,
@@ -891,7 +990,7 @@ private fun PartyListRow(
             Text(
                 text = party.type.lowercase().replaceFirstChar { it.uppercase() } +
                     if (party.phone.isNotBlank()) " · ${party.phone}" else "",
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = AppColors.textSecondary
             )
         }
@@ -901,7 +1000,7 @@ private fun PartyListRow(
             val balLabel = if (currentBal >= 0) "Dr" else "Cr"
             Text(
                 text = if (settled) "Settled" else "$displayBal $balLabel",
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (settled) AppColors.textSecondary else (if (currentBal >= 0) AppColors.debit else AppColors.credit)
             )
@@ -1104,7 +1203,7 @@ fun AddPartyForm(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = "Add New Party",
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -1636,7 +1735,7 @@ fun EditPartyForm(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = "Edit Party",
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -2075,7 +2174,7 @@ fun PartyDetailScreen(
                 Text(
                     text = party?.name ?: "Party Ledger",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 24.sp,
                     color = AppColors.textPrimary
                 )
             }

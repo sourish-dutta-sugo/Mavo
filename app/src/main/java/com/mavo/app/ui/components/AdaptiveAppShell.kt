@@ -188,8 +188,13 @@ fun AdaptiveNavigationBar(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
     onNewSale: () -> Unit = {},
-    usePadding: Boolean = true
+    usePadding: Boolean = true,
+    // Tablet portrait: taller bar with bigger icons/labels (phone default off).
+    large: Boolean = false
 ) {
+    val itemHeight = if (large) 64.dp else 52.dp
+    val navIconSize = if (large) 30.dp else IconTokens.medium
+    val navLabelSize = if (large) TextSizeTokens.bodyMedium else TextSizeTokens.caption
     if (destinations.isEmpty()) return
     val selectedIndex = remember(currentRoute, destinations) {
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -237,7 +242,7 @@ fun AdaptiveNavigationBar(
                 modifier = Modifier
                     .offset(x = indicatorOffsetHorizontal)
                     .width(itemWidth)
-                    .height(52.dp)
+                    .height(itemHeight)
                     .padding(horizontal = LayoutTokens.micro)
                     .clip(CircleShape)
                     .background(Color.White)
@@ -272,7 +277,7 @@ fun AdaptiveNavigationBar(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .height(itemHeight)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -293,12 +298,12 @@ fun AdaptiveNavigationBar(
                                 imageVector = destination.icon,
                                 contentDescription = destination.label,
                                 tint = iconColor,
-                                modifier = Modifier.size(IconTokens.medium)
+                                modifier = Modifier.size(navIconSize)
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = destination.label,
-                                fontSize = TextSizeTokens.caption,
+                                fontSize = navLabelSize,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = textColor
                             )
@@ -315,7 +320,6 @@ fun AdaptiveNavigationRail(
     destinations: List<AppNavigationDestination>,
     currentRoute: String?,
     onNavigate: (String) -> Unit,
-    onNewSale: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (destinations.isEmpty()) return
@@ -323,122 +327,93 @@ fun AdaptiveNavigationRail(
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     }
 
-    HorizontalStartHeaderCard(
-        modifier = modifier.fillMaxHeight(),
-        baseColor = Ink.borderDark,
-        blurWidth = 16.dp
+    // Floating vertical pill (the bottom bar rotated): dark pill container,
+    // white selected segment, no create button (Create lives on the
+    // dashboard quick actions / screen FABs). Search sits separately below.
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Ink.borderDark)
+            .border(DimensionTokens.borderThin, Ink.slate, RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(DimensionTokens.railWidth)
-                .background(Ink.borderDark)
-                .border(width = DimensionTokens.borderThin, color = Ink.slate)
-                .padding(vertical = LayoutTokens.large, horizontal = LayoutTokens.small),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(LayoutTokens.large)
-        ) {
-            FloatingActionButton(
-                onClick = onNewSale,
-                containerColor = Lime.lime400,
-                contentColor = BrandColors.aubergineInk,
-                shape = ShapeTokens.card,
-                modifier = Modifier.size(DimensionTokens.fabSize),
-                elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 3.dp,
-                    pressedElevation = 4.dp
-                )
-            ) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = "New Voucher",
-                    tint = BrandColors.aubergineInk,
-                    modifier = Modifier.size(IconTokens.standard)
-                )
-            }
+        val itemHeight = 88.dp
+        val spacing = 6.dp
+        BoxWithConstraints {
+            val indicatorOffsetVertical by animateDpAsState(
+                targetValue = (itemHeight + spacing) * selectedIndex,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessLow
+                ),
+                label = "rail_indicator_offset"
+            )
 
-            Spacer(modifier = Modifier.height(LayoutTokens.small))
+            // Vertical capsule indicator (inverted from the bottom bar's
+            // horizontal pill): narrower than the item, centred on it.
+            Box(
+                modifier = Modifier
+                    .offset(x = 6.dp, y = indicatorOffsetVertical)
+                    .width(60.dp)
+                    .height(itemHeight)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White)
+            )
 
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val itemHeight = 56.dp
-                val spacing = LayoutTokens.large
-                val indicatorOffsetVertical by animateDpAsState(
-                    targetValue = (itemHeight + spacing) * selectedIndex,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessLow
-                    ),
-                    label = "rail_indicator_offset"
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                destinations.forEachIndexed { index, destination ->
+                    val selected = index == selectedIndex
+                    val scale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "rail_item_scale"
+                    )
+                    val iconColor by animateColorAsState(
+                        targetValue = if (selected) Ink.jet else Surface.navInactive,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "rail_icon_color"
+                    )
+                    val textColor by animateColorAsState(
+                        targetValue = if (selected) Ink.jet else Surface.navInactive,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "rail_text_color"
+                    )
 
-                // Single translating selection indicator pill
-                Box(
-                    modifier = Modifier
-                        .offset(y = indicatorOffsetVertical)
-                        .fillMaxWidth()
-                        .height(itemHeight)
-                        .clip(RoundedCornerShape(ShapeTokens.navItem))
-                        .background(Color.White)
-                )
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(spacing)
-                ) {
-                    destinations.forEachIndexed { index, destination ->
-                        val selected = index == selectedIndex
-                        val scale by animateFloatAsState(
-                            targetValue = if (selected) 1.08f else 1.0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            ),
-                            label = "rail_item_scale"
-                        )
-                        val iconColor by animateColorAsState(
-                            targetValue = if (selected) Ink.jet else Surface.navInactive,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "rail_icon_color"
-                        )
-                        val textColor by animateColorAsState(
-                            targetValue = if (selected) Ink.jet else Surface.navInactive,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "rail_text_color"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(itemHeight)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    if (!selected) onNavigate(destination.route)
-                                }
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                    tint = iconColor,
-                                    modifier = Modifier.size(IconTokens.medium)
-                                )
-                                Spacer(modifier = Modifier.height(LayoutTokens.micro))
-                                Text(
-                                    text = destination.label,
-                                    fontSize = TextSizeTokens.caption,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = textColor
-                                )
+                    Box(
+                        modifier = Modifier
+                            .width(72.dp)
+                            .height(itemHeight)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (!selected) onNavigate(destination.route)
                             }
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label,
+                                tint = iconColor,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Spacer(modifier = Modifier.height(LayoutTokens.micro))
+                            Text(
+                                text = destination.label,
+                                fontSize = TextSizeTokens.bodyMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = textColor
+                            )
                         }
                     }
                 }

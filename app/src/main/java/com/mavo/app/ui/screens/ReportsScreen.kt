@@ -40,7 +40,9 @@ fun ReportsScreen(
     if (isTablet) {
         TabletReportsScreen(
             viewModel = viewModel,
-            isDesktop = isDesktop,
+            // Tablet reports are a full-screen hub -> full-screen report flow
+            // (insight-card grid), never the two-pane desktop layout.
+            isDesktop = false,
             modifier = modifier,
             navigateToLedgerBooks = navigateToLedgerBooks,
             navigateToExpenses = navigateToExpenses,

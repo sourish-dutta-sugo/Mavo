@@ -73,6 +73,7 @@ import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.animation.m3SpringPress
 import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.theme.LocalAppTheme
+import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.theme.NumericFontFamily
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -97,8 +98,8 @@ fun BillingScreen(
     var selectedPartyId by remember { mutableStateOf<String?>(null) }
     var paymentMode by remember { mutableStateOf("CASH") }
     var search by remember { mutableStateOf("") }
-    val activity = LocalContext.current as Activity
-    val windowSizeClass = calculateWindowSizeClass(activity)
+    // Use the app-provided (real) window size class.
+    val widthSizeClass = LocalAppWindowSizeClass.current
 
     val filteredProducts = remember(products, selectedUnitFilter, search) {
         products.filter {
@@ -279,7 +280,7 @@ fun BillingScreen(
 
             // Products Grid vs Cart Summary
             ResponsivePaneLayout(
-                widthSizeClass = windowSizeClass.widthSizeClass,
+                widthSizeClass = widthSizeClass,
                 modifier = Modifier.weight(1f),
                 productContent = {
                 // Product Selection Column

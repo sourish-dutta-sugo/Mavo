@@ -331,8 +331,9 @@ fun NewVoucherScreen(
     val vouchers by viewModel.vouchers.collectAsState()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isTablet = screenWidthDp >= 600
+    // Real window size class: tablet columns whenever the window is medium+.
+    val isTablet = com.mavo.app.ui.LocalAppWindowSizeClass.current !=
+        androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
 
     val coroutineScope = rememberCoroutineScope()
     val isEditMode = !voucherId.isNullOrBlank()
@@ -1214,7 +1215,7 @@ fun NewVoucherScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         "Create new entries",
-                        fontSize = 22.sp,
+                        fontSize = if (isTablet) 27.sp else 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
@@ -1227,7 +1228,7 @@ fun NewVoucherScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = if (isTablet) 28.dp else 20.dp, vertical = 8.dp)) {
                     SearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -1250,19 +1251,25 @@ fun NewVoucherScreen(
                         )
                     }
                 } else {
+                    // Tablet: tiles grow in BOTH dimensions (taller + wider
+                    // spacing), not just more columns.
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (isTablet) 4 else 3),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(
+                            start = if (isTablet) 28.dp else 20.dp,
+                            end = if (isTablet) 28.dp else 20.dp,
+                            top = 8.dp, bottom = 32.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp)
                     ) {
                         items(typeTiles.size) { index ->
                             val type = typeTiles[index]
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(108.dp)
+                                    .height(if (isTablet) 152.dp else 108.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
@@ -1271,7 +1278,7 @@ fun NewVoucherScreen(
                                         formStep = 1
                                         step = 2
                                     }
-                                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                                    .padding(vertical = if (isTablet) 20.dp else 12.dp, horizontal = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -1279,12 +1286,12 @@ fun NewVoucherScreen(
                                     type.icon,
                                     contentDescription = type.title,
                                     tint = AppColors.textPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(if (isTablet) 38.dp else 24.dp)
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(if (isTablet) 14.dp else 8.dp))
                                 Text(
                                     type.title,
-                                    fontSize = 13.sp,
+                                    fontSize = if (isTablet) 17.sp else 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = AppColors.textPrimary,
                                     textAlign = TextAlign.Center,

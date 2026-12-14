@@ -1,4 +1,6 @@
 package com.mavo.app.ui.screens.tablet
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
@@ -62,6 +64,8 @@ import com.mavo.app.ui.screens.common.voucherFilterOptions
 import com.mavo.app.ui.screens.common.voucherTypeLabel
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.screens.VoucherDeleteSheet
+import com.mavo.app.ui.screens.VoucherDetailScreen
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 
 /**
@@ -161,10 +165,11 @@ fun TabletVouchersScreen(
     var selectedVoucherId by remember { mutableStateOf<String?>(null) }
     val mobileVoucherListState = rememberLazyListState()
 
+    // Landscape detail pane stays empty until the user taps a voucher
+    // (like Parties); only clear a selection that filtered out.
     LaunchedEffect(displayedVouchers, selectedVoucherId) {
-        val selectedStillVisible = selectedVoucherId != null && displayedVouchers.any { it.id == selectedVoucherId }
-        if (!selectedStillVisible) {
-            selectedVoucherId = displayedVouchers.firstOrNull()?.id
+        if (selectedVoucherId != null && displayedVouchers.none { it.id == selectedVoucherId }) {
+            selectedVoucherId = null
         }
     }
 
@@ -256,6 +261,16 @@ fun TabletVouchersScreen(
 
 
 
+    // Landscape: list left, voucher detail right (tap a row to fill the
+    // pane). Portrait: single column, tap navigates as before.
+    val vouchersConfig = LocalConfiguration.current
+    val isLandscapeWindow = vouchersConfig.screenWidthDp > vouchersConfig.screenHeightDp
+    var voucherMasterWidthDp by com.mavo.app.ui.rememberDividerWidth(
+        "vouchers_master",
+        (vouchersConfig.screenWidthDp * 0.46f).coerceIn(340f, 560f)
+    )
+
+    val voucherListPane: @Composable () -> Unit = {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -299,26 +314,21 @@ fun TabletVouchersScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
                         icon = AppIcons.Back,
                         contentDescription = "Back",
-                        onClick = onNavigateBack
+                        onClick = onNavigateBack,
+                        size = 56
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = "Vouchers",
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "FY ${profile?.fyLabel?.takeIf { it.isNotBlank() } ?: financialYear}",
-                        fontSize = 15.sp,
-                        color = AppColors.textSecondary
                     )
                 }
             }
@@ -336,7 +346,8 @@ fun TabletVouchersScreen(
                 options = listOf("All", "Posted", "Drafts"),
                 selectedIndex = statusTab,
                 onSelect = { statusTab = it },
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = 20.dp),
+                fontSize = 16.sp
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -359,16 +370,16 @@ fun TabletVouchersScreen(
                         imageVector = AppIcons.Filter,
                         contentDescription = "Filter",
                         tint = AppColors.textSecondary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = if (appliedFilterOption == "ALL") {
                             "Filter \u00B7 All"
                         } else {
                             "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption)}"
                         },
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.textPrimary
                     )
@@ -387,16 +398,16 @@ fun TabletVouchersScreen(
                         imageVector = AppIcons.Sort,
                         contentDescription = "Sort",
                         tint = AppColors.textSecondary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = if (appliedSortOption == SORT_DEFAULT) {
                             "Sort \u00B7 Date"
                         } else {
                             "Sort \u00B7 ${voucherSortLabel(appliedSortOption)}"
                         },
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.textPrimary
                     )
@@ -499,7 +510,7 @@ fun TabletVouchersScreen(
             } else {
                 LazyColumn(
                     state = mobileVoucherListState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 100.dp),
+                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 100.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -508,7 +519,7 @@ fun TabletVouchersScreen(
                         item(key = "header_$headerTitle") {
                             Text(
                                 text = headerTitle,
-                                fontSize = 14.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textSecondary,
                                 modifier = Modifier.animateItem().padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
@@ -527,11 +538,17 @@ fun TabletVouchersScreen(
                                         VoucherListRow(
                                             voucher = voucher,
                                             partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
-                                            selected = selectionController.isSelected(voucher.id),
+                                            selected = if (isLandscapeWindow && !selectionController.isSelectionActive) {
+                                                selectedVoucherId == voucher.id
+                                            } else {
+                                                selectionController.isSelected(voucher.id)
+                                            },
                                             selectionActive = selectionController.isSelectionActive,
                                             onClick = {
                                                 if (selectionController.isSelectionActive) {
                                                     selectionController.toggleSelection(voucher.id)
+                                                } else if (isLandscapeWindow) {
+                                                    selectedVoucherId = voucher.id
                                                 } else {
                                                     navigateToVoucherDetail(voucher.id)
                                                 }
@@ -553,6 +570,78 @@ fun TabletVouchersScreen(
                 }
             }
         }
+    }
+
+    }
+
+    if (isLandscapeWindow) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.width(voucherMasterWidthDp.dp).fillMaxHeight()) {
+                voucherListPane()
+            }
+            Box(
+                modifier = Modifier
+                    .width(16.dp)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                com.mavo.app.ui.saveDividerWidth(context, "vouchers_master", voucherMasterWidthDp)
+                            }
+                        ) { change, drag ->
+                            change.consume()
+                            voucherMasterWidthDp = (voucherMasterWidthDp + drag).coerceIn(300f, 620f)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(AppColors.border)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(8.dp)
+            ) {
+                val selectedId = selectedVoucherId
+                if (selectedId != null) {
+                    VoucherDetailScreen(
+                        viewModel = viewModel,
+                        voucherId = selectedId,
+                        onBack = { selectedVoucherId = null },
+                        onEdit = { navigateToNewVoucher(selectedId) },
+                        onOpenInvoice = { navigateToVoucherDetail(selectedId) }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "No voucher selected",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppColors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Select a voucher to see its details here.",
+                                fontSize = 15.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        voucherListPane()
     }
 
     VoucherDeleteSheet(
@@ -646,7 +735,7 @@ private fun VoucherListRow(
             .fillMaxWidth()
             .background(if (selected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
             .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 24.dp, vertical = 22.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionActive) {
@@ -656,7 +745,7 @@ private fun VoucherListRow(
 
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(AppColors.border.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
@@ -664,7 +753,7 @@ private fun VoucherListRow(
             Icon(
                 imageVector = typeIcon,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(24.dp),
                 tint = AppColors.textPrimary
             )
         }
@@ -675,7 +764,7 @@ private fun VoucherListRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = partyName,
-                    fontSize = 15.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textPrimary,
                     maxLines = 1,
@@ -690,7 +779,7 @@ private fun VoucherListRow(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "${voucherTypeLabel(voucher.type)} \u00B7 ${voucher.voucherNo}",
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = AppColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -702,14 +791,14 @@ private fun VoucherListRow(
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = Utils.formatIndianCurrency(voucher.netAmount),
-                fontSize = 15.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = voucherTime(voucher.date),
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = AppColors.textTertiary
             )
         }

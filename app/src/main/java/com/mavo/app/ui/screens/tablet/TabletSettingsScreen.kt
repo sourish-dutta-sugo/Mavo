@@ -1,4 +1,6 @@
 package com.mavo.app.ui.screens.tablet
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.BusinessProfileSettingsSection
@@ -128,6 +130,13 @@ fun TabletSettingsScreen(
     }
 
     var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
+    // Two-pane menu width, adjustable via the divider drag handle and
+    // persisted until dragged again (same formula as Vouchers).
+    val settingsConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    var menuWidthDp by com.mavo.app.ui.rememberDividerWidth(
+        "settings_menu",
+        (settingsConfig.screenWidthDp * 0.46f).coerceIn(340f, 560f)
+    )
     val motionPrefs = rememberPremiumMotionPrefs()
     BackHandler(enabled = !isDesktop && activeSubMode != "MENU") {
         activeSubMode = "MENU"
@@ -599,15 +608,11 @@ fun TabletSettingsScreen(
 
     if (isDesktop) {
         Row(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+            Box(modifier = Modifier.width(menuWidthDp.dp).fillMaxHeight()) {
+                // No "Application Settings" bar: the menu's own "Settings"
+                // header is the only title, same as mobile.
                 Scaffold(
-                    containerColor = Color.Transparent,
-                    topBar = {
-                        TopAppBar(
-                            title = { Text("Application Settings", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
-                        )
-                    }
+                    containerColor = Color.Transparent
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         SettingsMenuSection(
@@ -622,7 +627,32 @@ fun TabletSettingsScreen(
                     }
                 }
             }
-            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+            // Draggable divider between menu and detail. Wider grab area
+            // than Parties/Vouchers (28dp): the menu pane's touch targets
+            // sit right against this edge, so it needs more room to hold.
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                com.mavo.app.ui.saveDividerWidth(context, "settings_menu", menuWidthDp)
+                            }
+                        ) { change, drag ->
+                            change.consume()
+                            menuWidthDp = (menuWidthDp + drag).coerceIn(300f, 620f)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(AppColors.border)
+                )
+            }
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
                     targetState = activeSubMode,
@@ -725,18 +755,19 @@ fun SettingsMenuSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
                 icon = AppIcons.Back,
                 contentDescription = "Back",
-                onClick = onNavigateBack
+                onClick = onNavigateBack,
+                size = 56
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = "Settings",
-                fontSize = 20.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -748,7 +779,7 @@ fun SettingsMenuSection(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 24.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             border = BorderStroke(1.dp, AppColors.border),
             shape = ShapeTokens.card
@@ -766,7 +797,7 @@ fun SettingsMenuSection(
                 ) {
                     Text(
                         text = profile?.businessName?.ifBlank { "Mavo Store" } ?: "Mavo Store",
-                        fontSize = 20.sp,
+                        fontSize = 23.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         maxLines = 1,
@@ -774,7 +805,7 @@ fun SettingsMenuSection(
                     )
                     Text(
                         text = "Financial Year $fyDisplayLabel",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         color = AppColors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -787,7 +818,7 @@ fun SettingsMenuSection(
                         model = logoPath,
                         contentDescription = "Business Logo",
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(60.dp)
                             .clip(CircleShape)
                             .border(1.dp, AppColors.border, CircleShape),
                         contentScale = ContentScale.Crop
@@ -795,14 +826,14 @@ fun SettingsMenuSection(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(60.dp)
                             .clip(CircleShape)
                             .background(Lime.lime400),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.getDefault())?.ifBlank { "MS" } ?: "MS",
-                            fontSize = 16.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textOnPrimary
                         )
@@ -818,7 +849,7 @@ fun SettingsMenuSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Transparent)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Profile Container (Business Profile + Bank & Tax)
@@ -865,13 +896,8 @@ fun SettingsMenuSection(
                 )
             }
 
-            // Customization Container (Dark Mode + Animations)
-            Text(
-                text = "Customization",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.textPrimary
-            )
+            // Dark Mode + Animations container (no group heading, like the
+            // other groups).
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = ShapeTokens.card,
@@ -883,15 +909,15 @@ fun SettingsMenuSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = AppIcons.Moon,
                         contentDescription = null,
                         tint = AppColors.textSecondary,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(30.dp)
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -899,13 +925,13 @@ fun SettingsMenuSection(
                     ) {
                         Text(
                             text = "Dark Mode",
-                            fontSize = 16.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Medium,
                             color = AppColors.textPrimary
                         )
                         Text(
                             text = if (isDarkMode) "Dark theme on" else "Light theme",
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             color = AppColors.textSecondary
                         )
                     }
@@ -926,19 +952,19 @@ fun SettingsMenuSection(
                         )
                     )
                 }
-                HorizontalDivider(color = AppColors.divider)
+                HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 24.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = AppIcons.ChartLine,
                         contentDescription = null,
                         tint = AppColors.textSecondary,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(30.dp)
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -946,13 +972,13 @@ fun SettingsMenuSection(
                     ) {
                         Text(
                             text = "Animations",
-                            fontSize = 16.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Medium,
                             color = AppColors.textPrimary
                         )
                         Text(
                             text = if (com.mavo.app.ui.animation.MotionSettings.immersive) "Immersive motion" else "Basic fades only",
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             color = AppColors.textSecondary
                         )
                     }
@@ -1015,8 +1041,8 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -1024,7 +1050,7 @@ private fun SettingsRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = AppColors.textSecondary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(30.dp)
             )
         }
         Column(
@@ -1033,14 +1059,14 @@ private fun SettingsRow(
         ) {
             Text(
                 text = title,
-                fontSize = 16.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.textPrimary
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     color = AppColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1051,7 +1077,7 @@ private fun SettingsRow(
             imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = AppColors.textTertiary,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }

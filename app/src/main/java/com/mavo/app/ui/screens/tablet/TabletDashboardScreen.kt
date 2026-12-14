@@ -1,4 +1,4 @@
-package com.mavo.app.ui.screens.tablet
+﻿package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.res.Configuration
@@ -80,9 +80,13 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Full Tablet view for Dashboard screen.
- * Supports Portrait & Landscape modes: wider 24dp margins, max-width clamping,
- * side-by-side arrangement for Quick Actions and Activity feeds in Landscape.
+ * Full Tablet view for Dashboard screen (window width picks this screen):
+ * store name top-right (no bell - Notifications are on-screen), KPI cards as
+ * an enlarged sideways-scrolling strip with the sparkline inside each card,
+ * quick actions on one larger row. Portrait windows flow as one column with
+ * 32dp margins (Recent, then Notifications, both full-width); landscape
+ * places Recent beside Notifications as main/supporting panes. Same
+ * sections/functions as the phone dashboard, arranged for the tablet.
  */
 @Composable
 fun TabletDashboardScreen(
@@ -92,9 +96,14 @@ fun TabletDashboardScreen(
     onQuickAction: (String) -> Unit,
     onVoucherClick: (String) -> Unit = {}
 ) {
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val windowWidthSizeClass = LocalAppWindowSizeClass.current
+    // Portrait tablet window: its own arrangement (see below) - a flowing
+    // column with wider margins, bottom navigation in the shell. Landscape /
+    // expanded windows use side-by-side panes. Window aspect, not device
+    // orientation, so split-screen panes follow the divider.
+    val config = LocalConfiguration.current
+    val isPortraitWindow = config.screenWidthDp <= config.screenHeightDp
+    val pagePadding = if (isPortraitWindow) 32.dp else 24.dp
 
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
@@ -243,6 +252,46 @@ fun TabletDashboardScreen(
     }
     var showNotifications by remember { mutableStateOf(false) }
 
+    // In-app notifications pane (supporting pane next to Recent): same alerts
+    // the bell dropdown lists, but persistent on large screens. Tapping one
+    // marks it read and opens its target; "Mark all read" clears the dot.
+    val notifications = remember(lowStockProducts, balanceSnapshot) {
+        buildList {
+            lowStockProducts.forEach { product ->
+                add(
+                    TabletNotification(
+                        key = "stock:${product.id}",
+                        title = if (product.currentStock <= 0.0) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
+                        subtitle = "Stock ${product.currentStock} ${product.unit} · reorder at ${product.lowStockThreshold}",
+                        action = "LOW_STOCK"
+                    )
+                )
+            }
+            if (balanceSnapshot.outstandingReceivable > 0.0) {
+                add(
+                    TabletNotification(
+                        key = "receivables",
+                        title = "Receivables outstanding",
+                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect",
+                        action = "PARTIES"
+                    )
+                )
+            }
+            if (balanceSnapshot.outstandingPayable > 0.0) {
+                add(
+                    TabletNotification(
+                        key = "payables",
+                        title = "Payables outstanding",
+                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay",
+                        action = "PARTIES"
+                    )
+                )
+            }
+        }
+    }
+    var readNotificationKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val unreadNotificationCount = notifications.count { it.key !in readNotificationKeys }
+
 
 
     val recentTransactions by remember(vouchers) {
@@ -262,15 +311,17 @@ fun TabletDashboardScreen(
                 .widthIn(max = windowWidthSizeClass.dashboardMaxWidthDp()?.dp ?: Dp.Unspecified)
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .align(Alignment.TopCenter)
+                // Landscape: hug the rail side so the rail-to-content gap
+                // matches Vouchers/Parties/Settings exactly.
+                .align(if (isPortraitWindow) Alignment.TopCenter else Alignment.TopStart)
                 .verticalScroll(scrollState)
                 .scrollBlurEffect(scrollState)
         ) {
-            // Header for Tablet (24dp padding)
+            // Header for Tablet
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = pagePadding)
                     .padding(top = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -281,132 +332,46 @@ fun TabletDashboardScreen(
                     Image(
                         painter = painterResource(R.drawable.ic_mavo_logo),
                         contentDescription = "Mavo Logo",
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(60.dp)
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(18.dp))
                     Column(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "FY ${headerState.fyLabel}",
-                            fontSize = 20.sp,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
                         Text(
                             text = currentDateText,
-                            fontSize = 18.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textSecondary
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Surface.sectionHeaderBg)
-                                .border(1.dp, Surface.borderLight, CircleShape)
-                                .clickable { showNotifications = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Notification,
-                                contentDescription = "Notifications",
-                                tint = AppColors.textPrimary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            if (lowStockProducts.isNotEmpty() || balanceSnapshot.outstandingReceivable > 0.0 || balanceSnapshot.outstandingPayable > 0.0) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(top = 10.dp, end = 12.dp)
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(AppColors.error)
-                                )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = showNotifications,
-                            onDismissRequest = { showNotifications = false },
-                            modifier = Modifier.background(AppColors.cardBg, RoundedCornerShape(16.dp)),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Notifications", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
-                                onClick = {}
-                            )
-                            if (lowStockProducts.isEmpty() && balanceSnapshot.outstandingReceivable <= 0.0 && balanceSnapshot.outstandingPayable <= 0.0) {
-                                DropdownMenuItem(
-                                    text = { Text("All caught up. No stock alerts or outstanding dues.", color = AppColors.textSecondary) },
-                                    onClick = { showNotifications = false }
-                                )
-                            }
-                            lowStockProducts.forEach { product ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = if (product.currentStock <= 0.0) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = AppColors.textPrimary
-                                            )
-                                            Text("Stock ${product.currentStock} ${product.unit} Ã‚Â· reorder at ${product.lowStockThreshold}", fontSize = 12.sp, color = AppColors.textSecondary)
-                                        }
-                                    },
-                                    onClick = {
-                                        showNotifications = false
-                                        onQuickAction("LOW_STOCK")
-                                    }
-                                )
-                            }
-                            if (balanceSnapshot.outstandingReceivable > 0.0) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text("Receivables outstanding", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                                            Text("${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect", fontSize = 12.sp, color = AppColors.textSecondary)
-                                        }
-                                    },
-                                    onClick = {
-                                        showNotifications = false
-                                        onQuickAction("PARTIES")
-                                    }
-                                )
-                            }
-                            if (balanceSnapshot.outstandingPayable > 0.0) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text("Payables outstanding", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                                            Text("${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay", fontSize = 12.sp, color = AppColors.textSecondary)
-                                        }
-                                    },
-                                    onClick = {
-                                        showNotifications = false
-                                        onQuickAction("PARTIES")
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    // Tablet header: store name top-right. No bell icon here -
+                    // notifications already have their own section on screen.
+                    Text(
+                        text = headerState.businessName.ifBlank { "Mavo" },
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-
-                Text(
-                    text = headerState.businessName.ifBlank { "Mavo" },
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.textPrimary
-                )
             }
 
             // Main Content Area
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = pagePadding)
                     .padding(top = 16.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -441,59 +406,68 @@ fun TabletDashboardScreen(
                 } else {
                     DashboardKpiHorizontalGrid(
                         cards = cardList,
+                        vouchers = vouchers,
+                        products = products,
+                        ledgerEntries = ledgerEntries,
                         onCardClick = { selectedAnalyticsCard = it }
                     )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Landscape layout vs Portrait layout
-                if (isLandscape) {
-                        // Landscape Two-Column Pane
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // Left Column: Quick Access
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                TabletQuickAccessCard(onQuickAction = onQuickAction)
-                            }
+                // Same phone sections & functions, arranged per form factor:
+                // - Portrait tablet: one flowing column - quick actions on one
+                //   row, then full-width Recent, then full-width Notifications.
+                //   Rows are long and readable; nothing is hidden behind the
+                //   bell (the phone advantage: more visible at once).
+                // - Landscape / expanded: Recent (main pane) beside
+                //   Notifications (supporting pane).
+                // Width still picks the tablet screen itself (size class);
+                // window aspect only chooses the arrangement within it.
+                TabletQuickAccessCard(onQuickAction = onQuickAction)
 
-                            // Right Column: Recent Transactions
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                TabletRecentTransactionsSection(
-                                    recentTransactions = recentTransactions,
-                                    partyNameMap = partyNameMap,
-                                    isVoucherDataUnavailable = isVoucherDataUnavailable,
-                                    vouchersReadState = vouchersReadState,
-                                    onRetry = viewModel::retryFailedReads,
-                                    onSeeAll = { onQuickAction("VOUCHERS") },
-                                    onVoucherClick = onVoucherClick
-                                )
-                            }
+                val recentSection: @Composable () -> Unit = {
+                    TabletRecentTransactionsSection(
+                        recentTransactions = recentTransactions,
+                        partyNameMap = partyNameMap,
+                        isVoucherDataUnavailable = isVoucherDataUnavailable,
+                        vouchersReadState = vouchersReadState,
+                        onRetry = viewModel::retryFailedReads,
+                        onSeeAll = { onQuickAction("VOUCHERS") },
+                        onVoucherClick = onVoucherClick
+                    )
+                }
+                val notificationsSection: @Composable () -> Unit = {
+                    TabletNotificationsSection(
+                        notifications = notifications,
+                        readKeys = readNotificationKeys,
+                        unreadCount = unreadNotificationCount,
+                        onItemClick = { notification ->
+                            readNotificationKeys = readNotificationKeys + notification.key
+                            onQuickAction(notification.action)
+                        },
+                        onMarkAllRead = {
+                            readNotificationKeys = notifications.map { it.key }.toSet()
                         }
-                    } else {
-                        // Portrait: Stacked layout with tablet sizing
-                        TabletQuickAccessCard(onQuickAction = onQuickAction)
+                    )
+                }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        TabletRecentTransactionsSection(
-                            recentTransactions = recentTransactions,
-                            partyNameMap = partyNameMap,
-                            isVoucherDataUnavailable = isVoucherDataUnavailable,
-                            vouchersReadState = vouchersReadState,
-                            onRetry = viewModel::retryFailedReads,
-                            onSeeAll = { onQuickAction("VOUCHERS") },
-                            onVoucherClick = onVoucherClick
-                        )
+                if (isPortraitWindow) {
+                    recentSection()
+                    notificationsSection()
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        // Wider gutter in landscape so Recent's "View all" and
+                        // the Notifications heading/tap area never collide;
+                        // Recent also yields a bit of width to Notifications.
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(modifier = Modifier.weight(1.15f)) { recentSection() }
+                        Box(modifier = Modifier.weight(1f)) { notificationsSection() }
                     }
+                }
             }
         }
 
@@ -512,6 +486,141 @@ fun TabletDashboardScreen(
             )
         }
 
+    }
+}
+
+@Immutable
+private data class TabletNotification(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val action: String
+)
+
+@Composable
+private fun TabletNotificationsSection(
+    notifications: List<TabletNotification>,
+    readKeys: Set<String>,
+    unreadCount: Int,
+    onItemClick: (TabletNotification) -> Unit,
+    onMarkAllRead: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Notifications",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+            if (unreadCount > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(AppColors.error)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = unreadCount.toString(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            if (unreadCount > 0) {
+                Text(
+                    text = "Mark all read",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppColors.textSecondary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onMarkAllRead)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+            elevation = CardDefaults.cardElevation(0.dp),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, AppColors.border)
+        ) {
+            if (notifications.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "All caught up. No stock alerts or outstanding dues.",
+                        fontSize = 15.sp,
+                        color = AppColors.textTertiary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(scrollState)
+                        .scrollBlurEffect(scrollState)
+                ) {
+                    notifications.forEachIndexed { index, notification ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = AppColors.divider,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                        val isUnread = notification.key !in readKeys
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premiumClickable { onItemClick(notification) }
+                                .padding(horizontal = 28.dp, vertical = 20.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (isUnread) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 7.dp)
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(AppColors.error)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = notification.title,
+                                    fontSize = 17.sp,
+                                    fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = AppColors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = notification.subtitle,
+                                    fontSize = 14.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -584,7 +693,7 @@ private fun TabletRecentTransactionsSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp)
+                        .heightIn(max = 480.dp)
                         .verticalScroll(recentScrollState)
                         .scrollBlurEffect(recentScrollState)
                 ) {
@@ -599,28 +708,28 @@ private fun TabletRecentTransactionsSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .premiumClickable { onVoucherClick(voucher.id) }
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                                .padding(horizontal = 28.dp, vertical = 18.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = getVoucherDisplayName(voucher, partyNameMap),
-                                    fontSize = 16.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "${tabletDashboardTypeLabel(voucher.type)} - ${voucher.voucherNo.ifBlank { "\u2014" }}",
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     color = AppColors.textSecondary
                                 )
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Text(
                                 text = "${tabletDashboardAmountSign(voucher.type)}${Utils.formatIndianCurrency(voucher.netAmount)}",
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
                             )
@@ -681,7 +790,7 @@ private fun TabletDashboardReadStateCard(
             Text(
                 modifier = Modifier.weight(1f),
                 text = when {
-                    isLoading -> "Loading your booksÃ¢â‚¬Â¦"
+                    isLoading -> "Loading your books..."
                     hasCachedValue -> "Showing saved data. Some records could not refresh."
                     else -> "Some records are unavailable. Retry to load them."
                 },
@@ -723,9 +832,11 @@ private fun DashboardQuickActionsRow(
     onQuickAction: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // One line, four equal tiles - same order as the phone row, sized up
+    // (88dp tiles >> 48dp minimum touch target).
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top
     ) {
         DashboardQuickActionItem(
@@ -774,7 +885,7 @@ private fun DashboardQuickActionItem(
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
+                .size(88.dp)
                 .clip(ShapeTokens.card)
                 .background(if (hero) Lime.lime400 else Surface.card)
                 .then(
@@ -787,14 +898,14 @@ private fun DashboardQuickActionItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = AppColors.textPrimary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(38.dp)
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = label,
             fontFamily = InterFontFamily,
-            fontSize = 12.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             color = AppColors.textPrimary,
             textAlign = TextAlign.Center,
@@ -805,9 +916,17 @@ private fun DashboardQuickActionItem(
     }
 }
 
+// Tablet KPI strip: same fixed-width, sideways-scrolling cards as the phone,
+// but sized up for the tablet (340dp wide, 204dp tall - the height of two
+// phone-card rows) with the monthly sparkline drawn inside the card itself,
+// visible from the outset. Tapping a card still opens the full analytics
+// popup. The LazyRow scroll-blur fades cards at the edges as they pass.
 @Composable
 private fun DashboardKpiHorizontalGrid(
     cards: List<KpiDetails>,
+    vouchers: List<Voucher>,
+    products: List<Product>,
+    ledgerEntries: List<LedgerEntry>,
     onCardClick: (KpiDetails) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -817,12 +936,14 @@ private fun DashboardKpiHorizontalGrid(
         modifier = modifier
             .fillMaxWidth()
             .lazyScrollBlurEffect(listState),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 0.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(cards) { card ->
             CompactKpiCard(
                 details = card,
+                vouchers = vouchers,
+                products = products,
+                ledgerEntries = ledgerEntries,
                 onClick = { onCardClick(card) }
             )
         }
@@ -833,12 +954,20 @@ private fun DashboardKpiHorizontalGrid(
 private fun CompactKpiCard(
     modifier: Modifier = Modifier,
     details: KpiDetails,
+    vouchers: List<Voucher>,
+    products: List<Product>,
+    ledgerEntries: List<LedgerEntry>,
     onClick: () -> Unit
 ) {
+    val series = remember(details.title, vouchers, products, ledgerEntries) {
+        computeTabletAnalyticsSeries(
+            details.title, AnalyticsFilter.THIS_MONTH, vouchers, products, ledgerEntries
+        )
+    }
     Card(
         modifier = modifier
-            .width(165.dp)
-            .height(88.dp)
+            .width(340.dp)
+            .height(204.dp)
             .premiumClickable(onClick = onClick),
         shape = ShapeTokens.card,
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -848,28 +977,106 @@ private fun CompactKpiCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = details.title,
-                    fontSize = 12.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AppColors.textSecondary,
+                    color = AppColors.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                HorizontalDivider(color = AppColors.divider)
+                Text(
+                    text = "This month",
+                    fontSize = 12.sp,
+                    color = AppColors.textTertiary
+                )
             }
             Text(
                 text = details.amount,
-                fontSize = 16.sp,
+                fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
-                color = details.highlight,
+                color = AppColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            // Smooth area chart filling the rest of the card, tinted with the
+            // KPI's highlight colour. The value range is padded so the curve
+            // floats in the area instead of sticking to the baseline (an
+            // all-zero series draws a calm mid-line).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Faint vertical marker, like the reference card.
+                    drawLine(
+                        color = AppColors.divider.copy(alpha = 0.7f),
+                        start = Offset(size.width * 0.62f, 0f),
+                        end = Offset(size.width * 0.62f, size.height),
+                        strokeWidth = 1f
+                    )
+                    if (series.size >= 2) {
+                        val rawMin = series.minOrNull() ?: 0.0
+                        val rawMax = series.maxOrNull() ?: 0.0
+                        val rawRange = (rawMax - rawMin).coerceAtLeast(1.0)
+                        val minValue = rawMin - rawRange * 0.35
+                        val maxValue = rawMax + rawRange * 0.35
+                        val valueRange = maxValue - minValue
+                        val chartWidth = size.width
+                        val chartHeight = size.height
+                        fun yFor(value: Double): Float =
+                            (chartHeight - ((value - minValue) / valueRange * chartHeight)).toFloat()
+                        val points = series.mapIndexed { index, value ->
+                            Offset(
+                                chartWidth * index / (series.size - 1),
+                                yFor(value)
+                            )
+                        }
+                        // Catmull-Rom smoothing into cubic beziers.
+                        val linePath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(points.first().x, points.first().y)
+                            for (i in 0 until points.size - 1) {
+                                val p0 = points[(i - 1).coerceAtLeast(0)]
+                                val p1 = points[i]
+                                val p2 = points[i + 1]
+                                val p3 = points[(i + 2).coerceAtMost(points.size - 1)]
+                                cubicTo(
+                                    p1.x + (p2.x - p0.x) / 6f,
+                                    p1.y + (p2.y - p0.y) / 6f,
+                                    p2.x - (p3.x - p1.x) / 6f,
+                                    p2.y - (p3.y - p1.y) / 6f,
+                                    p2.x, p2.y
+                                )
+                            }
+                        }
+                        val areaPath = androidx.compose.ui.graphics.Path().apply {
+                            addPath(linePath)
+                            lineTo(size.width, size.height)
+                            lineTo(0f, size.height)
+                            close()
+                        }
+                        drawPath(
+                            areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    details.highlight.copy(alpha = 0.22f),
+                                    details.highlight.copy(alpha = 0.03f)
+                                )
+                            )
+                        )
+                        drawPath(linePath, details.highlight, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                    }
+                }
+            }
         }
     }
 }
@@ -892,8 +1099,6 @@ private fun TabletKpiAnalyticsPopup(
     }
 
     val currentValue = analyticsSeries.lastOrNull() ?: 0.0
-    val previousValue = analyticsSeries.firstOrNull() ?: 0.0
-    val growth = if (previousValue != 0.0) ((currentValue - previousValue) / previousValue) * 100.0 else 0.0
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -905,7 +1110,80 @@ private fun TabletKpiAnalyticsPopup(
         AnalyticsFilter.THIS_QUARTER to "Quarter",
         AnalyticsFilter.THIS_YEAR to "Year"
     )
-    val periodIndex = periods.indexOfFirst { it.first == analyticsFilter }.let { if (it < 0) 2 else it }
+    // Mobile-style chip pair above the chart: "Filter: …" / "Chart: …" open
+    // radio dialogs. Defaults come from the caller (Month / Line).
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var tempFilter by remember { mutableStateOf(analyticsFilter) }
+    var showChartDialog by remember { mutableStateOf(false) }
+    var tempChartType by remember { mutableStateOf(chartType) }
+
+    if (showFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showFilterDialog = false },
+            title = { Text("Select Period Filter", fontSize = 19.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    periods.forEach { (filter, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tempFilter = filter }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = tempFilter == filter, onClick = { tempFilter = filter })
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(label, fontSize = 17.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onFilterChange(tempFilter); showFilterDialog = false }) {
+                    Text("Save", color = AppColors.primaryText, fontSize = 16.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFilterDialog = false }) {
+                    Text("Cancel", color = AppColors.textSecondary, fontSize = 16.sp)
+                }
+            }
+        )
+    }
+
+    if (showChartDialog) {
+        AlertDialog(
+            onDismissRequest = { showChartDialog = false },
+            title = { Text("Select Chart Type", fontSize = 19.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChartType.entries.forEach { type ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tempChartType = type }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = tempChartType == type, onClick = { tempChartType = type })
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(type.name, fontSize = 17.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onChartTypeChange(tempChartType); showChartDialog = false }) {
+                    Text("Save", color = AppColors.primaryText, fontSize = 16.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChartDialog = false }) {
+                    Text("Cancel", color = AppColors.textSecondary, fontSize = 16.sp)
+                }
+            }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -940,10 +1218,9 @@ private fun TabletKpiAnalyticsPopup(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Metric", fontSize = 13.sp, color = AppColors.textTertiary)
                         Text(
                             card.title,
-                            fontSize = 26.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
@@ -955,24 +1232,39 @@ private fun TabletKpiAnalyticsPopup(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        Utils.formatIndianCurrency(currentValue),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
-                    )
-                    Text(
-                        "${if (growth >= 0) "+" else ""}${String.format(Locale.US, "%.1f", growth)}% vs ${analyticsFilter.label.lowercase()}",
-                        fontSize = 16.sp,
-                        color = AppColors.textSecondary
-                    )
-                }
-                ChoiceChipRow(
-                    options = periods.map { it.second },
-                    selectedIndex = periodIndex,
-                    onSelect = { onFilterChange(periods[it].first) }
+                Text(
+                    text = Utils.formatIndianCurrency(currentValue),
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
                 )
+                // Filter + Chart chips on one line, right-aligned above the
+                // chart - same arrangement as the mobile analytics popup.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { tempFilter = analyticsFilter; showFilterDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary),
+                        shape = ShapeTokens.pillShape,
+                        border = BorderStroke(1.dp, Surface.cardBorder),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Text("Filter: ${analyticsFilter.label}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Button(
+                        onClick = { tempChartType = chartType; showChartDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary),
+                        shape = ShapeTokens.pillShape,
+                        border = BorderStroke(1.dp, Surface.cardBorder),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Text("Chart: ${chartType.name}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
 
                 ZbCard(contentPadding = 16) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1087,33 +1379,6 @@ private fun TabletKpiAnalyticsPopup(
                     }
                 }
 
-                Text("Chart Type", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChartType.entries.forEach { type ->
-                        FilterChip(
-                            selected = chartType == type,
-                            onClick = { onChartTypeChange(type) },
-                            label = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(
-                                        imageVector = when (type) {
-                                            ChartType.LINE -> AppIcons.ChartLine
-                                            ChartType.BAR -> AppIcons.ChartBar
-                                            ChartType.PIE -> AppIcons.ChartPie
-                                        },
-                                        contentDescription = type.name,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(type.name.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 12.sp)
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ThemeColors.chipSelectedBg,
-                                selectedLabelColor = ThemeColors.chipSelectedContent,
-                            )
-                        )
-                    }
-                }
             }
         }
     }
@@ -1232,10 +1497,10 @@ private fun TabletAnalyticsStat(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(label, fontSize = 13.sp, color = AppColors.textSecondary)
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+        Text(label, fontSize = 15.sp, color = AppColors.textSecondary)
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
     }
 }
 

@@ -29,6 +29,7 @@ import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.Utils
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalAppWindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import com.mavo.app.ui.components.UiLoadStateNotice
 import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
@@ -44,6 +45,8 @@ fun LedgerListScreen(
     modifier: Modifier = Modifier
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
+    // Tablet scale-up (phone sizes unchanged): bigger title/rows on medium+.
+    val isTabletScale = windowSizeClass != WindowWidthSizeClass.Compact
     val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
@@ -114,12 +117,13 @@ fun LedgerListScreen(
                 CircleIconButton(
                     icon = AppIcons.Back,
                     contentDescription = "Back",
-                    onClick = onNavigateBack
+                    onClick = onNavigateBack,
+                    size = if (isTabletScale) 56 else 48
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = "Chart of Accounts",
-                    fontSize = 20.sp,
+                    fontSize = if (isTabletScale) 24.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
@@ -170,7 +174,7 @@ fun LedgerListScreen(
                                 Text(
                                     groupName,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
+                                    fontSize = if (isTabletScale) 15.sp else 13.sp,
                                     color = AppColors.textPrimary
                                 )
                             }
@@ -182,7 +186,8 @@ fun LedgerListScreen(
                                     balance = balanceMap[account.name] ?: 0.0,
                                     rowIndex = rowIndex,
                                     onView = { viewingLedger = account },
-                                    onEdit = { editingLedger = account }
+                                    onEdit = { editingLedger = account },
+                                    large = isTabletScale
                                 )
                             }
                         }
@@ -309,7 +314,8 @@ private fun EditableLedgerAccountRow(
     rowIndex: Int,
     onView: () -> Unit,
     onEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    large: Boolean = false
 ) {
     val isDr = balance >= 0
     val absBal = kotlin.math.abs(balance)
@@ -321,21 +327,21 @@ private fun EditableLedgerAccountRow(
             .background(if (rowIndex % 2 == 0) AppColors.cardBg else rowBg, RoundedCornerShape(16.dp))
             .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
             .premiumClickable(onClick = onView)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = if (large) 20.dp else 16.dp, vertical = if (large) 16.dp else 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(account.name, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = AppColors.textPrimary)
+            Text(account.name, fontWeight = FontWeight.Normal, fontSize = if (large) 16.sp else 13.sp, color = AppColors.textPrimary)
             if (account.isSystem == 1) {
-                Text("System account", fontSize = 11.sp, color = AppColors.textTertiary)
+                Text("System account", fontSize = if (large) 13.sp else 11.sp, color = AppColors.textTertiary)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = if (absBal < 0.01) "Settled" else "${Utils.formatIndianCurrency(absBal)} ${if (isDr) "DR" else "CR"}",
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontSize = if (large) 15.sp else 12.sp,
                 color = when {
                     absBal < 0.01 -> AppColors.credit
                     isDr -> AppColors.textPrimary

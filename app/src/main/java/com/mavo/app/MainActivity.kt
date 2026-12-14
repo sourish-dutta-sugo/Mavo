@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -262,6 +263,10 @@ class MainActivity : ComponentActivity() {
                 windowInsetsController.isAppearanceLightNavigationBars = appliedTheme.statusBarDarkIcons
             }
 
+            // Real window size class, in every orientation: layout follows the
+            // *window* width (Android adaptive guidance), so a tablet in portrait
+            // gets the tablet panes and Samsung split-screen follows the divider.
+            // Never force Compact on a tablet - that was the pinched 640dp phone.
             CompositionLocalProvider(
                 LocalAppTheme provides appliedTheme,
                 LocalAppWindowSizeClass provides windowSizeClass.widthSizeClass
@@ -390,6 +395,16 @@ private fun AppContent(
 ) {
     val context = LocalContext.current
     val windowWidthSizeClass = LocalAppWindowSizeClass.current
+    // Tablet window (any orientation, resize/split-screen aware): tablet
+    // *screens* everywhere. Navigation: portrait tablets get the pill bottom
+    // bar + separate search button; landscape tablets get the floating
+    // vertical pill rail on the left (+ separate search circle below it).
+    val appConfig = LocalConfiguration.current
+    val isTabletWindow = appConfig.smallestScreenWidthDp >= 600
+    val isPortraitTabletWindow = isTabletWindow &&
+        appConfig.screenWidthDp <= appConfig.screenHeightDp
+    val showBottomBar = windowWidthSizeClass == WindowWidthSizeClass.Compact ||
+        isPortraitTabletWindow
     val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
     val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
     var showSplash by remember { mutableStateOf(true) }
@@ -516,7 +531,7 @@ private fun AppContent(
                                 .statusBarsPadding(),
                             containerColor = AppColors.screenBg,
                             bottomBar = {
-                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                if (isTopLevel && !shellSelectionActive && showBottomBar) {
                                     val currentRoute = currentDestination?.route
                                     if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
                                         Row(
@@ -533,14 +548,16 @@ private fun AppContent(
                                                 currentRoute = currentRoute,
                                                 onNavigate = { navController.navigateToTopLevel(it) },
                                                 modifier = Modifier.weight(1f),
-                                                usePadding = false
+                                                usePadding = false,
+                                                large = isTabletWindow
                                             )
                                             FloatingSearchButton(
                                                 onClick = {
                                                     dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
                                                     dashboardViewModel.setSearchActive(true)
                                                 },
-                                                modifier = Modifier.size(68.dp)
+                                                modifier = Modifier.size(if (isTabletWindow) 84.dp else 68.dp),
+                                                iconSize = if (isTabletWindow) 34.dp else 24.dp
                                             )
                                         }
                                     } else {
@@ -548,7 +565,8 @@ private fun AppContent(
                                             destinations = topLevelDestinations,
                                             currentRoute = currentRoute,
                                             onNavigate = { navController.navigateToTopLevel(it) },
-                                            modifier = Modifier.navigationBarsPadding()
+                                            modifier = Modifier.navigationBarsPadding(),
+                                            large = isTabletWindow
                                         )
                                     }
                                 }
@@ -559,34 +577,31 @@ private fun AppContent(
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
-                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass.usesNavigationRail()) {
+                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass.usesNavigationRail() && !isPortraitTabletWindow) {
                                     Column(
-                                        modifier = Modifier.fillMaxHeight(),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .width(124.dp)
+                                            .padding(start = 16.dp),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = Alignment.Start
                                     ) {
                                         AdaptiveNavigationRail(
                                             destinations = topLevelDestinations,
                                             currentRoute = currentDestination?.route,
-                                            onNavigate = { navController.navigateToTopLevel(it) },
-                                            onNewSale = { navController.navigate(newVoucherRoute()) },
-                                            modifier = Modifier.weight(1f)
+                                            onNavigate = { navController.navigateToTopLevel(it) }
                                         )
-                                        val currentRoute = currentDestination?.route
-                                        if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(8.dp)
-                                                    .navigationBarsPadding(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                FloatingSearchButton(
-                                                    onClick = {
-                                                        dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
-                                                        dashboardViewModel.setSearchActive(true)
-                                                    },
-                                                    modifier = Modifier.size(52.dp)
-                                                )
-                                            }
+                                        val railRoute = currentDestination?.route
+                                        if (railRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            FloatingSearchButton(
+                                                onClick = {
+                                                    dashboardViewModel.setSearchContext(getSearchContext(railRoute))
+                                                    dashboardViewModel.setSearchActive(true)
+                                                },
+                                                modifier = Modifier.padding(start = 2.dp).size(84.dp),
+                                                iconSize = 34.dp
+                                            )
                                         }
                                     }
                                 }
@@ -602,21 +617,27 @@ private fun AppContent(
                                         dashboardViewModel = dashboardViewModel
                                     )
 
-                                    if (isTopLevel && !shellSelectionActive && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                    // Create FAB on Vouchers/Parties in both bar modes
+                                    // (bottom pill portrait, pill rail landscape).
+                                    if (isTopLevel && !shellSelectionActive && (showBottomBar || isTabletWindow)) {
                                         val currentRoute = currentDestination?.route
                                         if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .padding(end = 20.dp, bottom = 16.dp)
+                                                    // Tablet: bigger FAB, lifted clear of the search button.
+                                                    .padding(
+                                                        end = if (isTabletWindow) 28.dp else 20.dp,
+                                                        bottom = if (isTabletWindow) 36.dp else 16.dp
+                                                    )
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(56.dp)
-                                                        .clip(RoundedCornerShape(20.dp))
+                                                        .size(if (isTabletWindow) 76.dp else 56.dp)
+                                                        .clip(RoundedCornerShape(if (isTabletWindow) 26.dp else 20.dp))
                                                         .background(BrandColors.mangoPunch)
-                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(if (isTabletWindow) 26.dp else 20.dp))
                                                         .clickable(onClick = {
                                                             if (isParties) {
                                                                 viewModel.setOpenCreateParty(true)
@@ -631,7 +652,7 @@ private fun AppContent(
                                                         imageVector = AppIcons.Add,
                                                         contentDescription = if (isParties) "Add Party" else "New Voucher",
                                                         tint = BrandColors.aubergineInk,
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
                                                     )
                                                 }
                                             }
@@ -644,6 +665,7 @@ private fun AppContent(
                         if (isSearchActive) {
                             UniversalSearchOverlay(
                                 active = isSearchActive,
+                                large = isTabletWindow,
                                 onClose = { dashboardViewModel.setSearchActive(false) },
                                 query = searchQuery,
                                 onQueryChange = { dashboardViewModel.setSearchQuery(it) },

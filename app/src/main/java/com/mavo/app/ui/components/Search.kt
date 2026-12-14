@@ -84,7 +84,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun FloatingSearchButton(
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp
 ) {
     Box(
         modifier = modifier
@@ -103,7 +104,7 @@ fun FloatingSearchButton(
             imageVector = AppIcons.Search,
             contentDescription = "Search",
             tint = Color.White,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(iconSize)
         )
     }
 }
@@ -122,7 +123,9 @@ fun UniversalSearchOverlay(
     onQueryChange: (String) -> Unit,
     placeholder: String = "Search vouchers, items, contacts...",
     modifier: Modifier = Modifier,
-    resultsContent: @Composable () -> Unit = {}
+    resultsContent: @Composable () -> Unit = {},
+    // Tablet portrait: bigger close (X) target.
+    large: Boolean = false
 ) {
     AnimatedVisibility(
         visible = active,
@@ -217,7 +220,7 @@ fun UniversalSearchOverlay(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(if (large) 64.dp else 48.dp)
                                 .clip(CircleShape)
                                 .background(Surface.card)
                                 .border(DimensionTokens.borderThin, Surface.cardBorder, CircleShape)
@@ -234,7 +237,7 @@ fun UniversalSearchOverlay(
                                 imageVector = AppIcons.Close,
                                 contentDescription = "Close search",
                                 tint = AppColors.textPrimary,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(if (large) 32.dp else 24.dp)
                             )
                         }
                     }

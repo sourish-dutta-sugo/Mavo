@@ -31,11 +31,15 @@ fun PartiesScreen(
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     val isTablet = windowSizeClass.usesNavigationRail() || isDesktop
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscapeWindow = config.screenWidthDp > config.screenHeightDp
 
     if (isTablet) {
         TabletPartiesScreen(
             viewModel = viewModel,
-            isDesktop = isDesktop,
+            // Portrait: single-column list, tap opens detail. Landscape only:
+            // two-pane (list + detail side by side).
+            isDesktop = isDesktop && isLandscapeWindow,
             modifier = modifier,
             onPartySelected = onPartySelected,
             onNavigateBack = onNavigateBack

@@ -594,7 +594,11 @@ fun SegmentedTabs(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Compact variants for narrow panes (e.g. the tablet Parties list pane,
+    // ~88dp per tab) where the default label padding ellipsises "Customer".
+    // Defaults preserve the phone look exactly.
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
 ) {
     // Light Elev-2 track (same treatment as the Reports tabs) with a dark
     // selected segment (chipSelected tokens) — selection never reads as a
@@ -620,7 +624,7 @@ fun SegmentedTabs(
                         inactiveContentColor = AppColors.textSecondary
                     )
                 ) {
-                    Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = fontSize)
                 }
             }
         }

@@ -23,8 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
@@ -32,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -257,17 +259,6 @@ fun TabletReportsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "Reports Menu ($financialYear)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textSecondary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(AppColors.sectionHeaderBg, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-
                         val desktopReportsList = listOf(
                             DesktopReportMenuItem("TRIAL", "Trial Balance", "Interactive Net Debits & Credits verification", AppIcons.Bank),
                             DesktopReportMenuItem("PL", "Profit & Loss Account", "Gross Margin & Net P&L side-by-side", AppIcons.ClipboardText),
@@ -490,6 +481,18 @@ fun TabletReportsScreen(
                     navigateToLedgerBooks = navigateToLedgerBooks,
                     navigateToExpenses = navigateToExpenses,
                     onNavigateBack = onNavigateBack,
+                    figures = mapOf(
+                        "TRIAL" to Utils.formatIndianCurrency(ledgerBalances.values.filter { it > 0 }.sum()),
+                        "PL" to Utils.formatIndianCurrency(netProfit),
+                        "BALANCE" to Utils.formatIndianCurrency(totalAssets),
+                        "GST" to Utils.formatIndianCurrency(netGstBalance),
+                        "RECEIVABLES" to Utils.formatIndianCurrency(totalDebtors),
+                        "PAYABLES" to Utils.formatIndianCurrency(totalCreditors),
+                        "STOCK" to Utils.formatIndianCurrency(currentStockValue),
+                        "LEDGER" to "${ledgerBalances.size} accounts",
+                        "EXPENSES" to Utils.formatIndianCurrency(indirectExpenses)
+                    ),
+                    vouchers = vouchers,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -1834,12 +1837,14 @@ fun ReportMenuCard(
                         tint = if (isSelected) AppColors.primaryText else AppColors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
+                    // Two lines allowed: menu cards sit in a ~40% pane, so a
+                    // one-line title ellipsised "Outstanding Receivables".
                     Text(
                         text = title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = if (isSelected) AppColors.primaryText else AppColors.textPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
@@ -2259,8 +2264,39 @@ private fun MinimalReportsMenuContent(
     navigateToLedgerBooks: () -> Unit,
     navigateToExpenses: () -> Unit,
     onNavigateBack: () -> Unit,
+    figures: Map<String, String> = emptyMap(),
+    vouchers: List<Voucher> = emptyList(),
     modifier: Modifier = Modifier
 ) {
+    // Last-six-months totals per report, drawn as the mini chart on each
+    // hub card. Real voucher sums, bucketed by calendar month.
+    val seriesByReport = remember(vouchers) {
+        val starts = (5 downTo 0).map { offset ->
+            Calendar.getInstance().apply {
+                add(Calendar.MONTH, -offset)
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+        fun monthly(type: String?): List<Double> = starts.mapIndexed { i, start ->
+            val end = starts.getOrNull(i + 1) ?: Long.MAX_VALUE
+            vouchers
+                .filter { (type == null || it.type == type) && it.date >= start && it.date < end }
+                .sumOf { it.netAmount }
+        }
+        mapOf(
+            "TRIAL" to monthly(null),
+            "PL" to monthly("SALE"),
+            "BALANCE" to monthly(null),
+            "GST" to monthly("SALE"),
+            "RECEIVABLES" to monthly("SALE"),
+            "PAYABLES" to monthly("PURCHASE"),
+            "STOCK" to monthly("PURCHASE"),
+            "LEDGER" to monthly(null),
+            "EXPENSES" to monthly("EXPENSE")
+        )
+    }
     val reports = listOf(
         MinimalReportItem("TRIAL", "Trial Balance", "Statement of accounts with balances", "Financials") { onSelectReport("TRIAL") },
         MinimalReportItem("PL", "Profit & Loss Account", "Your business performance summary", "Financials") { onSelectReport("PL") },
@@ -2290,20 +2326,20 @@ private fun MinimalReportsMenuContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 20.dp),
+                .height(76.dp)
+                .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
                 icon = AppIcons.Back,
                 contentDescription = "Back",
                 onClick = onNavigateBack,
-                size = 40
+                size = 56
             )
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(18.dp))
             Text(
                 text = "Reports",
-                fontSize = 22.sp,
+                fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -2315,7 +2351,7 @@ private fun MinimalReportsMenuContent(
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
                 .padding(top = 8.dp, bottom = 18.dp)
-                .height(46.dp)
+                .height(56.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(AppColors.sectionHeaderBg)
                 .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
@@ -2344,7 +2380,7 @@ private fun MinimalReportsMenuContent(
                     ) {
                         Text(
                             text = category,
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) ThemeColors.chipSelectedContent else AppColors.textSecondary,
                             maxLines = 1,
@@ -2355,17 +2391,24 @@ private fun MinimalReportsMenuContent(
             }
         }
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        // Pinterest-style masonry: cards pack by their own height (title wrap
+        // + per-card chart height), so columns stagger instead of aligning.
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(columns),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalItemSpacing = 16.dp,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            items(filteredReports, key = { it.id }) { report ->
-                MinimalReportCard(report = report)
+            itemsIndexed(filteredReports, key = { _, report -> report.id }) { index, report ->
+                MinimalReportCard(
+                    report = report,
+                    figure = figures[report.id],
+                    series = seriesByReport[report.id].orEmpty(),
+                    chartHeightDp = listOf(88, 112, 96)[index % 3]
+                )
             }
         }
     }
@@ -2381,73 +2424,129 @@ private data class MinimalReportItem(
 
 @Composable
 private fun MinimalReportCard(
-    report: MinimalReportItem
+    report: MinimalReportItem,
+    figure: String? = null,
+    series: List<Double> = emptyList(),
+    chartHeightDp: Int = 96
 ) {
+    // Insight card, taller than wide (reference: violet stat card): category
+    // eyebrow, headline figure, description, a vertical bar-waveform chart
+    // (thin violet bars whose heights trace the series, gold pin at the peak
+    // - the "+20,32%" card's chart, distinct from the KPI area chart), and a
+    // full-width dark VIEW REPORT pill. Tapping card or pill opens the report
+    // full-screen.
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .premiumClickable { report.onClick() },
-        shape = ShapeTokens.card,
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
         border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            Text(
+                text = report.category.uppercase(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = AppColors.textTertiary
+            )
+            Text(
+                text = report.title,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (figure != null) {
                 Text(
-                    text = report.title,
-                    fontSize = 15.sp,
+                    text = figure,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Start
-                )
-                Text(
-                    text = report.description,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = AppColors.textTertiary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 17.sp
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Text(
+                text = report.description,
+                fontSize = 13.5.sp,
+                color = AppColors.textTertiary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 19.sp
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(chartHeightDp.dp)
             ) {
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = AppColors.border.copy(alpha = 0.5f)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "View Report",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.textPrimary
-                    )
-                    Icon(
-                        imageVector = AppIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = AppColors.textSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (series.size >= 2) {
+                        val violet = Color(0xFF7A68B8)
+                        val rawMin = series.minOrNull() ?: 0.0
+                        val rawMax = series.maxOrNull() ?: 0.0
+                        val rawRange = (rawMax - rawMin).coerceAtLeast(1.0)
+                        val minValue = rawMin - rawRange * 0.30
+                        val maxValue = rawMax + rawRange * 0.30
+                        val valueRange = maxValue - minValue
+                        // Interpolate the series into a dense bar waveform.
+                        val barCount = 30
+                        fun valueAt(t: Float): Double {
+                            val pos = t * (series.size - 1)
+                            val lo = pos.toInt().coerceAtMost(series.size - 2)
+                            val frac = (pos - lo).toDouble()
+                            return series[lo] * (1 - frac) + series[lo + 1] * frac
+                        }
+                        val barValues = (0 until barCount).map { valueAt(it / (barCount - 1).toFloat()) }
+                        val peakIndex = barValues.indices.maxByOrNull { barValues[it] } ?: 0
+                        val slotWidth = size.width / barCount
+                        val barWidth = slotWidth * 0.55f
+                        barValues.forEachIndexed { index, value ->
+                            val frac = ((value - minValue) / valueRange).toFloat().coerceIn(0.05f, 1f)
+                            val barHeight = frac * size.height
+                            val x = slotWidth * index + (slotWidth - barWidth) / 2f
+                            drawRect(
+                                color = violet.copy(alpha = 0.55f + 0.45f * frac),
+                                topLeft = Offset(x, size.height - barHeight),
+                                size = Size(barWidth, barHeight)
+                            )
+                        }
+                        // Gold pin on the peak bar, like the reference.
+                        val peakX = slotWidth * peakIndex + slotWidth / 2f
+                        val peakFrac = ((barValues[peakIndex] - minValue) / valueRange).toFloat().coerceIn(0.05f, 1f)
+                        val peakY = size.height - peakFrac * size.height
+                        drawLine(
+                            color = AppColors.gold,
+                            start = Offset(peakX, peakY),
+                            end = Offset(peakX, size.height),
+                            strokeWidth = 3f
+                        )
+                        drawCircle(AppColors.gold, radius = 6f, center = Offset(peakX, peakY))
+                    }
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(ThemeColors.chipSelectedBg)
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "VIEW REPORT",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = ThemeColors.chipSelectedContent
+                )
             }
         }
     }

@@ -35,6 +35,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -175,6 +178,8 @@ fun TabletProductsScreen(
     onNavigateToLowStock: () -> Unit
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
+    val productsConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscapeWindow = productsConfig.screenWidthDp > productsConfig.screenHeightDp
     val productsReadState by viewModel.productsUiState.collectAsState()
     val products = productsReadState.valueOrEmpty()
     var searchQuery by remember { mutableStateOf("") }
@@ -247,18 +252,19 @@ fun TabletProductsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
                         icon = AppIcons.Back,
                         contentDescription = "Back",
-                        onClick = onNavigateBack
+                        onClick = onNavigateBack,
+                        size = 56
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = "Manage Products",
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -274,11 +280,16 @@ fun TabletProductsScreen(
                 containerColor = AppColors.primary,
                 contentColor = AppColors.textOnPrimary,
                 modifier = Modifier
+                    .size(76.dp)
                     .premiumFabEntrance()
                     .pressScale()
                     .testTag("add_product_fab")
             ) {
-                Icon(AppIcons.Add, contentDescription = "Add Product")
+                Icon(
+                    AppIcons.Add,
+                    contentDescription = "Add Product",
+                    modifier = Modifier.size(34.dp)
+                )
             }
         }
     ) { innerPadding ->
@@ -291,8 +302,8 @@ fun TabletProductsScreen(
                     .align(Alignment.TopCenter)
                     .background(AppColors.screenBg)
                     .imePadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
             OutlinedTextField(
                 value = searchQuery,
@@ -358,26 +369,54 @@ fun TabletProductsScreen(
                         )
                     }
                 }
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 120.dp)
-                ) {
-                    items(items = filteredProducts, key = { it.id }) { product ->
-                        Box(modifier = Modifier.animateItem()) {
-                        ProductRow(
-                            product = product,
-                            isSelected = selectionController.isSelected(product.id),
-                            selectionActive = selectionController.isSelectionActive,
-                            onOpenDetail = { if (selectionController.isSelectionActive) selectionController.toggleSelection(product.id) else selectedProduct = product },
-                            onEdit = {
-                                editingProductId = product.id
-                                sheetMode = ProductSheetMode.EDIT
-                            },
-                            onDelete = { actionProduct = product },
-                            onMore = { actionProduct = product },
-                            onLongPress = { selectionController.enterSelection(product.id) }
-                        )
+                // Landscape: two product cards per row (the wide screen is
+                // used sideways); portrait stays one card per row.
+                if (isLandscapeWindow) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 120.dp)
+                    ) {
+                        gridItems(items = filteredProducts, key = { it.id }) { product ->
+                            ProductRow(
+                                product = product,
+                                isSelected = selectionController.isSelected(product.id),
+                                selectionActive = selectionController.isSelectionActive,
+                                onOpenDetail = { if (selectionController.isSelectionActive) selectionController.toggleSelection(product.id) else selectedProduct = product },
+                                onEdit = {
+                                    editingProductId = product.id
+                                    sheetMode = ProductSheetMode.EDIT
+                                },
+                                onDelete = { actionProduct = product },
+                                onMore = { actionProduct = product },
+                                onLongPress = { selectionController.enterSelection(product.id) }
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 120.dp)
+                    ) {
+                        items(items = filteredProducts, key = { it.id }) { product ->
+                            Box(modifier = Modifier.animateItem()) {
+                            ProductRow(
+                                product = product,
+                                isSelected = selectionController.isSelected(product.id),
+                                selectionActive = selectionController.isSelectionActive,
+                                onOpenDetail = { if (selectionController.isSelectionActive) selectionController.toggleSelection(product.id) else selectedProduct = product },
+                                onEdit = {
+                                    editingProductId = product.id
+                                    sheetMode = ProductSheetMode.EDIT
+                                },
+                                onDelete = { actionProduct = product },
+                                onMore = { actionProduct = product },
+                                onLongPress = { selectionController.enterSelection(product.id) }
+                            )
+                            }
                         }
                     }
                 }
@@ -556,13 +595,13 @@ private fun ProductRow(
                     Text(
                         text = product.name,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         color = AppColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "HSN: ${product.hsnCode.ifBlank { "N/A" }} | Unit: ${product.stockUnit.ifBlank { product.unit }}",
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = AppColors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -576,7 +615,7 @@ private fun ProductRow(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "$statusText • $stock ${product.stockUnit.ifBlank { product.unit }}",
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             color = AppColors.textSecondary
                         )
                     }
@@ -612,7 +651,7 @@ private fun ProductRow(
                     Text(
                         text = Utils.formatIndianCurrency(product.saleRate),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         color = AppColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -625,7 +664,7 @@ private fun ProductRow(
                     Text(
                         text = Utils.formatIndianCurrency(product.purchaseRate),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         color = AppColors.textPrimary
                     )
                 }
@@ -738,12 +777,13 @@ fun ProductEditorScreen(
             CircleIconButton(
                 icon = AppIcons.Back,
                 contentDescription = "Back",
-                onClick = onDismiss
+                onClick = onDismiss,
+                size = 56
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = if (mode == ProductSheetMode.EDIT) "Edit Product" else "New Product",
-                fontSize = 20.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -751,7 +791,8 @@ fun ProductEditorScreen(
             CircleIconButton(
                 icon = AppIcons.Close,
                 contentDescription = "Cancel",
-                onClick = onDismiss
+                onClick = onDismiss,
+                size = 56
             )
         }
         HorizontalDivider(color = ScreenBorder)
