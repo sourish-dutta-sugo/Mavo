@@ -7,6 +7,15 @@
         </item>
     </style>
 
+    <!-- Platform date pickers (android.app.DatePickerDialog) take their accent
+         from the activity theme; Theme.Mavo sets none, so Samsung devices fell
+         back to the system teal. Pin the picker accent to lime-600 instead. -->
+    <style name="Theme.Mavo.DatePicker"
+        parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#74C119</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
     <style name="Theme.Mavo.Splash"
         parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">

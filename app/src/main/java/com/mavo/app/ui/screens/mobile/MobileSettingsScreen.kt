@@ -25,6 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedContent
+import com.mavo.app.ui.animation.rememberPremiumMotionPrefs
+import com.mavo.app.ui.animation.screenSwapTransition
 import com.mavo.app.ui.animation.scrollBlurEffect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -37,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -124,6 +129,7 @@ fun MobileSettingsScreen(
     }
 
     var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
+    val motionPrefs = rememberPremiumMotionPrefs()
     BackHandler(enabled = !isDesktop && activeSubMode != "MENU") {
         activeSubMode = "MENU"
     }
@@ -155,22 +161,22 @@ fun MobileSettingsScreen(
     }
 
     @Composable
-    fun DetailContent() {
-        if (activeSubMode == "BUSINESS") {
+    fun DetailContent(mode: String = activeSubMode) {
+        if (mode == "BUSINESS") {
             BusinessProfileSettingsSection(
                 viewModel = viewModel,
                 profile = origProfile,
                 isDesktop = isDesktop,
                 onBackToMenu = { activeSubMode = "MENU" }
             )
-        } else if (activeSubMode == "BANK_TAX") {
+        } else if (mode == "BANK_TAX") {
             BankAndTaxSettingsSection(
                 viewModel = viewModel,
                 profile = origProfile,
                 isDesktop = isDesktop,
                 onBackToMenu = { activeSubMode = "MENU" }
             )
-        } else if (activeSubMode == "DATA") {
+        } else if (mode == "DATA") {
             DataManagementContent(
                 viewModel = viewModel,
                 exportCsv = exportCsv,
@@ -179,7 +185,7 @@ fun MobileSettingsScreen(
                     productsForExport.size + ledgerForExport.size,
                 onBack = { activeSubMode = "MENU" }
             )
-        } else if (activeSubMode == "ABOUT") {
+        } else if (mode == "ABOUT") {
         // About & compliance view
         Scaffold(
             containerColor = Color.Transparent,
@@ -277,7 +283,7 @@ fun MobileSettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
-    } else if (activeSubMode == "FY") {
+    } else if (mode == "FY") {
         val context = LocalContext.current
         val profile = origProfile ?: BusinessProfile(
             businessName = "", ownerName = "", address = "", city = "", state = "West Bengal", stateCode = "19",
@@ -287,8 +293,10 @@ fun MobileSettingsScreen(
         val currentFyLabel = viewModel.financialYear.collectAsState().value
         var showSwitchPopup by remember { mutableStateOf(false) }
         var selectedFyToSwitch by remember { mutableStateOf(currentFyLabel) }
-        val availableFys = remember {
-            (1900..2150).map { yr ->
+        var showAllHistory by remember { mutableStateOf(false) }
+        val availableFys = remember(currentFyLabel) {
+            val currentStart = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
+            ((currentStart - 10)..(currentStart + 5)).map { yr ->
                 String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
             }.sortedDescending()
         }
@@ -448,10 +456,11 @@ fun MobileSettingsScreen(
                                 )
                             }
                             Text(
-                                text = "View All >",
+                                text = if (showAllHistory) "View Less" else "View All >",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = AppColors.primaryText
+                                color = AppColors.primaryText,
+                                modifier = Modifier.clickable { showAllHistory = !showAllHistory }
                             )
                         }
 
@@ -480,6 +489,44 @@ fun MobileSettingsScreen(
                                     fontSize = 12.sp,
                                     color = AppColors.textSecondary
                                 )
+                            }
+                        }
+
+                        if (showAllHistory) {
+                            val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
+                            (2..5).forEach { offset ->
+                                val yr = startYear - offset
+                                val label = String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
+                                val rangeText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    runCatching {
+                                        val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+                                        "${FinancialYearUtils.startDateFor(label).format(fmt)} – ${FinancialYearUtils.endDateFor(label).format(fmt)}"
+                                    }.getOrDefault(label)
+                                } else label
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.textTertiary)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Books Closed",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.textPrimary
+                                        )
+                                        Text(
+                                            text = rangeText,
+                                            fontSize = 12.sp,
+                                            color = AppColors.textSecondary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -580,24 +627,36 @@ fun MobileSettingsScreen(
             }
             Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                DetailContent()
+                AnimatedContent(
+                    targetState = activeSubMode,
+                    transitionSpec = { screenSwapTransition(motionPrefs, forward = targetState != "MENU") },
+                    label = "settingsDetail"
+                ) { mode ->
+                    DetailContent(mode)
+                }
             }
         }
     } else {
-        if (activeSubMode == "MENU") {
-            // Root settings tab: big title + profile hero live in the content (mockup 15),
-            // so there is no top app bar and no back button on this tab.
-            SettingsMenuSection(
-                viewModel = viewModel,
-                currentThemeLabel = currentTheme.name.lowercase()
-                    .replaceFirstChar { it.uppercase(Locale.getDefault()) },
-                onSelect = { activeSubMode = it },
-                onNavigateBack = onNavigateBack,
-                isDarkMode = currentTheme.isDark,
-                onDarkModeChange = { themeViewModel.setDarkMode(it) }
-            )
-        } else {
-            DetailContent()
+        AnimatedContent(
+            targetState = activeSubMode,
+            transitionSpec = { screenSwapTransition(motionPrefs, forward = targetState != "MENU") },
+            label = "settingsDetail"
+        ) { mode ->
+            if (mode == "MENU") {
+                // Root settings tab: big title + profile hero live in the content (mockup 15),
+                // so there is no top app bar and no back button on this tab.
+                SettingsMenuSection(
+                    viewModel = viewModel,
+                    currentThemeLabel = currentTheme.name.lowercase()
+                        .replaceFirstChar { it.uppercase(Locale.getDefault()) },
+                    onSelect = { activeSubMode = it },
+                    onNavigateBack = onNavigateBack,
+                    isDarkMode = currentTheme.isDark,
+                    onDarkModeChange = { themeViewModel.setDarkMode(it) }
+                )
+            } else {
+                DetailContent(mode)
+            }
         }
     }
 
@@ -653,6 +712,7 @@ fun SettingsMenuSection(
     isDarkMode: Boolean = false,
     onDarkModeChange: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
     val profile by viewModel.profile.collectAsState()
     val currentFy = viewModel.financialYear.collectAsState().value
@@ -812,7 +872,13 @@ fun SettingsMenuSection(
                 )
             }
 
-            // Appearance Container (Dark Mode)
+            // Customization Container (Dark Mode + Animations)
+            Text(
+                text = "Customization",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = ShapeTokens.card,
@@ -820,6 +886,7 @@ fun SettingsMenuSection(
                 border = BorderStroke(1.dp, AppColors.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
+                Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -852,6 +919,11 @@ fun SettingsMenuSection(
                     Switch(
                         checked = isDarkMode,
                         onCheckedChange = { onDarkModeChange(it) },
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            com.mavo.app.ui.animation.ThemeRevealState.origin =
+                                coords.positionInWindow() +
+                                    androidx.compose.ui.geometry.Offset(coords.size.width / 2f, coords.size.height / 2f)
+                        },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = AppColors.primary,
                             checkedThumbColor = androidx.compose.ui.graphics.Color.White,
@@ -860,6 +932,53 @@ fun SettingsMenuSection(
                             uncheckedBorderColor = Surface.cardBorder
                         )
                     )
+                }
+                HorizontalDivider(color = AppColors.divider)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ChartLine,
+                        contentDescription = null,
+                        tint = AppColors.textSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Animations",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
+                        Text(
+                            text = if (com.mavo.app.ui.animation.MotionSettings.immersive) "Immersive motion" else "Basic fades only",
+                            fontSize = 13.sp,
+                            color = AppColors.textSecondary
+                        )
+                    }
+                    Switch(
+                        checked = com.mavo.app.ui.animation.MotionSettings.immersive,
+                        onCheckedChange = { enabled ->
+                            com.mavo.app.ui.animation.MotionSettings.immersive = enabled
+                            context.getSharedPreferences("motion_prefs", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("immersive_animations", enabled).apply()
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = AppColors.primary,
+                            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                            uncheckedTrackColor = Surface.sectionHeaderBg,
+                            uncheckedThumbColor = AppColors.textPrimary,
+                            uncheckedBorderColor = Surface.cardBorder
+                        )
+                    )
+                }
                 }
             }
 

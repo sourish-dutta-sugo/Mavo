@@ -5,6 +5,8 @@ import com.mavo.app.ui.usesNavigationRail
 
 import com.mavo.app.ui.theme.AppIcons
 import android.app.DatePickerDialog
+import android.view.ContextThemeWrapper
+import com.mavo.app.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -91,6 +93,7 @@ import com.mavo.app.ui.components.SecondaryButton
 import com.mavo.app.ui.components.StepProgress
 import com.mavo.app.ui.components.WizardHeader
 import com.mavo.app.ui.components.WizardTitle
+import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.selection.UniversalSelectionController
@@ -1046,7 +1049,7 @@ fun NewVoucherScreen(
     // GST control checking
     val hasGst = remember(profile) { !profile?.gstin.isNullOrBlank() }
     var globalGstEnabled by remember { mutableStateOf(false) }
-    var globalGstRate by remember { mutableStateOf(0.0) }
+    var globalGstRate by remember { mutableStateOf(18.0) }
     var showQuickAddPartyDialog by remember { mutableStateOf(false) }
     var showQuickAddProductDialog by remember { mutableStateOf(false) }
     var quickAddInitialProductName by remember { mutableStateOf("") }
@@ -1091,6 +1094,7 @@ fun NewVoucherScreen(
     // Dialog trigger flags
     var showUpiPaymentDialog by remember { mutableStateOf(false) }
     var showConfirmSaveDialog by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     var saveShouldPrint by remember { mutableStateOf(false) }
     var showPrintReceiptDialog by remember { mutableStateOf(false) }
     var printedVoucherId by remember { mutableStateOf<String?>(null) }
@@ -1288,7 +1292,7 @@ fun NewVoucherScreen(
             parseDueDateInput(currentValue)?.let { timeInMillis = it }
         }
         DatePickerDialog(
-            context,
+            ContextThemeWrapper(context, R.style.Theme_Mavo_DatePicker),
             { _, year, month, dayOfMonth ->
                 val selectedCalendar = Calendar.getInstance().apply {
                     set(Calendar.YEAR, year)
@@ -1784,11 +1788,6 @@ fun NewVoucherScreen(
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
-                    CircleIconButton(
-                        icon = AppIcons.Close,
-                        contentDescription = "Close",
-                        onClick = onNavigateBack
-                    )
                 }
             }
         ) { innerPadding ->
@@ -1836,7 +1835,7 @@ fun NewVoucherScreen(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-                                    .clickable {
+                                    .premiumClickable {
                                         selectedType = type.key
                                         formStep = 1
                                         step = 2
@@ -2174,9 +2173,17 @@ fun NewVoucherScreen(
                                 coroutineScope.launch {
                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                 }
+                            } else if (isEditMode || selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank()) {
+                                showDiscardConfirm = true
                             } else step = 1
                         },
-                        onClose = onNavigateBack
+                        onClose = {
+                            if (isEditMode || selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank()) {
+                                showDiscardConfirm = true
+                            } else {
+                                onNavigateBack()
+                            }
+                        }
                     )
                     if (isThreeStepVoucher) {
                         Column(
@@ -2232,8 +2239,17 @@ fun NewVoucherScreen(
                                             PrimaryButton(
                                                 label = "Continue",
                                                 onClick = {
-                                                    coroutineScope.launch {
-                                                        pagerState.animateScrollToPage(1)
+                                                    val needsParty = selectedType in setOf(
+                                                        "PURCHASE", "PAYMENT", "RECEIPT", "PURCHASE_ORDER",
+                                                        "GOODS_RECEIPT_NOTE", "SALE_RETURN", "PURCHASE_RETURN",
+                                                        "CREDIT_NOTE", "DEBIT_NOTE"
+                                                    ) || (selectedType == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
+                                                    when {
+                                                        voucherNo.trim().isBlank() -> android.widget.Toast.makeText(context, "Voucher number is required", android.widget.Toast.LENGTH_SHORT).show()
+                                                        needsParty && selectedParty == null -> android.widget.Toast.makeText(context, "Select a party to continue", android.widget.Toast.LENGTH_SHORT).show()
+                                                        else -> coroutineScope.launch {
+                                                            pagerState.animateScrollToPage(1)
+                                                        }
                                                     }
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
@@ -2243,8 +2259,12 @@ fun NewVoucherScreen(
                                             PrimaryButton(
                                                 label = "Review",
                                                 onClick = {
-                                                    coroutineScope.launch {
-                                                        pagerState.animateScrollToPage(2)
+                                                    if (selectedType !in itemlessVoucherTypes && lineItems.isEmpty()) {
+                                                        android.widget.Toast.makeText(context, "Add at least one item", android.widget.Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        coroutineScope.launch {
+                                                            pagerState.animateScrollToPage(2)
+                                                        }
                                                     }
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
@@ -2312,7 +2332,7 @@ fun NewVoucherScreen(
                             },
                             label = "Voucher No.",
                             placeholder = "e.g. INV-00143",
-                            readOnly = false,
+                            readOnly = isEditMode,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -3960,7 +3980,17 @@ fun NewVoucherScreen(
                         state = pagerState,
                         userScrollEnabled = false
                     ) { page ->
-                        FormContent(showStickyBar = false, forcedStep = page + 1)
+                        Box(
+                            modifier = Modifier.graphicsLayer {
+                                val offset = ((page - pagerState.currentPage) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                                alpha = 1f - kotlin.math.abs(offset) * 0.35f
+                                val scale = 1f - kotlin.math.abs(offset) * 0.03f
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                        ) {
+                            FormContent(showStickyBar = false, forcedStep = page + 1)
+                        }
                     }
                 } else {
                     FormContent(showStickyBar = false)
@@ -4386,7 +4416,51 @@ fun NewVoucherScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmSaveDialog = false }) {
-                    Text("Cancel", color = AppColors.error)
+                    Text("Cancel", color = AppColors.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            containerColor = AppColors.cardBg,
+            titleContentColor = AppColors.textPrimary,
+            textContentColor = AppColors.textSecondary,
+            title = {
+                Text(
+                    "Discard changes?",
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    if (isEditMode) {
+                        "Your edits to this voucher will be lost."
+                    } else {
+                        "This voucher has not been saved yet. Your entries will be lost."
+                    },
+                    fontSize = 14.sp,
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    if (isThreeStepVoucher && step == 2 && pagerState.currentPage == 0) {
+                        step = 1
+                    } else {
+                        onNavigateBack()
+                    }
+                }) {
+                    Text("Discard", color = AppColors.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text("Keep editing", color = AppColors.primaryText)
                 }
             }
         )
@@ -4873,7 +4947,7 @@ fun VoucherTicketPreview(
         if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
     }
 
-    val subtotal = taxableAmount
+    val subtotal = taxableAmount + totalDiscount
     var sideCutoutY by remember { mutableStateOf(0f) }
     var ticketCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     var spacerCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -5120,7 +5194,7 @@ fun VoucherTicketPreview(
                         }
                         Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
                         Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                            Text(Utils.formatIndianCurrency(totalDiscount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                            Text("−" + Utils.formatIndianCurrency(totalDiscount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
                         }
                     }
                 }
@@ -5487,15 +5561,15 @@ fun StickyBottomBar(
             ) {
                 val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
                 if (isSaleOrReturn) {
-                    SecondaryButton(
+                    PrimaryButton(
                         label = saveButtonLabel,
                         onClick = { onSaveClick(false) },
-                        modifier = Modifier.weight(1f).pressScale().testTag("save_and_exit_button")
+                        modifier = Modifier.weight(2f).pressScale().testTag("save_and_exit_button")
                     )
-                    PrimaryButton(
+                    SecondaryButton(
                         label = "Print",
                         onClick = { onSaveClick(true) },
-                        modifier = Modifier.weight(2f).pressScale().testTag("save_and_print_button")
+                        modifier = Modifier.weight(1f).pressScale().testTag("save_and_print_button")
                     )
                 } else {
                     PrimaryButton(

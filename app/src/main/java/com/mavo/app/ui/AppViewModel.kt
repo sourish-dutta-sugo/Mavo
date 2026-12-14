@@ -66,6 +66,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val dbInitState = MutableStateFlow<DbInitState>(DbInitState.Loading)
 
+    /** True while a list screen is in multi-select mode; the shell hides its
+     *  bottom navigation, search button and add FAB so they cannot be used
+     *  mid-selection. Owned here because selection state lives in screens. */
+    val shellSelectionActive = MutableStateFlow(false)
+
     private val repository: AppRepository
 
     val profile: StateFlow<BusinessProfile?>

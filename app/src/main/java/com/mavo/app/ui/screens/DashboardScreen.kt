@@ -44,7 +44,8 @@ fun DashboardScreen(
     dashboardViewModel: DashboardViewModel,
     isDesktop: Boolean = false,
     modifier: Modifier = Modifier,
-    onQuickAction: (String) -> Unit
+    onQuickAction: (String) -> Unit,
+    onVoucherClick: (String) -> Unit = {}
 ) {
     val windowWidthSizeClass = LocalAppWindowSizeClass.current
     val isTablet = windowWidthSizeClass.usesNavigationRail() || isDesktop
@@ -54,14 +55,16 @@ fun DashboardScreen(
             viewModel = viewModel,
             dashboardViewModel = dashboardViewModel,
             modifier = modifier,
-            onQuickAction = onQuickAction
+            onQuickAction = onQuickAction,
+            onVoucherClick = onVoucherClick
         )
     } else {
         MobileDashboardScreen(
             viewModel = viewModel,
             dashboardViewModel = dashboardViewModel,
             modifier = modifier,
-            onQuickAction = onQuickAction
+            onQuickAction = onQuickAction,
+            onVoucherClick = onVoucherClick
         )
     }
 }

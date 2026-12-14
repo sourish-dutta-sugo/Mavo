@@ -82,7 +82,7 @@ fun VoucherItemEntrySheet(
                 !hasGst -> 0.0
                 globalGstEnabled -> globalGstRate
                 existingItem != null -> existingItem.gstRate
-                else -> 0.0
+                else -> 18.0
             }
         )
     }
@@ -145,6 +145,7 @@ fun VoucherItemEntrySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

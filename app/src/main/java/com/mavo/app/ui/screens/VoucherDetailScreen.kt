@@ -29,11 +29,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,16 +61,22 @@ import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.ZbCard
 import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.printInvoice
+import com.mavo.app.services.shareInvoicePdf
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.Badge
 import com.mavo.app.ui.theme.ShapeTokens
 import com.mavo.app.ui.theme.Surface
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// ponytail: Share / PDF / Print open InvoiceScreen which already hosts those actions.
-// upgrade path: inline share/pdf pipeline behind a shared action callback.
+// Share and Print render the PDF and act on it directly; PDF opens the
+// invoice preview (Save As / zoom / convert actions live there).
 @Composable
 fun VoucherDetailScreen(
     viewModel: AppViewModel,
@@ -75,6 +90,26 @@ fun VoucherDetailScreen(
     val ledgerEntries by viewModel.ledgerEntries.collectAsState()
     val items by viewModel.getItemsForVoucher(voucherId).collectAsState(initial = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
+    var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.animation.MotionSettings.immersive) }
+    LaunchedEffect(Unit) { headerVisible = true }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun runPdfDocumentAction(action: (InvoiceGenerator.InvoiceRenderBundle, java.io.File) -> Unit) {
+        scope.launch {
+            val bundle = viewModel.getInvoiceRenderBundle(voucherId)
+            if (bundle == null) {
+                Toast.makeText(context, "Failed to load invoice data", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            runCatching {
+                val pdfFile = InvoiceGenerator.renderBundleToPdf(context, bundle)
+                action(bundle, pdfFile)
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Invoice action failed", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val voucher = vouchers.firstOrNull { it.id == voucherId }
 
@@ -119,9 +154,9 @@ fun VoucherDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     DetailAction(icon = AppIcons.Edit, label = "Edit", onClick = onEdit, modifier = Modifier.weight(1f))
-                    DetailAction(icon = AppIcons.Share, label = "Share", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Share, label = "Share", onClick = { runPdfDocumentAction { _, pdfFile -> shareInvoicePdf(context, pdfFile) } }, modifier = Modifier.weight(1f))
                     DetailAction(icon = AppIcons.FilePdf, label = "PDF", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
-                    DetailAction(icon = AppIcons.Print, label = "Print", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Print, label = "Print", onClick = { runPdfDocumentAction { bundle, pdfFile -> printInvoice(context, pdfFile, bundle.document.invoiceNumber) } }, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -133,6 +168,14 @@ fun VoucherDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
+            AnimatedVisibility(
+                visible = headerVisible,
+                enter = scaleIn(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    initialScale = 0.96f
+                ) + fadeIn(animationSpec = tween(180)),
+                exit = fadeOut()
+            ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -191,6 +234,7 @@ fun VoucherDetailScreen(
                     }
                 }
             }
+            }
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider(color = ScreenBorder)
             Spacer(modifier = Modifier.height(16.dp))
@@ -236,20 +280,61 @@ fun VoucherDetailScreen(
             }
 
             ZbCard(modifier = Modifier.fillMaxWidth()) {
-                DetailTotalRow(
-                    label = "Subtotal",
-                    value = Utils.formatIndianCurrency(voucher.taxableAmount)
-                )
-                HorizontalDivider(color = ScreenBorder)
-                DetailTotalRow(
-                    label = "Tax (${if (voucher.isIgst) "IGST" else "CGST + SGST"})",
-                    value = Utils.formatIndianCurrency(voucher.cgst + voucher.sgst + voucher.igst)
-                )
-                HorizontalDivider(color = ScreenBorder)
-                DetailTotalRow(
-                    label = "Round Off",
-                    value = Utils.formatIndianCurrency(voucher.roundOff)
-                )
+                if (items.isEmpty()) {
+                    DetailTotalRow(
+                        label = when (voucher.type) {
+                            "RECEIPT" -> "Amount received"
+                            "PAYMENT" -> "Amount paid"
+                            "EXPENSE" -> "Expense amount"
+                            "INCOME" -> "Income amount"
+                            else -> "Amount"
+                        },
+                        value = Utils.formatIndianCurrency(voucher.netAmount)
+                    )
+                    HorizontalDivider(color = ScreenBorder)
+                    DetailTotalRow(
+                        label = "Payment mode",
+                        value = voucher.paymentMode.ifBlank { "—" }
+                    )
+                    if (voucher.roundOff != 0.0) {
+                        HorizontalDivider(color = ScreenBorder)
+                        DetailTotalRow(
+                            label = "Round Off",
+                            value = Utils.formatIndianCurrency(voucher.roundOff)
+                        )
+                    }
+                } else {
+                    DetailTotalRow(
+                        label = "Subtotal",
+                        value = Utils.formatIndianCurrency(voucher.taxableAmount)
+                    )
+                    val taxTotal = voucher.cgst + voucher.sgst + voucher.igst
+                    if (taxTotal != 0.0) {
+                        HorizontalDivider(color = ScreenBorder)
+                        DetailTotalRow(
+                            label = "Tax (${if (voucher.isIgst) "IGST" else "CGST + SGST"})",
+                            value = Utils.formatIndianCurrency(taxTotal)
+                        )
+                    }
+                    if (voucher.roundOff != 0.0) {
+                        HorizontalDivider(color = ScreenBorder)
+                        DetailTotalRow(
+                            label = "Round Off",
+                            value = Utils.formatIndianCurrency(voucher.roundOff)
+                        )
+                    }
+                    if (items.any { it.discount != 0.0 }) {
+                        HorizontalDivider(color = ScreenBorder)
+                        val discountTotal = items.sumOf { item ->
+                            if (item.discountType == "AMOUNT") item.discount
+                            else item.qty * item.rate * item.discount / 100.0
+                        }
+                        DetailTotalRow(
+                            label = "Discount included above",
+                            value = Utils.formatIndianCurrency(discountTotal)
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

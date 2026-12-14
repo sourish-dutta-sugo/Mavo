@@ -111,9 +111,10 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     fun setDarkMode(dark: Boolean) {
         viewModelScope.launch {
             prefs.edit().putBoolean("dark_mode", dark).apply()
-            val theme = AppTheme.forMode(dark)
-            ThemeRuntime.currentTheme.value = theme
-            _currentTheme.value = theme
+            // ThemeRuntime (read by design tokens) is deliberately NOT flipped
+            // here: MainActivity flips it mid-way through the toggle-origin
+            // circular reveal so the whole screen does not pop instantly.
+            _currentTheme.value = AppTheme.forMode(dark)
         }
     }
 

@@ -60,8 +60,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -137,6 +145,7 @@ import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.BrandColors
 import com.mavo.app.ui.theme.LocalAppTheme
 import com.mavo.app.ui.theme.MavoTheme
+import com.mavo.app.ui.theme.ThemeRuntime
 import com.mavo.app.ui.theme.ThemeViewModel
 import com.mavo.app.ui.usesNavigationRail
 import kotlinx.coroutines.delay
@@ -186,32 +195,95 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.mavo.app.ui.animation.MotionSettings.immersive =
+            getSharedPreferences("motion_prefs", MODE_PRIVATE).getBoolean("immersive_animations", true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
         setContent {
             val currentTheme by themeViewModel.currentTheme.collectAsState()
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
+
+            // Dark-mode toggle reveal: expand a circle of the incoming
+            // background from the switch, flip the applied theme (and the
+            // global token runtime) only once covered, then shrink away.
+            var appliedTheme by remember { mutableStateOf(currentTheme) }
+            val revealRadius = remember { Animatable(0f) }
+            val revealAlpha = remember { Animatable(1f) }
+            var revealActive by remember { mutableStateOf(false) }
+            var pendingRevealBg by remember { mutableStateOf<Color?>(null) }
+            val revealConfiguration = LocalConfiguration.current
+            val revealDensity = LocalDensity.current
+            LaunchedEffect(currentTheme) {
+                if (currentTheme != appliedTheme) {
+                    val maxRadius = with(revealDensity) {
+                        kotlin.math.hypot(
+                            revealConfiguration.screenWidthDp.dp.toPx(),
+                            revealConfiguration.screenHeightDp.dp.toPx()
+                        )
+                    }
+                    if (currentTheme.isDark) {
+                        // Turning dark ON: dark spreads from the toggle and
+                        // stays — flip once covered, then fade the cover away
+                        // in place (same colour as the new background).
+                        pendingRevealBg = currentTheme.backgroundPrimary
+                        revealActive = true
+                        revealAlpha.snapTo(1f)
+                        revealRadius.snapTo(0f)
+                        revealRadius.animateTo(maxRadius, tween(550, easing = FastOutSlowInEasing))
+                        ThemeRuntime.currentTheme.value = currentTheme
+                        appliedTheme = currentTheme
+                        revealAlpha.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+                    } else {
+                        // Turning dark OFF: light flips in underneath first,
+                        // then the dark circle pulls off toward the toggle.
+                        pendingRevealBg = appliedTheme.backgroundPrimary
+                        revealActive = true
+                        revealAlpha.snapTo(1f)
+                        ThemeRuntime.currentTheme.value = currentTheme
+                        appliedTheme = currentTheme
+                        revealRadius.snapTo(maxRadius)
+                        revealRadius.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+                    }
+                    revealActive = false
+                    pendingRevealBg = null
+                }
+            }
             val windowInsetsController = remember(window) {
                 WindowInsetsControllerCompat(window, window.decorView)
             }
 
             @Suppress("DEPRECATION")
             SideEffect {
-                val barBg = currentTheme.statusBarColor
+                val barBg = appliedTheme.statusBarColor
                 window.statusBarColor = barBg.toArgb()
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barBg.toArgb()))
-                windowInsetsController.isAppearanceLightStatusBars = currentTheme.statusBarDarkIcons
+                windowInsetsController.isAppearanceLightStatusBars = appliedTheme.statusBarDarkIcons
                 window.navigationBarColor = Color.Transparent.toArgb()
-                windowInsetsController.isAppearanceLightNavigationBars = currentTheme.statusBarDarkIcons
+                windowInsetsController.isAppearanceLightNavigationBars = appliedTheme.statusBarDarkIcons
             }
 
             CompositionLocalProvider(
-                LocalAppTheme provides currentTheme,
+                LocalAppTheme provides appliedTheme,
                 LocalAppWindowSizeClass provides windowSizeClass.widthSizeClass
             ) {
-                MavoTheme(appTheme = currentTheme) {
+                MavoTheme(appTheme = appliedTheme) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         MainAppEntry(viewModel, themeViewModel, dashboardViewModel)
+                        val revealBg = pendingRevealBg
+                        if (revealActive && revealBg != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = revealAlpha.value }
+                                    .drawBehind {
+                                        drawCircle(
+                                            color = revealBg,
+                                            radius = revealRadius.value,
+                                            center = com.mavo.app.ui.animation.ThemeRevealState.origin
+                                        )
+                                    }
+                            )
+                        }
                     }
                 }
             }
@@ -433,6 +505,7 @@ private fun AppContent(
                         is UiLoadState.Error -> state.cachedValue.orEmpty()
                         UiLoadState.Loading -> emptyList()
                     }
+                    val shellSelectionActive by viewModel.shellSelectionActive.collectAsState()
                     val parties by viewModel.parties.collectAsState(initial = emptyList())
                     val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
 
@@ -443,7 +516,7 @@ private fun AppContent(
                                 .statusBarsPadding(),
                             containerColor = AppColors.screenBg,
                             bottomBar = {
-                                if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
                                     val currentRoute = currentDestination?.route
                                     if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
                                         Row(
@@ -486,7 +559,7 @@ private fun AppContent(
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
-                                if (isTopLevel && windowWidthSizeClass.usesNavigationRail()) {
+                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass.usesNavigationRail()) {
                                     Column(
                                         modifier = Modifier.fillMaxHeight(),
                                         horizontalAlignment = Alignment.CenterHorizontally
@@ -529,7 +602,7 @@ private fun AppContent(
                                         dashboardViewModel = dashboardViewModel
                                     )
 
-                                    if (isTopLevel && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+                                    if (isTopLevel && !shellSelectionActive && windowWidthSizeClass == WindowWidthSizeClass.Compact) {
                                         val currentRoute = currentDestination?.route
                                         if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
@@ -654,7 +727,7 @@ private fun AppContent(
                                         }
                                     }
                                 },
-                                containerColor = Color.White,
+                                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
                                 textContentColor = AppColors.textPrimary,
                                 titleContentColor = AppColors.textPrimary
                             )
@@ -703,7 +776,8 @@ private fun MavoNavHost(
                         "LEDGER_BOOKS" -> navController.navigate(Routes.LedgerBooks)
                         "PARTIES" -> navController.navigateToTopLevel(Routes.Parties)
                     }
-                }
+                },
+                onVoucherClick = { id -> navController.navigate(voucherDetailRoute(id)) }
             )
         }
 
@@ -808,7 +882,7 @@ private fun MavoNavHost(
                 viewModel = viewModel,
                 voucherId = entry.arguments?.getString("voucherId"),
                 isDesktop = false,
-                onNavigateBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } },
+                onNavigateBack = { navController.popBackStack() },
                 onNavigateToInvoice = { voucherId ->
                     navController.popBackStack()
                     navController.navigate(invoiceRoute(voucherId))
@@ -825,7 +899,7 @@ private fun MavoNavHost(
             InvoiceScreen(
                 viewModel = viewModel,
                 voucherId = voucherId,
-                onNavigateBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } },
+                onNavigateBack = { navController.popBackStack() },
                 onEditVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
                 onCreateSaleFromVoucher = { sourceVoucherId ->
                     val sourceVoucher = viewModel.getVoucherById(sourceVoucherId)
@@ -852,7 +926,7 @@ private fun MavoNavHost(
             VoucherDetailScreen(
                 viewModel = viewModel,
                 voucherId = voucherId,
-                onBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } },
+                onBack = { navController.popBackStack() },
                 onEdit = { navController.navigate(newVoucherRoute(voucherId)) },
                 onOpenInvoice = { navController.navigate(invoiceRoute(voucherId)) }
             )
@@ -872,7 +946,7 @@ private fun MavoNavHost(
             PartyDetailScreen(
                 viewModel = viewModel,
                 partyId = entry.arguments?.getString("partyId").orEmpty(),
-                onNavigateBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } }
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }

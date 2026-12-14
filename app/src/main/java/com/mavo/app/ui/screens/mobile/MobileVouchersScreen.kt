@@ -99,6 +99,12 @@ fun MobileVouchersScreen(
     var pendingFilterOption by remember { mutableStateOf("ALL") }
 
     val selectionController = remember { UniversalSelectionController() }
+    LaunchedEffect(selectionController.isSelectionActive) {
+        viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+    }
+    DisposableEffect(Unit) {
+        onDispose { viewModel.shellSelectionActive.value = false }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -271,8 +277,8 @@ fun MobileVouchersScreen(
                                         v.voucherNo,
                                         v.type,
                                         v.partyId?.let { pid -> partyNameById[pid] } ?: "Cash / Bank Account",
-                                        voucherShortDate(v.date),
-                                        v.netAmount.toString(),
+                                        java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(v.date), java.time.ZoneId.systemDefault()).toString(),
+                                        String.format(java.util.Locale.US, "%.2f", v.netAmount),
                                         v.status
                                     ).joinToString(",")
                                 )
@@ -506,13 +512,13 @@ fun MobileVouchersScreen(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textSecondary,
-                            modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp)
+                            modifier = Modifier.animateItem().padding(start = 4.dp, top = 10.dp, bottom = 4.dp)
                         )
                     }
 
                     item(key = "group_$headerTitle") {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().animateItem(),
                             shape = RoundedCornerShape(24.dp),
                             color = AppColors.cardBg,
                             border = BorderStroke(1.dp, AppColors.border)

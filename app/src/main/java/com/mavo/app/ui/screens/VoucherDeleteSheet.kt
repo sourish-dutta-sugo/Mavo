@@ -36,18 +36,17 @@ import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.components.SecondaryButton
 import com.mavo.app.ui.components.ZbCard
 import com.mavo.app.ui.theme.AppColors
-import com.mavo.app.ui.theme.Ink
 import com.mavo.app.ui.theme.ThemeColors
 import com.mavo.app.ui.theme.Semantic
 import com.mavo.app.ui.theme.ShapeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoucherDeleteSheet(
+private fun DeleteConfirmSheet(
     visible: Boolean,
-    count: Int,
-    totalValue: Double,
-    ledgerEntryCount: Int,
+    title: String,
+    body: String,
+    stats: List<Pair<String, String>>,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -81,7 +80,7 @@ fun VoucherDeleteSheet(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = if (count == 1) "Delete this voucher?" else "Delete $count vouchers?",
+                text = title,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
@@ -89,7 +88,7 @@ fun VoucherDeleteSheet(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "This will permanently remove the selected vouchers and reverse their ledger postings. This action cannot be undone.",
+                text = body,
                 fontSize = 14.sp,
                 color = AppColors.textSecondary,
                 textAlign = TextAlign.Center,
@@ -97,11 +96,12 @@ fun VoucherDeleteSheet(
             )
             Spacer(modifier = Modifier.height(16.dp))
             ZbCard(modifier = Modifier.fillMaxWidth()) {
-                DeleteStatRow(label = "Vouchers", value = count.toString())
-                HorizontalDivider(color = AppColors.border)
-                DeleteStatRow(label = "Ledger entries reversed", value = ledgerEntryCount.toString())
-                HorizontalDivider(color = AppColors.border)
-                DeleteStatRow(label = "Total value", value = Utils.formatIndianCurrency(totalValue))
+                stats.forEachIndexed { index, (label, value) ->
+                    DeleteStatRow(label = label, value = value)
+                    if (index != stats.lastIndex) {
+                        HorizontalDivider(color = AppColors.border)
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(20.dp))
             Row(
@@ -125,6 +125,75 @@ fun VoucherDeleteSheet(
             }
         }
     }
+}
+
+@Composable
+fun VoucherDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    totalValue: Double,
+    ledgerEntryCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this voucher?" else "Delete $count vouchers?",
+        body = "This will permanently remove the selected vouchers and reverse their ledger postings. This action cannot be undone.",
+        stats = listOf(
+            "Vouchers" to count.toString(),
+            "Ledger entries reversed" to ledgerEntryCount.toString(),
+            "Total value" to Utils.formatIndianCurrency(totalValue)
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun PartyDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    totalOutstanding: Double,
+    ledgerEntryCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this party?" else "Delete $count parties?",
+        body = "This will permanently remove the selected parties and their ledger history. This action cannot be undone.",
+        stats = listOf(
+            "Parties" to count.toString(),
+            "Ledger entries removed" to ledgerEntryCount.toString(),
+            "Total outstanding" to Utils.formatIndianCurrency(kotlin.math.abs(totalOutstanding))
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun ProductDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    stockUnits: Double,
+    stockValue: Double,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this product?" else "Delete $count products?",
+        body = "This will permanently remove the selected products from your catalog. This action cannot be undone.",
+        stats = listOf(
+            "Products" to count.toString(),
+            "Stock units removed" to (if (stockUnits % 1.0 == 0.0) stockUnits.toLong().toString() else stockUnits.toString()),
+            "Stock value removed" to Utils.formatIndianCurrency(stockValue)
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
 }
 
 @Composable

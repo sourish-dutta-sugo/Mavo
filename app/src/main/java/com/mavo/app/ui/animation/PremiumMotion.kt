@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
@@ -61,15 +62,28 @@ import kotlin.math.roundToInt
 private const val PressedScale = 0.97f
 private const val SelectedNavScale = 1.02f
 
-private data class PremiumMotionPrefs(
+/**
+ * Animation mode, toggled in Settings → Customization → Animations.
+ * ON (default): immersive motion — full swipes, springs, morphs, stagger.
+ * OFF: settle/basic — crossfades only, no slide/scale/spring excursions
+ * (navigation-bar indicator motion is unaffected; it is not gated by this).
+ * Persisted by MainActivity; read inside rememberPremiumMotionPrefs so a
+ * toggle recomposes specs live without restarting the app.
+ */
+object MotionSettings {
+    var immersive by mutableStateOf(true)
+}
+
+data class PremiumMotionPrefs(
     val reducedMotion: Boolean = false,
     val durationScale: Float = 1f,
     val animationScale: Float = 1f,
-    val animationsEnabled: Boolean = true
+    val animationsEnabled: Boolean = true,
+    val immersive: Boolean = true
 )
 
 @Composable
-private fun rememberPremiumMotionPrefs(): PremiumMotionPrefs {
+fun rememberPremiumMotionPrefs(): PremiumMotionPrefs {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -90,12 +104,14 @@ private fun rememberPremiumMotionPrefs(): PremiumMotionPrefs {
         else -> animationScale
     }
 
-    return remember(configuration.screenWidthDp, configuration.screenHeightDp, density.density, animationScale) {
+    val immersive = MotionSettings.immersive
+    return remember(configuration.screenWidthDp, configuration.screenHeightDp, density.density, animationScale, immersive) {
         PremiumMotionPrefs(
             reducedMotion = reducedMotion,
             durationScale = durationScale,
             animationScale = animationScale,
-            animationsEnabled = animationScale != 0f
+            animationsEnabled = animationScale != 0f,
+            immersive = immersive
         )
     }
 }
@@ -110,7 +126,7 @@ private fun premiumDuration(baseDuration: Int, prefs: PremiumMotionPrefs): Int =
     }
 
 private fun premiumSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<Float> =
-    if (!prefs.animationsEnabled) snap() else spring(
+    if (!prefs.animationsEnabled || !prefs.immersive) snap() else spring(
         dampingRatio = if (prefs.reducedMotion) 0.92f else 0.8f,
         stiffness = if (prefs.reducedMotion) 420f else 320f
     )
@@ -122,7 +138,7 @@ private fun premiumNavSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec
     )
 
 private fun premiumOffsetSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<IntOffset> =
-    if (!prefs.animationsEnabled) snap() else spring(
+    if (!prefs.animationsEnabled || !prefs.immersive) snap() else spring(
         dampingRatio = if (prefs.reducedMotion) 0.92f else 0.84f,
         stiffness = if (prefs.reducedMotion) 400f else 360f
     )
@@ -148,22 +164,37 @@ val PremiumFadeSpec = tween<Float>(
 fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.() -> EnterTransition {
     val prefs = rememberPremiumMotionPrefs()
     return {
-        slideInHorizontally(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            initialOffsetX = { fullWidth ->
-                if (navigatingBack) -(fullWidth / 4) else fullWidth / 4
-            }
-        ) +
+        if (!prefs.immersive) {
+            // Settle mode: plain crossfade, no travel/scale.
             fadeIn(
                 animationSpec = tween(
-                    durationMillis = premiumDuration(120, prefs),
+                    durationMillis = premiumDuration(150, prefs),
                     easing = FastOutSlowInEasing
                 ),
                 initialAlpha = 0f
             )
+        } else {
+            // Screen swap: the incoming screen travels a full width in from the
+            // navigation direction while scaling up from 0.985, so taps read as
+            // "opening" the destination instead of cutting to it.
+            slideInHorizontally(
+                animationSpec = premiumOffsetSpringSpec(prefs),
+                initialOffsetX = { fullWidth ->
+                    if (navigatingBack) -fullWidth else fullWidth
+                }
+            ) +
+                scaleIn(
+                    animationSpec = premiumSpringSpec(prefs),
+                    initialScale = if (prefs.reducedMotion) 0.995f else 0.985f
+                ) +
+                fadeIn(
+                    animationSpec = tween(
+                        durationMillis = premiumDuration(150, prefs),
+                        easing = FastOutSlowInEasing
+                    ),
+                    initialAlpha = 0f
+                )
+        }
     }
 }
 
@@ -171,22 +202,57 @@ fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.
 fun exitTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.() -> ExitTransition {
     val prefs = rememberPremiumMotionPrefs()
     return {
-        slideOutHorizontally(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            targetOffsetX = { fullWidth ->
-                if (navigatingBack) fullWidth / 4 else -(fullWidth / 4)
-            }
-        ) +
+        if (!prefs.immersive) {
             fadeOut(
                 animationSpec = tween(
-                    durationMillis = premiumDuration(120, prefs),
+                    durationMillis = premiumDuration(150, prefs),
                     easing = FastOutSlowInEasing
                 ),
                 targetAlpha = 0f
             )
+        } else {
+            slideOutHorizontally(
+                animationSpec = premiumOffsetSpringSpec(prefs),
+                targetOffsetX = { fullWidth ->
+                    if (navigatingBack) fullWidth / 3 else -(fullWidth / 3)
+                }
+            ) +
+                scaleOut(
+                    animationSpec = premiumSpringSpec(prefs),
+                    targetScale = if (prefs.reducedMotion) 0.997f else 0.99f
+                ) +
+                fadeOut(
+                    animationSpec = tween(
+                        durationMillis = premiumDuration(150, prefs),
+                        easing = FastOutSlowInEasing
+                    ),
+                    targetAlpha = 0f
+                )
+        }
+    }
+}
+
+/**
+ * Swap transition for in-screen state changes (settings sub-screens, reports
+ * menu → report, parties list → detail). Forward = the new page enters from
+ * the right travelling a third of the width; backward mirrors it. In settle
+ * mode this collapses to the same plain crossfade as the NavHost transitions.
+ * Non-composable: callers pass [rememberPremiumMotionPrefs] captured in
+ * their composable body, since transitionSpec lambdas are non-composable.
+ */
+fun screenSwapTransition(prefs: PremiumMotionPrefs, forward: Boolean): androidx.compose.animation.ContentTransform {
+    return if (!prefs.immersive) {
+        fadeIn(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing)) togetherWith
+            fadeOut(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing))
+    } else {
+        (slideInHorizontally(
+            animationSpec = premiumOffsetSpringSpec(prefs),
+            initialOffsetX = { if (forward) it / 3 else -(it / 3) }
+        ) + fadeIn(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing))) togetherWith
+            (slideOutHorizontally(
+                animationSpec = premiumOffsetSpringSpec(prefs),
+                targetOffsetX = { if (forward) -(it / 3) else it / 3 }
+            ) + fadeOut(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing)))
     }
 }
 
@@ -426,6 +492,16 @@ fun Modifier.lazyScrollBlurEffect(
 
 /** Doherty threshold target constraint in milliseconds (< 300ms for immediate engagement). */
 const val DohertyThresholdMs = 280
+
+/**
+ * Origin for the dark-mode toggle reveal, captured by the settings Switch via
+ * `onGloballyPositioned` (window coordinates of the switch centre). The app
+ * root expands a circular clip of the incoming theme background from here,
+ * flips the applied theme once covered, then shrinks the circle away.
+ */
+object ThemeRevealState {
+    var origin by mutableStateOf(Offset.Zero)
+}
 
 /**
  * Origin Tap Expansion Modifier: Scales and expands menus/cards/options directly

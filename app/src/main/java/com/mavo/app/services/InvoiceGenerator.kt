@@ -3,10 +3,13 @@ package com.mavo.app.services
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.pdf.PdfRenderer
 import android.os.CancellationSignal
-import android.os.Handler
-import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
 import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -308,7 +311,12 @@ object InvoiceGenerator {
             voucherId = voucher.id,
             financialYearCode = voucher.financialYearCode,
             invoiceNumber = voucher.voucherNo,
-            displayTitle = if (voucher.documentType.equals("PROFORMA", ignoreCase = true)) "PROFORMA INVOICE" else "TAX INVOICE",
+            displayTitle = when {
+                voucher.documentType.equals("PROFORMA", ignoreCase = true) -> "PROFORMA INVOICE"
+                voucher.type == "RECEIPT" -> "RECEIPT"
+                voucher.type == "PAYMENT" -> "PAYMENT"
+                else -> DocumentType.fromVoucherType(voucher.type).displayName
+            },
             issuedAtLabel = invoiceDateFormat.format(Instant.ofEpochMilli(voucher.date).atZone(ZoneId.systemDefault())),
             dueDateLabel = "",
             business = business,
@@ -405,6 +413,11 @@ object InvoiceGenerator {
             source.voucher.type == "REJECTION_NOTE" -> "REJECTION NOTE"
             source.voucher.type == "PETTY_CASH" -> "PETTY CASH VOUCHER"
             source.voucher.type == "PROFORMA" -> "PROFORMA INVOICE"
+            source.voucher.type == "RECEIPT" -> "RECEIPT"
+            source.voucher.type == "PAYMENT" -> "PAYMENT"
+            source.voucher.type == "JOURNAL" -> "JOURNAL"
+            source.voucher.type == "INCOME" -> "INCOME"
+            source.voucher.type == "EXPENSE" -> "EXPENSE"
             else -> if (source.profile.gstin.isNotBlank()) "TAX INVOICE" else "INVOICE"
         }
         return InvoiceDocument(
@@ -458,6 +471,7 @@ object InvoiceGenerator {
         val isQuotation = voucher.type.equals("QUOTATION", ignoreCase = true)
         val isChallan = voucher.type.equals("DELIVERY_CHALLAN", ignoreCase = true)
         val isDraftDocument = isQuotation || isChallan
+        val isItemless = voucher.type in setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH")
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank() && File(business.signaturePath!!).exists()
         val isIntrastate = !voucher.isIgst && buyer?.stateCode == business.stateCode
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath!!).exists()
@@ -474,7 +488,7 @@ object InvoiceGenerator {
         val buyerDetailsHtml = buildBuyerBlock(buyer, business)
         val transportDetailsHtml = buildTransportDeliveryPaymentHtml(voucher, document, business, isDraftDocument)
         val modeTermsSubDetailsHtml = buildModeTermsSubDetailsHtml(document)
-        val itemRows = document.items.mapIndexed { index, item ->
+        val itemRows = if (isItemless) "" else document.items.mapIndexed { index, item ->
             if (isChallan) {
                 """
                 <tr>
@@ -499,7 +513,7 @@ object InvoiceGenerator {
                 """.trimIndent()
             }
         }.joinToString("\n")
-        val additionalChargeRows = if (isDraftDocument) "" else {
+        val additionalChargeRows = if (isDraftDocument || isItemless) "" else {
             document.additionalCharges.joinToString("\n") { charge ->
                 """
                 <tr>
@@ -514,9 +528,11 @@ object InvoiceGenerator {
                 """.trimIndent()
             }
         }
-        val gstRows = if (isDraftDocument) "" else buildItemGstRows(document, isIntrastate)
-        val declarationHtml = DocumentHtmlComponents.buildTermsLines(business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS })
-        val itemHeaderHtml = if (isChallan) {
+        val gstRows = if (isDraftDocument || isItemless) "" else buildItemGstRows(document, isIntrastate)
+        val declarationHtml = if (isItemless) "" else DocumentHtmlComponents.buildTermsLines(business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS })
+        val itemHeaderHtml = if (isItemless) {
+            ""
+        } else if (isChallan) {
             """
               <tr class='items-header'>
                 <th style='width:6%;'>Sl No.</th>
@@ -529,13 +545,13 @@ object InvoiceGenerator {
         } else {
             """
               <tr class='items-header'>
-                <th style='width:4%;'>Sl No.</th>
-                <th style='width:30%; text-align:left;'>Description of Goods</th>
-                <th style='width:8%;'>HSN/SAC</th>
-                <th style='width:10%;'>Quantity</th>
-                <th style='width:6%;'>Unit</th>
-                <th style='width:8%;'>Rate</th>
-                <th style='width:14%;'>Taxable Amount</th>
+                <th style='width:6%;'>Sl No.</th>
+                <th style='width:34%; text-align:left;'>Description of Goods</th>
+                <th style='width:10%;'>HSN/SAC</th>
+                <th style='width:11%;'>Quantity</th>
+                <th style='width:8%;'>Unit</th>
+                <th style='width:11%;'>Rate</th>
+                <th style='width:20%;'>Taxable Amount</th>
               </tr>
             """.trimIndent()
         }
@@ -682,6 +698,7 @@ object InvoiceGenerator {
             append("<div>${escapeHtml(buyer?.city.orEmpty())}${if (!buyer?.pin.isNullOrBlank()) " - ${escapeHtml(buyer!!.pin)}" else ""}</div>")
         }
         if (!buyer?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(buyer!!.phone)}</div>")
+        if (!buyer?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(buyer!!.gstin!!)}</div>")
         append("<div>Place of Supply: ${escapeHtml(buyer?.state?.ifBlank { business.state } ?: business.state)}</div>")
         append("<div>State Code: ${escapeHtml(buyer?.stateCode?.ifBlank { business.stateCode } ?: business.stateCode)}</div>")
     }
@@ -769,10 +786,37 @@ object InvoiceGenerator {
         } else ""
         val taxableLabel = if (isQuotation) "Quoted Amount" else "Taxable Amount"
         val totalLabel = if (isQuotation) "Quoted Total" else "Grand Total"
-        return """
-        <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
+        val isItemless = document.voucher.type in setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH")
+        val discountTotal = document.items.sumOf { item ->
+            if (item.discountType == "AMOUNT") item.discount else item.qty * item.rate * item.discount / 100.0
+        }
+        val amountLabel = when (document.voucher.type) {
+            "RECEIPT" -> "Amount Received"
+            "PAYMENT" -> "Amount Paid"
+            "EXPENSE" -> "Expense Amount"
+            "INCOME" -> "Income Amount"
+            else -> "Amount"
+        }
+        val taxableRows = if (isItemless) {
+            """
+          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>$amountLabel</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.netAmount)}</td></tr>
+            """.trimIndent()
+        } else if (discountTotal > 0.0) {
+            """
+          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>Items Quantity</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatQty(totals.totalQuantity)}</td></tr>
+          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>Subtotal (before discount)</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.taxableAmount + discountTotal)}</td></tr>
+          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>Discount</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>-${formatMoney(discountTotal)}</td></tr>
+          <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>$taxableLabel</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.taxableAmount)}</td></tr>
+            """.trimIndent()
+        } else {
+            """
           <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>Items Quantity</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatQty(totals.totalQuantity)}</td></tr>
           <tr><td style='border:1px solid #000000;padding:3px 5px;font-size:10px;'>$taxableLabel</td><td style='border:1px solid #000000;padding:3px 5px;text-align:right;font-size:10px;' class='num'>${formatMoney(totals.taxableAmount)}</td></tr>
+            """.trimIndent()
+        }
+        return """
+        <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
+          $taxableRows
           $cgstRow
           $sgstRow
           $igstRow
@@ -1142,36 +1186,62 @@ fun configureInvoiceWebView(webView: WebView) {
 
 fun printInvoice(
     context: Context,
-    htmlContent: String,
+    pdfFile: File,
     voucherNo: String
 ) {
-    val webView = WebView(context)
-    configureInvoiceWebView(webView)
-    webView.webViewClient = object : WebViewClient() {
-        override fun onPageFinished(view: WebView?, url: String?) {
-            Handler(Looper.getMainLooper()).postDelayed({
-                val activeView = view ?: return@postDelayed
-                val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                val safeName = voucherNo.replace("/", "-")
-                val adapter = activeView.createPrintDocumentAdapter(safeName)
-                printManager.print(
-                    safeName,
-                    adapter,
-                    PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .build()
-                )
-                activeView.destroy()
-            }, 500)
+    val safeName = voucherNo.replace("/", "-")
+    val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+    printManager.print(
+        safeName,
+        PdfFilePrintAdapter(pdfFile, safeName),
+        PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .build()
+    )
+}
+
+/**
+ * Prints an already-rendered PDF file. The previous implementation printed
+ * from a detached WebView that was destroyed immediately after
+ * [PrintManager.print], which made the system spooler fail the job
+ * ("Sorry, that didn't work"). Streaming the generated file (the same file
+ * Save As writes) avoids WebView layout/lifecycle entirely.
+ */
+private class PdfFilePrintAdapter(
+    private val pdfFile: File,
+    private val jobName: String
+) : PrintDocumentAdapter() {
+
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes,
+        signal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: android.os.Bundle?
+    ) {
+        val pageCount = PdfRenderer(ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)).use { it.pageCount }
+        val info = PrintDocumentInfo.Builder(jobName)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(pageCount)
+            .build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<PageRange>,
+        destination: ParcelFileDescriptor,
+        signal: CancellationSignal?,
+        callback: WriteResultCallback
+    ) {
+        try {
+            ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                pdfFile.inputStream().use { input -> input.copyTo(output) }
+            }
+            callback.onWriteFinished(pages)
+        } catch (error: Exception) {
+            callback.onWriteFailed(error.message)
         }
     }
-    webView.loadDataWithBaseURL(
-        "file:///",
-        htmlContent,
-        "text/html",
-        "UTF-8",
-        null
-    )
 }
 
 fun shareInvoicePdf(

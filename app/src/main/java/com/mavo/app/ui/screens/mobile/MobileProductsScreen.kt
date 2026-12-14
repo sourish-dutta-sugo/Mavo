@@ -1,5 +1,7 @@
 package com.mavo.app.ui.screens.mobile
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
 import androidx.activity.compose.BackHandler
@@ -99,6 +101,7 @@ import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.animation.premiumCombinedClickable
+import com.mavo.app.ui.screens.ProductDeleteSheet
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.components.PrimaryButton
@@ -319,7 +322,7 @@ fun MobileProductsScreen(
                     Text(
                         text = "$lowStockCount product(s) need stock attention. Tap to review.",
                         modifier = Modifier.padding(16.dp),
-                        color = AppColors.warning,
+                        color = AppColors.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -331,6 +334,26 @@ fun MobileProductsScreen(
                     Text("No products configured yet.", color = AppColors.textSecondary, fontSize = 14.sp)
                 }
             } else {
+                if (selectionController.isSelectionActive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectionController.toggleSelectAll(filteredProducts.map { it.id }) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        UniversalSelectionIndicator(
+                            isSelected = selectionController.isAllSelected(filteredProducts.size)
+                        )
+                        Text(
+                            text = if (selectionController.isAllSelected(filteredProducts.size)) "Deselect all" else "Select all",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
                 val productsListState = rememberLazyListState()
                 LazyColumn(
                     state = productsListState,
@@ -339,6 +362,7 @@ fun MobileProductsScreen(
                     contentPadding = PaddingValues(bottom = 120.dp)
                 ) {
                     items(items = filteredProducts, key = { it.id }) { product ->
+                        Box(modifier = Modifier.animateItem()) {
                         ProductRow(
                             product = product,
                             isSelected = selectionController.isSelected(product.id),
@@ -350,6 +374,7 @@ fun MobileProductsScreen(
                             },
                             onLongPress = { selectionController.enterSelection(product.id) }
                         )
+                        }
                     }
                 }
             }
@@ -412,35 +437,21 @@ fun MobileProductsScreen(
 
     if (deleteConfirmProductIds.isNotEmpty()) {
         val deleteCount = deleteConfirmProductIds.size
-        val deleteLabel = if (deleteCount == 1) "this product" else "$deleteCount selected products"
-        AlertDialog(
-            onDismissRequest = { deleteConfirmProductIds = emptyList() },
-            title = { Text(if (deleteCount == 1) "Delete this product?" else "Delete $deleteCount selected products?") },
-            text = { Text("This action cannot be undone.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
-                        selectionController.exitSelection()
-                        deleteConfirmProductIds = emptyList()
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ThemeColors.deleteBg,
-                        contentColor = AppColors.error
-                    ),
-                    shape = ShapeTokens.pillShape
-                ) {
-                    Text("Delete")
+        val selectedProducts = filteredProducts.filter { it.id in deleteConfirmProductIds }
+        ProductDeleteSheet(
+            visible = true,
+            count = deleteCount,
+            stockUnits = selectedProducts.sumOf { it.currentStock },
+            stockValue = selectedProducts.sumOf { it.currentStock * it.purchaseRate },
+            onConfirm = {
+                deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
+                selectionController.exitSelection()
+                deleteConfirmProductIds = emptyList()
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { deleteConfirmProductIds = emptyList() }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { deleteConfirmProductIds = emptyList() }
         )
     }
 
@@ -635,6 +646,7 @@ fun ProductEditorScreen(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var editorState by remember(existingProduct, mode) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
@@ -674,6 +686,7 @@ fun ProductEditorScreen(
         if (editorState.name.isBlank() || saleRate == null || purchaseRate == null) {
             showError = true
             isCoreDetailsExpanded = true
+            Toast.makeText(context, "Product name, sale price and purchase price are required", Toast.LENGTH_SHORT).show()
         } else {
             viewModel.saveProduct(
                 Product(

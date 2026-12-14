@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
+import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import androidx.compose.material3.*
@@ -319,7 +320,7 @@ private fun EditableLedgerAccountRow(
             .fillMaxWidth()
             .background(if (rowIndex % 2 == 0) AppColors.cardBg else rowBg, RoundedCornerShape(16.dp))
             .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onView)
+            .premiumClickable(onClick = onView)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

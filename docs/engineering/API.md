@@ -13,6 +13,7 @@ Mavo is an **offline-first local application** with no backend server dependency
 - **Method:** Builds responsive HTML strings in Kotlin → loads into an Android WebView → writes PDF file via Java `PrintDocumentAdapter` bridge (`WebViewPdfWriter`).
 - **Input:** `Voucher` + list of `VoucherItem` + `BusinessProfile`
 - **Output:** PDF file stored on device external/internal storage ready for printing or sharing.
+- **Print:** streams the generated PDF file via `PdfFilePrintAdapter` (`PdfRenderer` page count, bytes copied in `onWrite`). Printing from a detached WebView adapter was removed 2026-12-14 — destroying that WebView right after `PrintManager.print` made the spooler fail every job ("Sorry, that didn't work").
 - **Features:** Business logo, signature, bank account details, UPI QR code, transport details, GST breakdown (CGST+SGST or IGST), HSN summary table, total amounts in words, custom terms & conditions.
 
 ### 2. Document Generator Registry (`services/documents/`)

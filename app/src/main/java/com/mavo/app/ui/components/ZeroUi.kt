@@ -596,8 +596,9 @@ fun SegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Light Elev-2 track (same treatment as the Reports tabs) with a white
-    // selected segment — selection reads as the raised white pill, never lime.
+    // Light Elev-2 track (same treatment as the Reports tabs) with a dark
+    // selected segment (chipSelected tokens) — selection never reads as a
+    // bright white pill, and never lime.
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeTokens.pillShape,
@@ -613,8 +614,8 @@ fun SegmentedTabs(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(0.dp, Color.Transparent),
                     colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = Color.White,
-                        activeContentColor = Ink.jet,
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
                         inactiveContainerColor = Color.Transparent,
                         inactiveContentColor = AppColors.textSecondary
                     )

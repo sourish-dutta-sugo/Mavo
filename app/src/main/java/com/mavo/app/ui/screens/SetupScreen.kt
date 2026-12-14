@@ -69,7 +69,7 @@ import com.mavo.app.ui.theme.parseGstinInput
 import java.io.Serializable
 
 /**
- * State shared by every setup step � one object, so stepping Back never drops
+ * State shared by every setup step - one object, so stepping Back never drops
  * what the user already typed.
  * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
  * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
@@ -565,7 +565,13 @@ fun SetupTaxBankScreen(
         onBack = onBack,
         onNext = { askForSampleData = true },
         nextLabel = "Finish Setup",
-        nextEnabled = true
+        nextEnabled = !draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true),
+        hint = when {
+            !draft.gstEnabled -> null
+            draft.gstin.isBlank() -> "Required to continue: GSTIN"
+            draft.gstin.length != 15 || gstinValid == false -> "Enter a valid 15-character GSTIN"
+            else -> null
+        }
     ) {
         // Bank Details first
         SetupCard {
@@ -789,6 +795,10 @@ fun SetupTaxBankScreen(
                         }
                     },
                     label = "GSTIN *",
+                    isError = gstinValid == false,
+                    supportingText = if (gstinValid == false) {
+                        { Text("Invalid GSTIN format or checksum", color = AppColors.error, fontSize = 12.sp) }
+                    } else null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     trailingIcon = {

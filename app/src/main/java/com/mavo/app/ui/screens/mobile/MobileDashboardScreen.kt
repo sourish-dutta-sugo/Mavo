@@ -24,6 +24,15 @@ import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import com.mavo.app.ui.animation.m3SpringPress
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +93,8 @@ fun MobileDashboardScreen(
     viewModel: AppViewModel,
     dashboardViewModel: DashboardViewModel,
     modifier: Modifier = Modifier,
-    onQuickAction: (String) -> Unit
+    onQuickAction: (String) -> Unit,
+    onVoucherClick: (String) -> Unit = {}
 ) {
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
@@ -197,18 +207,26 @@ fun MobileDashboardScreen(
         }
     }
 
-    val balanceSnapshot by remember(ledgerEntries) {
+    val balanceSnapshot by remember(ledgerEntries, parties) {
         derivedStateOf {
             var cash = 0.0
             var bank = 0.0
+            // Same basis as Parties/Reports: FY opening balance + party ledger
+            // entries (matched by partyId, legacy "Party: <name>" heads included).
             val partyBalances = mutableMapOf<String, Double>()
+            parties.forEach { party ->
+                val opening = if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+                partyBalances["Party: ${party.name}"] = opening
+            }
+            val nameById = parties.associate { it.id to it.name }
             ledgerEntries.forEach { entry ->
                 val change = entry.debit - entry.credit
+                val partyHead = entry.partyId?.let { nameById[it] }?.let { "Party: $it" } ?: entry.accountHead
                 when {
                     entry.accountHead == "Cash" -> cash += change
                     entry.accountHead == "Bank" -> bank += change
-                    entry.accountHead.startsWith("Party:") -> {
-                        partyBalances[entry.accountHead] = (partyBalances[entry.accountHead] ?: 0.0) + change
+                    partyHead.startsWith("Party:") -> {
+                        partyBalances[partyHead] = (partyBalances[partyHead] ?: 0.0) + change
                     }
                 }
             }
@@ -222,6 +240,11 @@ fun MobileDashboardScreen(
         }
     }
 
+    val lowStockProducts = remember(products) {
+        products.filter { it.currentStock <= it.lowStockThreshold }
+    }
+    var showNotifications by remember { mutableStateOf(false) }
+
 
 
     val recentTransactions by remember(vouchers) {
@@ -230,7 +253,7 @@ fun MobileDashboardScreen(
 
     val showGstCard by remember(profile) { derivedStateOf { profile?.gstin?.isNotBlank() == true } }
     val inventoryValue by remember(products) {
-        derivedStateOf { products.sumOf { it.currentStock * it.saleRate } }
+        derivedStateOf { products.sumOf { it.currentStock * it.purchaseRate } }
     }
 
     BackHandler(enabled = selectedAnalyticsCard != null) { selectedAnalyticsCard = null }
@@ -277,21 +300,97 @@ fun MobileDashboardScreen(
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Surface.sectionHeaderBg)
-                            .border(1.dp, Surface.borderLight, CircleShape)
-                            .clickable { },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Notification,
-                            contentDescription = "Notifications",
-                            tint = AppColors.textPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Surface.sectionHeaderBg)
+                                .border(1.dp, Surface.borderLight, CircleShape)
+                                .clickable { showNotifications = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Notification,
+                                contentDescription = "Notifications",
+                                tint = AppColors.textPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            if (lowStockProducts.isNotEmpty() || balanceSnapshot.outstandingReceivable > 0.0 || balanceSnapshot.outstandingPayable > 0.0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 10.dp, end = 12.dp)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(AppColors.error)
+                                )
+                            }
+                        }
+                        // Origin-anchored popup: grows out of the bell itself.
+                        DropdownMenu(
+                            expanded = showNotifications,
+                            onDismissRequest = { showNotifications = false },
+                            modifier = Modifier.background(AppColors.cardBg, RoundedCornerShape(16.dp)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Notifications", fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
+                                onClick = {}
+                            )
+                            if (lowStockProducts.isEmpty() && balanceSnapshot.outstandingReceivable <= 0.0 && balanceSnapshot.outstandingPayable <= 0.0) {
+                                DropdownMenuItem(
+                                    text = { Text("All caught up. No stock alerts or outstanding dues.", color = AppColors.textSecondary) },
+                                    onClick = { showNotifications = false }
+                                )
+                            }
+                            lowStockProducts.forEach { product ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = if (product.currentStock <= 0.0) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = AppColors.textPrimary
+                                            )
+                                            Text("Stock ${product.currentStock} ${product.unit} Ã‚Â· reorder at ${product.lowStockThreshold}", fontSize = 12.sp, color = AppColors.textSecondary)
+                                        }
+                                    },
+                                    onClick = {
+                                        showNotifications = false
+                                        onQuickAction("LOW_STOCK")
+                                    }
+                                )
+                            }
+                            if (balanceSnapshot.outstandingReceivable > 0.0) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Receivables outstanding", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                                            Text("${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect", fontSize = 12.sp, color = AppColors.textSecondary)
+                                        }
+                                    },
+                                    onClick = {
+                                        showNotifications = false
+                                        onQuickAction("PARTIES")
+                                    }
+                                )
+                            }
+                            if (balanceSnapshot.outstandingPayable > 0.0) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Payables outstanding", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                                            Text("${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay", fontSize = 12.sp, color = AppColors.textSecondary)
+                                        }
+                                    },
+                                    onClick = {
+                                        showNotifications = false
+                                        onQuickAction("PARTIES")
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -409,12 +508,11 @@ fun MobileDashboardScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(380.dp)
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .fillMaxHeight()
+                                        .heightIn(max = 380.dp)
                                         .verticalScroll(recentScrollState)
                                         .scrollBlurEffect(recentScrollState)
                                 ) {
@@ -428,6 +526,7 @@ fun MobileDashboardScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .premiumClickable { onVoucherClick(voucher.id) }
                                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
@@ -441,7 +540,7 @@ fun MobileDashboardScreen(
                                                 )
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 Text(
-                                                    text = "${mobileDashboardTypeLabel(voucher.type)} · ${voucher.voucherNo.ifBlank { "\u2014" }}",
+                                                    text = "${mobileDashboardTypeLabel(voucher.type)} - ${voucher.voucherNo.ifBlank { "\u2014" }}",
                                                     fontSize = 12.sp,
                                                     color = AppColors.textSecondary
                                                 )
@@ -509,6 +608,7 @@ fun MobileDashboardScreen(
                     onDismiss = { selectedAnalyticsCard = null }
                 )
             }
+
         }
     }
 
@@ -561,7 +661,7 @@ private fun MobileDashboardReadStateCard(
             Text(
                 modifier = Modifier.weight(1f),
                 text = when {
-                    isLoading -> "Loading your books…"
+                    isLoading -> "Loading your booksÃ¢â‚¬Â¦"
                     hasCachedValue -> "Showing saved data. Some records could not refresh."
                     else -> "Some records are unavailable. Retry to load them."
                 },
@@ -646,10 +746,34 @@ private fun DashboardQuickActionItem(
     maxLines: Int = 1,
     hero: Boolean = false
 ) {
+    // Hero (Create) tile guides the eye: its + rotates toward × and the tile
+    // springs down before the create menu opens, instead of jumping straight
+    // to the next screen.
+    val heroInteractionSource = remember { MutableInteractionSource() }
+    val heroScope = rememberCoroutineScope()
+    val heroPressed by heroInteractionSource.collectIsPressedAsState()
+    val heroRotation by animateFloatAsState(
+        targetValue = if (hero && heroPressed) 45f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "heroPlusRotation"
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clickable(onClick = onClick)
+            .then(
+                if (hero) {
+                    Modifier
+                        .m3SpringPress(interactionSource = heroInteractionSource)
+                        .clickable(interactionSource = heroInteractionSource, indication = ripple()) {
+                            heroScope.launch {
+                                delay(130)
+                                onClick()
+                            }
+                        }
+                } else {
+                    Modifier.premiumClickable(onClick = onClick)
+                }
+            )
             .padding(vertical = 4.dp)
     ) {
         // One focal point rule: only the hero Create tile is Lime-400;
@@ -668,8 +792,10 @@ private fun DashboardQuickActionItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = AppColors.textPrimary,
-                modifier = Modifier.size(26.dp)
+                tint = if (hero) Color(0xFF121212) else AppColors.textPrimary,
+                modifier = Modifier
+                    .size(26.dp)
+                    .graphicsLayer { rotationZ = heroRotation }
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -819,10 +945,10 @@ private fun MobileKpiAnalyticsPopup(
                 TextButton(onClick = {
                     onFilterChange(tempFilter)
                     showFilterDialog = false
-                }) { Text("Save") }
+                }) { Text("Save", color = AppColors.primaryText) }
             },
             dismissButton = {
-                TextButton(onClick = { showFilterDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showFilterDialog = false }) { Text("Cancel", color = AppColors.textSecondary) }
             }
         )
     }
@@ -830,7 +956,7 @@ private fun MobileKpiAnalyticsPopup(
     if (showChartDialog) {
         AlertDialog(
             onDismissRequest = { showChartDialog = false },
-            title = { Text("Select Chart Type (Sort)") },
+            title = { Text("Select Chart Type") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChartType.entries.forEach { type ->
@@ -855,10 +981,10 @@ private fun MobileKpiAnalyticsPopup(
                 TextButton(onClick = {
                     onChartTypeChange(tempChartType)
                     showChartDialog = false
-                }) { Text("Save") }
+                }) { Text("Save", color = AppColors.primaryText) }
             },
             dismissButton = {
-                TextButton(onClick = { showChartDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showChartDialog = false }) { Text("Cancel", color = AppColors.textSecondary) }
             }
         )
     }
@@ -927,7 +1053,7 @@ private fun MobileKpiAnalyticsPopup(
                         border = BorderStroke(1.dp, Surface.cardBorder),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Sort: ${chartType.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Chart: ${chartType.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -940,11 +1066,15 @@ private fun MobileKpiAnalyticsPopup(
                                 .clip(RoundedCornerShape(12.dp))
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
-                                if (analyticsSeries.isNotEmpty() && chartType != ChartType.PIE) {
-                                    val maxValue = (analyticsSeries.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+                                if (analyticsSeries.isNotEmpty()) {
+                                    val minValue = minOf(0.0, analyticsSeries.minOrNull() ?: 0.0)
+                                    val maxValue = maxOf(0.0, analyticsSeries.maxOrNull() ?: 1.0)
+                                    val valueRange = (maxValue - minValue).coerceAtLeast(1.0)
                                     val padding = 16f
                                     val chartWidth = size.width - padding * 2
                                     val chartHeight = size.height - padding * 2
+                                    fun yFor(value: Double): Float =
+                                        (padding + chartHeight - ((value - minValue) / valueRange * chartHeight)).toFloat()
 
                                     for (i in 0..4) {
                                         val y = padding + i * (chartHeight / 4f)
@@ -955,8 +1085,7 @@ private fun MobileKpiAnalyticsPopup(
                                         ChartType.LINE -> {
                                             val points = analyticsSeries.mapIndexed { index, value ->
                                                 val x = padding + index * (chartWidth / (analyticsSeries.size - 1).coerceAtLeast(1).toFloat())
-                                                val y = padding + chartHeight - (value / maxValue * chartHeight).toFloat()
-                                                Offset(x, y)
+                                                Offset(x, yFor(value))
                                             }
                                             if (points.size >= 2) {
                                                 val path = androidx.compose.ui.graphics.Path().apply {
@@ -984,19 +1113,19 @@ private fun MobileKpiAnalyticsPopup(
                                             val barWidth = chartWidth / analyticsSeries.size * 0.6f
                                             val gap = chartWidth / analyticsSeries.size * 0.4f
                                             analyticsSeries.forEachIndexed { index, value ->
-                                                val barHeight = (value / maxValue * chartHeight).toFloat()
                                                 val x = padding + index * (chartWidth / analyticsSeries.size) + gap / 2
-                                                val y = padding + chartHeight - barHeight
+                                                val top = minOf(yFor(value), yFor(0.0))
+                                                val barHeight = (kotlin.math.abs(yFor(value) - yFor(0.0))).coerceAtLeast(2f)
                                                 drawRoundRect(
                                                     color = card.highlight,
-                                                    topLeft = Offset(x, y),
-                                                    size = Size(barWidth, barHeight.coerceAtLeast(2f)),
+                                                    topLeft = Offset(x, top),
+                                                    size = Size(barWidth, barHeight),
                                                     cornerRadius = CornerRadius(6f, 6f)
                                                 )
                                             }
                                         }
                                         ChartType.PIE -> {
-                                            val total = analyticsSeries.sum().coerceAtLeast(1.0)
+                                            val total = analyticsSeries.sumOf { abs(it) }.coerceAtLeast(1.0)
                                             val centerX = size.width / 2f
                                             val centerY = size.height / 2f
                                             val radius = minOf(centerX, centerY) - 20f
@@ -1010,7 +1139,7 @@ private fun MobileKpiAnalyticsPopup(
                                                 Color(0xFF1A5C4B)
                                             )
                                             analyticsSeries.forEachIndexed { index, value ->
-                                                val sweep = (value / total * 360f).toFloat()
+                                                val sweep = (abs(value) / total * 360f).toFloat()
                                                 drawArc(
                                                     color = colors[index % colors.size],
                                                     startAngle = startAngle,

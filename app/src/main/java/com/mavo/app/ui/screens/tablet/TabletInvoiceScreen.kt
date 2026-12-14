@@ -258,18 +258,8 @@ fun TabletInvoiceScreen(
                             label = "Print",
                             enabled = !isWorking,
                             onClick = {
-                                scope.launch {
-                                    isWorking = true
-                                    val freshBundle = viewModel.getInvoiceRenderBundle(voucherId)
-                                    if (freshBundle != null) {
-                                        renderBundle = freshBundle
-                                        runCatching {
-                                            printInvoice(context, freshBundle.html, freshBundle.document.invoiceNumber)
-                                        }.onFailure {
-                                            Toast.makeText(context, it.message ?: "Print failed", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                    isWorking = false
+                                runPdfAction { bundle, pdfFile ->
+                                    printInvoice(context, pdfFile, bundle.document.invoiceNumber)
                                 }
                             }
                         )

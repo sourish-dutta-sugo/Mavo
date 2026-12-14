@@ -259,12 +259,12 @@ fun AdaptiveNavigationBar(
                         label = "nav_item_scale"
                     )
                     val iconColor by animateColorAsState(
-                        targetValue = if (selected) Ink.jet else Surface.inputDisabled,
+                        targetValue = if (selected) Ink.jet else Surface.navInactive,
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_icon_color"
                     )
                     val textColor by animateColorAsState(
-                        targetValue = if (selected) Ink.jet else Surface.inputDisabled,
+                        targetValue = if (selected) Ink.jet else Surface.navInactive,
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_text_color"
                     )
@@ -398,12 +398,12 @@ fun AdaptiveNavigationRail(
                             label = "rail_item_scale"
                         )
                         val iconColor by animateColorAsState(
-                            targetValue = if (selected) Ink.jet else Surface.inputDisabled,
+                            targetValue = if (selected) Ink.jet else Surface.navInactive,
                             animationSpec = tween(durationMillis = 200),
                             label = "rail_icon_color"
                         )
                         val textColor by animateColorAsState(
-                            targetValue = if (selected) Ink.jet else Surface.inputDisabled,
+                            targetValue = if (selected) Ink.jet else Surface.navInactive,
                             animationSpec = tween(durationMillis = 200),
                             label = "rail_text_color"
                         )

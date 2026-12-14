@@ -3,6 +3,8 @@ package com.mavo.app.ui.screens.mobile
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
 import android.app.DatePickerDialog
+import android.view.ContextThemeWrapper
+import com.mavo.app.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,8 +35,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -81,9 +87,11 @@ import com.mavo.app.ui.components.UiLoadStateNotice
 import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Surface
 import java.io.File
 import java.util.Calendar
 import java.util.UUID
@@ -108,7 +116,9 @@ private data class LedgerRow(
     val description: String,
     val amount: Double,
     val paymentMode: String,
-    val referenceNo: String
+    val referenceNo: String,
+    val voucherNo: String = "",
+    val attachmentPath: String = ""
 )
 
 private data class LedgerDraft(
@@ -133,7 +143,8 @@ private class LedgerKind(
     val csvFileName: String,
     val voucherType: String,
     val categories: List<String>,
-    val save: (AppViewModel, LedgerDraft, onSuccess: () -> Unit) -> Unit
+    val save: (AppViewModel, LedgerDraft, onSuccess: () -> Unit) -> Unit,
+    val delete: (AppViewModel, String) -> Unit
 )
 
 private val IncomeKind = LedgerKind(
@@ -161,7 +172,8 @@ private val IncomeKind = LedgerKind(
             ),
             onSuccess
         )
-    }
+    },
+    delete = { viewModel, id -> viewModel.deleteIncome(id) }
 )
 
 private val ExpenseKind = LedgerKind(
@@ -189,10 +201,14 @@ private val ExpenseKind = LedgerKind(
             ),
             onSuccess
         )
-    }
+    },
+    delete = { viewModel, id -> viewModel.deleteExpense(id) }
 )
 
-private fun Expense.toLedgerRow() = LedgerRow(id, date, category, description, amount, paymentMode, referenceNo)
+private fun Expense.toLedgerRow() = LedgerRow(
+    id, date, category, description, amount, paymentMode, referenceNo,
+    voucherNo = voucherNo, attachmentPath = attachmentPath
+)
 
 @Composable
 fun MobileExpensesScreen(
@@ -217,19 +233,80 @@ private fun LedgerListScreen(
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     var showForm by remember { mutableStateOf(false) }
+    var editingRow by remember { mutableStateOf<LedgerRow?>(null) }
+    var selectedRow by remember { mutableStateOf<LedgerRow?>(null) }
+    var deleteTargetRow by remember { mutableStateOf<LedgerRow?>(null) }
     var activeFilter by remember { mutableStateOf("ALL") }
     val filteredRows = remember(rows, activeFilter) {
         rows.filter { activeFilter == "ALL" || it.category == activeFilter }
     }
 
-    if (showForm) {
+    if (showForm || editingRow != null) {
         LedgerEntryScreen(
             kind = kind,
             viewModel = viewModel,
-            onDismiss = { showForm = false },
+            initial = editingRow,
+            onDismiss = {
+                showForm = false
+                editingRow = null
+            },
             modifier = modifier
         )
         return
+    }
+
+    selectedRow?.let { row ->
+        AlertDialog(
+            onDismissRequest = { selectedRow = null },
+            containerColor = AppColors.cardBg,
+            titleContentColor = AppColors.textPrimary,
+            textContentColor = AppColors.textSecondary,
+            title = { Text(row.category, fontWeight = FontWeight.Bold, color = AppColors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (row.voucherNo.isNotBlank()) Text(row.voucherNo)
+                    if (row.description.isNotBlank()) Text(row.description)
+                    Text("${Utils.formatDate(row.date)} | ${row.paymentMode}")
+                    if (row.referenceNo.isNotBlank()) Text("Ref: ${row.referenceNo}")
+                    Text(Utils.formatIndianCurrency(row.amount), fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    editingRow = row
+                    selectedRow = null
+                }) { Text("Edit", color = AppColors.primaryText) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        deleteTargetRow = row
+                        selectedRow = null
+                    }) { Text("Delete", color = AppColors.error) }
+                    TextButton(onClick = { selectedRow = null }) { Text("Close", color = AppColors.textSecondary) }
+                }
+            }
+        )
+    }
+
+    deleteTargetRow?.let { row ->
+        AlertDialog(
+            onDismissRequest = { deleteTargetRow = null },
+            containerColor = AppColors.cardBg,
+            titleContentColor = AppColors.textPrimary,
+            textContentColor = AppColors.textSecondary,
+            title = { Text("Delete this ${kind.title.removeSuffix("s").lowercase()}?") },
+            text = { Text("This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    kind.delete(viewModel, row.id)
+                    deleteTargetRow = null
+                }) { Text("Delete", color = AppColors.error, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargetRow = null }) { Text("Cancel", color = AppColors.textSecondary) }
+            }
+        )
     }
 
     Scaffold(
@@ -315,6 +392,10 @@ private fun LedgerListScreen(
                     Button(
                         enabled = !readState.blocksContent(),
                         onClick = {
+                            if (filteredRows.isEmpty()) {
+                                Toast.makeText(viewModel.getApplication(), "No records to export", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                             val csv = buildString {
                                 append("date,category,description,amount,payment_mode,reference\n")
                                 filteredRows.forEach { row ->
@@ -333,7 +414,12 @@ private fun LedgerListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .pressScale(),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Surface.sectionHeaderBg,
+                            contentColor = AppColors.textPrimary
+                        ),
+                        border = BorderStroke(1.dp, Surface.cardBorder)
                     ) {
                         Text("Export to CSV")
                     }
@@ -357,7 +443,9 @@ private fun LedgerListScreen(
                     items(filteredRows, key = { it.id }) { row ->
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .animateItem()
+                                .premiumClickable { selectedRow = row },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp)
@@ -398,20 +486,26 @@ private fun LedgerEntryScreen(
     kind: LedgerKind,
     viewModel: AppViewModel,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initial: LedgerRow? = null
 ) {
     val context = LocalContext.current
-    var date by remember { mutableStateOf(System.currentTimeMillis()) }
-    var dateText by remember { mutableStateOf(Utils.formatDate(System.currentTimeMillis())) }
+    var date by remember(initial?.id) { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var dateText by remember(initial?.id) { mutableStateOf(Utils.formatDate(initial?.date ?: System.currentTimeMillis())) }
     var isDateEditing by remember { mutableStateOf(false) }
-    var voucherNo by remember { mutableStateOf("") }
-    var voucherNoTouched by remember { mutableStateOf(false) }
-    var category by remember { mutableStateOf(kind.categories.first()) }
-    var description by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var paymentMode by remember { mutableStateOf("CASH") }
-    var referenceNo by remember { mutableStateOf("") }
-    var attachmentPath by remember { mutableStateOf("") }
+    var voucherNo by remember(initial?.id) { mutableStateOf(initial?.voucherNo.orEmpty()) }
+    var voucherNoTouched by remember(initial?.id) { mutableStateOf(initial != null) }
+    var category by remember(initial?.id) { mutableStateOf(initial?.category ?: kind.categories.first()) }
+    var description by remember(initial?.id) { mutableStateOf(initial?.description.orEmpty()) }
+    var amount by remember(initial?.id) {
+        mutableStateOf(
+            initial?.let { row -> if (row.amount % 1.0 == 0.0) row.amount.toLong().toString() else row.amount.toString() }.orEmpty()
+        )
+    }
+    var paymentMode by remember(initial?.id) { mutableStateOf(initial?.paymentMode ?: "CASH") }
+    var amountError by remember { mutableStateOf(false) }
+    var referenceNo by remember(initial?.id) { mutableStateOf(initial?.referenceNo.orEmpty()) }
+    var attachmentPath by remember(initial?.id) { mutableStateOf(initial?.attachmentPath.orEmpty()) }
     var categoryExpanded by remember { mutableStateOf(false) }
     val attachLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         attachmentPath = uri?.toString().orEmpty()
@@ -441,7 +535,7 @@ private fun LedgerEntryScreen(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = kind.entryTitle,
+                    text = if (initial == null) kind.entryTitle else kind.entryTitle.replace("Add", "Edit"),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
@@ -478,7 +572,7 @@ private fun LedgerEntryScreen(
                             modifier = Modifier.clickable {
                                 val cal = Calendar.getInstance().apply { timeInMillis = date }
                                 DatePickerDialog(
-                                    context,
+                                    ContextThemeWrapper(context, R.style.Theme_Mavo_DatePicker),
                                     { _, year, month, day ->
                                         val picked = Calendar.getInstance().apply {
                                             set(year, month, day, 0, 0, 0)
@@ -541,7 +635,7 @@ private fun LedgerEntryScreen(
                             modifier = Modifier.clickable {
                                 val cal = Calendar.getInstance().apply { timeInMillis = date }
                                 DatePickerDialog(
-                                    context,
+                                    ContextThemeWrapper(context, R.style.Theme_Mavo_DatePicker),
                                     { _, year, month, day ->
                                         val picked = Calendar.getInstance().apply {
                                             set(year, month, day, 0, 0, 0)
@@ -584,12 +678,24 @@ private fun LedgerEntryScreen(
                     DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false })
                 }
             }
-            Button(onClick = { categoryExpanded = true }) { Text("Choose Category") }
+            OutlinedButton(
+                onClick = { categoryExpanded = true },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Surface.cardBorder),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary)
+            ) { Text("Choose Category") }
             OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = amount,
-                onValueChange = { amount = filterDecimalInput(it) },
+                onValueChange = {
+                    amount = filterDecimalInput(it)
+                    if (it.isNotBlank()) amountError = false
+                },
                 label = { Text("Amount") },
+                isError = amountError,
+                supportingText = if (amountError) {
+                    { Text("Enter an amount greater than zero", color = AppColors.error) }
+                } else null,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
@@ -599,14 +705,20 @@ private fun LedgerEntryScreen(
                 }
             }
             OutlinedTextField(value = referenceNo, onValueChange = { referenceNo = it }, label = { Text("Reference No") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { attachLauncher.launch(arrayOf("image/*", "application/pdf")) }, colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)) {
-                Icon(AppIcons.Paperclip, contentDescription = null, tint = AppColors.textOnPrimary)
-                Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name, color = AppColors.textOnPrimary)
+            OutlinedButton(
+                onClick = { attachLauncher.launch(arrayOf("image/*", "application/pdf")) },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Surface.cardBorder),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Surface.sectionHeaderBg, contentColor = AppColors.textPrimary)
+            ) {
+                Icon(AppIcons.Paperclip, contentDescription = null, tint = AppColors.textPrimary)
+                Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name)
             }
             Button(
                 onClick = {
                     val amountValue = amount.toDoubleOrNull() ?: 0.0
                     if (amountValue <= 0.0) {
+                        amountError = true
                         Toast.makeText(viewModel.getApplication(), "Enter a valid amount", Toast.LENGTH_SHORT).show()
                     } else if (voucherNo.trim().isBlank()) {
                         Toast.makeText(viewModel.getApplication(), kind.missingNoMessage, Toast.LENGTH_SHORT).show()
@@ -614,7 +726,7 @@ private fun LedgerEntryScreen(
                         kind.save(
                             viewModel,
                             LedgerDraft(
-                                id = UUID.randomUUID().toString(),
+                                id = initial?.id ?: UUID.randomUUID().toString(),
                                 date = date,
                                 category = category,
                                 description = description,

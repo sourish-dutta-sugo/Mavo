@@ -240,19 +240,21 @@ object BrandColors {
 // Foregrounds are the spec primaries; badge text uses the darker paired shade
 // from the same tint families because the bright primaries fail 4.5:1 on their tints.
 object Semantic {
+    // Foregrounds stay identical in both modes (developer instruction, DESIGN_SYSTEM.md);
+    // only the background tints go theme-aware so banners/pills stay readable on obsidian.
     val success = Color(0xFF198754)
-    val successBg = Color(0xFFD1E7DD)
+    val successBg get() = if (isDarkMode()) Color(0xFF0F2B1E) else Color(0xFFD1E7DD)
     val error = Color(0xFFDC3545)
-    val errorBg = Color(0xFFF8D7DA)
+    val errorBg get() = if (isDarkMode()) Color(0xFF33161B) else Color(0xFFF8D7DA)
     val warning = Color(0xFF8A6100)
-    val warningBg = Color(0xFFFFF3CD)
+    val warningBg get() = if (isDarkMode()) Color(0xFF2E230E) else Color(0xFFFFF3CD)
     val info = Color(0xFF0D6EFD)
-    val infoBg = Color(0xFFCFE2FF)
+    val infoBg get() = if (isDarkMode()) Color(0xFF152A4A) else Color(0xFFCFE2FF)
 
     val debit = Color(0xFFDC3545)
-    val debitBg = Color(0xFFF8D7DA)
+    val debitBg get() = errorBg
     val credit = Color(0xFF198754)
-    val creditBg = Color(0xFFD1E7DD)
+    val creditBg get() = successBg
 
     val balancePositive = Color(0xFF198754)
     val balanceNegative = Color(0xFFDC3545)
@@ -275,6 +277,8 @@ object Surface {
     val cardBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
     val input get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFF1F3F5)
     val inputDisabled get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFE9ECEF)
+    // Inactive tint on the charcoal navigation bar/rail (both themes)
+    val navInactive get() = if (isDarkMode()) Color(0xFFC5CCD4) else Color(0xFFE9ECEF)
     val inputBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
     // Light: lime-600 (lime-200 is <1.5:1 there). Dark: spec lime-200 focus border.
     val inputBorderFocus get() = if (isDarkMode()) Color(0xFFD3FF85) else Color(0xFF74C119)
@@ -319,8 +323,8 @@ object ThemeColors {
     val deleteBg get() = if (isDarkMode()) Color(0xFF272C33) else Ink.darkAccent
     val deleteContent get() = Semantic.error
     val progressActive get() = if (isDarkMode()) Color(0xFFF4F5F7) else Ink.jet
-    val chipSelectedBg get() = if (isDarkMode()) Color(0xFFFFFFFF) else Ink.darkAccent
-    val chipSelectedContent get() = if (isDarkMode()) Ink.jet else Color(0xFFFFFFFF)
+    val chipSelectedBg get() = if (isDarkMode()) Color(0xFF272C33) else Ink.darkAccent
+    val chipSelectedContent get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFFFFFFFF)
 }
 
 // Retain CafePalette for backwards compat with components transitioning to BrandColors

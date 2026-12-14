@@ -2134,6 +2134,15 @@ class AppRepository(private val db: AppDatabase) {
 
     suspend fun insertSampleData() {
         seedLedgersIfEmpty()
+        fun daysAgoAt(days: Int, hour: Int, minute: Int): Long {
+            val cal = java.util.Calendar.getInstance()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -days)
+            cal.set(java.util.Calendar.HOUR_OF_DAY, hour)
+            cal.set(java.util.Calendar.MINUTE, minute)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            return cal.timeInMillis
+        }
         db.withTransaction {
             // Drop tables state (can be destructive or append)
             // Customers
@@ -2217,7 +2226,8 @@ class AppRepository(private val db: AppDatabase) {
                 saleRate = 180.0,
                 purchaseRate = 120.0,
                 gstRate = 5.0,
-                openingStock = 200.0
+                openingStock = 200.0,
+                stockUnit = "KG"
             )
 
             db.productDao().insertProduct(pr1)
@@ -2232,7 +2242,7 @@ class AppRepository(private val db: AppDatabase) {
                 id = v1Id,
                 voucherNo = "SAL/2026-27/0001",
                 type = "SALE",
-                date = System.currentTimeMillis() - 5 * 24 * 3600 * 1000, // 5 days ago
+                date = daysAgoAt(5, 10, 30), // 5 days ago, morning
                 partyId = p1.id,
                 narration = "Sales to Agarwal Distributors",
                 taxableAmount = 2400.0,
@@ -2276,7 +2286,7 @@ class AppRepository(private val db: AppDatabase) {
                 id = v2Id,
                 voucherNo = "SAL/2026-27/0002",
                 type = "SALE",
-                date = System.currentTimeMillis() - 3 * 24 * 3600 * 1000,
+                date = daysAgoAt(3, 12, 15),
                 partyId = p2.id,
                 narration = "Interstate sales to Sharma Electronics",
                 taxableAmount = 500.0,
@@ -2320,7 +2330,7 @@ class AppRepository(private val db: AppDatabase) {
                 id = v3Id,
                 voucherNo = "PUR/2026-27/0001",
                 type = "PURCHASE",
-                date = System.currentTimeMillis() - 1 * 24 * 3600 * 1000,
+                date = daysAgoAt(1, 16, 45),
                 partyId = p3.id,
                 narration = "Stock purchase from Bharat Wholesalers",
                 taxableAmount = 8500.0,
@@ -2364,7 +2374,7 @@ class AppRepository(private val db: AppDatabase) {
                 id = v4Id,
                 voucherNo = "RCP/2026-27/0001",
                 type = "RECEIPT",
-                date = System.currentTimeMillis(),
+                date = daysAgoAt(0, 11, 0),
                 partyId = p1.id,
                 narration = "On account payment from Agarwal Distributors",
                 taxableAmount = 0.0,

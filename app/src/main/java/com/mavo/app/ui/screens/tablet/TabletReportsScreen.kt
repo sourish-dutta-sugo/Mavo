@@ -5,6 +5,8 @@ import com.mavo.app.ui.screens.StockReportScreen
 import androidx.activity.compose.BackHandler
 
 import android.app.DatePickerDialog
+import android.view.ContextThemeWrapper
+import com.mavo.app.R
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -52,7 +54,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 import com.mavo.app.ui.animation.pressScale
+import androidx.compose.animation.AnimatedContent
 import com.mavo.app.ui.animation.premiumClickable
+import com.mavo.app.ui.animation.rememberPremiumMotionPrefs
+import com.mavo.app.ui.animation.screenSwapTransition
+import com.mavo.app.ui.theme.ThemeColors
 import java.util.Calendar
 
 private data class DesktopReportMenuItem(
@@ -92,6 +98,7 @@ fun TabletReportsScreen(
     val financialYear by viewModel.financialYear.collectAsState()
 
     var activeReport by remember { mutableStateOf(if (isDesktop) "TRIAL" else "MENU") }
+    val motionPrefs = rememberPremiumMotionPrefs()
 
     BackHandler(enabled = !isDesktop && activeReport != "MENU") {
         activeReport = "MENU"
@@ -165,16 +172,27 @@ fun TabletReportsScreen(
 
     val outputTaxTotal = cgstPayable + sgstPayable + igstPayable
     val inputTaxCredit = cgstRec + sgstRec + igstRec
-    val netGstBalance = outputTaxTotal - inputTaxCredit
+    val netGstBalance = inputTaxCredit + outputTaxTotal
 
     val roundOffValue = ledgerBalances["Round Off Account"] ?: 0.0
 
-    // P&L Calculations
-    val tradingDebit = purchasesCost
+    // P&L Calculations (periodic inventory: opening stock + purchases vs sales + closing stock)
+    val openingStockValue = products.sumOf { it.openingStock * it.purchaseRate }
+    val tradingDebit = purchasesCost + openingStockValue
     val tradingCredit = salesRevenue + currentStockValue
     val grossProfit = tradingCredit - tradingDebit
 
-    val netProfit = grossProfit - (if (roundOffValue > 0) roundOffValue else 0.0)
+    val indirectExpenses = ledgerBalances.entries
+        .filter { it.key.endsWith(" Expense Account") || it.key == "Petty Cash Expenses" }
+        .sumOf { it.value }
+    val netProfit = grossProfit - indirectExpenses -
+        (if (roundOffValue > 0) roundOffValue else if (roundOffValue < 0) roundOffValue else 0.0)
+
+    // Capital as it must appear in TB/Balance Sheet: ledger capital entries, plus the
+    // counterpart of party opening balances (brought-in balances offset opening capital).
+    val partyOpeningsNet = parties.sumOf { if (it.balanceType == "DR") it.openingBalance else -it.openingBalance }
+    val capitalSigned = (ledgerBalances["Capital Account"] ?: 0.0) - partyOpeningsNet
+    val capitalCr = -capitalSigned
 
     // Assets and liabilities calculations for Balance Sheet
     val cashVal = ledgerBalances["Cash"] ?: 0.0
@@ -182,12 +200,12 @@ fun TabletReportsScreen(
     val totalDebtors = debtorsList.sumOf { it.second }
     val totalCreditors = creditorsList.sumOf { it.second }
 
-    val assetsDuties = if (netGstBalance < 0.0) -netGstBalance else 0.0
-    val liabilitiesDuties = if (netGstBalance > 0.0) netGstBalance else 0.0
+    val assetsDuties = if (netGstBalance > 0.0) netGstBalance else 0.0
+    val liabilitiesDuties = if (netGstBalance < 0.0) -netGstBalance else 0.0
 
     val totalAssets = cashVal + bankVal + totalDebtors + currentStockValue + assetsDuties
     val otherLiabilities = totalCreditors + liabilitiesDuties
-    val balancingCapitalEquity = totalAssets - otherLiabilities
+    val balancingCapitalEquity = capitalCr
 
     val reportReadStates = listOf(
         ledgerEntriesReadState,
@@ -330,7 +348,12 @@ fun TabletReportsScreen(
                             .padding(innerPadding)
                             .padding(16.dp)
                     ) {
-                        when (activeReport) {
+                        AnimatedContent(
+                            targetState = activeReport,
+                            transitionSpec = { screenSwapTransition(motionPrefs, forward = targetState != "MENU") },
+                            label = "reportSwap"
+                        ) { report ->
+                        when (report) {
                             "TRIAL" -> {
                                 TrialBalanceView(
                                     ledgerBalances = ledgerBalances,
@@ -345,7 +368,8 @@ fun TabletReportsScreen(
                                     igstPayable = igstPayable,
                                     cgstRec = cgstRec,
                                     sgstRec = sgstRec,
-                                    igstRec = igstRec
+                                    igstRec = igstRec,
+                                    capitalSigned = capitalSigned
                                 )
                             }
 
@@ -356,7 +380,9 @@ fun TabletReportsScreen(
                                     currentStockValue = currentStockValue,
                                     grossProfit = grossProfit,
                                     netProfit = netProfit,
-                                    roundOffValue = roundOffValue
+                                    roundOffValue = roundOffValue,
+                                    openingStockValue = openingStockValue,
+                                    indirectExpenses = indirectExpenses
                                 )
                             }
 
@@ -448,6 +474,7 @@ fun TabletReportsScreen(
                                 StockReportScreen(products = products)
                             }
                         }
+                        }
                     }
                 }
             }
@@ -511,7 +538,12 @@ fun TabletReportsScreen(
                         .padding(innerPadding)
                         .padding(16.dp)
                 ) {
-                    when (activeReport) {
+                    AnimatedContent(
+                        targetState = activeReport,
+                        transitionSpec = { screenSwapTransition(motionPrefs, forward = targetState != "MENU") },
+                        label = "reportSwap"
+                    ) { report ->
+                    when (report) {
                         "TRIAL" -> {
                             TrialBalanceView(
                                 ledgerBalances = ledgerBalances,
@@ -526,7 +558,8 @@ fun TabletReportsScreen(
                                 igstPayable = igstPayable,
                                 cgstRec = cgstRec,
                                 sgstRec = sgstRec,
-                                igstRec = igstRec
+                                igstRec = igstRec,
+                                capitalSigned = capitalSigned
                             )
                         }
 
@@ -537,7 +570,9 @@ fun TabletReportsScreen(
                                 currentStockValue = currentStockValue,
                                 grossProfit = grossProfit,
                                 netProfit = netProfit,
-                                roundOffValue = roundOffValue
+                                roundOffValue = roundOffValue,
+                                openingStockValue = openingStockValue,
+                                indirectExpenses = indirectExpenses
                             )
                         }
 
@@ -629,6 +664,7 @@ fun TabletReportsScreen(
                                 StockReportScreen(products = products)
                             }
                         }
+                    }
                     }
                 }
             }
@@ -793,6 +829,7 @@ fun TrialBalanceView(
     cgstRec: Double,
     sgstRec: Double,
     igstRec: Double,
+    capitalSigned: Double = 0.0,
     modifier: Modifier = Modifier
 ) {
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
@@ -806,8 +843,8 @@ fun TrialBalanceView(
         }
     }
 
-    // Prepare groups:
-    val gstPayBalance = cgstPayable + sgstPayable + igstPayable
+    // Prepare groups: payable ledgers are credit-signed in ledgerBalances, so negate.
+    val gstPayBalance = -(cgstPayable + sgstPayable + igstPayable)
     val gstRecBalance = cgstRec + sgstRec + igstRec
 
     val cashBalance = ledgerBalances["Cash"] ?: 0.0
@@ -816,9 +853,19 @@ fun TrialBalanceView(
     val debtorsTotal = debtorsList.sumOf { it.second }
     val creditorsTotal = creditorsList.sumOf { it.second }
 
-    // Column grand summation
-    val grandDr = purchasesCost + cashBalance + bankBalance + debtorsTotal + currentStockValue + gstRecBalance + (if (roundOffValue > 0.0) roundOffValue else 0.0)
-    val grandCr = salesRevenue + CapitalAccountDefault + creditorsTotal + gstPayBalance + (if (roundOffValue < 0.0) -roundOffValue else 0.0)
+    // Column grand summation: ledger balances only. Closing stock is a memo
+    // item (see Stock Report), not a ledger balance, so it stays out of the TB.
+    val expenseEntries = ledgerBalances.entries
+        .filter { it.key.endsWith(" Expense Account") || it.key == "Petty Cash Expenses" }
+    val indirectExpenseDr = expenseEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
+    val indirectExpenseCr = expenseEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
+    val cashBankDr = maxOf(cashBalance, 0.0) + maxOf(bankBalance, 0.0)
+    val cashBankCr = maxOf(-cashBalance, 0.0) + maxOf(-bankBalance, 0.0)
+    val gstRecDr = maxOf(cgstRec, 0.0) + maxOf(sgstRec, 0.0) + maxOf(igstRec, 0.0)
+    val gstRecCr = maxOf(-cgstRec, 0.0) + maxOf(-sgstRec, 0.0) + maxOf(-igstRec, 0.0)
+    val grandDr = purchasesCost + cashBankDr + debtorsTotal + gstRecDr + indirectExpenseDr +
+        (if (roundOffValue > 0.0) roundOffValue else 0.0) + (if (capitalSigned > 0.0) capitalSigned else 0.0)
+    val grandCr = salesRevenue + cashBankCr + gstRecCr + indirectExpenseCr + (if (capitalSigned < 0.0) -capitalSigned else 0.0) + creditorsTotal + gstPayBalance.coerceAtLeast(0.0) + (if (roundOffValue < 0.0) -roundOffValue else 0.0)
 
     val difference = Math.abs(grandDr - grandCr)
 
@@ -946,9 +993,15 @@ fun TrialBalanceView(
 
         // 1. CAPITAL ACCOUNT GROUP
         val isCapExpanded = expandedGroups.contains("CAPITAL")
-        TrialGroupHeader("Capital Account", dr = 0.0, cr = CapitalAccountDefault, isExpanded = isCapExpanded, onClick = { toggleGroup("CAPITAL") })
+        TrialGroupHeader(
+            "Capital Account",
+            dr = if (capitalSigned > 0.0) capitalSigned else 0.0,
+            cr = if (capitalSigned < 0.0) -capitalSigned else 0.0,
+            isExpanded = isCapExpanded,
+            onClick = { toggleGroup("CAPITAL") }
+        )
         if (isCapExpanded) {
-            TrialLedgerRow("Proprietor Capital", CapitalAccountDefault, isDr = false)
+            TrialLedgerRow("Proprietor Capital (incl. opening balances)", kotlin.math.abs(capitalSigned), isDr = capitalSigned > 0.0)
         }
 
         // 2. SUNDRY CREDITORS GROUP
@@ -968,9 +1021,9 @@ fun TrialBalanceView(
         val isDutiesPayExpanded = expandedGroups.contains("DUTIESPAY")
         TrialGroupHeader("Duties & Taxes (GST Payable)", dr = 0.0, cr = gstPayBalance, isExpanded = isDutiesPayExpanded, onClick = { toggleGroup("DUTIESPAY") })
         if (isDutiesPayExpanded) {
-            if (cgstPayable > 0) TrialLedgerRow("CGST Output Tax", cgstPayable, isDr = false)
-            if (sgstPayable > 0) TrialLedgerRow("SGST Output Tax", sgstPayable, isDr = false)
-            if (igstPayable > 0) TrialLedgerRow("IGST Output Tax", igstPayable, isDr = false)
+            if (cgstPayable < 0) TrialLedgerRow("CGST Output Tax", -cgstPayable, isDr = false)
+            if (sgstPayable < 0) TrialLedgerRow("SGST Output Tax", -sgstPayable, isDr = false)
+            if (igstPayable < 0) TrialLedgerRow("IGST Output Tax", -igstPayable, isDr = false)
         }
 
         // 4. FIXED ASSETS
@@ -982,10 +1035,10 @@ fun TrialBalanceView(
 
         // 5. CURRENT ASSETS (CASH & BANK)
         val isCashBankExpanded = expandedGroups.contains("CASHBANK")
-        TrialGroupHeader("Cash-in-hand & Bank Accounts", dr = (cashBalance + bankBalance), cr = 0.0, isExpanded = isCashBankExpanded, onClick = { toggleGroup("CASHBANK") })
+        TrialGroupHeader("Cash-in-hand & Bank Accounts", dr = cashBankDr, cr = cashBankCr, isExpanded = isCashBankExpanded, onClick = { toggleGroup("CASHBANK") })
         if (isCashBankExpanded) {
-            TrialLedgerRow("Cash in Hand", cashBalance, isDr = true)
-            TrialLedgerRow("Bank Account Balance", bankBalance, isDr = true)
+            TrialLedgerRow("Cash in Hand", kotlin.math.abs(cashBalance), isDr = cashBalance >= 0.0)
+            TrialLedgerRow("Bank Account Balance", kotlin.math.abs(bankBalance), isDr = bankBalance >= 0.0)
         }
 
         // 6. SUNDRY DEBTORS GROUP
@@ -1003,14 +1056,14 @@ fun TrialBalanceView(
 
         // 7. STOCK IN HAND
         val isStockExpanded = expandedGroups.contains("STOCK")
-        TrialGroupHeader("Stock-in-hand (Inventory)", dr = currentStockValue, cr = 0.0, isExpanded = isStockExpanded, onClick = { toggleGroup("STOCK") })
+        TrialGroupHeader("Stock-in-hand (memo, not in totals)", dr = 0.0, cr = 0.0, isExpanded = isStockExpanded, onClick = { toggleGroup("STOCK") })
         if (isStockExpanded) {
             TrialLedgerRow("Closing Stock Value", currentStockValue, isDr = true)
         }
 
         // 8. DUTIES & TAXES RECEIVABLE
         val isDutiesRecExpanded = expandedGroups.contains("DUTIESREC")
-        TrialGroupHeader("Duties & Taxes (ITC Credit)", dr = gstRecBalance, cr = 0.0, isExpanded = isDutiesRecExpanded, onClick = { toggleGroup("DUTIESREC") })
+        TrialGroupHeader("Duties & Taxes (ITC Credit)", dr = gstRecDr, cr = gstRecCr, isExpanded = isDutiesRecExpanded, onClick = { toggleGroup("DUTIESREC") })
         if (isDutiesRecExpanded) {
             if (cgstRec > 0) TrialLedgerRow("CGST Input Credit", cgstRec, isDr = true)
             if (sgstRec > 0) TrialLedgerRow("SGST Input Credit", sgstRec, isDr = true)
@@ -1031,7 +1084,19 @@ fun TrialBalanceView(
             TrialLedgerRow("Purchases Supplier Cost", purchasesCost, isDr = true)
         }
 
-        // 11. INDIRECT EXPENSES & ADJUSTS
+        // 11. INDIRECT EXPENSES (expense ledger heads must be in the TB or
+        // cash paid out for expenses leaves the trial balance unbalanced)
+        if (expenseEntries.isNotEmpty()) {
+            val isExpExpanded = expandedGroups.contains("EXPENSES")
+            TrialGroupHeader("Indirect Expenses", dr = indirectExpenseDr, cr = indirectExpenseCr, isExpanded = isExpExpanded, onClick = { toggleGroup("EXPENSES") })
+            if (isExpExpanded) {
+                expenseEntries.forEach { (head, value) ->
+                    TrialLedgerRow(head, kotlin.math.abs(value), isDr = value >= 0.0)
+                }
+            }
+        }
+
+        // 12. ROUND OFF ADJUSTS
         if (roundOffValue != 0.0) {
             val isIndExpanded = expandedGroups.contains("INDIRECT")
             val drVal = if (roundOffValue > 0.0) roundOffValue else 0.0
@@ -1120,6 +1185,8 @@ fun TradingAndPLView(
     grossProfit: Double,
     netProfit: Double,
     roundOffValue: Double,
+    openingStockValue: Double = 0.0,
+    indirectExpenses: Double = 0.0,
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
@@ -1166,7 +1233,7 @@ fun TradingAndPLView(
                         }
                         HorizontalDivider()
 
-                        PLColumnItem("Opening Stock", 0.0)
+                        PLColumnItem("Opening Stock", openingStockValue)
                         PLColumnItem("Purchase Cost ledger", purchasesCost)
 
                         if (grossProfit >= 0) {
@@ -1177,7 +1244,7 @@ fun TradingAndPLView(
 
                         HorizontalDivider()
 
-                        val lhsSum = purchasesCost + (if (grossProfit >= 0) grossProfit else 0.0)
+                        val lhsSum = openingStockValue + purchasesCost + (if (grossProfit >= 0) grossProfit else 0.0)
                         PLTotalItem(lhsSum)
                     }
 
@@ -1260,13 +1327,17 @@ fun TradingAndPLView(
                             PLColumnItem("Round Off Expense", roundOffValue)
                         }
 
+                        if (indirectExpenses != 0.0) {
+                            PLColumnItem("Indirect Expenses", indirectExpenses)
+                        }
+
                         if (netProfit >= 0) {
                             PLColumnItem("NET REAL PROFIT", netProfit, highlight = true, isProfit = true)
                         }
 
                         HorizontalDivider()
 
-                        val lhsSum = (if (grossProfit < 0) -grossProfit else 0.0) + (if (roundOffValue > 0) roundOffValue else 0.0) + (if (netProfit >= 0) netProfit else 0.0)
+                        val lhsSum = (if (grossProfit < 0) -grossProfit else 0.0) + (if (roundOffValue > 0) roundOffValue else 0.0) + indirectExpenses + (if (netProfit >= 0) netProfit else 0.0)
                         PLTotalItem(lhsSum)
                     }
 
@@ -1392,7 +1463,7 @@ fun BalanceSheetView(
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
-    val totalLiabilities = balancingCapital + totalCreditors + (if (liabilitiesDuties > 0) liabilitiesDuties else 0.0)
+    val totalLiabilities = balancingCapital + netProfit + totalCreditors + (if (liabilitiesDuties > 0) liabilitiesDuties else 0.0)
 
     Column(
         modifier = modifier
@@ -1427,7 +1498,7 @@ fun BalanceSheetView(
                 }
                 HorizontalDivider()
 
-                PLColumnItem("Capital (Balancing Account)", balancingCapital - netProfit)
+                PLColumnItem("Capital Account", balancingCapital)
                 PLColumnItem("Net Profit this term", netProfit, highlight = true, isProfit = true)
                 PLColumnItem("Sundry Creditors (Dues)", totalCreditors)
 
@@ -1718,7 +1789,8 @@ Phone: ${profile?.phone ?: ""}
 }
 
 // System Constant for simple retail accounts structure balancing
-const val CapitalAccountDefault = 500000.00
+// Capital in TB/Balance Sheet comes from ledger balances (see ReportsScreen
+// capitalSigned) — there is no hardcoded capital amount.
 
 @Composable
 fun ReportMenuCard(
@@ -1812,6 +1884,20 @@ fun AgedBillsListView(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val activeBills = remember(bills) { bills.filter { it.outstandingAmount > 0.0 } }
+
+    // Bill-wise outstanding can be zero while parties still owe opening
+    // balances; surface those here instead of claiming everything is paid.
+    val ledgerEntriesForDues by viewModel.ledgerEntries.collectAsState()
+    val partyDues = remember(parties, ledgerEntriesForDues) {
+        parties.mapNotNull { party ->
+            val opening = if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+            val movement = ledgerEntriesForDues
+                .filter { it.partyId == party.id || it.accountHead == "Party: ${party.name}" }
+                .sumOf { it.debit - it.credit }
+            val balance = opening + movement
+            if (balance > 0.005) party to balance else null
+        }.sortedByDescending { it.second }
+    }
     
     var showDialog by remember { mutableStateOf(false) }
     var selectedBill by remember { mutableStateOf<com.mavo.app.data.BillReceivable?>(null) }
@@ -1820,9 +1906,36 @@ fun AgedBillsListView(
     var paymentMode by remember { mutableStateOf("BANK") } // CASH, BANK, UPI
     var receiptDate by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    if (activeBills.isEmpty()) {
+    if (activeBills.isEmpty() && partyDues.isEmpty()) {
         Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text("All credit invoices have been fully paid off", fontSize = 13.sp, color = AppColors.textSecondary)
+        }
+    } else if (activeBills.isEmpty()) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = modifier.fillMaxSize().padding(horizontal = 4.dp)
+        ) {
+            item {
+                Text(
+                    "No credit invoices outstanding. Party balances (incl. opening balances):",
+                    fontSize = 12.sp,
+                    color = AppColors.textSecondary
+                )
+            }
+            items(partyDues) { (party, balance) ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(party.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppColors.textPrimary)
+                        Text(Utils.formatIndianCurrency(balance), fontWeight = FontWeight.Bold, color = AppColors.debit)
+                    }
+                }
+            }
         }
     } else {
         LazyColumn(
@@ -2037,7 +2150,7 @@ fun AgedBillsListView(
                                     modifier = Modifier.clickable {
                                         val cal = Calendar.getInstance().apply { timeInMillis = receiptDate }
                                         DatePickerDialog(
-                                            receiptContext,
+                                            ContextThemeWrapper(receiptContext, R.style.Theme_Mavo_DatePicker),
                                             { _, year, month, day ->
                                                 val picked = Calendar.getInstance().apply {
                                                     set(year, month, day, 0, 0, 0)
@@ -2057,7 +2170,7 @@ fun AgedBillsListView(
                                 .clickable {
                                     val cal = Calendar.getInstance().apply { timeInMillis = receiptDate }
                                     DatePickerDialog(
-                                        receiptContext,
+                                        ContextThemeWrapper(receiptContext, R.style.Theme_Mavo_DatePicker),
                                         { _, year, month, day ->
                                             val picked = Calendar.getInstance().apply {
                                                 set(year, month, day, 0, 0, 0)
@@ -2220,20 +2333,20 @@ private fun MinimalReportsMenuContent(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (isSelected) AppColors.cardBg else Color.Transparent)
+                            .background(if (isSelected) ThemeColors.chipSelectedBg else Color.Transparent)
                             .border(
                                 width = if (isSelected) 1.dp else 0.dp,
                                 color = if (isSelected) AppColors.border else Color.Transparent,
                                 shape = RoundedCornerShape(999.dp)
                             )
-                            .clickable { selectedCategory = category },
+                            .premiumClickable { selectedCategory = category },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = category,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) AppColors.textPrimary else AppColors.textSecondary,
+                            color = if (isSelected) ThemeColors.chipSelectedContent else AppColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

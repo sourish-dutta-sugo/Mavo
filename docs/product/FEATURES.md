@@ -86,7 +86,7 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Expense logging with categories | ✅ | Separate from trading vouchers |
+| Expense logging with categories | ✅ | Separate from trading vouchers; tap a row to view, edit, or delete (2026-12-14) |
 | Income logging with categories | ✅ | |
 | Attachment support | ✅ | |
 | FY-scoped | ✅ | |

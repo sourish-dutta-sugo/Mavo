@@ -53,7 +53,16 @@ import com.mavo.app.ui.components.UiLoadStateNotice
 import com.mavo.app.ui.components.blocksContent
 import com.mavo.app.ui.components.valueOrEmpty
 import com.mavo.app.ui.animation.m3SpringPress
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import com.mavo.app.ui.animation.premiumClickable
 import com.mavo.app.ui.animation.premiumCombinedClickable
+import com.mavo.app.ui.screens.PartyDeleteSheet
 import com.mavo.app.ui.animation.premiumFabEntrance
 import com.mavo.app.ui.animation.pressScale
 import com.mavo.app.ui.selection.UniversalSelectionController
@@ -102,6 +111,12 @@ fun MobilePartiesScreen(
         }
     }
     val selectionController = remember { UniversalSelectionController() }
+    LaunchedEffect(selectionController.isSelectionActive) {
+        viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+    }
+    DisposableEffect(Unit) {
+        onDispose { viewModel.shellSelectionActive.value = false }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -479,7 +494,7 @@ fun MobilePartiesScreen(
                         Card(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { activeReceivablesPayablesScreen = "RECEIVABLES" },
+                                .premiumClickable { activeReceivablesPayablesScreen = "RECEIVABLES" },
                             shape = ShapeTokens.card,
                             border = BorderStroke(1.dp, Surface.cardBorder),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
@@ -509,7 +524,7 @@ fun MobilePartiesScreen(
                         Card(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { activeReceivablesPayablesScreen = "PAYABLES" },
+                                .premiumClickable { activeReceivablesPayablesScreen = "PAYABLES" },
                             shape = ShapeTokens.card,
                             border = BorderStroke(1.dp, Surface.cardBorder),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
@@ -581,34 +596,24 @@ fun MobilePartiesScreen(
 
     if (deleteConfirmPartyIds.isNotEmpty()) {
         val deleteCount = deleteConfirmPartyIds.size
-        AlertDialog(
-            onDismissRequest = { deleteConfirmPartyIds = emptyList() },
-            title = { Text(if (deleteCount == 1) "Delete this party?" else "Delete $deleteCount selected parties?") },
-            text = { Text("This action cannot be undone.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        deleteConfirmPartyIds.forEach { id -> viewModel.deleteParty(id) }
-                        selectionController.exitSelection()
-                        deleteConfirmPartyIds = emptyList()
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted.")
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ThemeColors.deleteBg,
-                        contentColor = AppColors.error
-                    ),
-                    shape = ShapeTokens.pillShape
-                ) {
-                    Text("Delete")
+        val deleteNames = deleteConfirmPartyIds.mapNotNull { id -> parties.firstOrNull { it.id == id }?.name }.toSet()
+        PartyDeleteSheet(
+            visible = true,
+            count = deleteCount,
+            totalOutstanding = deleteConfirmPartyIds.sumOf { kotlin.math.abs(partyBalances[it] ?: 0.0) },
+            ledgerEntryCount = ledgerEntries.count { entry ->
+                entry.partyId in deleteConfirmPartyIds ||
+                    deleteNames.any { entry.accountHead == "Party: $it" }
+            },
+            onConfirm = {
+                deleteConfirmPartyIds.forEach { id -> viewModel.deleteParty(id) }
+                selectionController.exitSelection()
+                deleteConfirmPartyIds = emptyList()
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted.")
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { deleteConfirmPartyIds = emptyList() }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { deleteConfirmPartyIds = emptyList() }
         )
     }
 }
@@ -700,6 +705,7 @@ private fun GroupedPartySurface(
                 ) { index, party ->
                     val currentBal = partyBalances[party.id] ?: 0.0
                     val isSelected = selectedPartyId == party.id || selectionController.isSelected(party.id)
+                    Column(modifier = Modifier.animateItem()) {
                     PartyListRow(
                         party = party,
                         currentBal = currentBal,
@@ -719,6 +725,7 @@ private fun GroupedPartySurface(
                             color = AppColors.divider,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
+                    }
                     }
                 }
             }
@@ -875,6 +882,7 @@ fun AddPartyForm(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -937,6 +945,7 @@ fun AddPartyForm(
         if (name.isBlank()) {
             showError = true
             isBasicInfoExpanded = true
+            Toast.makeText(context, "Party name is required", Toast.LENGTH_SHORT).show()
         } else {
             val partyObj = Party(
                 id = UUID.randomUUID().toString(),
@@ -1398,6 +1407,7 @@ fun EditPartyForm(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     if (party == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Party not found", color = AppColors.textSecondary)
@@ -1467,6 +1477,7 @@ fun EditPartyForm(
         if (name.isBlank()) {
             showError = true
             isBasicInfoExpanded = true
+            Toast.makeText(context, "Party name is required", Toast.LENGTH_SHORT).show()
         } else {
             viewModel.updateParty(
                 party.copy(
@@ -1969,10 +1980,16 @@ fun PartyDetailScreen(
             val p = party!!
             val pName = p.name
 
-            // Computes dynamic ledger flow statements
-            val matchedEntries = remember(ledgerEntries, pName) {
-                ledgerEntries.filter { it.accountHead == "Party: $pName" }.sortedBy { it.date }
+            var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.animation.MotionSettings.immersive) }
+            LaunchedEffect(Unit) { headerVisible = true }
+
+            // Computes dynamic ledger flow statements (match by partyId so renamed
+            // parties keep history; fall back to the legacy "Party: <name>" head)
+            val matchedEntries = remember(ledgerEntries, p.id, pName) {
+                ledgerEntries.filter { it.partyId == p.id || it.accountHead == "Party: $pName" }.sortedBy { it.date }
             }
+            var showEditParty by remember { mutableStateOf(false) }
+            var showDeleteParty by remember { mutableStateOf(false) }
 
             var runningBalance = p.openingBalance * (if (p.balanceType == "DR") 1 else -1)
             val statementRows = remember(matchedEntries, runningBalance) {
@@ -1995,6 +2012,14 @@ fun PartyDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Party Details Box
+                AnimatedVisibility(
+                    visible = headerVisible,
+                    enter = scaleIn(
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                        initialScale = 0.96f
+                    ) + fadeIn(animationSpec = tween(180)),
+                    exit = fadeOut()
+                ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -2051,12 +2076,71 @@ fun PartyDetailScreen(
                         }
                     }
                 }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (p.phone.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.phone}")))
+                                }.onFailure {
+                                    Toast.makeText(context, "No dialler available", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(imageVector = AppIcons.Phone, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+                            Text("Call")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showEditParty = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Icon(imageVector = AppIcons.Edit, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+                        Text("Edit Party")
+                    }
+                    OutlinedButton(
+                        onClick = { showDeleteParty = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, AppColors.error)
+                    ) {
+                        Text("Delete", color = AppColors.error)
+                    }
+                }
+
+                if (showEditParty) {
+                    EditPartyForm(
+                        viewModel = viewModel,
+                        party = p,
+                        onDismiss = { showEditParty = false }
+                    )
+                }
+                PartyDeleteSheet(
+                    visible = showDeleteParty,
+                    count = 1,
+                    totalOutstanding = kotlin.math.abs(finalOutstanding),
+                    ledgerEntryCount = matchedEntries.size,
+                    onConfirm = {
+                        showDeleteParty = false
+                        viewModel.deleteParty(p.id)
+                        onNavigateBack()
+                    },
+                    onDismiss = { showDeleteParty = false }
+                )
 
                 // Payment Reminder Trigger email button
                 if (finalOutstanding > 0) {
                     Button(
                         onClick = {
-                            val emailSubject = Uri.encode("Payment Reminder � Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
+                            val emailSubject = Uri.encode("Payment Reminder - Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
                             val emailBody = Uri.encode(
                                 """
                                 Dear $pName,
@@ -2066,9 +2150,9 @@ fun PartyDetailScreen(
                                 Please arrange a clearance transfer of the outstanding amount.
 
                                 Bank account details for your transfer:
-                                Bank Name: ${profile?.bankName ?: "N/A"}
-                                Account No: ${profile?.accountNo ?: "N/A"}
-                                IFSC: ${profile?.ifsc ?: "N/A"}
+                                Bank Name: ${profile?.bankName?.takeIf { it.isNotBlank() } ?: "N/A"}
+                                Account No: ${profile?.accountNo?.takeIf { it.isNotBlank() } ?: "N/A"}
+                                IFSC: ${profile?.ifsc?.takeIf { it.isNotBlank() } ?: "N/A"}
 
                                 Thank you for your continued partnership.
                                 
@@ -2122,7 +2206,7 @@ fun PartyDetailScreen(
                             Text("Balance (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
                         }
 
-                        if (statementRows.isEmpty()) {
+                        if (statementRows.isEmpty() && runningBalance == 0.0) {
                             Box(
                                 modifier = Modifier.fillMaxWidth().height(140.dp).padding(16.dp),
                                 contentAlignment = Alignment.Center
@@ -2155,6 +2239,23 @@ fun PartyDetailScreen(
                                         Text(displayStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.weight(1.2f))
                                     }
                                     HorizontalDivider(color = AppColors.border)
+                                }
+                                if (runningBalance != 0.0) {
+                                    item(key = "opening_balance") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("Opening Balance", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
+                                            Text(if (runningBalance > 0) Utils.formatIndianNumber(runningBalance) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            Text(if (runningBalance < 0) Utils.formatIndianNumber(-runningBalance) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            val openStr = Utils.formatIndianCurrency(Math.abs(runningBalance)) + if (runningBalance >= 0) " DR" else " CR"
+                                            val openColor = if (runningBalance >= 0) AppColors.debit else AppColors.credit
+                                            Text(openStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = openColor, modifier = Modifier.weight(1.2f))
+                                        }
+                                    }
                                 }
                             }
                         }

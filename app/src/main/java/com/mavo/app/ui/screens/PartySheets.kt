@@ -96,7 +96,7 @@ fun CreatePartyInlineSheet(
             pinLookupSuccess = true
         },
         onFailed = {
-            pinLookupMessage = "City not found � enter manually"
+            pinLookupMessage = "City not found - enter manually"
             pinLookupSuccess = false
         }
     )

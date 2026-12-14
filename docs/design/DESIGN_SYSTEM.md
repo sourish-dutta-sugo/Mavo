@@ -65,7 +65,7 @@ Toggled in **Settings - Dark Mode** (Appearance card, moon icon + switch), persi
 | Accent text (`primaryText`) | Lime-700 `#5C9E10` | Luminous Lime `#B5F75E` |
 | Utility buttons | Dark Accent `#0B0E11`, white text | Light Accent `#F8F9FA`, obsidian text |
 | Delete buttons | Dark Accent bg, red text | Elev-3 bg, red text |
-| Selected chips | Dark Accent bg, white text | White bg, Jet text |
+| Selected chips | Dark Accent bg, white text | Elev-3 (`#272C33`) bg, Crisp White text (darkened 2026-12-14 — bright white selected pills glared on obsidian) |
 | Wizard progress (reached) | Jet Black | Crisp White |
 
 Rules: semantic status colours (success/error/warning/info, debit/credit, badges) are **identical in both modes** by developer instruction. Lime hero/flow CTAs unchanged (Lime-400/500 with dark text). Navigation bar keeps Border Dark `#212529` in both modes (reads as elevated surface on the obsidian canvas); search button stays Jet `#121212` with white icon in both modes. Implementation: `Surface`/`TextColors`/`Lime` (50/100/700) are theme-aware getters reading `ThemeRuntime`; `ThemeColors` holds utility/delete/progress/chip action colours; `AppTheme.DARK` + `darkColorScheme` mirror the light scheme; status/navigation bar colours follow `currentTheme.statusBarColor`.
@@ -74,7 +74,7 @@ Rules: semantic status colours (success/error/warning/info, debit/credit, badges
 
 ## Colors - Semantic & Accounting Status
 
-Defined in `DesignTokens.kt` → `Semantic` and `Badge` objects. Theme-independent. Foregrounds are the spec primaries; badge text uses the darker paired shade from the same tint families because the bright primaries fail 4.5:1 on their own tints.
+Defined in `DesignTokens.kt` → `Semantic` and `Badge` objects. Foregrounds are theme-independent spec primaries (identical in both modes by developer instruction); the background tints (`successBg`/`errorBg`/`warningBg`/`infoBg`, and `debitBg`/`creditBg` via them) are theme-aware getters with deep dark variants (`#0F2B1E`/`#33161B`/`#2E230E`/`#152A4A`) so banners and total rows stay readable on the obsidian canvas — added 2026-12-14 after the device QA found cream/pink tints with light text in dark mode. Badge text uses the darker paired shade from the same tint families because the bright primaries fail 4.5:1 on their own tints.
 
 | Token | Color Hex | Usage |
 |-------|-----------|-------|

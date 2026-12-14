@@ -45,6 +45,8 @@ Triggered when no `business_profile` record exists. Subsequent launches skip to 
 | 4 | Step 3: Review & Post | Voucher summary & totals breakdown | Financial Year status check | Saves voucher with `POSTED` status; updates ledger entries and inventory |
 | 5 | Post-save | PDF rendering | `InvoiceGenerator` HTML template | Navigates to `InvoiceScreen` for PDF sharing or printing |
 
+Back/exit behaviour (2026-12-14): top-bar back arrows pop to the previous screen (list/detail), not Dashboard. Leaving the wizard or voucher edit with unsaved entries asks for discard confirmation (X button or back at step 1); voucher number is read-only while editing. Step 1 Continue requires a party for party-based types (Purchase, Payment, Receipt, orders/GRN, returns, notes, credit/part-payment sales); Step 2 Review requires at least one line item for item-based types. Expense rows tap through to details with Edit/Delete.
+
 ---
 
 ## Flow 4: Voucher Draft Management
