@@ -1,0 +1,1270 @@
+package com.mavo.app.ui.screens
+
+import com.mavo.app.ui.screens.common.*
+import com.mavo.app.ui.usesNavigationRail
+
+import com.mavo.app.ui.theme.AppIcons
+import android.app.DatePickerDialog
+import android.view.ContextThemeWrapper
+import com.mavo.app.R
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import android.widget.Toast
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.mavo.app.data.*
+import com.mavo.app.services.ExportStorageManager
+import com.mavo.app.services.ExportTarget
+import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.configureInvoiceWebView
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.components.UiLoadStateNotice
+import com.mavo.app.ui.components.blocksContent
+import com.mavo.app.ui.components.valueOrEmpty
+import com.mavo.app.ui.animation.premiumCombinedClickable
+import com.mavo.app.ui.components.ChipRow
+import com.mavo.app.ui.components.EmptyState
+import com.mavo.app.ui.components.ScreenBorder
+import com.mavo.app.ui.components.SearchField
+import com.mavo.app.ui.components.SegmentedTabs
+import com.mavo.app.ui.components.CircleIconButton
+import com.mavo.app.ui.components.LabeledStepProgress
+import com.mavo.app.ui.components.PrimaryButton
+import com.mavo.app.ui.components.SecondaryButton
+import com.mavo.app.ui.components.StepProgress
+import com.mavo.app.ui.components.WizardHeader
+import com.mavo.app.ui.components.WizardTitle
+import com.mavo.app.ui.animation.premiumClickable
+import com.mavo.app.ui.animation.premiumFabEntrance
+import com.mavo.app.ui.animation.pressScale
+import com.mavo.app.ui.selection.UniversalSelectionController
+import com.mavo.app.ui.selection.UniversalSelectionIndicator
+import com.mavo.app.ui.selection.UniversalSelectionTopAppBar
+import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.Ink
+import com.mavo.app.ui.theme.ThemeColors
+import com.mavo.app.ui.theme.ShapeTokens
+import com.mavo.app.ui.theme.Surface
+import com.mavo.app.ui.components.LoadingCard
+import com.mavo.app.ui.components.LoadingRoundedPlaceholder
+import com.mavo.app.ui.components.LoadingText
+import com.mavo.app.ui.theme.mavoInputColors
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextOverflow
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.mavo.app.utils.copyUriToInternalStorage
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.launch
+import java.io.File
+import kotlin.coroutines.resume
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import java.util.*
+
+internal data class JournalUiRow(
+    val id: String = UUID.randomUUID().toString(),
+    val accountHead: String = "",
+    val debitText: String = "",
+    val creditText: String = ""
+)
+
+@Composable
+internal fun JournalLinesEditor(
+    rows: MutableList<JournalUiRow>,
+    accounts: List<com.mavo.app.data.LedgerAccount>
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        rows.forEachIndexed { index, row ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                border = BorderStroke(1.dp, AppColors.border)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    var accountExpanded by remember(row.id) { mutableStateOf(false) }
+                    OutlinedTextField(
+                        value = row.accountHead,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Account name") },
+                        trailingIcon = {
+                            Icon(
+                                AppIcons.ChevronDown,
+                                contentDescription = "Choose account",
+                                modifier = Modifier.clickable { accountExpanded = true }
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownMenu(
+                        expanded = accountExpanded,
+                        onDismissRequest = { accountExpanded = false }
+                    ) {
+                        accounts.forEach { account ->
+                            DropdownMenuItem(
+                                text = { Text(account.name) },
+                                onClick = {
+                                    rows[index] = row.copy(accountHead = account.name)
+                                    accountExpanded = false
+                                }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RetailTextField(
+                            value = row.debitText,
+                            onValueChange = {
+                                rows[index] = row.copy(
+                                    debitText = filterDecimalInput(it),
+                                    creditText = if (it.isNotBlank()) "" else row.creditText
+                                )
+                            },
+                            label = "DR amount",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        RetailTextField(
+                            value = row.creditText,
+                            onValueChange = {
+                                rows[index] = row.copy(
+                                    creditText = filterDecimalInput(it),
+                                    debitText = if (it.isNotBlank()) "" else row.debitText
+                                )
+                            },
+                            label = "CR amount",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { rows.add(JournalUiRow()) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Add row")
+        }
+        Text(
+            "Total DR: ${Utils.formatIndianCurrency(rows.sumOf { it.debitText.toDoubleOrNull() ?: 0.0 })}",
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "Total CR: ${Utils.formatIndianCurrency(rows.sumOf { it.creditText.toDoubleOrNull() ?: 0.0 })}",
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun transportFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = AppColors.textPrimary,
+    unfocusedTextColor = AppColors.textPrimary,
+    focusedContainerColor = Color(0xFFFFFFFF),
+    unfocusedContainerColor = Color(0xFFFFFFFF),
+    focusedBorderColor = AppColors.primary,
+    unfocusedBorderColor = AppColors.inputBorder
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TransportDetailField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    imeAction: ImeAction,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(
+        keyboardType = KeyboardType.Text,
+        imeAction = imeAction
+    )
+) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, color = AppColors.textSecondary) },
+        placeholder = { Text(placeholder) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .onFocusChanged { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        delay(300)
+                        bringIntoViewRequester.bringIntoView()
+                    }
+                }
+            },
+        singleLine = true,
+        keyboardOptions = keyboardOptions,
+        colors = transportFieldColors()
+    )
+}
+
+@Composable
+internal fun TransportDetailsSection(
+    isTablet: Boolean,
+    amount: Double,
+    transportName: String,
+    onTransportNameChange: (String) -> Unit,
+    transportVehicle: String,
+    onTransportVehicleChange: (String) -> Unit,
+    transportLrNo: String,
+    onTransportLrNoChange: (String) -> Unit,
+    transportGstin: String,
+    onTransportGstinChange: (String) -> Unit,
+    transportDestination: String,
+    onTransportDestinationChange: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (isTablet) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    TransportDetailField(
+                        value = transportName,
+                        onValueChange = onTransportNameChange,
+                        label = "Transporter Name",
+                        placeholder = "Name of transport agency",
+                        imeAction = ImeAction.Next
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    TransportDetailField(
+                        value = transportVehicle,
+                        onValueChange = onTransportVehicleChange,
+                        label = "Vehicle No.",
+                        placeholder = "e.g. WB-01-AB-1234",
+                        imeAction = ImeAction.Next,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            capitalization = KeyboardCapitalization.Characters,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    TransportDetailField(
+                        value = transportLrNo,
+                        onValueChange = onTransportLrNoChange,
+                        label = "LR/GR No.",
+                        placeholder = "Lorry receipt number",
+                        imeAction = ImeAction.Next
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    TransportDetailField(
+                        value = transportGstin,
+                        onValueChange = onTransportGstinChange,
+                        label = "Transporter GSTIN",
+                        placeholder = "Optional - 15 digit GSTIN",
+                        imeAction = ImeAction.Next,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            capitalization = KeyboardCapitalization.Characters,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                }
+            }
+
+            TransportDetailField(
+                value = transportDestination,
+                onValueChange = onTransportDestinationChange,
+                label = "Destination",
+                placeholder = "Delivery location",
+                imeAction = ImeAction.Done,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Done
+                )
+            )
+        } else {
+            TransportDetailField(
+                value = transportName,
+                onValueChange = onTransportNameChange,
+                label = "Transporter Name",
+                placeholder = "Name of transport agency",
+                imeAction = ImeAction.Next
+            )
+            if (amount > 0.0 && transportName.isBlank()) {
+                Text(
+                    "Transporter name recommended for records",
+                    color = AppColors.textHint,
+                    fontSize = 11.sp
+                )
+            }
+            TransportDetailField(
+                value = transportVehicle,
+                onValueChange = onTransportVehicleChange,
+                label = "Vehicle No.",
+                placeholder = "e.g. WB-01-AB-1234",
+                imeAction = ImeAction.Next,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Next
+                )
+            )
+            TransportDetailField(
+                value = transportLrNo,
+                onValueChange = onTransportLrNoChange,
+                label = "LR/GR No.",
+                placeholder = "Lorry receipt number",
+                imeAction = ImeAction.Next
+            )
+            TransportDetailField(
+                value = transportGstin,
+                onValueChange = onTransportGstinChange,
+                label = "Transporter GSTIN",
+                placeholder = "Optional - 15 digit GSTIN",
+                imeAction = ImeAction.Next,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Next
+                )
+            )
+            TransportDetailField(
+                value = transportDestination,
+                onValueChange = onTransportDestinationChange,
+                label = "Destination",
+                placeholder = "Delivery location",
+                imeAction = ImeAction.Done,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Done
+                )
+            )
+        }
+    }
+}
+@Composable
+private fun TableRowLayout(
+    col1: @Composable () -> Unit,
+    col2: @Composable () -> Unit,
+    col3: @Composable () -> Unit,
+    col4: @Composable () -> Unit,
+    col5: @Composable () -> Unit,
+    backgroundColor: Color = Color.Transparent
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(backgroundColor)
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.width(32.dp).padding(vertical = 8.dp), contentAlignment = Alignment.Center) { col1() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { col2() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(40.dp).padding(vertical = 8.dp), contentAlignment = Alignment.Center) { col3() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(78.dp).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) { col4() }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+        Box(modifier = Modifier.width(86.dp).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) { col5() }
+    }
+}
+
+class TicketShape(
+    private val sideCutoutY: Float = 0f,
+    private val sideCutoutRadiusPx: Float = 9f
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val width = size.width
+        val height = size.height
+
+        if (width <= 0f || height <= 0f) {
+            return Outline.Rectangle(Rect(0f, 0f, width.coerceAtLeast(1f), height.coerceAtLeast(1f)))
+        }
+
+        val sideR = sideCutoutRadiusPx
+        val targetCutoutY = if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
+
+        val path = Path().apply {
+            // 1. Top Edge: plain straight line
+            moveTo(0f, 0f)
+            lineTo(width, 0f)
+
+            // 2. Right Edge & Right Side Cutout
+            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
+            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
+
+            lineTo(width, rightCutoutTop)
+            arcTo(
+                rect = Rect(
+                    left = width - sideR,
+                    top = rightCutoutTop,
+                    right = width + sideR,
+                    bottom = rightCutoutBottom
+                ),
+                startAngleDegrees = -90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
+            )
+            lineTo(width, height)
+
+            // 3. Bottom Edge: plain straight line
+            lineTo(0f, height)
+
+            // 4. Left Edge & Left Side Cutout
+            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
+            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
+
+            lineTo(0f, leftCutoutBottom)
+            arcTo(
+                rect = Rect(
+                    left = -sideR,
+                    top = leftCutoutTop,
+                    right = sideR,
+                    bottom = leftCutoutBottom
+                ),
+                startAngleDegrees = 90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
+            )
+            lineTo(0f, 0f)
+
+            close()
+        }
+
+        return Outline.Generic(path)
+    }
+}
+
+
+
+@Composable
+fun VoucherTicketPreview(
+    profile: com.mavo.app.data.BusinessProfile?,
+    party: com.mavo.app.data.Party?,
+    voucherNo: String,
+    voucherDate: Long,
+    lineItems: List<com.mavo.app.data.VoucherItem>,
+    additionalCharges: List<com.mavo.app.data.AdditionalCharge>,
+    taxableAmount: Double,
+    cgst: Double,
+    sgst: Double,
+    igst: Double,
+    netAmount: Double,
+    selectedType: String,
+    narration: String
+) {
+    val voucherTitle = when {
+        selectedType.equals("PROFORMA", ignoreCase = true) || selectedType.equals("PRO_FORMA_INVOICE", ignoreCase = true) -> "PROFORMA INVOICE"
+        selectedType.equals("QUOTATION", ignoreCase = true) -> "QUOTATION"
+        selectedType.equals("DELIVERY_CHALLAN", ignoreCase = true) -> "DELIVERY CHALLAN"
+        selectedType.equals("SALES_ORDER", ignoreCase = true) -> "SALES ORDER"
+        selectedType.equals("PURCHASE_ORDER", ignoreCase = true) -> "PURCHASE ORDER"
+        selectedType.equals("CREDIT_NOTE", ignoreCase = true) -> "CREDIT NOTE"
+        selectedType.equals("DEBIT_NOTE", ignoreCase = true) -> "DEBIT NOTE"
+        selectedType.equals("RECEIPT", ignoreCase = true) -> "SALES RECEIPT"
+        selectedType.equals("PURCHASE", ignoreCase = true) -> "PURCHASE INVOICE"
+        else -> if (profile?.gstin?.isNotBlank() == true) "TAX INVOICE" else "INVOICE"
+    }
+
+    val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH)
+    val dateStr = dateFormat.format(java.util.Date(voucherDate))
+
+    val totalDiscount = lineItems.sumOf { item ->
+        val gross = item.rate * item.qty
+        if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
+    }
+
+    val subtotal = taxableAmount + totalDiscount
+    var sideCutoutY by remember { mutableStateOf(0f) }
+    var ticketCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var spacerCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sideCutoutRadiusPx = with(density) { 9.dp.toPx() }
+    val cornerRadiusPx = with(density) { 16.dp.toPx() }
+    val toothWidthPx = with(density) { 14.dp.toPx() }
+    val toothDepthPx = with(density) { 10.dp.toPx() }
+
+    val updateCutoutY = {
+        val ticket = ticketCoordinates
+        val spacer = spacerCoordinates
+        if (ticket != null && spacer != null && ticket.isAttached && spacer.isAttached) {
+            try {
+                val localOffset = ticket.localPositionOf(spacer, Offset(0f, spacer.size.height / 2f))
+                val offsetPx = with(density) { 2.dp.toPx() }
+                sideCutoutY = localOffset.y + offsetPx
+            } catch (e: Exception) {
+                // ignore if unattached
+            }
+        }
+    }
+
+    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx) {
+        TicketShape(
+            sideCutoutY = sideCutoutY,
+            sideCutoutRadiusPx = sideCutoutRadiusPx
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .onGloballyPositioned { coords ->
+                ticketCoordinates = coords
+                updateCutoutY()
+            }
+            .graphicsLayer {
+                shape = ticketShape
+                clip = true
+            }
+            .background(Color.White)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Black Ticket Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(24.dp)
+                            .background(AppColors.success, RoundedCornerShape(2.dp))
+                    )
+                    Text(
+                        text = voucherTitle.uppercase(java.util.Locale.ENGLISH),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(20.dp)
+                            .background(Color.White.copy(alpha = 0.5f))
+                    )
+                    Text(
+                        text = if (voucherNo.isNotBlank()) "#$voucherNo" else "#PI-2026-0012",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            // 2. Customer and Date Grid (Strict alignment)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color.Black),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Customer",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF666666)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = party?.name ?: "Cash / Walk-in Customer",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(Color.Black.copy(alpha = 0.3f))
+                    )
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Date",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF666666)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dateStr,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            // 3. Single Dynamic Product Table
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+            ) {
+                TableRowLayout(
+                    col1 = { Text("#", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col2 = { Text("Item", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col3 = { Text("Qty", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col4 = { Text("Unit Price", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    col5 = { Text("Total", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black) },
+                    backgroundColor = Color(0xFFF0F0F0)
+                )
+                HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+
+                if (lineItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No items added yet", fontSize = 12.sp, color = Color.Gray)
+                    }
+                } else {
+                    lineItems.forEachIndexed { index, item ->
+                        val lineTotal = item.taxableAmount + item.cgstAmount + item.sgstAmount + item.igstAmount
+                        TableRowLayout(
+                            col1 = { Text("${index + 1}", fontSize = 13.sp, color = Color.Black) },
+                            col2 = { Text(item.productName.ifBlank { "Product" }, fontSize = 13.sp, color = Color.Black) },
+                            col3 = { Text("${item.qty}", fontSize = 13.sp, color = Color.Black) },
+                            col4 = { Text(Utils.formatIndianCurrency(item.rate), fontSize = 13.sp, color = Color.Black) },
+                            col5 = { Text(Utils.formatIndianCurrency(lineTotal), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black) }
+                        )
+                        if (index < lineItems.size - 1) {
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                        }
+                    }
+                }
+            }
+
+            // 4. Financial Breakdown & Net Total
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        Text("Sub Total", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    }
+                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                    Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        Text(Utils.formatIndianCurrency(subtotal), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                    }
+                }
+
+                if (totalDiscount > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Discount", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("−" + Utils.formatIndianCurrency(totalDiscount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (cgst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("CGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(cgst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (sgst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("SGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(sgst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                if (igst > 0.0) {
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("IGST", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                        Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(Utils.formatIndianCurrency(igst), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        }
+                    }
+                }
+
+                additionalCharges.forEach { charge ->
+                    if (charge.amount > 0.0) {
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                                Text(charge.label.ifBlank { "Other Charge" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            }
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.3f)))
+                            Box(modifier = Modifier.width(110.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                                Text(Utils.formatIndianCurrency(charge.amount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppColors.goldLight)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Net Total",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                    Text(
+                        text = Utils.formatIndianCurrency(netAmount),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary
+                    )
+                }
+            }
+
+            // Cutout Gap & Dotted Tear Line Spacer (positioned between Net Total and Description)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .onGloballyPositioned { coords ->
+                        spacerCoordinates = coords
+                        updateCutoutY()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                    )
+                }
+            }
+
+            // 6. Description Section (Below Tear Line)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color.Black),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Description", fontSize = 12.sp, color = Color(0xFF666666), fontWeight = FontWeight.Medium)
+                    Text(
+                        text = narration.ifBlank { "Thank you for your business!" },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun recognizeTextFromBitmap(bitmap: Bitmap): String =
+    suspendCancellableCoroutine { continuation ->
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                continuation.resume(result.text)
+                recognizer.close()
+            }
+            .addOnFailureListener {
+                continuation.resume("")
+                recognizer.close()
+            }
+    }
+
+internal suspend fun extractBillText(file: File): String {
+    if (!file.exists()) return ""
+    val lowerName = file.name.lowercase(Locale.ENGLISH)
+    return if (lowerName.endsWith(".pdf")) {
+        val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        val renderer = PdfRenderer(pfd)
+        try {
+            buildString {
+                val totalPages = minOf(renderer.pageCount, 3)
+                repeat(totalPages) { index ->
+                    val page = renderer.openPage(index)
+                    val scale = 2
+                    val bitmap = Bitmap.createBitmap(
+                        page.width * scale,
+                        page.height * scale,
+                        Bitmap.Config.ARGB_8888
+                    )
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    append(recognizeTextFromBitmap(bitmap))
+                    append('\n')
+                    page.close()
+                }
+            }
+        } finally {
+            renderer.close()
+            pfd.close()
+        }
+    } else {
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
+        recognizeTextFromBitmap(bitmap)
+    }
+}
+
+internal fun parseBillItemsFromText(text: String): List<ParsedBillItemDraft> {
+    val ignored = listOf("total", "invoice", "tax", "gst", "amount", "balance")
+    val units = listOf("PCS", "KG", "LTR", "MTR", "BOX", "BAG", "NOS")
+    return text.lineSequence()
+        .map { it.trim() }
+        .filter { it.length > 4 && it.any(Char::isDigit) }
+        .mapNotNull { line ->
+            val normalized = line.replace(",", " ")
+            val numberRegex = Regex("""\d+(?:\.\d+)?""")
+            val numberMatches = numberRegex.findAll(normalized).map { it.value }.toList()
+            if (numberMatches.size < 2) return@mapNotNull null
+            val lowercase = normalized.lowercase(Locale.ENGLISH)
+            if (ignored.any { lowercase.contains(it) }) return@mapNotNull null
+
+            val qty = numberMatches.firstOrNull()?.takeIf { it.toDoubleOrNull() != null } ?: return@mapNotNull null
+            val rate = numberMatches.drop(1).lastOrNull()?.takeIf { it.toDoubleOrNull() != null } ?: return@mapNotNull null
+            val hsn = Regex("""\b\d{4,8}\b""").find(normalized)?.value.orEmpty()
+            val unit = units.firstOrNull { normalized.uppercase(Locale.ENGLISH).contains(it) } ?: "PCS"
+            val cleanedName = normalized
+                .replace(hsn, "")
+                .replace(qty, "")
+                .replace(rate, "")
+                .replace(unit, "", ignoreCase = true)
+                .replace(Regex("""\s+"""), " ")
+                .trim('-', ':', ' ')
+            if (cleanedName.length < 3) return@mapNotNull null
+            ParsedBillItemDraft(
+                name = cleanedName,
+                hsn = hsn,
+                qty = qty,
+                unit = unit,
+                rate = rate
+            )
+        }
+        .distinctBy { "${it.name}-${it.qty}-${it.rate}" }
+        .take(12)
+        .toList()
+}
+
+@Composable
+internal fun ParsedBillItemsDialog(
+    items: List<ParsedBillItemDraft>,
+    onDismiss: () -> Unit,
+    onItemsChange: (List<ParsedBillItemDraft>) -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Items found in bill") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Review and confirm. Edit if needed.", fontSize = 12.sp, color = AppColors.textSecondary)
+                items.forEach { item ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, AppColors.border)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = item.included,
+                                    onCheckedChange = { checked ->
+                                        onItemsChange(items.map {
+                                            if (it.id == item.id) it.copy(included = checked) else it
+                                        })
+                                    }
+                                )
+                                Text("Include", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = { onItemsChange(items.filterNot { it.id == item.id }) },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = AppColors.error)
+                                ) { Text("Delete") }
+                            }
+                            RetailTextField(
+                                value = item.name,
+                                onValueChange = { value ->
+                                    onItemsChange(items.map { if (it.id == item.id) it.copy(name = value) else it })
+                                },
+                                label = "Name"
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RetailTextField(
+                                    value = item.qty,
+                                    onValueChange = { value ->
+                                        onItemsChange(items.map { if (it.id == item.id) it.copy(qty = filterDecimalInput(value)) else it })
+                                    },
+                                    label = "Qty",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RetailTextField(
+                                    value = item.rate,
+                                    onValueChange = { value ->
+                                        onItemsChange(items.map { if (it.id == item.id) it.copy(rate = filterDecimalInput(value)) else it })
+                                    },
+                                    label = "Rate",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RetailTextField(
+                                    value = item.hsn,
+                                    onValueChange = { value ->
+                                        onItemsChange(items.map { if (it.id == item.id) it.copy(hsn = value.filter(Char::isDigit)) else it })
+                                    },
+                                    label = "HSN",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RetailTextField(
+                                    value = item.unit,
+                                    onValueChange = { value ->
+                                        onItemsChange(items.map { if (it.id == item.id) it.copy(unit = value.uppercase(Locale.ENGLISH)) else it })
+                                    },
+                                    label = "Unit",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text("Add ${items.count { it.included }} items to voucher")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Skip â€” add manually") }
+        }
+    )
+}
+
+@Composable
+fun StickyBottomBar(
+    selectedType: String,
+    saveButtonLabel: String,
+    onSaveClick: (shouldPrint: Boolean) -> Unit,
+    onSaveDraft: (() -> Unit)? = null
+) {
+    Surface(
+        color = AppColors.cardBg,
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+    ) {
+        Column {
+            HorizontalDivider(color = ScreenBorder)
+            if (onSaveDraft != null) {
+                TextButton(
+                    onClick = onSaveDraft,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text("Save Draft", color = AppColors.primaryText)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
+                if (isSaleOrReturn) {
+                    PrimaryButton(
+                        label = saveButtonLabel,
+                        onClick = { onSaveClick(false) },
+                        modifier = Modifier.weight(2f).pressScale().testTag("save_and_exit_button")
+                    )
+                    SecondaryButton(
+                        label = "Print",
+                        onClick = { onSaveClick(true) },
+                        modifier = Modifier.weight(1f).pressScale().testTag("save_and_print_button")
+                    )
+                } else {
+                    PrimaryButton(
+                        label = saveButtonLabel,
+                        onClick = { onSaveClick(false) },
+                        modifier = Modifier.weight(1f).pressScale().testTag("save_voucher_button")
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+internal fun VoucherPrintPreviewSkeleton() {
+    LoadingCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(420.dp)
+            .padding(12.dp)
+    ) {
+        LoadingRoundedPlaceholder(
+            modifier = Modifier.fillMaxWidth(),
+            height = 28.dp,
+            cornerRadius = 8.dp
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LoadingText(
+                modifier = Modifier.weight(1f),
+                height = 16.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            LoadingRoundedPlaceholder(
+                width = 96.dp,
+                height = 48.dp,
+                cornerRadius = 8.dp
+            )
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        repeat(3) {
+            LoadingText(
+                modifier = Modifier.fillMaxWidth(),
+                height = 12.dp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        LoadingRoundedPlaceholder(
+            modifier = Modifier.fillMaxWidth(),
+            height = 160.dp,
+            cornerRadius = 8.dp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        repeat(4) {
+            LoadingText(
+                modifier = Modifier.fillMaxWidth(),
+                height = 12.dp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
