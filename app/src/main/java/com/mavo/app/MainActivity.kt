@@ -760,15 +760,15 @@ private fun AppContent(
                                         dashboardViewModel = dashboardViewModel
                                     )
 
-                                    // Create FAB on Vouchers/Parties — phone
-                                    // only, floating with finger-friendly
-                                    // spacing clear of the bottom bar/search
-                                    // button (header-line position on phone
-                                    // landscape, as before). Tablets keep the
-                                    // create button on their screen header
-                                    // line (HeaderCreateButton) instead, so
-                                    // this shell FAB never shows there.
-                                    if (!isTabletWindow && isTopLevel && !shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
+                                    // Create FAB on Vouchers/Parties: bottom
+                                    // corner in portrait (phones and tablets;
+                                    // the tablet one is bigger), header-line
+                                    // position in landscape (phone landscape
+                                    // gets this FAB pinned top-end; tablet
+                                    // landscape keeps its in-screen
+                                    // HeaderCreateButton and this FAB hides
+                                    // because there is no bottom bar there).
+                                    if (isTopLevel && !shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
                                         val currentRoute = currentDestination?.route
                                         if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
@@ -781,14 +781,14 @@ private fun AppContent(
                                                     // top = 12 + 24 - 28 = 8dp centres the 56dp FAB.
                                                     .align(if (isPhoneLandscape) Alignment.TopEnd else Alignment.BottomEnd)
                                                     .padding(
-                                                        end = 20.dp,
+                                                        end = if (isTabletWindow) 24.dp else 20.dp,
                                                         top = if (isPhoneLandscape) 8.dp else 0.dp,
-                                                        bottom = if (isPhoneLandscape) 0.dp else 28.dp
+                                                        bottom = if (isPhoneLandscape) 0.dp else if (isTabletWindow) 36.dp else 28.dp
                                                     )
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(56.dp)
+                                                        .size(if (isTabletWindow) 76.dp else 56.dp)
                                                         .clip(RoundedCornerShape(20.dp))
                                                         .background(BrandColors.mangoPunch)
                                                         .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
@@ -806,7 +806,7 @@ private fun AppContent(
                                                         imageVector = AppIcons.Add,
                                                         contentDescription = if (isParties) "Add Party" else "New Voucher",
                                                         tint = BrandColors.aubergineInk,
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
                                                     )
                                                 }
                                             }

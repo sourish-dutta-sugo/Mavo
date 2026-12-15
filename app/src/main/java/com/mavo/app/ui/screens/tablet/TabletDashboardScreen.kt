@@ -104,6 +104,8 @@ fun TabletDashboardScreen(
     val config = LocalConfiguration.current
     val isPortraitWindow = config.screenWidthDp <= config.screenHeightDp
     val pagePadding = if (isPortraitWindow) 32.dp else 24.dp
+    // Landscape gets a little extra breathing room on the right only.
+    val pagePaddingEnd = if (isPortraitWindow) 32.dp else 40.dp
 
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
@@ -308,7 +310,19 @@ fun TabletDashboardScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .widthIn(max = windowWidthSizeClass.dashboardMaxWidthDp()?.dp ?: Dp.Unspecified)
+                // Max-width cap is portrait-only: it is sized from the full
+                // window (1280dp Expanded), but in landscape the shell rail
+                // already took 124dp, so capping the remaining pane left a
+                // dead strip on the right and sliced the KPI peek card
+                // mid-air. Landscape fills the pane (24dp page padding
+                // gives the right margin, like Vouchers/Parties/Settings).
+                .widthIn(
+                    max = if (isPortraitWindow) {
+                        windowWidthSizeClass.dashboardMaxWidthDp()?.dp ?: Dp.Unspecified
+                    } else {
+                        Dp.Unspecified
+                    }
+                )
                 .fillMaxWidth()
                 .fillMaxHeight()
                 // Landscape: hug the rail side so the rail-to-content gap
@@ -321,7 +335,7 @@ fun TabletDashboardScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = pagePadding)
+                    .padding(start = pagePadding, end = pagePaddingEnd)
                     .padding(top = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -371,7 +385,7 @@ fun TabletDashboardScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = pagePadding)
+                    .padding(start = pagePadding, end = pagePaddingEnd)
                     .padding(top = 16.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -1197,6 +1211,21 @@ private fun TabletKpiAnalyticsPopup(
         )
     }
 
+    // Window-level dialog, like the phone popup (a real AlertDialog
+    // there): it dims and blocks the whole window — shell rail, search
+    // button and bottom bar included. As an in-pane overlay those stayed
+    // bright on top of the dimmed dashboard. The card fills nearly the
+    // whole window, leaving only small margins (landscape 32dp sides /
+    // 16dp top-bottom; portrait 24dp sides / 24dp top-bottom) so the
+    // chart inside gets maximum room.
+    val popupConfig = LocalConfiguration.current
+    val isLandscapeWindow = popupConfig.screenWidthDp > popupConfig.screenHeightDp
+    val popupSideMargin = if (isLandscapeWindow) 32.dp else 24.dp
+    val popupVerticalMargin = if (isLandscapeWindow) 16.dp else 24.dp
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1204,14 +1233,13 @@ private fun TabletKpiAnalyticsPopup(
             .pointerInput(Unit) {
                 detectTapGestures { onDismiss() }
             }
+            .padding(horizontal = popupSideMargin, vertical = popupVerticalMargin)
             .zIndex(100f),
         contentAlignment = Alignment.Center
     ) {
         Card(
             modifier = Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxWidth(0.92f)
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.88f)
+                .fillMaxWidth()
                 .pointerInput(Unit) { detectTapGestures { } }
                 .zIndex(101f),
             shape = RoundedCornerShape(24.dp),
@@ -1219,7 +1247,9 @@ private fun TabletKpiAnalyticsPopup(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    // Wrap content (phone dialog does the same) instead of
+                    // fillMaxSize, which stretched the card to 88% height
+                    // with dead space under the stats.
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1283,7 +1313,11 @@ private fun TabletKpiAnalyticsPopup(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(260.dp)
+                                // Taller chart area (was 260dp both): the
+                                // card height grows with it, shrinking the
+                                // dim gaps top/bottom so the popup fills
+                                // the window more prominently.
+                                .height(if (isLandscapeWindow) 420.dp else 480.dp)
                                 .clip(RoundedCornerShape(12.dp))
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1393,6 +1427,7 @@ private fun TabletKpiAnalyticsPopup(
 
             }
         }
+    }
     }
 }
 

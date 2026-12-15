@@ -648,11 +648,19 @@ fun TabletPartiesScreen(
                                 color = AppColors.textPrimary
                             )
                             Spacer(modifier = Modifier.weight(1f))
-                            com.mavo.app.ui.components.HeaderCreateButton(
-                                onClick = { showAddPartyForm = true },
-                                contentDescription = "Add Party",
-                                testTag = "add_party_fab"
-                            )
+                            // Header-line create button is landscape-only;
+                            // in portrait the shell FAB sits at the bottom
+                            // (bigger on tablet), same rule as phones. This
+                            // branch is the portrait single-column list, so
+                            // the button only shows if this branch is ever
+                            // composed in a landscape window.
+                            if (partiesConfig.screenWidthDp > partiesConfig.screenHeightDp) {
+                                com.mavo.app.ui.components.HeaderCreateButton(
+                                    onClick = { showAddPartyForm = true },
+                                    contentDescription = "Add Party",
+                                    testTag = "add_party_fab"
+                                )
+                            }
                         }
                     }
                 }
@@ -667,7 +675,9 @@ fun TabletPartiesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp)
+                        // Bottom room so the last rows clear the portrait
+                        // shell create FAB.
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 120.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

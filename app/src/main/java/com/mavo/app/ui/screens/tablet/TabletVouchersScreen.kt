@@ -336,14 +336,16 @@ fun TabletVouchersScreen(
                         color = AppColors.textPrimary
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    com.mavo.app.ui.components.HeaderCreateButton(
-                        onClick = {
-                            if (isLandscapeWindow) showTypePicker = true
-                            else navigateToNewVoucher(null)
-                        },
-                        contentDescription = "New Voucher",
-                        testTag = "add_voucher_fab"
-                    )
+                    // Header-line create button is landscape-only; in
+                    // portrait the shell FAB sits at the bottom (bigger
+                    // on tablet), same rule as phones.
+                    if (isLandscapeWindow) {
+                        com.mavo.app.ui.components.HeaderCreateButton(
+                            onClick = { showTypePicker = true },
+                            contentDescription = "New Voucher",
+                            testTag = "add_voucher_fab"
+                        )
+                    }
                 }
             }
         }
