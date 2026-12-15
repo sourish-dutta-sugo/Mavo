@@ -18,9 +18,19 @@ val LocalAppWindowSizeClass = staticCompositionLocalOf {
     WindowWidthSizeClass.Compact
 }
 
-// Rail whenever the *window* is at least medium width - portrait tablets
-// included (Android adaptive guidance). A narrow split-screen pane is Compact
-// and keeps the bottom bar, whatever the device.
+/**
+ * True only when the tablet screen implementations should be used: a
+ * tablet-class device (smallest width >= 600dp) shown in a non-compact
+ * window. A phone in landscape is Expanded-width but its smallest width
+ * is ~411dp, so it must stay on the phone screens (phone spacing/sizing);
+ * a narrow split-screen pane on a tablet likewise stays phone.
+ */
+val LocalUseTabletScreens = staticCompositionLocalOf { false }
+
+// Window at least medium width. NOTE: no longer used to pick screens or
+// navigation - that follows LocalUseTabletScreens (device class), so a
+// phone in landscape (Expanded window, ~411dp smallest width) stays phone.
+// Kept as a pure window-width helper (covered by AdaptiveLayoutTest).
 fun WindowWidthSizeClass.usesNavigationRail(): Boolean =
     this != WindowWidthSizeClass.Compact
 

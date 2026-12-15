@@ -50,25 +50,26 @@ All composable screens draw on the flat `Surface.paperBackground` (`#F9F9F6`) ca
 
 ## Dark Mode (from dark-mode spec, light is default)
 
-Toggled in **Settings - Dark Mode** (Appearance card, moon icon + switch), persisted as `dark_mode` in `app_theme_prefs`. Light remains the default (`false`).
+Toggled in **Settings - Dark Mode** (Appearance card, animated sun/moon icon + switch; the row label/icon name the mode you'll switch TO — light mode shows moon + "Dark Mode" / "Light theme on", dark mode shows sun + "Light Mode" / "Dark theme on"), persisted as `dark_mode` in `app_theme_prefs`. Light remains the default (`false`). Toggling uses a **circular reveal from the switch UNDER the content**: a disc of the incoming background expands from (ON) or contracts to (OFF) the toggle behind the cards/text (above the scaffold canvas, ~500ms, no cover, no hold/fade). OFF flips the theme instantly (disc contracts over the held incoming-light canvas); ON keeps the light cards until the disc covers ~55%, then flips onto the already-dark canvas — so the expansion reads clearly in the gaps before landing, mirroring OFF instead of snapping. The scaffold canvas is held on the outgoing (ON) / incoming (OFF) colour during the reveal so the disc stays visible in the gaps; the first theme emission on cold start never plays a reveal. Status/navigation bar colours follow the *target* theme from the moment the reveal starts (no lagging bar flip). The reveal only plays when the Animations setting is on (immersive, the default); with animations off the theme snaps instantly. Defaults: Animations ON, Dark Mode OFF.
 
 | Role | Light | Dark |
 |------|-------|------|
-| Canvas (`surface-base`) | `#F9F9F6` | `#0E1012` Deep Obsidian |
-| Card (`surface-elev-1`) | `#FFFFFF` | `#16191D` |
-| Nested/elev-2, headers | `#F1F3F5` | `#1E2228` |
-| Inputs/elev-3, disabled | `#F1F3F5` / `#E9ECEF` | `#272C33` |
+| Canvas (`surface-base`) | `#F9F9F6` | `#16181D` (one shade lighter than pure-black obsidian, 2026-12-15) |
+| Card (`surface-elev-1`) | `#FFFFFF` | `#1F2228` |
+| Nested/elev-2, headers | `#F1F3F5` | `#272B33` |
+| Inputs/elev-3, disabled | `#F1F3F5` / `#E9ECEF` | `#2E343E` |
 | Borders/dividers | `#DEE2E6`-`#CED4DA` | `#2E343D` (subtle `#3B424D`) |
-| Headings / body / secondary | `#1A1D20` / `#2B3035` / `#495057` | `#EAECEF` / `#C5CCD4` / `#9099A4` |
-| Icons | Jet/Charcoal | Crisp Off-White `#F4F5F7` |
+| Headings / body / secondary | `#1A1D20` / `#2B3035` / `#495057` | `#D8DBDF` / `#B9C0C8` / `#868E99` (dimmed one step 2026-12-15 so text doesn't glare) |
+| Icons | Jet/Charcoal | Soft Off-White `#E3E6EA` |
 | Focus border | Lime-600 `#74C119` | Lime-200 `#D3FF85` |
 | Accent text (`primaryText`) | Lime-700 `#5C9E10` | Luminous Lime `#B5F75E` |
-| Utility buttons | Dark Accent `#0B0E11`, white text | Light Accent `#F8F9FA`, obsidian text |
-| Delete buttons | Dark Accent bg, red text | Elev-3 bg, red text |
-| Selected chips | Dark Accent bg, white text | Elev-3 (`#272C33`) bg, Crisp White text (darkened 2026-12-14 — bright white selected pills glared on obsidian) |
-| Wizard progress (reached) | Jet Black | Crisp White |
+| Utility buttons | Dark Accent `#0B0E11`, white text | Light Accent `#D8DBDF`, obsidian text |
+| Delete buttons | `#39404A` bg, red text (same dark-slate ground in both modes; deeper than Cancel, lighter than the old near-black `#0B0E11`) | `#39404A` bg, red text |
+| Selected chips | Dark Accent bg, white text | Elev-3 (`#2E343E`) bg, soft white text (darkened 2026-12-14 — bright white selected pills glared on obsidian) |
+| Wizard progress (reached) | Jet Black | Soft White `#E3E6EA` |
+| KPI amounts (dashboard) | Uniform ink (`#1A1D20`); negatives show only a red `(−)` marker | Uniform soft white (`#D8DBDF`); negatives show only a soft-red `(−)` marker, amount itself white (2026-12-15) |
 
-Rules: semantic status colours (success/error/warning/info, debit/credit, badges) are **identical in both modes** by developer instruction. Lime hero/flow CTAs unchanged (Lime-400/500 with dark text). Navigation bar keeps Border Dark `#212529` in both modes (reads as elevated surface on the obsidian canvas); search button stays Jet `#121212` with white icon in both modes. Implementation: `Surface`/`TextColors`/`Lime` (50/100/700) are theme-aware getters reading `ThemeRuntime`; `ThemeColors` holds utility/delete/progress/chip action colours; `AppTheme.DARK` + `darkColorScheme` mirror the light scheme; status/navigation bar colours follow `currentTheme.statusBarColor`.
+Rules: semantic status colours (success/error/warning/info, debit/credit, badges) are **identical in both modes** by developer instruction — the one exception is dashboard KPI card amounts, which use one uniform ink colour in both modes (light `#1A1D20`, dark `#D8DBDF`) with negatives marked only by a `(−)` prefix in red (light `#DC3545`, dark soft red `#E2959B`); positives show no sign. The KPI `highlight` colour remains only for the analytics popup chart. Lime hero/flow CTAs unchanged (Lime-400/500 with dark text). Navigation bar keeps Border Dark `#212529` in both modes (reads as elevated surface on the dark canvas); search button stays Jet `#121212` with white icon in both modes. Implementation: `Surface`/`TextColors`/`Lime` (50/100/700) are theme-aware getters reading `ThemeRuntime`; `ThemeColors` holds utility/delete/progress/chip action colours; `AppTheme.DARK` + `darkColorScheme` mirror the light scheme; status/navigation bar colours follow `currentTheme.statusBarColor`.
 
 ---
 

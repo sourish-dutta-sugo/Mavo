@@ -1,7 +1,6 @@
 package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.screens.common.*
-import com.mavo.app.ui.usesNavigationRail
 
 import com.mavo.app.ui.theme.AppIcons
 import android.app.DatePickerDialog
@@ -470,7 +469,10 @@ private fun TableRowLayout(
 
 class TicketShape(
     private val sideCutoutY: Float = 0f,
-    private val sideCutoutRadiusPx: Float = 9f
+    private val sideCutoutRadiusPx: Float = 13f,
+    private val cornerRadiusPx: Float = 16f,
+    private val toothWidthPx: Float = 14f,
+    private val toothDepthPx: Float = 10f
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -485,17 +487,38 @@ class TicketShape(
         }
 
         val sideR = sideCutoutRadiusPx
+        val cornerR = cornerRadiusPx.coerceIn(0f, minOf(width, height) / 2f)
         val targetCutoutY = if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
 
+        // Perforation teeth along an edge: short concave dips (bullet
+        // notches) separated by flat peaks, like the ticket in the
+        // reference image. Quadratic dip depth = control offset / 2.
+        fun Path.teethTo(endX: Float, fromX: Float, y: Float, dipSign: Float) {
+            var x = fromX
+            val step = toothWidthPx * 1.6f
+            while (x + toothWidthPx <= endX) {
+                quadraticBezierTo(
+                    x1 = x + toothWidthPx / 2f,
+                    y1 = y + dipSign * toothDepthPx * 2f,
+                    x2 = x + toothWidthPx,
+                    y2 = y
+                )
+                x += step
+                if (x < endX) lineTo(minOf(x, endX), y)
+            }
+            lineTo(endX, y)
+        }
+
         val path = Path().apply {
-            // 1. Top Edge: plain straight line
-            moveTo(0f, 0f)
-            lineTo(width, 0f)
+            // 1. Top-left corner, then top edge with perforation teeth
+            moveTo(0f, cornerR)
+            quadraticBezierTo(0f, 0f, cornerR, 0f)
+            teethTo(width - cornerR, cornerR, 0f, dipSign = 1f)
 
-            // 2. Right Edge & Right Side Cutout
-            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
-            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
-
+            // 2. Top-right corner + right edge & right side cutout
+            quadraticBezierTo(width, 0f, width, cornerR)
+            val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
+            val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
             lineTo(width, rightCutoutTop)
             arcTo(
                 rect = Rect(
@@ -508,15 +531,28 @@ class TicketShape(
                 sweepAngleDegrees = -180f,
                 forceMoveTo = false
             )
-            lineTo(width, height)
+            lineTo(width, height - cornerR)
 
-            // 3. Bottom Edge: plain straight line
-            lineTo(0f, height)
+            // 3. Bottom-right corner + bottom edge teeth (right to left)
+            quadraticBezierTo(width, height, width - cornerR, height)
+            var bx = width - cornerR
+            val toothStep = toothWidthPx * 1.6f
+            while (bx - toothWidthPx >= cornerR) {
+                quadraticBezierTo(
+                    x1 = bx - toothWidthPx / 2f,
+                    y1 = height - toothDepthPx * 2f,
+                    x2 = bx - toothWidthPx,
+                    y2 = height
+                )
+                bx -= toothStep
+                if (bx > cornerR) lineTo(maxOf(bx, cornerR), height)
+            }
+            lineTo(cornerR, height)
 
-            // 4. Left Edge & Left Side Cutout
-            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height)
-            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(0f)
-
+            // 4. Bottom-left corner + left edge & left side cutout
+            quadraticBezierTo(0f, height, 0f, height - cornerR)
+            val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
+            val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
             lineTo(0f, leftCutoutBottom)
             arcTo(
                 rect = Rect(
@@ -529,7 +565,7 @@ class TicketShape(
                 sweepAngleDegrees = -180f,
                 forceMoveTo = false
             )
-            lineTo(0f, 0f)
+            lineTo(0f, cornerR)
 
             close()
         }
@@ -554,7 +590,11 @@ fun VoucherTicketPreview(
     igst: Double,
     netAmount: Double,
     selectedType: String,
-    narration: String
+    narration: String,
+    // Detail-screen only: extra label/value rows (status, GSTINs,
+    // address, payment mode, transport) rendered in their own box
+    // inside the ticket, below the tear line. Empty in create Review.
+    extraDetails: List<Pair<String, String>> = emptyList()
 ) {
     val voucherTitle = when {
         selectedType.equals("PROFORMA", ignoreCase = true) || selectedType.equals("PRO_FORMA_INVOICE", ignoreCase = true) -> "PROFORMA INVOICE"
@@ -583,7 +623,7 @@ fun VoucherTicketPreview(
     var spacerCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val sideCutoutRadiusPx = with(density) { 9.dp.toPx() }
+    val sideCutoutRadiusPx = with(density) { 13.dp.toPx() }
     val cornerRadiusPx = with(density) { 16.dp.toPx() }
     val toothWidthPx = with(density) { 14.dp.toPx() }
     val toothDepthPx = with(density) { 10.dp.toPx() }
@@ -602,10 +642,13 @@ fun VoucherTicketPreview(
         }
     }
 
-    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx) {
+    val ticketShape = remember(sideCutoutY, sideCutoutRadiusPx, cornerRadiusPx, toothWidthPx, toothDepthPx) {
         TicketShape(
             sideCutoutY = sideCutoutY,
-            sideCutoutRadiusPx = sideCutoutRadiusPx
+            sideCutoutRadiusPx = sideCutoutRadiusPx,
+            cornerRadiusPx = cornerRadiusPx,
+            toothWidthPx = toothWidthPx,
+            toothDepthPx = toothDepthPx
         )
     }
 
@@ -617,6 +660,7 @@ fun VoucherTicketPreview(
                 ticketCoordinates = coords
                 updateCutoutY()
             }
+            .border(1.dp, Color.Black, ticketShape)
             .graphicsLayer {
                 shape = ticketShape
                 clip = true
@@ -948,7 +992,51 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 6. Description Section (Below Tear Line)
+            // 6. Extra details box (detail screen only, still inside the
+            // ticket just below the tear line). Values stay on one line.
+            if (extraDetails.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                ) {
+                    extraDetails.forEachIndexed { index, (label, value) ->
+                        if (index > 0) {
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.15f))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF666666)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = value,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.Black,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 7. Description Section (always last, below the tear line;
+            // falls back to the thank-you line when no narration given)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),

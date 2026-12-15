@@ -1,16 +1,23 @@
 package com.mavo.app.ui.screens
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.DashboardViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobileDashboardScreen
 import com.mavo.app.ui.screens.tablet.TabletDashboardScreen
-import com.mavo.app.ui.usesNavigationRail
+import com.mavo.app.ui.theme.AppColors
 
 @Immutable
 data class DashboardBalanceSnapshot(
@@ -26,6 +33,38 @@ data class KpiDetails(
     val amount: String,
     val highlight: Color
 )
+
+/**
+ * KPI amount text: one uniform ink colour for every card (black-ish in
+ * light, soft white in dark). Negatives show only a red "(−)" marker before
+ * the absolute amount; positives show no sign. (Highlight colour is kept
+ * for the analytics popup chart only.)
+ */
+@Composable
+fun KpiAmountText(
+    amount: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier
+) {
+    val negative = amount.startsWith("-")
+    val annotated = buildAnnotatedString {
+        if (negative) {
+            withStyle(SpanStyle(color = AppColors.kpiNegative)) { append("(−) ") }
+            append(amount.removePrefix("-"))
+        } else {
+            append(amount)
+        }
+    }
+    Text(
+        text = annotated,
+        fontSize = fontSize,
+        fontWeight = FontWeight.Bold,
+        color = AppColors.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
 
 enum class ChartType { LINE, BAR, PIE }
 enum class AnalyticsFilter(val label: String) {
@@ -47,8 +86,7 @@ fun DashboardScreen(
     onQuickAction: (String) -> Unit,
     onVoucherClick: (String) -> Unit = {}
 ) {
-    val windowWidthSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowWidthSizeClass.usesNavigationRail() || isDesktop
+    val isTablet = LocalUseTabletScreens.current || isDesktop
 
     if (isTablet) {
         TabletDashboardScreen(

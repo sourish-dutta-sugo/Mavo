@@ -45,8 +45,8 @@ fun LedgerListScreen(
     modifier: Modifier = Modifier
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
-    // Tablet scale-up (phone sizes unchanged): bigger title/rows on medium+.
-    val isTabletScale = windowSizeClass != WindowWidthSizeClass.Compact
+    // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
+    val isTabletScale = com.mavo.app.ui.LocalUseTabletScreens.current
     val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()

@@ -46,7 +46,10 @@ import com.mavo.app.ui.animation.premiumCombinedClickable
 import com.mavo.app.ui.components.ChipRow
 import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.ScreenBorder
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import com.mavo.app.ui.components.SearchField
+import com.mavo.app.ui.screens.orderedVoucherTypeTiles
 import com.mavo.app.ui.components.SegmentedTabs
 import com.mavo.app.ui.components.UiLoadStateNotice
 import com.mavo.app.ui.components.blocksContent
@@ -77,6 +80,7 @@ import kotlinx.coroutines.launch
 fun TabletVouchersScreen(
     viewModel: AppViewModel,
     navigateToNewVoucher: (String?) -> Unit,
+    navigateToNewVoucherType: (String) -> Unit = {},
     navigateToVoucherDetail: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
@@ -93,6 +97,7 @@ fun TabletVouchersScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
+    var showTypePicker by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     var appliedSortOption by remember { mutableStateOf(SORT_DEFAULT) }
     var pendingSortOption by remember { mutableStateOf(SORT_DEFAULT) }
@@ -330,6 +335,15 @@ fun TabletVouchersScreen(
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
+                    Spacer(modifier = Modifier.weight(1f))
+                    com.mavo.app.ui.components.HeaderCreateButton(
+                        onClick = {
+                            if (isLandscapeWindow) showTypePicker = true
+                            else navigateToNewVoucher(null)
+                        },
+                        contentDescription = "New Voucher",
+                        testTag = "add_voucher_fab"
+                    )
                 }
             }
         }
@@ -548,6 +562,7 @@ fun TabletVouchersScreen(
                                                 if (selectionController.isSelectionActive) {
                                                     selectionController.toggleSelection(voucher.id)
                                                 } else if (isLandscapeWindow) {
+                                                    showTypePicker = false
                                                     selectedVoucherId = voucher.id
                                                 } else {
                                                     navigateToVoucherDetail(voucher.id)
@@ -609,7 +624,16 @@ fun TabletVouchersScreen(
                     .padding(8.dp)
             ) {
                 val selectedId = selectedVoucherId
-                if (selectedId != null) {
+                if (showTypePicker) {
+                    VoucherTypePickerPane(
+                        onTypeSelected = { code ->
+                            // Keep showTypePicker=true (saveable): back from
+                            // the create flow restores the picker pane.
+                            navigateToNewVoucherType(code)
+                        },
+                        onBack = { showTypePicker = false }
+                    )
+                } else if (selectedId != null) {
                     VoucherDetailScreen(
                         viewModel = viewModel,
                         voucherId = selectedId,
@@ -661,6 +685,113 @@ fun TabletVouchersScreen(
         },
         onDismiss = { deleteConfirmVoucherIds = emptyList() }
     )
+}
+
+/**
+ * Type picker shown in the right pane when the Vouchers header + is tapped
+ * in landscape two-pane. Picking a type opens the full-screen create flow
+ * (60/40) with that type preselected; from Dashboard it stays full-screen.
+ */
+@Composable
+private fun VoucherTypePickerPane(
+    onTypeSelected: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val tiles = remember(query) {
+        val all = orderedVoucherTypeTiles()
+        if (query.isBlank()) all else {
+            val q = query.lowercase().trim()
+            all.filter {
+                it.title.lowercase().contains(q) ||
+                    it.description.lowercase().contains(q) ||
+                    it.key.lowercase().contains(q)
+            }
+        }
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircleIconButton(
+                icon = AppIcons.Back,
+                contentDescription = "Back",
+                onClick = onBack,
+                size = 56
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Create new entries",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+        }
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            SearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Search voucher types...",
+                shape = RoundedCornerShape(28.dp)
+            )
+        }
+        if (tiles.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No matching voucher types found",
+                    fontSize = 14.sp,
+                    color = AppColors.textTertiary
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(tiles.size) { index ->
+                    val type = tiles[index]
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                            .clickable { onTypeSelected(type.key) }
+                            .padding(vertical = 16.dp, horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            type.icon,
+                            contentDescription = type.title,
+                            tint = AppColors.textPrimary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            type.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.textPrimary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 private val voucherChipTypes = listOf<String?>(null, "SALE", "PURCHASE", "RECEIPT", "PAYMENT", "JOURNAL")

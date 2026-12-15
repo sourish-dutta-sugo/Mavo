@@ -85,14 +85,17 @@ import kotlinx.coroutines.delay
 fun FloatingSearchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconSize: androidx.compose.ui.unit.Dp = 24.dp
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
+    // Phone landscape rail: squarish button matching the squircle pill.
+    squircle: Boolean = false
 ) {
+    val shape = if (squircle) RoundedCornerShape(20.dp) else CircleShape
     Box(
         modifier = modifier
             .size(52.dp)
-            .clip(CircleShape)
+            .clip(shape)
             .background(com.mavo.app.ui.theme.Ink.borderDark)
-            .border(DimensionTokens.borderThin, com.mavo.app.ui.theme.Ink.slate, CircleShape)
+            .border(DimensionTokens.borderThin, com.mavo.app.ui.theme.Ink.slate, shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

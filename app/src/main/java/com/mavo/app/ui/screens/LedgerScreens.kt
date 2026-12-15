@@ -3,10 +3,9 @@ package com.mavo.app.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobileExpensesScreen
 import com.mavo.app.ui.screens.tablet.TabletExpensesScreen
-import com.mavo.app.ui.usesNavigationRail
 
 internal val incomeCategories = listOf(
     "Sales Commission", "Interest Received", "Rental Income", "Freelance Services",
@@ -31,8 +30,7 @@ fun ExpensesScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletExpensesScreen(

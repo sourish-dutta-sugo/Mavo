@@ -10,6 +10,7 @@ object AppIcons {
     val Settings: ImageVector get() = Lucide.Settings
     val Add: ImageVector get() = Lucide.Plus
     val Moon: ImageVector get() = Lucide.Moon
+    val Sun: ImageVector get() = Lucide.Sun
     val Bolt: ImageVector get() = Lucide.Zap
     val Back: ImageVector get() = Lucide.ArrowLeft
     val Clear: ImageVector get() = Lucide.X

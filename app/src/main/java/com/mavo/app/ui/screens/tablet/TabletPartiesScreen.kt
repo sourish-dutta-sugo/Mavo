@@ -3,6 +3,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import com.mavo.app.ui.components.SegmentedTabs
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.mavo.app.ui.theme.mavoInputColors
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.common.RetailTextField
 import com.mavo.app.ui.screens.common.PinAutoFillEffect
@@ -374,6 +376,12 @@ fun TabletPartiesScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
+                                Spacer(modifier = Modifier.weight(1f))
+                                com.mavo.app.ui.components.HeaderCreateButton(
+                                    onClick = { showAddPartyForm = true },
+                                    contentDescription = "Add Party",
+                                    testTag = "add_party_fab"
+                                )
                             }
                         }
                     }
@@ -553,20 +561,23 @@ fun TabletPartiesScreen(
                 if (showAddPartyForm) {
                     AddPartyForm(
                         viewModel = viewModel,
-                        onDismiss = { showAddPartyForm = false }
+                        onDismiss = { showAddPartyForm = false },
+                        embedded = true
                     )
                 } else if (editingPartyId != null) {
                     EditPartyForm(
                         viewModel = viewModel,
                         party = editingPartyId?.let { partiesById[it] },
-                        onDismiss = { editingPartyId = null }
+                        onDismiss = { editingPartyId = null },
+                        embedded = true
                     )
                 } else {
                     selectedPartyId?.let { pId ->
                         PartyDetailScreen(
                             viewModel = viewModel,
                             partyId = pId,
-                            onNavigateBack = { selectedPartyId = null }
+                            onNavigateBack = { selectedPartyId = null },
+                            embedded = true
                         )
                     } ?: Box(
                         modifier = Modifier.fillMaxSize(),
@@ -635,6 +646,12 @@ fun TabletPartiesScreen(
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            com.mavo.app.ui.components.HeaderCreateButton(
+                                onClick = { showAddPartyForm = true },
+                                contentDescription = "Add Party",
+                                testTag = "add_party_fab"
                             )
                         }
                     }
@@ -864,6 +881,7 @@ private fun GroupedPartySurface(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(Surface.sectionHeaderBg)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -886,7 +904,7 @@ private fun GroupedPartySurface(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 440.dp),
+                .heightIn(max = 504.dp),
             contentPadding = PaddingValues(bottom = 0.dp)
         ) {
             if (partiesGroup.isEmpty()) {
@@ -1040,14 +1058,14 @@ private fun CollapsibleSectionCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AppColors.primary.copy(alpha = 0.08f)),
+                            .background(Surface.sectionHeaderBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = AppColors.primaryText
+                            tint = AppColors.textPrimary
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -1086,16 +1104,31 @@ private fun CollapsibleSectionCard(
 fun AddPartyForm(
     viewModel: AppViewModel,
     modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
+    embedded: Boolean = false
+) {
+    if (embedded) {
+        AddPartyFormContent(viewModel, modifier, onDismiss)
+    } else {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            AddPartyFormContent(viewModel, modifier, onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun AddPartyFormContent(
+    viewModel: AppViewModel,
+    modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("CUSTOMER") } // "CUSTOMER", "SUPPLIER", "BOTH"
     var phone by remember { mutableStateOf("") }
@@ -1239,7 +1272,7 @@ fun AddPartyForm(
                             .clickable { type = code },
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) Color.White else AppColors.cardBg
+                            containerColor = if (isSelected) AppColors.textPrimary else AppColors.cardBg
                         ),
                         border = BorderStroke(
                             1.dp,
@@ -1254,7 +1287,7 @@ fun AddPartyForm(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) AppColors.textPrimary else AppColors.textSecondary
+                                color = if (isSelected) Color.White else AppColors.textSecondary
                             )
                         }
                     }
@@ -1278,7 +1311,7 @@ fun AddPartyForm(
                         modifier = Modifier.fillMaxWidth().testTag("party_name_input"),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
 
                     OutlinedTextField(
@@ -1289,7 +1322,7 @@ fun AddPartyForm(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
 
                     OutlinedTextField(
@@ -1300,7 +1333,7 @@ fun AddPartyForm(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
 
                     val focusManager = LocalFocusManager.current
@@ -1323,7 +1356,7 @@ fun AddPartyForm(
                             label = { Text("State") },
                             leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors(),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             trailingIcon = {
                                 Icon(
@@ -1373,7 +1406,7 @@ fun AddPartyForm(
                         leadingIcon = { Icon(AppIcons.Location, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                 }
             }
@@ -1409,7 +1442,7 @@ fun AddPartyForm(
                         placeholder = { Text("15-digit GSTIN", color = AppColors.inputPlaceholder) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                     GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
 
@@ -1420,7 +1453,7 @@ fun AddPartyForm(
                         leadingIcon = { Icon(AppIcons.Card, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                 }
             }
@@ -1441,7 +1474,7 @@ fun AddPartyForm(
                         leadingIcon = { Icon(AppIcons.CurrencyRupee, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
 
                     OutlinedTextField(
@@ -1451,7 +1484,7 @@ fun AddPartyForm(
                         leadingIcon = { Icon(AppIcons.Clock, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1469,7 +1502,7 @@ fun AddPartyForm(
                             },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         Row(modifier = Modifier.weight(0.8f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1503,13 +1536,14 @@ fun AddPartyForm(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                     if (pinLookupMessage.isNotBlank()) {
                         Text(
                             text = pinLookupMessage,
-                            color = if (pinLookupSuccess) AppColors.success else AppColors.textTertiary,
-                            fontSize = 11.sp
+                            color = if (pinLookupSuccess) AppColors.success else AppColors.error,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
@@ -1528,7 +1562,7 @@ fun AddPartyForm(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                 }
             }
@@ -1549,7 +1583,7 @@ fun AddPartyForm(
                         leadingIcon = { Icon(AppIcons.Description, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                     )
                 }
             }
@@ -1602,12 +1636,40 @@ fun AddPartyForm(
             }
         }
     }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditPartyForm(
+    viewModel: AppViewModel,
+    party: Party?,
+    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
+    embedded: Boolean = false
+) {
+    if (party == null) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Party not found", color = AppColors.textSecondary)
+        }
+        return
+    }
+    if (embedded) {
+        EditPartyFormContent(viewModel, party, modifier, onDismiss)
+    } else {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            EditPartyFormContent(viewModel, party, modifier, onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun EditPartyFormContent(
     viewModel: AppViewModel,
     party: Party?,
     modifier: Modifier = Modifier,
@@ -1620,14 +1682,6 @@ fun EditPartyForm(
         }
         return
     }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
     var name by remember(party.id) { mutableStateOf(party.name) }
     var type by remember(party.id) { mutableStateOf(party.type) }
     var phone by remember(party.id) { mutableStateOf(party.phone) }
@@ -1771,7 +1825,7 @@ fun EditPartyForm(
                                 .clickable { type = code },
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) Color.White else AppColors.cardBg
+                                containerColor = if (isSelected) AppColors.textPrimary else AppColors.cardBg
                             ),
                             border = BorderStroke(
                                 1.dp,
@@ -1786,7 +1840,7 @@ fun EditPartyForm(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) AppColors.textPrimary else AppColors.textSecondary
+                                    color = if (isSelected) Color.White else AppColors.textSecondary
                                 )
                             }
                         }
@@ -1810,7 +1864,7 @@ fun EditPartyForm(
                             modifier = Modifier.fillMaxWidth().testTag("party_name_input"),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1821,7 +1875,7 @@ fun EditPartyForm(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1832,7 +1886,7 @@ fun EditPartyForm(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         val focusManager = LocalFocusManager.current
@@ -1855,7 +1909,7 @@ fun EditPartyForm(
                                 label = { Text("State") },
                                 leadingIcon = { Icon(AppIcons.Map, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors(),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                 trailingIcon = {
                                     Icon(
@@ -1905,7 +1959,7 @@ fun EditPartyForm(
                             leadingIcon = { Icon(AppIcons.Location, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1941,7 +1995,7 @@ fun EditPartyForm(
                             placeholder = { Text("15-digit GSTIN", color = AppColors.inputPlaceholder) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                         GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
 
@@ -1952,7 +2006,7 @@ fun EditPartyForm(
                             leadingIcon = { Icon(AppIcons.Card, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1973,7 +2027,7 @@ fun EditPartyForm(
                             leadingIcon = { Icon(AppIcons.CurrencyRupee, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1983,7 +2037,7 @@ fun EditPartyForm(
                             leadingIcon = { Icon(AppIcons.Clock, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2001,7 +2055,7 @@ fun EditPartyForm(
                                 },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                             )
 
                             Row(modifier = Modifier.weight(0.8f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2035,13 +2089,14 @@ fun EditPartyForm(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                         if (pinLookupMessage.isNotBlank()) {
                             Text(
                                 text = pinLookupMessage,
-                                color = if (pinLookupSuccess) AppColors.success else AppColors.textTertiary,
-                                fontSize = 11.sp
+                                color = if (pinLookupSuccess) AppColors.success else AppColors.error,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
 
@@ -2060,7 +2115,7 @@ fun EditPartyForm(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -2081,7 +2136,7 @@ fun EditPartyForm(
                             leadingIcon = { Icon(AppIcons.Description, contentDescription = null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -2134,17 +2189,56 @@ fun EditPartyForm(
             }
         }
     }
-    }
 }
 
 // Party Detailed General Ledger Statement/Reminder screen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun PartyActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    showLabel: Boolean = true
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Surface.sectionHeaderBg)
+                .border(1.dp, Surface.cardBorder, RoundedCornerShape(24.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (accent) AppColors.error else AppColors.textPrimary,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = label,
+                fontSize = 16.sp,
+                color = if (accent) AppColors.error else AppColors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
 fun PartyDetailScreen(
     viewModel: AppViewModel,
     partyId: String,
     modifier: Modifier = Modifier,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val parties by viewModel.parties.collectAsState()
@@ -2158,24 +2252,29 @@ fun PartyDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            Row(
+            // Party name dead-centered in the header row (back button left).
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 CircleIconButton(
                     icon = AppIcons.Back,
                     contentDescription = "Back",
-                    onClick = onNavigateBack
+                    onClick = onNavigateBack,
+                    size = 56
                 )
-                Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = party?.name ?: "Party Ledger",
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
-                    color = AppColors.textPrimary
+                    color = AppColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 72.dp)
                 )
             }
         }
@@ -2214,7 +2313,7 @@ fun PartyDetailScreen(
                     .background(Color.Transparent)
                     .padding(innerPadding)
                     .imePadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Party Details Box
@@ -2233,28 +2332,62 @@ fun PartyDetailScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AppIcons.Phone,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = AppColors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Phone: ${p.phone} | Email: ${p.email}", fontSize = 12.sp, color = AppColors.textSecondary)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Contact rows: icon + value only (no text labels,
+                        // no dividers), one row per detail that exists.
+                        if (p.phone.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = AppIcons.Phone,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = AppColors.textSecondary
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(p.phone, fontSize = 15.sp, color = AppColors.textPrimary)
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AppIcons.Map,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = AppColors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("GSTIN: ${p.gstin ?: "Unregistered"} | State: ${p.state}", fontSize = 12.sp, color = AppColors.textSecondary)
+                        if (p.email.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = AppIcons.Email,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = AppColors.textSecondary
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(p.email, fontSize = 15.sp, color = AppColors.textPrimary)
+                            }
                         }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        if (!p.gstin.isNullOrBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = AppIcons.Receipt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = AppColors.textSecondary
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(p.gstin!!, fontSize = 15.sp, color = AppColors.textPrimary)
+                            }
+                        }
+                        val partyLocation = listOfNotNull(
+                            p.city.takeIf { it.isNotBlank() },
+                            p.state.takeIf { it.isNotBlank() }
+                        ).joinToString(" · ")
+                        if (partyLocation.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = AppIcons.Map,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = AppColors.textSecondary
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(partyLocation, fontSize = 15.sp, color = AppColors.textPrimary)
+                            }
+                        }
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -2268,20 +2401,30 @@ fun PartyDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Outstanding Balance:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Outstanding Balance", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = AppColors.textSecondary)
                                 val color = when {
                                     finalOutstanding == 0.0 -> AppColors.textPrimary
-                                    finalOutstanding > 0 -> AppColors.debit
-                                    else -> AppColors.credit
+                                    finalOutstanding > 0 -> AppColors.success
+                                    else -> AppColors.error
                                 }
                                 Text(
                                     text = Utils.formatIndianCurrency(Math.abs(finalOutstanding)) + if (finalOutstanding >= 0) " DR" else " CR",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
+                                    fontSize = 22.sp,
                                     color = color
                                 )
                             }
                         }
+                    }
+                    PartyActionButton(
+                        icon = AppIcons.Edit,
+                        label = "Edit",
+                        onClick = { showEditParty = true },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 20.dp, end = 20.dp),
+                        showLabel = false
+                    )
                     }
                 }
                 }
@@ -2290,63 +2433,25 @@ fun PartyDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (p.phone.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = {
+                    PartyActionButton(
+                        icon = AppIcons.Phone,
+                        label = "Call",
+                        onClick = {
+                            if (p.phone.isBlank()) {
+                                Toast.makeText(context, "No phone number saved", Toast.LENGTH_SHORT).show()
+                            } else {
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.phone}")))
                                 }.onFailure {
                                     Toast.makeText(context, "No dialler available", Toast.LENGTH_SHORT).show()
                                 }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Icon(imageVector = AppIcons.Phone, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(16.dp))
-                            Text("Call")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { showEditParty = true },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(imageVector = AppIcons.Edit, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(16.dp))
-                        Text("Edit Party")
-                    }
-                    OutlinedButton(
-                        onClick = { showDeleteParty = true },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, AppColors.error)
-                    ) {
-                        Text("Delete", color = AppColors.error)
-                    }
-                }
-
-                if (showEditParty) {
-                    EditPartyForm(
-                        viewModel = viewModel,
-                        party = p,
-                        onDismiss = { showEditParty = false }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
                     )
-                }
-                PartyDeleteSheet(
-                    visible = showDeleteParty,
-                    count = 1,
-                    totalOutstanding = kotlin.math.abs(finalOutstanding),
-                    ledgerEntryCount = matchedEntries.size,
-                    onConfirm = {
-                        showDeleteParty = false
-                        viewModel.deleteParty(p.id)
-                        onNavigateBack()
-                    },
-                    onDismiss = { showDeleteParty = false }
-                )
-
-                // Payment Reminder Trigger email button
-                if (finalOutstanding > 0) {
-                    Button(
+                    PartyActionButton(
+                        icon = AppIcons.Email,
+                        label = "Email",
                         onClick = {
                             val emailSubject = Uri.encode("Payment Reminder - Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
                             val emailBody = Uri.encode(
@@ -2379,17 +2484,40 @@ fun PartyDetailScreen(
                                 Toast.makeText(context, "No email client configured on device.", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(imageVector = AppIcons.Email, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                        Text("Send Email Payment Reminder")
-                    }
+                        modifier = Modifier.weight(1f)
+                    )
+                    PartyActionButton(
+                        icon = AppIcons.Delete,
+                        label = "Delete",
+                        onClick = { showDeleteParty = true },
+                        modifier = Modifier.weight(1f),
+                        accent = true
+                    )
                 }
 
+                if (showEditParty) {
+                    EditPartyForm(
+                        viewModel = viewModel,
+                        party = p,
+                        onDismiss = { showEditParty = false },
+                        embedded = embedded
+                    )
+                }
+                PartyDeleteSheet(
+                    visible = showDeleteParty,
+                    count = 1,
+                    totalOutstanding = kotlin.math.abs(finalOutstanding),
+                    ledgerEntryCount = matchedEntries.size,
+                    onConfirm = {
+                        showDeleteParty = false
+                        viewModel.deleteParty(p.id)
+                        onNavigateBack()
+                    },
+                    onDismiss = { showDeleteParty = false }
+                )
+
                 // Statement Header
-                Text("LEDGER STATEMENT", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppColors.textPrimary)
+                Text("LEDGER STATEMENT", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = AppColors.textPrimary)
 
                 // Sub-statement Table Grid
                 Card(
@@ -2404,14 +2532,17 @@ fun PartyDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                                 .background(AppColors.sectionHeaderBg)
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(horizontal = 12.dp, vertical = 14.dp)
                         ) {
-                            Text("Date", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
-                            Text("Debit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Credit (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("Balance (₹)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
+                            Text("Date", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f).padding(horizontal = 6.dp))
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                            Text("Debit (₹)", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                            Text("Credit (₹)", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                            Text("Balance (₹)", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f).padding(horizontal = 6.dp))
                         }
 
                         if (statementRows.isEmpty() && runningBalance == 0.0) {
@@ -2427,24 +2558,27 @@ fun PartyDetailScreen(
                                     .weight(1f)
                                     .fillMaxWidth()
                                     .imePadding(),
-                                contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 120.dp)
+                                contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 16.dp)
                             ) {
                                 items(statementRows, key = { it.entry.id }) { row ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .height(IntrinsicSize.Max)
+                                            .padding(horizontal = 12.dp, vertical = 14.dp)
                                     ) {
-                                        Text(Utils.formatDate(row.entry.date), fontSize = 11.sp, modifier = Modifier.weight(0.9f))
-                                        Text(if (row.entry.debit > 0) Utils.formatIndianNumber(row.entry.debit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        Text(if (row.entry.credit > 0) Utils.formatIndianNumber(row.entry.credit) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        
+                                        Text(Utils.formatDate(row.entry.date), fontSize = 16.sp, modifier = Modifier.weight(0.9f).padding(horizontal = 6.dp))
+                                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                                        Text(if (row.entry.debit > 0) Utils.formatIndianNumber(row.entry.debit) else "-", fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                                        Text(if (row.entry.credit > 0) Utils.formatIndianNumber(row.entry.credit) else "-", fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+
                                         val rowBal = row.runningBalance
                                         val displayStr = Utils.formatIndianCurrency(Math.abs(rowBal)) + if (rowBal >= 0) " DR" else " CR"
                                         val color = if (rowBal >= 0) AppColors.debit else AppColors.credit
 
-                                        Text(displayStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.weight(1.2f))
+                                        Text(displayStr, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.weight(1.2f).padding(horizontal = 6.dp))
                                     }
                                     HorizontalDivider(color = AppColors.border)
                                 }
@@ -2453,15 +2587,18 @@ fun PartyDetailScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                .height(IntrinsicSize.Max)
+                                                .padding(horizontal = 12.dp, vertical = 14.dp)
                                         ) {
-                                            Text("Opening Balance", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f))
-                                            Text(if (runningBalance > 0) Utils.formatIndianNumber(runningBalance) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                            Text(if (runningBalance < 0) Utils.formatIndianNumber(-runningBalance) else "-", fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            Text("Opening Balance", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f).padding(horizontal = 6.dp))
+                                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                                            Text(if (runningBalance > 0) Utils.formatIndianNumber(runningBalance) else "-", fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
+                                            Text(if (runningBalance < 0) Utils.formatIndianNumber(-runningBalance) else "-", fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
                                             val openStr = Utils.formatIndianCurrency(Math.abs(runningBalance)) + if (runningBalance >= 0) " DR" else " CR"
                                             val openColor = if (runningBalance >= 0) AppColors.debit else AppColors.credit
-                                            Text(openStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = openColor, modifier = Modifier.weight(1.2f))
+                                            Text(openStr, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = openColor, modifier = Modifier.weight(1.2f).padding(horizontal = 6.dp))
                                         }
                                     }
                                 }

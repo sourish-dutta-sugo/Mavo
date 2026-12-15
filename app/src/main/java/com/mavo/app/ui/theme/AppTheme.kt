@@ -59,15 +59,18 @@ data class AppTheme(
         // Selected only via the Appearance toggle, never via legacy theme names.
         val DARK = AppTheme(
             name = ThemeNames.MAVO,
-            backgroundPrimary = Color(0xFF0E1012),
-            backgroundSecondary = Color(0xFF16191D),
-            backgroundTertiary = Color(0xFF1E2228),
+            // One shade step lighter than pure-black obsidian (canvas reads
+            // as deep charcoal, not a black hole); whites dimmed one step
+            // so text sits with the background instead of shouting.
+            backgroundPrimary = Color(0xFF16181D),
+            backgroundSecondary = Color(0xFF1F2228),
+            backgroundTertiary = Color(0xFF272B33),
             accentPrimary = Color(0xFF8CE025),
             accentLight = Color(0xFF263B11),
-            textPrimary = Color(0xFFEAECEF),
-            textSecondary = Color(0xFF9099A4),
-            textTertiary = Color(0xFF636B75),
-            statusBarColor = Color(0xFF0E1012),
+            textPrimary = Color(0xFFD8DBDF),
+            textSecondary = Color(0xFF868E99),
+            textTertiary = Color(0xFF5D646E),
+            statusBarColor = Color(0xFF16181D),
             statusBarDarkIcons = false,
             isDark = true
         )
@@ -112,8 +115,8 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefs.edit().putBoolean("dark_mode", dark).apply()
             // ThemeRuntime (read by design tokens) is deliberately NOT flipped
-            // here: MainActivity flips it mid-way through the toggle-origin
-            // circular reveal so the whole screen does not pop instantly.
+            // here: MainActivity flips it as the circular reveal from the
+            // toggle runs under the content.
             _currentTheme.value = AppTheme.forMode(dark)
         }
     }
@@ -143,10 +146,10 @@ fun MavoTheme(
             onPrimary = Color(0xFF0E1012),
             primaryContainer = appTheme.accentLight,
             onPrimaryContainer = Color(0xFFB5F75E),
-            secondary = Color(0xFFEAECEF),
+            secondary = Color(0xFFD8DBDF),
             onSecondary = Color(0xFF0E1012),
-            secondaryContainer = Color(0xFF1E2228),
-            onSecondaryContainer = Color(0xFFEAECEF),
+            secondaryContainer = Color(0xFF272B33),
+            onSecondaryContainer = Color(0xFFD8DBDF),
             tertiary = Color(0xFFB5F75E),
             onTertiary = Color(0xFF0E1012),
             tertiaryContainer = Color(0xFF1E2918),
@@ -157,13 +160,13 @@ fun MavoTheme(
             onSurface = appTheme.textPrimary,
             surfaceVariant = appTheme.backgroundTertiary,
             onSurfaceVariant = appTheme.textSecondary,
-            surfaceContainerLowest = Color(0xFF16191D),
-            surfaceContainerLow = Color(0xFF0E1012),
-            surfaceContainer = Color(0xFF16191D),
-            surfaceContainerHigh = Color(0xFF1E2228),
-            surfaceContainerHighest = Color(0xFF272C33),
-            surfaceBright = Color(0xFF16191D),
-            surfaceDim = Color(0xFF0E1012),
+            surfaceContainerLowest = Color(0xFF1F2228),
+            surfaceContainerLow = Color(0xFF16181D),
+            surfaceContainer = Color(0xFF1F2228),
+            surfaceContainerHigh = Color(0xFF272B33),
+            surfaceContainerHighest = Color(0xFF30363F),
+            surfaceBright = Color(0xFF1F2228),
+            surfaceDim = Color(0xFF16181D),
             surfaceTint = appTheme.backgroundSecondary,
             outline = Color(0xFF3B424D),
             outlineVariant = Color(0xFF2E343D),
@@ -171,8 +174,8 @@ fun MavoTheme(
             onError = Color(0xFFFFFFFF),
             errorContainer = Color(0xFFF8D7DA),
             onErrorContainer = Color(0xFF842029),
-            scrim = Color(0xFF050607),
-            inverseSurface = Color(0xFFF4F5F7),
+            scrim = Color(0xFF0B0D0F),
+            inverseSurface = Color(0xFFE3E6EA),
             inverseOnSurface = Color(0xFF121212),
             inversePrimary = Color(0xFFA8F542)
         )
@@ -255,7 +258,7 @@ object MavoTextFieldDefaults {
         focusedBorderColor = Surface.inputBorderFocus,
         unfocusedBorderColor = Surface.inputBorder,
         disabledBorderColor = Surface.inputBorder,
-        focusedLabelColor = AppColors.primaryText,
+        focusedLabelColor = AppColors.textPrimary,
         unfocusedLabelColor = AppColors.textSecondary,
         focusedPlaceholderColor = AppColors.textTertiary,
         unfocusedPlaceholderColor = AppColors.textTertiary,

@@ -88,3 +88,11 @@ Supersedes the previous Mavo Loop peach/aubergine/mango palette (2026-12-13). Tw
 **Chose:** Typed UI read snapshot caching in process memory, keyed by dataset and financial year.  
 **Over:** Disk-based intermediate caching or uncached Room queries on every recomposition.  
 **Why:** Provides instantaneous UI rendering upon screen navigation while keeping Room as the single source of truth. Room emissions replace snapshots instantly; read failures preserve cached UI data and present a retry banner.
+
+---
+
+## D11: Device-Class Screen Selection (Phone vs Tablet) — supersedes the screen-choice half of D9
+
+**Chose:** Phone-vs-tablet screen implementations and top-level navigation follow the **device class** (`LocalUseTabletScreens` = `smallestScreenWidthDp >= 600` **and** window not Compact), provided once in `MainActivity`. Window width (`WindowWidthSizeClass`) still drives in-screen adaptation *within* an implementation (two-pane splits on tablets, pane layouts, max-width caps).
+**Over:** Choosing implementations by window width alone (the pre-2026-12-15 rule: every router used `usesNavigationRail()` = window ≥600dp).
+**Why:** A phone in landscape is an Expanded-width window (≈891dp wide, 411dp smallest width) — window width alone routed it to the tablet screens, the pill rail, and two-pane branches, with tablet-sized cards/spacing squeezed into a ~411dp-tall viewport. Device class keeps phones on phone screens at phone sizes in both orientations and keeps narrow tablet split-screen panes on phone screens. Verified on Galaxy A34 (SM-A346E) over wireless ADB: landscape Dashboard/Vouchers/Parties/Settings/Products/New Voucher/Reports all render their mobile implementations; portrait is unchanged.

@@ -63,7 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.mavo.app.ui.theme.AppColors
+import com.mavo.app.ui.theme.BrandColors
 import com.mavo.app.ui.theme.DimensionTokens
 import com.mavo.app.ui.theme.ElevationTokens
 import com.mavo.app.ui.theme.IconTokens
@@ -102,6 +104,35 @@ fun CircleIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(IconTokens.medium)
+        )
+    }
+}
+
+/** Lime create (+) button that sits on a screen's header line (same row as
+ * the back arrow + title), replacing the old floating shell FAB. */
+@Composable
+fun HeaderCreateButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    sizeDp: Int = 56
+) {
+    Box(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(BrandColors.mangoPunch)
+            .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = AppIcons.Add,
+            contentDescription = contentDescription,
+            tint = BrandColors.aubergineInk,
+            modifier = Modifier.size(28.dp)
         )
     }
 }

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.Utils
 import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.ScreenBorder
@@ -87,6 +88,7 @@ fun VoucherDetailScreen(
 ) {
     val vouchers by viewModel.vouchers.collectAsState()
     val parties by viewModel.parties.collectAsState()
+    val profile by viewModel.profile.collectAsState()
     val ledgerEntries by viewModel.ledgerEntries.collectAsState()
     val items by viewModel.getItemsForVoucher(voucherId).collectAsState(initial = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
@@ -118,7 +120,7 @@ fun VoucherDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            DetailHeader(title = "", onBack = onBack, showMenu = false, onDelete = {})
+            DetailHeader(title = "", onBack = onBack)
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = AppIcons.ClipboardText,
@@ -138,9 +140,7 @@ fun VoucherDetailScreen(
         topBar = {
             DetailHeader(
                 title = voucherTypeLabel(voucher.type),
-                onBack = onBack,
-                showMenu = true,
-                onDelete = { showDeleteSheet = true }
+                onBack = onBack
             )
         },
         bottomBar = {
@@ -151,12 +151,13 @@ fun VoucherDetailScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DetailAction(icon = AppIcons.Edit, label = "Edit", onClick = onEdit, modifier = Modifier.weight(1f))
                     DetailAction(icon = AppIcons.Share, label = "Share", onClick = { runPdfDocumentAction { _, pdfFile -> shareInvoicePdf(context, pdfFile) } }, modifier = Modifier.weight(1f))
                     DetailAction(icon = AppIcons.FilePdf, label = "PDF", onClick = onOpenInvoice, modifier = Modifier.weight(1f))
                     DetailAction(icon = AppIcons.Print, label = "Print", onClick = { runPdfDocumentAction { bundle, pdfFile -> printInvoice(context, pdfFile, bundle.document.invoiceNumber) } }, modifier = Modifier.weight(1f))
+                    DetailAction(icon = AppIcons.Delete, label = "Delete", onClick = { showDeleteSheet = true }, modifier = Modifier.weight(1f), accent = true)
                 }
             }
         }
@@ -168,174 +169,45 @@ fun VoucherDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            AnimatedVisibility(
-                visible = headerVisible,
-                enter = scaleIn(
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                    initialScale = 0.96f
-                ) + fadeIn(animationSpec = tween(180)),
-                exit = fadeOut()
-            ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shape = ShapeTokens.card,
-                tonalElevation = 0.dp,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Surface.cardBorder)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "${voucher.voucherNo} \u00B7 ${fullDate(voucher.date)}",
-                        fontSize = 14.sp,
-                        color = AppColors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = party?.name ?: "Cash / Bank Account",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary,
-                        lineHeight = 36.sp
-                    )
-                    if (!party?.gstin.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "GSTIN ${party?.gstin} \u00B7 ${party?.state.orEmpty().ifBlank { party?.city.orEmpty() }}",
-                            fontSize = 14.sp,
-                            color = AppColors.textSecondary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column {
-                            Text(
-                                text = "Total",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.sp,
-                                color = AppColors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = Utils.formatIndianCurrency(voucher.netAmount),
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                        StatusPill(status = voucher.status)
-                    }
-                }
-            }
-            }
+            // Ticket preview (same as the create-flow Review ticket) with
+            // the extra details carried inside it, below the tear line.
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = ScreenBorder)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (items.isNotEmpty()) {
-                ZbCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0) {
-                    items.forEachIndexed { index, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.productName,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.textPrimary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${qtyLabel(item.qty)} \u00D7 ${Utils.formatIndianCurrency(item.rate)}",
-                                    fontSize = 14.sp,
-                                    color = AppColors.textSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = Utils.formatIndianCurrency(item.taxableAmount),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppColors.textPrimary
-                            )
-                        }
-                        if (index != items.lastIndex) {
-                            HorizontalDivider(color = ScreenBorder)
-                        }
-                    }
+            val extraDetails = buildList {
+                add("Status" to if (voucher.status == "DRAFT") "Draft" else "Posted")
+                party?.gstin?.takeIf { it.isNotBlank() }?.let { add("Party GSTIN" to it) }
+                val partyAddress = listOfNotNull(
+                    party?.address?.takeIf { it.isNotBlank() },
+                    party?.city?.takeIf { it.isNotBlank() },
+                    party?.state?.takeIf { it.isNotBlank() }
+                ).joinToString(", ")
+                if (partyAddress.isNotBlank()) add("Party Address" to partyAddress)
+                profile?.gstin?.takeIf { it.isNotBlank() }?.let { add("Business GSTIN" to it) }
+                if (voucher.paymentMode.isNotBlank()) add("Payment Mode" to voucher.paymentMode)
+                if (voucher.roundOff != 0.0) {
+                    add("Round Off" to Utils.formatIndianCurrency(voucher.roundOff))
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                if (voucher.transporterName.isNotBlank()) add("Transporter" to voucher.transporterName)
+                if (voucher.vehicleNo.isNotBlank()) add("Vehicle No." to voucher.vehicleNo)
+                if (voucher.lrNo.isNotBlank()) add("LR No." to voucher.lrNo)
+                if (voucher.destination.isNotBlank()) add("Destination" to voucher.destination)
+                if (voucher.transportGstin.isNotBlank()) add("Transporter GSTIN" to voucher.transportGstin)
             }
-
-            ZbCard(modifier = Modifier.fillMaxWidth()) {
-                if (items.isEmpty()) {
-                    DetailTotalRow(
-                        label = when (voucher.type) {
-                            "RECEIPT" -> "Amount received"
-                            "PAYMENT" -> "Amount paid"
-                            "EXPENSE" -> "Expense amount"
-                            "INCOME" -> "Income amount"
-                            else -> "Amount"
-                        },
-                        value = Utils.formatIndianCurrency(voucher.netAmount)
-                    )
-                    HorizontalDivider(color = ScreenBorder)
-                    DetailTotalRow(
-                        label = "Payment mode",
-                        value = voucher.paymentMode.ifBlank { "—" }
-                    )
-                    if (voucher.roundOff != 0.0) {
-                        HorizontalDivider(color = ScreenBorder)
-                        DetailTotalRow(
-                            label = "Round Off",
-                            value = Utils.formatIndianCurrency(voucher.roundOff)
-                        )
-                    }
-                } else {
-                    DetailTotalRow(
-                        label = "Subtotal",
-                        value = Utils.formatIndianCurrency(voucher.taxableAmount)
-                    )
-                    val taxTotal = voucher.cgst + voucher.sgst + voucher.igst
-                    if (taxTotal != 0.0) {
-                        HorizontalDivider(color = ScreenBorder)
-                        DetailTotalRow(
-                            label = "Tax (${if (voucher.isIgst) "IGST" else "CGST + SGST"})",
-                            value = Utils.formatIndianCurrency(taxTotal)
-                        )
-                    }
-                    if (voucher.roundOff != 0.0) {
-                        HorizontalDivider(color = ScreenBorder)
-                        DetailTotalRow(
-                            label = "Round Off",
-                            value = Utils.formatIndianCurrency(voucher.roundOff)
-                        )
-                    }
-                    if (items.any { it.discount != 0.0 }) {
-                        HorizontalDivider(color = ScreenBorder)
-                        val discountTotal = items.sumOf { item ->
-                            if (item.discountType == "AMOUNT") item.discount
-                            else item.qty * item.rate * item.discount / 100.0
-                        }
-                        DetailTotalRow(
-                            label = "Discount included above",
-                            value = Utils.formatIndianCurrency(discountTotal)
-                        )
-                    }
-                }
-            }
+            VoucherTicketPreview(
+                profile = profile,
+                party = party,
+                voucherNo = voucher.voucherNo,
+                voucherDate = voucher.date,
+                lineItems = items,
+                additionalCharges = InvoiceGenerator.parseAdditionalCharges(voucher.additionalChargesJson),
+                taxableAmount = voucher.taxableAmount,
+                cgst = voucher.cgst,
+                sgst = voucher.sgst,
+                igst = voucher.igst,
+                netAmount = voucher.netAmount,
+                selectedType = voucher.type,
+                narration = voucher.narration.orEmpty(),
+                extraDetails = extraDetails
+            )
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -356,54 +228,32 @@ fun VoucherDetailScreen(
 @Composable
 private fun DetailHeader(
     title: String,
-    onBack: () -> Unit,
-    showMenu: Boolean,
-    onDelete: () -> Unit
+    onBack: () -> Unit
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Row(
+    // Same chrome as the Vouchers/Parties headers: no strip background
+    // (only the back button carries its own circle background), and a
+    // heading-sized title optically centered in the row.
+    val isTablet = LocalUseTabletScreens.current
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.cardBg)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         CircleIconButton(
             icon = AppIcons.Back,
             contentDescription = "Back",
-            onClick = onBack
+            onClick = onBack,
+            size = if (isTablet) 56 else 48
         )
-        Spacer(modifier = Modifier.weight(1f))
         Text(
             text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.sp,
-            color = AppColors.textSecondary,
-            textAlign = TextAlign.Center
+            fontSize = if (isTablet) 24.sp else 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.textPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.Center)
         )
-        Spacer(modifier = Modifier.weight(1f))
-        if (showMenu) {
-            Box {
-                CircleIconButton(
-                    icon = AppIcons.MoreHoriz,
-                    contentDescription = "More options",
-                    onClick = { menuOpen = true }
-                )
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = AppColors.error) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        }
-                    )
-                }
-            }
-        } else {
-            Spacer(modifier = Modifier.width(44.dp))
-        }
     }
 }
 
@@ -431,7 +281,8 @@ private fun DetailAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accent: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -449,12 +300,16 @@ private fun DetailAction(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = AppColors.textPrimary,
+                tint = if (accent) AppColors.error else AppColors.textPrimary,
                 modifier = Modifier.size(20.dp)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = label, fontSize = 12.sp, color = AppColors.textSecondary)
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = if (accent) AppColors.error else AppColors.textSecondary
+        )
     }
 }
 

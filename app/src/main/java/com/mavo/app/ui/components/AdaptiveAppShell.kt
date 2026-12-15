@@ -320,7 +320,9 @@ fun AdaptiveNavigationRail(
     destinations: List<AppNavigationDestination>,
     currentRoute: String?,
     onNavigate: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Phone landscape: same pill, squeezed to fit a ~411dp-tall viewport.
+    compact: Boolean = false
 ) {
     if (destinations.isEmpty()) return
     val selectedIndex = remember(currentRoute, destinations) {
@@ -330,17 +332,23 @@ fun AdaptiveNavigationRail(
     // Floating vertical pill (the bottom bar rotated): dark pill container,
     // white selected segment, no create button (Create lives on the
     // dashboard quick actions / screen FABs). Search sits separately below.
+    // Compact (phone landscape): the container itself is squarish
+    // (24dp corners) to match the squarish selection segment.
+    val containerShape = if (compact) RoundedCornerShape(24.dp) else RoundedCornerShape(999.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(containerShape)
             .background(Ink.borderDark)
-            .border(DimensionTokens.borderThin, Ink.slate, RoundedCornerShape(999.dp))
-            .padding(horizontal = 8.dp, vertical = 24.dp),
+            .border(DimensionTokens.borderThin, Ink.slate, containerShape)
+            .padding(
+                horizontal = if (compact) 6.dp else 8.dp,
+                vertical = if (compact) 10.dp else 24.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        val itemHeight = 88.dp
-        val spacing = 6.dp
+        val itemHeight = if (compact) 54.dp else 88.dp
+        val spacing = if (compact) 4.dp else 6.dp
         BoxWithConstraints {
             val indicatorOffsetVertical by animateDpAsState(
                 targetValue = (itemHeight + spacing) * selectedIndex,
@@ -351,14 +359,16 @@ fun AdaptiveNavigationRail(
                 label = "rail_indicator_offset"
             )
 
-            // Vertical capsule indicator (inverted from the bottom bar's
-            // horizontal pill): narrower than the item, centred on it.
+            // Vertical indicator (inverted from the bottom bar's horizontal
+            // pill): narrower than the item, centred on it. Compact (phone
+            // landscape) uses a squarish rounded rect instead of a full
+            // circle so neighbouring items don't read as touching circles.
             Box(
                 modifier = Modifier
-                    .offset(x = 6.dp, y = indicatorOffsetVertical)
-                    .width(60.dp)
+                    .offset(x = if (compact) 2.dp else 6.dp, y = indicatorOffsetVertical)
+                    .width(if (compact) 54.dp else 60.dp)
                     .height(itemHeight)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(if (compact) RoundedCornerShape(16.dp) else RoundedCornerShape(999.dp))
                     .background(Color.White)
             )
 
@@ -386,7 +396,7 @@ fun AdaptiveNavigationRail(
 
                     Box(
                         modifier = Modifier
-                            .width(72.dp)
+                            .width(if (compact) 58.dp else 72.dp)
                             .height(itemHeight)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -405,12 +415,12 @@ fun AdaptiveNavigationRail(
                                 imageVector = destination.icon,
                                 contentDescription = destination.label,
                                 tint = iconColor,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(if (compact) 24.dp else 30.dp)
                             )
                             Spacer(modifier = Modifier.height(LayoutTokens.micro))
                             Text(
                                 text = destination.label,
-                                fontSize = TextSizeTokens.bodyMedium,
+                                fontSize = if (compact) TextSizeTokens.caption else TextSizeTokens.bodyMedium,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = textColor
                             )

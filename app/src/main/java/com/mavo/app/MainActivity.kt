@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import com.mavo.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Badge
@@ -107,6 +109,11 @@ import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.ui.AppNavigationDestination
 import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.components.AdaptiveNavigationBar
 import com.mavo.app.ui.components.AdaptiveNavigationRail
@@ -148,7 +155,6 @@ import com.mavo.app.ui.theme.LocalAppTheme
 import com.mavo.app.ui.theme.MavoTheme
 import com.mavo.app.ui.theme.ThemeRuntime
 import com.mavo.app.ui.theme.ThemeViewModel
-import com.mavo.app.ui.usesNavigationRail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -164,7 +170,7 @@ private object Routes {
     const val Products = "products"
     const val LowStock = "lowstock"
     const val BankCash = "bank_cash"
-    const val NewVoucher = "new_voucher?voucherId={voucherId}"
+    const val NewVoucher = "new_voucher?voucherId={voucherId}&type={type}&fromPicker={fromPicker}"
     const val NewVoucherBase = "new_voucher"
     const val Invoice = "invoice/{voucherId}"
     const val VoucherDetail = "voucher_detail/{voucherId}"
@@ -178,8 +184,19 @@ private val topLevelDestinations = listOf(
     AppNavigationDestination(Routes.Settings, "More", AppIcons.Settings)
 )
 
-private fun newVoucherRoute(voucherId: String? = null): String =
-    voucherId?.let { "${Routes.NewVoucherBase}?voucherId=$it" } ?: Routes.NewVoucherBase
+private fun newVoucherRoute(
+    voucherId: String? = null,
+    type: String? = null,
+    fromPicker: Boolean = false
+): String {
+    val params = listOfNotNull(
+        voucherId?.let { "voucherId=$it" },
+        type?.let { "type=$it" },
+        if (fromPicker) "fromPicker=true" else null
+    )
+    return if (params.isEmpty()) Routes.NewVoucherBase
+    else "${Routes.NewVoucherBase}?${params.joinToString("&")}"
+}
 
     private fun invoiceRoute(voucherId: String): String = "invoice/$voucherId"
 
@@ -204,49 +221,90 @@ class MainActivity : ComponentActivity() {
             val currentTheme by themeViewModel.currentTheme.collectAsState()
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
 
-            // Dark-mode toggle reveal: expand a circle of the incoming
-            // background from the switch, flip the applied theme (and the
-            // global token runtime) only once covered, then shrink away.
+            // Dark-mode toggle reveal: theme flips instantly; a disc of the
+            // incoming background spreads from (ON) or contracts to (OFF)
+            // the switch UNDER the content (see LaunchedEffect below).
             var appliedTheme by remember { mutableStateOf(currentTheme) }
             val revealRadius = remember { Animatable(0f) }
-            val revealAlpha = remember { Animatable(1f) }
             var revealActive by remember { mutableStateOf(false) }
             var pendingRevealBg by remember { mutableStateOf<Color?>(null) }
+            // Outgoing canvas colour held behind the scaffold during the
+            // reveal, so the ON disc expansion stays visible behind cards
+            // (the scaffold canvas goes transparent while revealing).
+            var revealOutgoingBg by remember { mutableStateOf<Color?>(null) }
             val revealConfiguration = LocalConfiguration.current
             val revealDensity = LocalDensity.current
+            // First run only primes the applied theme (cold-start flow
+            // emission) — never play the reveal on launch.
+            var revealPrimed by remember { mutableStateOf(false) }
             LaunchedEffect(currentTheme) {
+                if (!revealPrimed) {
+                    revealPrimed = true
+                    appliedTheme = currentTheme
+                    ThemeRuntime.currentTheme.value = currentTheme
+                    return@LaunchedEffect
+                }
                 if (currentTheme != appliedTheme) {
+                    // Animations toggle OFF: no reveal animation — snap
+                    // straight to the new theme (icons/text/colours change
+                    // instantly, exactly like every other motion setting).
+                    if (!com.mavo.app.ui.animation.MotionSettings.immersive) {
+                        ThemeRuntime.currentTheme.value = currentTheme
+                        appliedTheme = currentTheme
+                        revealActive = false
+                        pendingRevealBg = null
+                        revealOutgoingBg = null
+                        return@LaunchedEffect
+                    }
                     val maxRadius = with(revealDensity) {
                         kotlin.math.hypot(
                             revealConfiguration.screenWidthDp.dp.toPx(),
                             revealConfiguration.screenHeightDp.dp.toPx()
                         )
                     }
-                    if (currentTheme.isDark) {
-                        // Turning dark ON: dark spreads from the toggle and
-                        // stays — flip once covered, then fade the cover away
-                        // in place (same colour as the new background).
-                        pendingRevealBg = currentTheme.backgroundPrimary
-                        revealActive = true
-                        revealAlpha.snapTo(1f)
-                        revealRadius.snapTo(0f)
-                        revealRadius.animateTo(maxRadius, tween(550, easing = FastOutSlowInEasing))
-                        ThemeRuntime.currentTheme.value = currentTheme
-                        appliedTheme = currentTheme
-                        revealAlpha.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+                    // Circular reveal from the switch, UNDER the content
+                    // (behind cards/text, above the scaffold canvas): the
+                    // theme flips instantly and the incoming background
+                    // disc spreads from (ON) or contracts to (OFF) the
+                    // toggle behind the UI — nothing covers the content.
+                    val turningDark = currentTheme.isDark
+                    pendingRevealBg =
+                        if (turningDark) currentTheme.backgroundPrimary else appliedTheme.backgroundPrimary
+                    // Held canvas behind the (transparent) scaffold: outgoing
+                    // colour when turning ON (disc spreads over light), incoming
+                    // colour when turning OFF (dark disc contracts over light).
+                    revealOutgoingBg =
+                        if (turningDark) appliedTheme.backgroundPrimary else currentTheme.backgroundPrimary
+                    revealActive = true
+                    if (turningDark) {
+                        // ON: disc spreads behind the still-light cards first
+                        // (prominent in the canvas gaps, mirroring OFF), theme
+                        // flips at ~55% coverage onto the already-dark canvas.
+                        var flipped = false
+                        val steps = 34
+                        for (i in 1..steps) {
+                            val eased = FastOutSlowInEasing.transform(i.toFloat() / steps)
+                            revealRadius.snapTo(maxRadius * eased)
+                            if (!flipped && eased >= 0.55f) {
+                                flipped = true
+                                ThemeRuntime.currentTheme.value = currentTheme
+                                appliedTheme = currentTheme
+                            }
+                            kotlinx.coroutines.delay(16)
+                        }
+                        if (!flipped) {
+                            ThemeRuntime.currentTheme.value = currentTheme
+                            appliedTheme = currentTheme
+                        }
                     } else {
-                        // Turning dark OFF: light flips in underneath first,
-                        // then the dark circle pulls off toward the toggle.
-                        pendingRevealBg = appliedTheme.backgroundPrimary
-                        revealActive = true
-                        revealAlpha.snapTo(1f)
                         ThemeRuntime.currentTheme.value = currentTheme
                         appliedTheme = currentTheme
                         revealRadius.snapTo(maxRadius)
-                        revealRadius.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+                        revealRadius.animateTo(0f, tween(500, easing = FastOutSlowInEasing))
                     }
                     revealActive = false
                     pendingRevealBg = null
+                    revealOutgoingBg = null
                 }
             }
             val windowInsetsController = remember(window) {
@@ -255,40 +313,52 @@ class MainActivity : ComponentActivity() {
 
             @Suppress("DEPRECATION")
             SideEffect {
-                val barBg = appliedTheme.statusBarColor
+                // Bars follow the TARGET theme while a reveal runs, so the
+                // status/navigation area flips with the animation start
+                // instead of lagging behind it (visible "stuck" delay).
+                val barTheme = if (revealActive) currentTheme else appliedTheme
+                val barBg = barTheme.statusBarColor
                 window.statusBarColor = barBg.toArgb()
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barBg.toArgb()))
-                windowInsetsController.isAppearanceLightStatusBars = appliedTheme.statusBarDarkIcons
+                windowInsetsController.isAppearanceLightStatusBars = barTheme.statusBarDarkIcons
                 window.navigationBarColor = Color.Transparent.toArgb()
-                windowInsetsController.isAppearanceLightNavigationBars = appliedTheme.statusBarDarkIcons
+                windowInsetsController.isAppearanceLightNavigationBars = barTheme.statusBarDarkIcons
             }
 
             // Real window size class, in every orientation: layout follows the
             // *window* width (Android adaptive guidance), so a tablet in portrait
             // gets the tablet panes and Samsung split-screen follows the divider.
             // Never force Compact on a tablet - that was the pinched 640dp phone.
+            // Screen *implementation* (phone vs tablet files) follows the device
+            // class instead: smallest width >= 600dp. A phone in landscape is
+            // Expanded-width, but its smallest width is ~411dp - phone screens,
+            // phone spacing, in both orientations.
+            val useTabletScreens =
+                revealConfiguration.smallestScreenWidthDp >= 600 &&
+                    windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
             CompositionLocalProvider(
                 LocalAppTheme provides appliedTheme,
-                LocalAppWindowSizeClass provides windowSizeClass.widthSizeClass
+                LocalAppWindowSizeClass provides windowSizeClass.widthSizeClass,
+                LocalUseTabletScreens provides useTabletScreens
             ) {
                 MavoTheme(appTheme = appliedTheme) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        MainAppEntry(viewModel, themeViewModel, dashboardViewModel)
-                        val revealBg = pendingRevealBg
-                        if (revealActive && revealBg != null) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = revealAlpha.value }
-                                    .drawBehind {
-                                        drawCircle(
-                                            color = revealBg,
-                                            radius = revealRadius.value,
-                                            center = com.mavo.app.ui.animation.ThemeRevealState.origin
-                                        )
-                                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (revealActive && revealOutgoingBg != null) {
+                                    Modifier.background(revealOutgoingBg!!)
+                                } else {
+                                    Modifier
+                                }
                             )
-                        }
+                    ) {
+                        MainAppEntry(
+                            viewModel, themeViewModel, dashboardViewModel,
+                            revealActive = revealActive,
+                            revealBg = pendingRevealBg,
+                            revealRadius = revealRadius
+                        )
                     }
                 }
             }
@@ -301,7 +371,10 @@ fun MainAppEntry(
     viewModel: AppViewModel,
     themeViewModel: ThemeViewModel,
     dashboardViewModel: DashboardViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    revealActive: Boolean = false,
+    revealBg: Color? = null,
+    revealRadius: Animatable<Float, *> = remember { Animatable(0f) }
 ) {
     val context = LocalContext.current
     val dbState by viewModel.dbInitState.collectAsState()
@@ -380,7 +453,10 @@ fun MainAppEntry(
                 viewModel = viewModel,
                 themeViewModel = themeViewModel,
                 dashboardViewModel = dashboardViewModel,
-                modifier = modifier
+                modifier = modifier,
+                revealActive = revealActive,
+                revealBg = revealBg,
+                revealRadius = revealRadius
             )
         }
     }
@@ -391,23 +467,31 @@ private fun AppContent(
     viewModel: AppViewModel,
     themeViewModel: ThemeViewModel,
     dashboardViewModel: DashboardViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    revealActive: Boolean = false,
+    revealBg: Color? = null,
+    revealRadius: Animatable<Float, *> = remember { Animatable(0f) }
 ) {
     val context = LocalContext.current
-    val windowWidthSizeClass = LocalAppWindowSizeClass.current
-    // Tablet window (any orientation, resize/split-screen aware): tablet
-    // *screens* everywhere. Navigation: portrait tablets get the pill bottom
-    // bar + separate search button; landscape tablets get the floating
-    // vertical pill rail on the left (+ separate search circle below it).
+    // Navigation follows the device class, not the window width: phones
+    // (smallest width < 600dp) keep the phone pill bar in both
+    // orientations - portrait at the bottom, landscape as a compact pill
+    // rail on the right (Home at top, search at the bottom, no bottom
+    // bar). Tablets: portrait windows keep the bottom bar, landscape
+    // windows get the floating vertical pill rail on the left
+    // (+ separate search circle below it).
     val appConfig = LocalConfiguration.current
     val isTabletWindow = appConfig.smallestScreenWidthDp >= 600
     val isPortraitTabletWindow = isTabletWindow &&
         appConfig.screenWidthDp <= appConfig.screenHeightDp
-    val showBottomBar = windowWidthSizeClass == WindowWidthSizeClass.Compact ||
-        isPortraitTabletWindow
+    val isPhoneLandscape = !isTabletWindow &&
+        appConfig.screenWidthDp > appConfig.screenHeightDp
+    val showBottomBar = (!isTabletWindow || isPortraitTabletWindow) && !isPhoneLandscape
     val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
     val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
-    var showSplash by remember { mutableStateOf(true) }
+    // rememberSaveable: never replay the splash on rotation/recreation -
+    // portrait <-> landscape should cross-fade layouts, not restart the app.
+    var showSplash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
 
     Crossfade(
         targetState = showSplash,
@@ -524,12 +608,31 @@ private fun AppContent(
                     val parties by viewModel.parties.collectAsState(initial = emptyList())
                     val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    // Phone landscape: keep every screen clear of the camera
+                    // cutout (punch-hole/notch) on the side edge - the inset
+                    // flips sides with the rotation direction, so content
+                    // never slides under the camera either way round.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+                    val cutoutInsets = WindowInsets.displayCutout
+                    val phoneLandscapeSidePadding =
+                        if (isPhoneLandscape) {
+                            Modifier.padding(
+                                start = with(density) { cutoutInsets.getLeft(density, layoutDirection).toDp() },
+                                end = with(density) { cutoutInsets.getRight(density, layoutDirection).toDp() }
+                            )
+                        } else {
+                            Modifier
+                        }
+
+                    Box(modifier = Modifier.fillMaxSize().then(phoneLandscapeSidePadding)) {
                         Scaffold(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .statusBarsPadding(),
-                            containerColor = AppColors.screenBg,
+                            // Transparent while the reveal disc runs: the
+                            // outgoing canvas (outer Box) + disc show through.
+                            containerColor = if (revealActive) Color.Transparent else AppColors.screenBg,
                             bottomBar = {
                                 if (isTopLevel && !shellSelectionActive && showBottomBar) {
                                     val currentRoute = currentDestination?.route
@@ -575,9 +678,24 @@ private fun AppContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(innerPadding)
+                                    // Bottom inset only while the shell's
+                                    // own bottom bar is shown. On editor
+                                    // routes the bar is hidden, so content
+                                    // must reach the physical bottom edge —
+                                    // otherwise a dead band of canvas sits
+                                    // under the editor's bottom bar.
+                                    .padding(
+                                        start = innerPadding.calculateStartPadding(layoutDirection),
+                                        top = innerPadding.calculateTopPadding(),
+                                        end = innerPadding.calculateEndPadding(layoutDirection),
+                                        bottom = if (isTopLevel && !shellSelectionActive && showBottomBar) {
+                                            innerPadding.calculateBottomPadding()
+                                        } else {
+                                            0.dp
+                                        }
+                                    )
                             ) {
-                                if (isTopLevel && !shellSelectionActive && windowWidthSizeClass.usesNavigationRail() && !isPortraitTabletWindow) {
+                                if (isTopLevel && !shellSelectionActive && isTabletWindow && !isPortraitTabletWindow) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxHeight()
@@ -605,11 +723,36 @@ private fun AppContent(
                                         }
                                     }
                                 }
+                                // Track this Box's window position so the
+                                // reveal disc (origin in window coords, set
+                                // by the toggle switch) can be re-centred
+                                // into this Box's local coordinates.
+                                var contentBoxOrigin by remember {
+                                    mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+                                }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .onGloballyPositioned { contentBoxOrigin = it.positionInWindow() }
                                 ) {
+                                    // Theme reveal disc UNDER the screen content
+                                    // (above the scaffold canvas): incoming
+                                    // background spreads from / contracts to the
+                                    // toggle behind cards/text; UI flips instantly.
+                                    if (revealActive && revealBg != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .drawBehind {
+                                                    drawCircle(
+                                                        color = revealBg,
+                                                        radius = revealRadius.value,
+                                                        center = com.mavo.app.ui.animation.ThemeRevealState.origin - contentBoxOrigin
+                                                    )
+                                                }
+                                        )
+                                    }
                                     MavoNavHost(
                                         navController = navController,
                                         viewModel = viewModel,
@@ -617,27 +760,38 @@ private fun AppContent(
                                         dashboardViewModel = dashboardViewModel
                                     )
 
-                                    // Create FAB on Vouchers/Parties in both bar modes
-                                    // (bottom pill portrait, pill rail landscape).
-                                    if (isTopLevel && !shellSelectionActive && (showBottomBar || isTabletWindow)) {
+                                    // Create FAB on Vouchers/Parties — phone
+                                    // only, floating with finger-friendly
+                                    // spacing clear of the bottom bar/search
+                                    // button (header-line position on phone
+                                    // landscape, as before). Tablets keep the
+                                    // create button on their screen header
+                                    // line (HeaderCreateButton) instead, so
+                                    // this shell FAB never shows there.
+                                    if (!isTabletWindow && isTopLevel && !shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
                                         val currentRoute = currentDestination?.route
                                         if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
                                             Box(
                                                 modifier = Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    // Tablet: bigger FAB, lifted clear of the search button.
+                                                    // Phone landscape: FAB fixed on the header line
+                                                    // (same row as back arrow + title, right side)
+                                                    // so it never floats over list content.
+                                                    // Header rows pad 12dp over a 48dp button, so
+                                                    // top = 12 + 24 - 28 = 8dp centres the 56dp FAB.
+                                                    .align(if (isPhoneLandscape) Alignment.TopEnd else Alignment.BottomEnd)
                                                     .padding(
-                                                        end = if (isTabletWindow) 28.dp else 20.dp,
-                                                        bottom = if (isTabletWindow) 36.dp else 16.dp
+                                                        end = 20.dp,
+                                                        top = if (isPhoneLandscape) 8.dp else 0.dp,
+                                                        bottom = if (isPhoneLandscape) 0.dp else 28.dp
                                                     )
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(if (isTabletWindow) 76.dp else 56.dp)
-                                                        .clip(RoundedCornerShape(if (isTabletWindow) 26.dp else 20.dp))
+                                                        .size(56.dp)
+                                                        .clip(RoundedCornerShape(20.dp))
                                                         .background(BrandColors.mangoPunch)
-                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(if (isTabletWindow) 26.dp else 20.dp))
+                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
                                                         .clickable(onClick = {
                                                             if (isParties) {
                                                                 viewModel.setOpenCreateParty(true)
@@ -652,11 +806,43 @@ private fun AppContent(
                                                         imageVector = AppIcons.Add,
                                                         contentDescription = if (isParties) "Add Party" else "New Voucher",
                                                         tint = BrandColors.aubergineInk,
-                                                        modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
+                                                        modifier = Modifier.size(26.dp)
                                                     )
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                                // Phone landscape: compact pill rail on the
+                                // right - Home at the top, then Vouchers,
+                                // Parties, More, and the search button at the
+                                // bottom. No bottom bar in this form factor.
+                                // Pill sits lower (not pinned to the top) with
+                                // a proper gap above the search button.
+                                if (isTopLevel && !shellSelectionActive && isPhoneLandscape) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .width(80.dp)
+                                            .padding(top = 40.dp, bottom = 12.dp, end = 4.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween,
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        AdaptiveNavigationRail(
+                                            destinations = topLevelDestinations,
+                                            currentRoute = currentDestination?.route,
+                                            onNavigate = { navController.navigateToTopLevel(it) },
+                                            compact = true
+                                        )
+                                        FloatingSearchButton(
+                                            onClick = {
+                                                dashboardViewModel.setSearchContext(getSearchContext(currentDestination?.route))
+                                                dashboardViewModel.setSearchActive(true)
+                                            },
+                                            modifier = Modifier.size(62.dp),
+                                            iconSize = 26.dp,
+                                            squircle = true
+                                        )
                                     }
                                 }
                             }
@@ -769,7 +955,10 @@ private fun MavoNavHost(
     dashboardViewModel: DashboardViewModel,
     modifier: Modifier = Modifier
 ) {
-    val useTwoPaneContent = LocalAppWindowSizeClass.current.usesTwoPaneLayout()
+    // Two-pane ("desktop") branches are tablet-only: a phone in landscape is
+    // Expanded-width but must never enter them.
+    val useTwoPaneContent = LocalUseTabletScreens.current &&
+        LocalAppWindowSizeClass.current.usesTwoPaneLayout()
     NavHost(
         navController = navController,
         startDestination = Routes.Dashboard,
@@ -808,6 +997,7 @@ private fun MavoNavHost(
                 viewModel = viewModel,
                 isDesktop = useTwoPaneContent,
                 navigateToNewVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
+                navigateToNewVoucherType = { code -> navController.navigate(newVoucherRoute(type = code, fromPicker = true)) },
                 navigateToVoucherDetail = { id -> navController.navigate(voucherDetailRoute(id)) },
                 onNavigateBack = { navController.popBackStack() }
             )
@@ -897,12 +1087,23 @@ private fun MavoNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
+                },
+                navArgument("type") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("fromPicker") {
+                    type = NavType.BoolType
+                    defaultValue = false
                 }
             )
         ) { entry ->
             NewVoucherScreen(
                 viewModel = viewModel,
                 voucherId = entry.arguments?.getString("voucherId"),
+                initialType = entry.arguments?.getString("type"),
+                openedFromPicker = entry.arguments?.getBoolean("fromPicker") ?: false,
                 isDesktop = false,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToInvoice = { voucherId ->

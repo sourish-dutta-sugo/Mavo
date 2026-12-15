@@ -271,14 +271,14 @@ object Surface {
     // Light: Soft Off-White canvas -> white card -> Elev-2 wells -> Elev-3 inputs.
     // Dark (spec): Deep Obsidian canvas -> Elev-1 card -> Elev-2 nested -> Elev-3 inputs,
     // lightness increases with elevation instead of drop shadows.
-    val background get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFF9F9F6)
+    val background get() = if (isDarkMode()) Color(0xFF16181D) else Color(0xFFF9F9F6)
     val paperBackground get() = background
-    val card get() = if (isDarkMode()) Color(0xFF16191D) else Color(0xFFFFFFFF)
+    val card get() = if (isDarkMode()) Color(0xFF1F2228) else Color(0xFFFFFFFF)
     val cardBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
-    val input get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFF1F3F5)
-    val inputDisabled get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFE9ECEF)
+    val input get() = if (isDarkMode()) Color(0xFF2E343E) else Color(0xFFF1F3F5)
+    val inputDisabled get() = if (isDarkMode()) Color(0xFF2E343E) else Color(0xFFE9ECEF)
     // Inactive tint on the charcoal navigation bar/rail (both themes)
-    val navInactive get() = if (isDarkMode()) Color(0xFFC5CCD4) else Color(0xFFE9ECEF)
+    val navInactive get() = if (isDarkMode()) Color(0xFFB9C0C8) else Color(0xFFE9ECEF)
     val inputBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
     // Light: lime-600 (lime-200 is <1.5:1 there). Dark: spec lime-200 focus border.
     val inputBorderFocus get() = if (isDarkMode()) Color(0xFFD3FF85) else Color(0xFF74C119)
@@ -287,28 +287,28 @@ object Surface {
     val borderLight get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
     val shimmer get() = if (isDarkMode()) Color(0xFF272C33) else Color(0xFFE9ECEF)
 
-    val sectionHeaderBg get() = if (isDarkMode()) Color(0xFF1E2228) else Color(0xFFF1F3F5)
-    val sectionHeaderText get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFF1A1D20)
-    val tableHeaderText get() = if (isDarkMode()) Color(0xFF9099A4) else Color(0xFF495057)
-    val tableRowEven get() = if (isDarkMode()) Color(0xFF16191D) else Color(0xFFFFFFFF)
-    val tableRowOdd get() = if (isDarkMode()) Color(0xFF1E2228) else Color(0xFFF1F3F5)
+    val sectionHeaderBg get() = if (isDarkMode()) Color(0xFF272B33) else Color(0xFFF1F3F5)
+    val sectionHeaderText get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
+    val tableHeaderText get() = if (isDarkMode()) Color(0xFF868E99) else Color(0xFF495057)
+    val tableRowEven get() = if (isDarkMode()) Color(0xFF1F2228) else Color(0xFFFFFFFF)
+    val tableRowOdd get() = if (isDarkMode()) Color(0xFF272B33) else Color(0xFFF1F3F5)
 
     // Lime-tinted surfaces for active/selected states (use sparingly, 10% rule)
     val tinted get() = if (isDarkMode()) Color(0xFF161D13) else Color(0xFFF4F8F0)
     val tintedStrong get() = if (isDarkMode()) Color(0xFF1E2918) else Color(0xFFEBF3E3)
 
-    val shadowDeep get() = if (isDarkMode()) Color(0xFF050607) else Color(0xFF151515)
+    val shadowDeep get() = if (isDarkMode()) Color(0xFF0B0D0F) else Color(0xFF151515)
 }
 
 object TextColors {
     // 30% Structural hierarchy, theme-aware getters.
-    val primary get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFF1A1D20)
-    val secondary get() = if (isDarkMode()) Color(0xFF9099A4) else Color(0xFF495057)
-    val tertiary get() = if (isDarkMode()) Color(0xFF636B75) else Color(0xFF6C757D)
+    val primary get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
+    val secondary get() = if (isDarkMode()) Color(0xFF868E99) else Color(0xFF495057)
+    val tertiary get() = if (isDarkMode()) Color(0xFF5D646E) else Color(0xFF6C757D)
     val onPrimary get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFF121212)
-    val onDark get() = if (isDarkMode()) Color(0xFFF4F5F7) else Color(0xFFF9F9F6)
-    val disabled get() = if (isDarkMode()) Color(0xFF636B75) else Color(0xFFADB5BD)
-    val label get() = if (isDarkMode()) Color(0xFFC5CCD4) else Color(0xFF2B3035)
+    val onDark get() = if (isDarkMode()) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
+    val disabled get() = if (isDarkMode()) Color(0xFF5D646E) else Color(0xFFADB5BD)
+    val label get() = if (isDarkMode()) Color(0xFFB9C0C8) else Color(0xFF2B3035)
 }
 
 /**
@@ -318,13 +318,16 @@ object TextColors {
  * progress uses Jet in light and Crisp White in dark.
  */
 object ThemeColors {
-    val utilityBg get() = if (isDarkMode()) Color(0xFFF8F9FA) else Ink.darkAccent
+    val utilityBg get() = if (isDarkMode()) Color(0xFFD8DBDF) else Ink.darkAccent
     val utilityContent get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFFFFFFF)
-    val deleteBg get() = if (isDarkMode()) Color(0xFF272C33) else Ink.darkAccent
+    // Dark-slate ground with red text in both modes (light mode matches
+    // the dark-mode ground): deeper than the Cancel button's section-header
+    // grey, lighter than the old near-black ground.
+    val deleteBg get() = Color(0xFF39404A)
     val deleteContent get() = Semantic.error
-    val progressActive get() = if (isDarkMode()) Color(0xFFF4F5F7) else Ink.jet
-    val chipSelectedBg get() = if (isDarkMode()) Color(0xFF272C33) else Ink.darkAccent
-    val chipSelectedContent get() = if (isDarkMode()) Color(0xFFEAECEF) else Color(0xFFFFFFFF)
+    val progressActive get() = if (isDarkMode()) Color(0xFFE3E6EA) else Ink.jet
+    val chipSelectedBg get() = if (isDarkMode()) Color(0xFF2E343E) else Ink.darkAccent
+    val chipSelectedContent get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFFFFFFFF)
 }
 
 // Retain CafePalette for backwards compat with components transitioning to BrandColors

@@ -4,10 +4,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobileInvoiceScreen
 import com.mavo.app.ui.screens.tablet.TabletInvoiceScreen
-import com.mavo.app.ui.usesNavigationRail
 
 /**
  * Dispatcher router for InvoiceScreen.
@@ -23,8 +22,7 @@ fun InvoiceScreen(
     onCreateSaleFromVoucher: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val windowWidthSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowWidthSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletInvoiceScreen(

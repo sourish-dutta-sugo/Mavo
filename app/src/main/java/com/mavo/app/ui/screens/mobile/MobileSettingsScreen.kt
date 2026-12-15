@@ -26,6 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import com.mavo.app.ui.animation.rememberPremiumMotionPrefs
 import com.mavo.app.ui.animation.screenSwapTransition
 import com.mavo.app.ui.animation.scrollBlurEffect
@@ -327,10 +332,10 @@ fun MobileSettingsScreen(
             } else ""
         }
 
+        // No opaque root background: the shell canvas shows through (and the
+        // dark-mode under-layer reveal disc spreads behind this content).
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppColors.screenBg)
+            modifier = Modifier.fillMaxSize()
         ) {
             Row(
                 modifier = Modifier
@@ -889,24 +894,42 @@ fun SettingsMenuSection(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Moon,
-                        contentDescription = null,
-                        tint = AppColors.textSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    // Icon swaps with the mode (moon in light, sun in dark)
+                    // with a fade+scale animation; label names the mode
+                    // you'll switch TO.
+                    AnimatedContent(
+                        targetState = isDarkMode,
+                        transitionSpec = {
+                            (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith
+                                (scaleOut(targetScale = 0.6f) + fadeOut())
+                        },
+                        label = "darkModeIcon"
+                    ) { dark ->
+                        Icon(
+                            imageVector = if (dark) AppIcons.Sun else AppIcons.Moon,
+                            contentDescription = null,
+                            tint = AppColors.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        AnimatedContent(
+                            targetState = isDarkMode,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "darkModeLabel"
+                        ) { dark ->
+                            Text(
+                                text = if (dark) "Light Mode" else "Dark Mode",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
+                            )
+                        }
                         Text(
-                            text = "Dark Mode",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.textPrimary
-                        )
-                        Text(
-                            text = if (isDarkMode) "Dark theme on" else "Light theme",
+                            text = if (isDarkMode) "Dark theme on" else "Light theme on",
                             fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )

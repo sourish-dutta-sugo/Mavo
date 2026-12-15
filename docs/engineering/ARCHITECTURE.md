@@ -108,9 +108,9 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 ## Navigation Architecture
 
 - **Single NavHost:** Configured in `MainActivity.kt`.
-- **Adaptive Shell (`AdaptiveAppShell`):**
-  - **Compact (`width < 600dp`):** Bottom navigation bar with Home, Vouchers, Parties, More, and New Sale.
-  - **Medium / Expanded (`width >= 600dp`):** Navigation rail (88dp width) with Home, Vouchers, Parties, More, and a New Sale FAB.
+- **Adaptive Shell (`AdaptiveAppShell`):** navigation and phone-vs-tablet screen choice follow the device class (`LocalUseTabletScreens`: `smallestScreenWidthDp >= 600` and a non-compact window — see DECISIONS D11), not window width alone, so a phone in landscape keeps the phone shell. Within a tablet device, navigation is orientation-aware:
+  - **Phone (any orientation) and portrait tablet windows:** pill bottom navigation bar with Home, Vouchers, Parties, More, plus the separate search button.
+  - **Landscape tablet windows:** floating pill navigation rail (88dp width) with Home, Vouchers, Parties, More, plus the separate search circle below it.
 - **Top-Level Destinations:** `dashboard` (Home), `vouchers` (Vouchers), `parties` (Parties), `settings` (More).
 - **Sub-screen Navigation:** Managed via `navController.navigate(route)` with custom slide transitions (`PremiumMotion`).
 

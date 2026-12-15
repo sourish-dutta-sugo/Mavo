@@ -1032,7 +1032,7 @@ private fun CollapsibleSectionCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AppColors.primary.copy(alpha = 0.08f)),
+                            .background(Surface.sectionHeaderBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

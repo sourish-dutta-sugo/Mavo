@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.data.Party
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobilePartiesScreen
 import com.mavo.app.ui.screens.mobile.PartyDetailScreen as MobilePartyDetailScreen
 import com.mavo.app.ui.screens.mobile.AddPartyForm as MobileAddPartyForm
@@ -14,7 +14,6 @@ import com.mavo.app.ui.screens.tablet.TabletPartiesScreen
 import com.mavo.app.ui.screens.tablet.PartyDetailScreen as TabletPartyDetailScreen
 import com.mavo.app.ui.screens.tablet.AddPartyForm as TabletAddPartyForm
 import com.mavo.app.ui.screens.tablet.EditPartyForm as TabletEditPartyForm
-import com.mavo.app.ui.usesNavigationRail
 
 /**
  * Dispatcher router for PartiesScreen.
@@ -29,8 +28,7 @@ fun PartiesScreen(
     onPartySelected: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail() || isDesktop
+    val isTablet = LocalUseTabletScreens.current || isDesktop
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscapeWindow = config.screenWidthDp > config.screenHeightDp
 
@@ -62,8 +60,7 @@ fun PartyDetailScreen(
     modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletPartyDetailScreen(
@@ -87,8 +84,7 @@ fun AddPartyForm(
     viewModel: AppViewModel,
     onDismiss: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletAddPartyForm(
@@ -109,8 +105,7 @@ fun EditPartyForm(
     party: Party,
     onDismiss: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletEditPartyForm(

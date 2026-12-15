@@ -5,13 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.data.Product
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.common.ProductSheetMode
 import com.mavo.app.ui.screens.mobile.MobileProductsScreen
 import com.mavo.app.ui.screens.mobile.ProductEditorScreen as MobileProductEditorScreen
 import com.mavo.app.ui.screens.tablet.TabletProductsScreen
 import com.mavo.app.ui.screens.tablet.ProductEditorScreen as TabletProductEditorScreen
-import com.mavo.app.ui.usesNavigationRail
 
 typealias ProductSheetMode = com.mavo.app.ui.screens.common.ProductSheetMode
 
@@ -30,8 +29,7 @@ fun ProductsScreen(
     modifier: Modifier = Modifier,
     onNavigateToLowStock: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletProductsScreen(
@@ -58,8 +56,7 @@ fun ProductEditorScreen(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletProductEditorScreen(

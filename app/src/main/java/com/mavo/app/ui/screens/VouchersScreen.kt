@@ -3,7 +3,6 @@ package com.mavo.app.ui.screens
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.usesNavigationRail
 
 /**
  * Dispatcher router for VouchersScreen.
@@ -17,16 +16,17 @@ fun VouchersScreen(
     viewModel: AppViewModel,
     isDesktop: Boolean = false,
     navigateToNewVoucher: (String?) -> Unit,
+    navigateToNewVoucherType: (String) -> Unit = {},
     navigateToVoucherDetail: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
-    val windowSizeClass = com.mavo.app.ui.LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail() || isDesktop
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current || isDesktop
 
     if (isTablet) {
         com.mavo.app.ui.screens.tablet.TabletVouchersScreen(
             viewModel = viewModel,
             navigateToNewVoucher = navigateToNewVoucher,
+            navigateToNewVoucherType = navigateToNewVoucherType,
             navigateToVoucherDetail = navigateToVoucherDetail,
             onNavigateBack = onNavigateBack
         )

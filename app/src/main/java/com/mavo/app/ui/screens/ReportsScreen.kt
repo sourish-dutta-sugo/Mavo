@@ -10,14 +10,13 @@ import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Voucher
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobileReportsScreen
 import com.mavo.app.ui.screens.mobile.AgedBillsListView as MobileAgedBillsListView
 import com.mavo.app.ui.screens.mobile.PayablesBillsListView as MobilePayablesBillsListView
 import com.mavo.app.ui.screens.tablet.TabletReportsScreen
 import com.mavo.app.ui.screens.tablet.AgedBillsListView as TabletAgedBillsListView
 import com.mavo.app.ui.screens.tablet.PayablesBillsListView as TabletPayablesBillsListView
-import com.mavo.app.ui.usesNavigationRail
 
 /**
  * Dispatcher router for ReportsScreen.
@@ -34,8 +33,7 @@ fun ReportsScreen(
     navigateToNewVoucher: (String?) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail() || isDesktop
+    val isTablet = LocalUseTabletScreens.current || isDesktop
 
     if (isTablet) {
         TabletReportsScreen(
@@ -70,8 +68,7 @@ fun PayablesBillsListView(
     modifier: Modifier = Modifier,
     navigateToNewVoucher: (String?) -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletPayablesBillsListView(
@@ -100,8 +97,7 @@ fun AgedBillsListView(
     modifier: Modifier = Modifier,
     navigateToNewVoucher: (String?) -> Unit
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletAgedBillsListView(

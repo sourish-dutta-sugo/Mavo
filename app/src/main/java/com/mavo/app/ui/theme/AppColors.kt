@@ -24,8 +24,18 @@ object AppColors {
     val textHint get() = theme.textTertiary
     // Jet Black on Lime (12.5:1). Never white text on Lime!
     val textOnPrimary get() = if (theme.isDark) Color(0xFF0E1012) else Color(0xFF121212)
-    val textOnDark get() = if (theme.isDark) Color(0xFFF4F5F7) else Color(0xFFF9F9F6)
-    val textDisabled get() = if (theme.isDark) Color(0xFF636B75) else Color(0xFFADB5BD)
+    val textOnDark get() = if (theme.isDark) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
+    val textDisabled get() = if (theme.isDark) Color(0xFF5D646E) else Color(0xFFADB5BD)
+
+    // KPI amount colours: light mode keeps the saturated semantic hues;
+    // dark mode tones them down (positive reads white, negative/warning
+    // soft muted shades) so they don't scream against the dark canvas.
+    // Lime accent is unaffected.
+    val kpiPositive get() = if (theme.isDark) Color(0xFFF0F1F3) else success
+    val kpiNegative get() = if (theme.isDark) Color(0xFFE2959B) else error
+    val kpiWarning get() = if (theme.isDark) Color(0xFFDCC084) else warning
+    val kpiCash get() = if (theme.isDark) kpiPositive else Color(0xFF1A5C4B)
+    val kpiBank get() = if (theme.isDark) kpiPositive else Color(0xFF22755F)
 
     // Filled-container accent (buttons, FABs, tracks): Lime-500 flow CTA.
     // For text/icons/links on light surfaces use primaryText (Lime-700) —

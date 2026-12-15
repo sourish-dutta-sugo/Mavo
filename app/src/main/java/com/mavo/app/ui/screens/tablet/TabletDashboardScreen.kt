@@ -384,16 +384,16 @@ fun TabletDashboardScreen(
                 }
 
                 val cardList = buildList {
-                    add(KpiDetails("Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.success))
-                    add(KpiDetails("Purchase", Utils.formatIndianCurrency(voucherSummary.thisMonthPurchases), AppColors.error))
-                    add(KpiDetails("Profit", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.success else AppColors.error))
-                    add(KpiDetails("Receivables", Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable), AppColors.warning))
-                    add(KpiDetails("Payables", Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable), AppColors.error))
-                    add(KpiDetails("Cash Account", Utils.formatIndianCurrency(balanceSnapshot.cashBalance), Color(0xFF1A5C4B)))
-                    add(KpiDetails("Bank & UPI", Utils.formatIndianCurrency(balanceSnapshot.bankBalance), Color(0xFF22755F)))
+                    add(KpiDetails("Sales", Utils.formatIndianCurrency(voucherSummary.thisMonthSales), AppColors.kpiPositive))
+                    add(KpiDetails("Purchase", Utils.formatIndianCurrency(voucherSummary.thisMonthPurchases), AppColors.kpiNegative))
+                    add(KpiDetails("Profit", Utils.formatIndianCurrency(voucherSummary.netProfit), if (voucherSummary.netProfit >= 0) AppColors.kpiPositive else AppColors.kpiNegative))
+                    add(KpiDetails("Receivables", Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable), AppColors.kpiWarning))
+                    add(KpiDetails("Payables", Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable), AppColors.kpiNegative))
+                    add(KpiDetails("Cash Account", Utils.formatIndianCurrency(balanceSnapshot.cashBalance), AppColors.kpiCash))
+                    add(KpiDetails("Bank & UPI", Utils.formatIndianCurrency(balanceSnapshot.bankBalance), AppColors.kpiBank))
                     add(KpiDetails("Inventory", Utils.formatIndianCurrency(inventoryValue), AppColors.primaryText))
                     if (showGstCard) {
-                        add(KpiDetails("GST", Utils.formatIndianCurrency(voucherSummary.gstValue), AppColors.success))
+                        add(KpiDetails("GST", Utils.formatIndianCurrency(voucherSummary.gstValue), AppColors.kpiPositive))
                     }
                 }
 
@@ -999,18 +999,30 @@ private fun CompactKpiCard(
                     color = AppColors.textTertiary
                 )
             }
-            Text(
-                text = details.amount,
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            com.mavo.app.ui.screens.KpiAmountText(
+                amount = details.amount,
+                fontSize = 40.sp
             )
-            // Smooth area chart filling the rest of the card, tinted with the
-            // KPI's highlight colour. The value range is padded so the curve
-            // floats in the area instead of sticking to the baseline (an
-            // all-zero series draws a calm mid-line).
+            // Smooth area chart filling the rest of the card. The chart
+            // (line + area fill) takes its own per-metric colour — shades
+            // of green for incoming metrics, proper red for loss/payables,
+            // soft red for purchases — while the amount text above stays
+            // the uniform ink colour. The value range is padded so the
+            // curve floats in the area instead of sticking to the
+            // baseline (an all-zero series draws a calm mid-line).
+            val chartColor = when (details.title) {
+                "Profit" -> if (details.amount.startsWith("-")) AppColors.error
+                    else AppColors.success
+                "Sales" -> androidx.compose.ui.graphics.Color(0xFF8CC084)
+                "Receivables" -> androidx.compose.ui.graphics.Color(0xFF5FA85F)
+                "Purchase" -> androidx.compose.ui.graphics.Color(0xFFE57373)
+                "Payables" -> AppColors.error
+                "Cash Account" -> androidx.compose.ui.graphics.Color(0xFF2F9E6E)
+                "Bank & UPI" -> androidx.compose.ui.graphics.Color(0xFF689F38)
+                "Inventory" -> androidx.compose.ui.graphics.Color(0xFFA3B18A)
+                "GST" -> androidx.compose.ui.graphics.Color(0xFF9CCC65)
+                else -> AppColors.textSecondary
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1068,12 +1080,12 @@ private fun CompactKpiCard(
                             areaPath,
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    details.highlight.copy(alpha = 0.22f),
-                                    details.highlight.copy(alpha = 0.03f)
+                                    chartColor.copy(alpha = 0.28f),
+                                    chartColor.copy(alpha = 0.04f)
                                 )
                             )
                         )
-                        drawPath(linePath, details.highlight, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                        drawPath(linePath, chartColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
                     }
                 }
             }

@@ -4,10 +4,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.screens.mobile.MobileBankCashScreen
 import com.mavo.app.ui.screens.tablet.TabletBankCashScreen
-import com.mavo.app.ui.usesNavigationRail
 
 /**
  * Dispatcher router for BankCashScreen.
@@ -20,8 +19,7 @@ fun BankCashScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val windowSizeClass = LocalAppWindowSizeClass.current
-    val isTablet = windowSizeClass.usesNavigationRail()
+    val isTablet = LocalUseTabletScreens.current
 
     if (isTablet) {
         TabletBankCashScreen(

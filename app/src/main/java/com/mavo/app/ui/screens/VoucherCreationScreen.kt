@@ -1,7 +1,6 @@
 package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.screens.common.*
-import com.mavo.app.ui.usesNavigationRail
 
 import com.mavo.app.ui.theme.AppIcons
 import android.app.DatePickerDialog
@@ -18,6 +17,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Density
@@ -150,7 +151,7 @@ internal data class ParsedBillItemDraft(
     val included: Boolean = true
 )
 
-private data class VoucherTypeCardData(
+internal data class VoucherTypeCardData(
     val key: String,
     val title: String,
     val description: String,
@@ -164,7 +165,7 @@ private data class VoucherTabGroup(
     val types: List<VoucherTypeCardData>
 )
 
-private fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
+internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
     // Row 1
     VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", AppIcons.RequestQuote, voucherBadgeColor("QUOTATION")),
     VoucherTypeCardData("SALES_ORDER", "Sales Order", "Confirm customer order", AppIcons.ArrowsLeftRight, voucherBadgeColor("SALES_ORDER")),
@@ -318,6 +319,8 @@ private fun applyVoucherSorting(
 fun NewVoucherScreen(
     viewModel: AppViewModel,
     voucherId: String? = null,
+    initialType: String? = null,
+    openedFromPicker: Boolean = false,
     isDesktop: Boolean = false,
     onNavigateBack: () -> Unit,
     onNavigateToInvoice: (String) -> Unit,
@@ -331,18 +334,21 @@ fun NewVoucherScreen(
     val vouchers by viewModel.vouchers.collectAsState()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Real window size class: tablet columns whenever the window is medium+.
-    val isTablet = com.mavo.app.ui.LocalAppWindowSizeClass.current !=
-        androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
+    // Tablet columns only on tablet-class devices; a phone in landscape
+    // keeps phone sizing.
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
+    val voucherConfig = LocalConfiguration.current
+    val isTabletLandscapeWindow = isTablet &&
+        voucherConfig.screenWidthDp > voucherConfig.screenHeightDp
 
     val coroutineScope = rememberCoroutineScope()
     val isEditMode = !voucherId.isNullOrBlank()
     
-    var step by remember { mutableStateOf(voucherId?.let { 2 } ?: 1) } // 1: Type selection, 2: Form & Line items
+    var step by remember { mutableStateOf(if (voucherId != null || initialType != null) 2 else 1) } // 1: Type selection, 2: Form & Line items
     var formStep by remember { mutableStateOf(1) }
     
     // Voucher details
-    var selectedType by remember { mutableStateOf("SALE") }
+    var selectedType by remember { mutableStateOf(initialType ?: "SALE") }
     var voucherNo by remember { mutableStateOf("") }
     var existingVoucherStatus by remember { mutableStateOf("POSTED") }
     var voucherDate by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -622,6 +628,11 @@ fun NewVoucherScreen(
         }
     }
     val isCustomerVoucher = selectedType in setOf("SALE", "RECEIPT", "SALE_RETURN", "SALES_ORDER", "PROFORMA")
+    val needsPartyForVoucher = selectedType in setOf(
+        "PURCHASE", "PAYMENT", "RECEIPT", "PURCHASE_ORDER",
+        "GOODS_RECEIPT_NOTE", "SALE_RETURN", "PURCHASE_RETURN",
+        "CREDIT_NOTE", "DEBIT_NOTE"
+    ) || (selectedType == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
     // Edit mode stays on one page; new vouchers use the three-step phone flow.
     val isThreeStepVoucher = !isEditMode
     val pagerState = rememberPagerState(initialPage = (formStep - 1).coerceIn(0, 2), pageCount = { 3 })
@@ -1315,7 +1326,7 @@ fun NewVoucherScreen(
                     TopAppBar(
                         title = { Text("Bills Receivable", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
-                            IconButton(onClick = { step = 1 }) {
+                            IconButton(onClick = { if (openedFromPicker) onNavigateBack() else step = 1 }) {
                                 Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
@@ -1341,7 +1352,7 @@ fun NewVoucherScreen(
                     TopAppBar(
                         title = { Text("Bills Payable", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
-                            IconButton(onClick = { step = 1 }) {
+                            IconButton(onClick = { if (openedFromPicker) onNavigateBack() else step = 1 }) {
                                 Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
@@ -1367,7 +1378,7 @@ fun NewVoucherScreen(
                     TopAppBar(
                         title = { Text("Journal Entry", fontWeight = FontWeight.Bold) },
                         navigationIcon = {
-                            IconButton(onClick = { step = 1 }) {
+                            IconButton(onClick = { if (openedFromPicker) onNavigateBack() else step = 1 }) {
                                 Icon(imageVector = AppIcons.Back, contentDescription = "Back")
                             }
                         }
@@ -1599,8 +1610,40 @@ fun NewVoucherScreen(
             else -> listOfNotNull(voucherNo.trim().takeIf { it.isNotBlank() }, "FY $fyLabel")
                 .joinToString(" Â· ")
         }
+        // Tablet landscape (new vouchers only): left pane (60%, draggable)
+        // holds heading steps + Details/Items; right pane always shows the
+        // Review ticket with Post. Portrait/phone keep the pager below.
+        val useLandscapeTwoPane = isTabletLandscapeWindow && isThreeStepVoucher
+        val hasItemsForPost = selectedType in itemlessVoucherTypes || lineItems.isNotEmpty()
+        val canPostLandscape = voucherNo.isNotBlank() &&
+            (!needsPartyForVoucher || selectedParty != null) && hasItemsForPost
+        val postHintLandscape = when {
+            voucherNo.isBlank() -> "Voucher number is required to post"
+            needsPartyForVoucher && selectedParty == null -> "Select a party to post"
+            !hasItemsForPost -> "Add at least one item to post"
+            else -> null
+        }
+        // Hoisted so the Scaffold bottom bar segments line up with the
+        // body panes. Starts at 60% of the window width.
+        var formWidthDp by com.mavo.app.ui.rememberDividerWidth(
+            "voucher_form_master",
+            voucherConfig.screenWidthDp * 0.6f
+        )
+        val landscapeFormWidthDp = formWidthDp.coerceIn(
+            voucherConfig.screenWidthDp * 0.4f,
+            voucherConfig.screenWidthDp * 0.8f
+        )
 
         Scaffold(
+            // Two-pane landscape: draw the bottom bar to the physical
+            // bottom edge (zero insets here; WizardHeader pads the status
+            // bar itself and the bar's own navigationBarsPadding lifts
+            // the buttons). Other flows keep the default system insets.
+            contentWindowInsets = if (useLandscapeTwoPane) {
+                androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+            } else {
+                androidx.compose.foundation.layout.WindowInsets.systemBars
+            },
             containerColor = Color.Transparent,
             topBar = {
                 Column(modifier = Modifier) {
@@ -1613,6 +1656,11 @@ fun NewVoucherScreen(
                                 }
                             } else if (isEditMode || selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank()) {
                                 showDiscardConfirm = true
+                            } else if (openedFromPicker) {
+                                // Launched from the tablet Vouchers picker
+                                // pane: back returns there (picker restored),
+                                // not to this screen's full-screen picker.
+                                onNavigateBack()
                             } else step = 1
                         },
                         onClose = {
@@ -1623,7 +1671,7 @@ fun NewVoucherScreen(
                             }
                         }
                     )
-                    if (isThreeStepVoucher) {
+                    if (isThreeStepVoucher && !useLandscapeTwoPane) {
                         Column(
                             modifier = Modifier.padding(
                                 start = 16.dp,
@@ -1659,7 +1707,82 @@ fun NewVoucherScreen(
                 }
             },
             bottomBar = {
-                if (!isDesktop) {
+                if (useLandscapeTwoPane) {
+                    Surface(
+                        color = AppColors.cardBg,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        // Inset padding inside the surface: the card
+                        // background fills to the physical bottom edge and
+                        // only the buttons are lifted clear of the nav bar.
+                        Column(modifier = Modifier.navigationBarsPadding()) {
+                            HorizontalDivider(color = ScreenBorder)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(landscapeFormWidthDp.dp)
+                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                ) {
+                                    if (formStep == 1) {
+                                        PrimaryButton(
+                                            label = "Continue",
+                                            onClick = {
+                                                when {
+                                                    voucherNo.trim().isBlank() -> android.widget.Toast.makeText(context, "Voucher number is required", android.widget.Toast.LENGTH_SHORT).show()
+                                                    needsPartyForVoucher && selectedParty == null -> android.widget.Toast.makeText(context, "Select a party to continue", android.widget.Toast.LENGTH_SHORT).show()
+                                                    else -> coroutineScope.launch {
+                                                        pagerState.animateScrollToPage(1)
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                                // Same 16dp divider column as the body
+                                // panes, so the split line continues under
+                                // the buttons instead of disappearing.
+                                Box(
+                                    modifier = Modifier
+                                        .width(16.dp)
+                                        .fillMaxHeight(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.dp)
+                                            .fillMaxHeight()
+                                            .background(AppColors.border)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                ) {
+                                    if (postHintLandscape != null) {
+                                        Text(
+                                            text = postHintLandscape,
+                                            fontSize = 13.sp,
+                                            color = AppColors.textSecondary,
+                                            modifier = Modifier.padding(bottom = 8.dp)
+                                        )
+                                    }
+                                    PrimaryButton(
+                                        label = if (isEditMode) "Update" else "Post",
+                                        enabled = canPostLandscape,
+                                        onClick = { validateAndSave(false) },
+                                        modifier = Modifier.fillMaxWidth().testTag("save_voucher_button")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (!isDesktop) {
                     if (isThreeStepVoucher) {
                         Surface(
                             color = AppColors.cardBg,
@@ -1677,14 +1800,9 @@ fun NewVoucherScreen(
                                             PrimaryButton(
                                                 label = "Continue",
                                                 onClick = {
-                                                    val needsParty = selectedType in setOf(
-                                                        "PURCHASE", "PAYMENT", "RECEIPT", "PURCHASE_ORDER",
-                                                        "GOODS_RECEIPT_NOTE", "SALE_RETURN", "PURCHASE_RETURN",
-                                                        "CREDIT_NOTE", "DEBIT_NOTE"
-                                                    ) || (selectedType == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
                                                     when {
                                                         voucherNo.trim().isBlank() -> android.widget.Toast.makeText(context, "Voucher number is required", android.widget.Toast.LENGTH_SHORT).show()
-                                                        needsParty && selectedParty == null -> android.widget.Toast.makeText(context, "Select a party to continue", android.widget.Toast.LENGTH_SHORT).show()
+                                                        needsPartyForVoucher && selectedParty == null -> android.widget.Toast.makeText(context, "Select a party to continue", android.widget.Toast.LENGTH_SHORT).show()
                                                         else -> coroutineScope.launch {
                                                             pagerState.animateScrollToPage(1)
                                                         }
@@ -3349,7 +3467,108 @@ fun NewVoucherScreen(
             }
         }
 
-        if (isDesktop) {
+        if (useLandscapeTwoPane) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppColors.screenBg)
+                    .padding(top = innerPadding.calculateTopPadding())
+            ) {
+                // Split starts at 60/40; the divider may only travel between
+                // 40% and 80% of the window width so neither pane is ever
+                // crushed. Width source is the window configuration (same
+                // value the bottom bar segments use) so the body divider
+                // and the bar split point always line up.
+                val minFormWidthDp = voucherConfig.screenWidthDp * 0.4f
+                val maxFormWidthDp = voucherConfig.screenWidthDp * 0.8f
+                val clampedFormWidthDp = formWidthDp.coerceIn(minFormWidthDp, maxFormWidthDp)
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .width(clampedFormWidthDp.dp)
+                            .fillMaxHeight()
+                    ) {
+                        LabeledStepProgress(
+                            step = if (canPostLandscape) 3 else formStep,
+                            total = 3,
+                            stepLabels = listOf("Details", "Items", "Review"),
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = false
+                            ) { page ->
+                                if (page < 2) {
+                                    FormContent(showStickyBar = false, forcedStep = page + 1)
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .fillMaxHeight()
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures(
+                                    onDragEnd = {
+                                        com.mavo.app.ui.saveDividerWidth(context, "voucher_form_master", formWidthDp)
+                                    }
+                                ) { change, drag ->
+                                    change.consume()
+                                    // Read the live state value, never a
+                                    // composition-time snapshot: pointerInput
+                                    // is created once, so a captured Float
+                                    // would reset the divider every event.
+                                    formWidthDp = (formWidthDp + drag).coerceIn(minFormWidthDp, maxFormWidthDp)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .background(AppColors.border)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    ) {
+                        Text(
+                            text = "Review",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp)
+                        ) {
+                            VoucherTicketPreview(
+                                profile = profile,
+                                party = selectedParty,
+                                voucherNo = voucherNo.trim(),
+                                voucherDate = voucherDate,
+                                lineItems = lineItems,
+                                additionalCharges = additionalCharges.toList(),
+                                taxableAmount = taxableAmount.value,
+                                cgst = cgst.value,
+                                sgst = sgst.value,
+                                igst = igst.value,
+                                netAmount = netAmount.value,
+                                selectedType = selectedType,
+                                narration = narration
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (isDesktop) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -3887,7 +4106,7 @@ fun NewVoucherScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardConfirm = false
-                    if (isThreeStepVoucher && step == 2 && pagerState.currentPage == 0) {
+                    if (isThreeStepVoucher && step == 2 && pagerState.currentPage == 0 && !openedFromPicker) {
                         step = 1
                     } else {
                         onNavigateBack()

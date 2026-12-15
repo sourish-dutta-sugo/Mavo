@@ -339,7 +339,7 @@ fun SetupLocationScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     var dropdownExpanded by remember { mutableStateOf(false) }
     var showLocationPopup by rememberSaveable { mutableStateOf(draft.pin.isBlank() && draft.city.isBlank() && draft.address.isBlank() && draft.state.isBlank()) }
     val missing = missingFieldsFor(SetupStep.Location, draft.businessName, draft.address, draft.pin)
@@ -545,7 +545,7 @@ fun SetupTaxBankScreen(
     onBack: () -> Unit,
     onFinish: (loadSampleData: Boolean) -> Unit
 ) {
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     var isGstinLoading by remember { mutableStateOf(false) }
     var gstinValid by remember { mutableStateOf<Boolean?>(null) }
     var isIfscLoading by remember { mutableStateOf(false) }

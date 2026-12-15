@@ -274,8 +274,9 @@ fun CreatePartyInlineSheet(
             if (pinLookupMessage.isNotBlank()) {
                 Text(
                     text = pinLookupMessage,
-                    color = if (pinLookupSuccess) AppColors.success else AppColors.textSecondary,
-                    fontSize = 11.sp
+                    color = if (pinLookupSuccess) AppColors.success else AppColors.error,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Spacer(Modifier.height(8.dp))
