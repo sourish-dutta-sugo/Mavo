@@ -76,6 +76,7 @@ Back/exit behaviour (2026-12-14): top-bar back arrows pop to the previous screen
 | Step | Trigger | UI State / Composable | Data Processed | Result / Transition |
 |------|---------|-----------------------|----------------|---------------------|
 | 1 | Data Management | Settings → Data Management | Local database file & preferences | Shows record counts and last backup timestamp |
-| 2 | Backup Database | Tap "Backup Now" | `AppRepository.backupDatabase()` | Copies DB file to Downloads/Mavo/Backups |
+| 2 | Backup | Tap "Backup Now", choose format | `AppViewModel.backupDatabase()` (.db) or `CsvTransferManager.exportAll` (CSV/Excel) | Copies DB file to Downloads/Mavo/Backups, or writes CSV files / one Excel workbook to Downloads/Mavo |
 | 3 | Restore Database | Tap "Restore from Backup" | System FilePicker document selector | Restores SQLite database file and prompts app restart |
-| 4 | CSV Export | Tap "Export CSV" | `CsvTransferManager` | Writes vouchers, parties, products, or ledgers to CSV |
+| 4 | Export | Tap "Export as CSV / Excel", choose format | `CsvTransferManager` | Writes vouchers, parties, products, ledger and ledger accounts as CSV files or one Excel workbook, with a progress dialog |
+| 5 | Import | Tap "Import from CSV / Excel" (picker shows only CSV/Excel files) | `CsvTransferManager.importFile` | Progress dialog while importing; summary dialog afterwards (imported / merged / skipped per table). Duplicates consolidate instead of repeating |

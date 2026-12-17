@@ -25,7 +25,8 @@ app/src/main/java/com/mavo/app/
 ├── services/
 │   ├── InvoiceGenerator.kt   # HTML → WebView → PDF invoice generation engine
 │   ├── WebViewPdfWriter.java # Java WebView PDF printing bridge
-│   ├── CsvTransferManager.kt # CSV data export & import manager
+│   ├── CsvTransferManager.kt # CSV/Excel data export & import (synonyms, dedupe/merge)
+│   ├── XlsxSupport.kt        # Dependency-free .xlsx reader/writer (zip + SAX)
 │   ├── ExportStorageManager.kt# External device storage file export helper
 │   └── documents/            # Modular PDF document generators & registry
 │       ├── DocumentGenerator.kt

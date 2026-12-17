@@ -332,7 +332,8 @@ fun MobilePartiesScreen(
                             onSelect = { index ->
                                 selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 14.sp
                         )
                     }
 
@@ -487,7 +488,8 @@ fun MobilePartiesScreen(
                         onSelect = { index ->
                             selectedTypeFilter = listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 14.sp
                     )
 
                     val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()

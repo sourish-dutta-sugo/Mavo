@@ -16,6 +16,8 @@ import com.mavo.app.ui.screens.BarcodeScannerDialog
 import com.mavo.app.ui.screens.HsnSearchDialog
 import com.mavo.app.ui.screens.ProductOptionalFields
 import com.mavo.app.ui.components.SearchField
+import com.mavo.app.ui.components.HeaderCreateButton
+import com.mavo.app.ui.theme.BrandColors
 import com.mavo.app.ui.selection.UniversalSelectionIndicator
 
 import androidx.compose.foundation.background
@@ -33,6 +35,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -180,9 +187,14 @@ fun MobileProductsScreen(
     onNavigateToLowStock: () -> Unit
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
+    val isLandscapeWindow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     val productsReadState by viewModel.productsUiState.collectAsState()
     val products = productsReadState.valueOrEmpty()
     var searchQuery by remember { mutableStateOf("") }
+    val productsListState = rememberLazyListState()
+    var savedScrollIndex by remember { mutableStateOf(0) }
+    var savedScrollOffset by remember { mutableStateOf(0) }
+    var hasSavedScroll by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf<ProductSheetMode?>(null) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
     val openCreateProduct by viewModel.openCreateProduct.collectAsState()
@@ -204,6 +216,18 @@ fun MobileProductsScreen(
         products.filter { product ->
             val haystack = "${product.name} ${product.hsnCode} ${product.barcodeValue}".lowercase(Locale.US)
             normalizedQuery.isEmpty() || haystack.contains(normalizedQuery)
+        }
+    }
+
+    // Restore the pre-search scroll place when the query is cleared, so
+    // closing search leaves the user where they were in the list.
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isEmpty() && hasSavedScroll && filteredProducts.isNotEmpty()) {
+            hasSavedScroll = false
+            productsListState.scrollToItem(
+                savedScrollIndex.coerceAtMost(filteredProducts.lastIndex),
+                savedScrollOffset
+            )
         }
     }
 
@@ -252,7 +276,7 @@ fun MobileProductsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 36.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
@@ -267,23 +291,84 @@ fun MobileProductsScreen(
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (isLandscapeWindow) {
+                        HeaderCreateButton(
+                            onClick = {
+                                editingProductId = null
+                                sheetMode = ProductSheetMode.ADD
+                            },
+                            contentDescription = "Add Product",
+                            testTag = "add_product_fab"
+                        )
+                    }
                 }
             }
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(
-                onClick = {
-                    editingProductId = null
-                    sheetMode = ProductSheetMode.ADD
-                },
-                containerColor = AppColors.primary,
-                contentColor = AppColors.textOnPrimary,
+            // Same lime squircle create button as Vouchers/Parties (shell
+            // FAB metrics); landscape uses the header-line button instead.
+            if (!isLandscapeWindow) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .premiumFabEntrance()
+                        .pressScale()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(BrandColors.mangoPunch)
+                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .clickable {
+                            editingProductId = null
+                            sheetMode = ProductSheetMode.ADD
+                        }
+                        .testTag("add_product_fab"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        AppIcons.Add,
+                        contentDescription = "Add Product",
+                        tint = BrandColors.aubergineInk,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            // Samsung-style bottom search bar: thumb-reachable, rides above
+            // the keyboard, same field on phone and tablet.
+            Box(
                 modifier = Modifier
-                    .premiumFabEntrance()
-                    .pressScale()
-                    .testTag("add_product_fab")
+                    .fillMaxWidth()
+                    .background(AppColors.screenBg)
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                Icon(AppIcons.Add, contentDescription = "Add Product")
+                SearchField(
+                    value = searchQuery,
+                    onValueChange = { newQuery ->
+                        if (searchQuery.isEmpty() && newQuery.isNotEmpty()) {
+                            savedScrollIndex = productsListState.firstVisibleItemIndex
+                            savedScrollOffset = productsListState.firstVisibleItemScrollOffset
+                            hasSavedScroll = true
+                        }
+                        searchQuery = newQuery
+                    },
+                    placeholder = "Search products",
+                    shape = RoundedCornerShape(28.dp),
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    AppIcons.Close,
+                                    contentDescription = "Clear search",
+                                    tint = AppColors.textSecondary,
+                                    modifier = Modifier.size(20.dp).testTag("product_search_clear")
+                                )
+                            }
+                        }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().testTag("product_search_bar")
+                )
             }
         }
     ) { innerPadding ->
@@ -295,17 +380,9 @@ fun MobileProductsScreen(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .background(AppColors.screenBg)
-                    .imePadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    .padding(start = 16.dp, end = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-            SearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = "Search products",
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth().testTag("product_search_bar")
-            )
             UiLoadStateNotice(
                 state = productsReadState,
                 onRetry = viewModel::retryFailedReads
@@ -354,12 +431,11 @@ fun MobileProductsScreen(
                         )
                     }
                 }
-                val productsListState = rememberLazyListState()
                 LazyColumn(
                     state = productsListState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize().lazyScrollBlurEffect(productsListState),
-                    contentPadding = PaddingValues(bottom = 120.dp)
+                    contentPadding = PaddingValues(bottom = if (isLandscapeWindow) 24.dp else 96.dp)
                 ) {
                     items(items = filteredProducts, key = { it.id }) { product ->
                         Box(modifier = Modifier.animateItem()) {
@@ -626,7 +702,7 @@ private fun ProductRow(
 
                 IconButton(onClick = onEdit) {
                     Icon(
-                        AppIcons.ChevronRight,
+                        AppIcons.Edit,
                         contentDescription = "Edit Product",
                         tint = AppColors.textSecondary
                     )

@@ -3,6 +3,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.components.rememberTableExporter
 import com.mavo.app.ui.components.CircleIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -115,6 +116,7 @@ fun TabletVouchersScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val exportSelectedVouchers = rememberTableExporter(context) { selectionController.exitSelection() }
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var statusTab by remember { mutableStateOf(0) }
     val profileReadState by viewModel.profileUiState.collectAsState()
@@ -288,31 +290,22 @@ fun TabletVouchersScreen(
                     onDelete = { deleteConfirmVoucherIds = selectionController.selectedIdsSnapshot().toList() },
                     onExport = {
                         val ids = selectionController.selectedIdsSnapshot()
-                        val rows = buildString {
-                            append("voucher_no,type,party,date,amount,status\n")
-                            vouchers.filter { it.id in ids }.forEach { v ->
-                                append(
-                                    listOf(
-                                        v.voucherNo,
-                                        v.type,
-                                        v.partyId?.let { pid -> partyNameById[pid] } ?: "Cash / Bank Account",
-                                        java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(v.date), java.time.ZoneId.systemDefault()).toString(),
-                                        String.format(java.util.Locale.US, "%.2f", v.netAmount),
-                                        v.status
-                                    ).joinToString(",")
-                                )
-                                append('\n')
-                            }
+                        val rows = vouchers.filter { it.id in ids }.map { v ->
+                            listOf(
+                                v.voucherNo,
+                                v.type,
+                                v.partyId?.let { pid -> partyNameById[pid] } ?: "Cash / Bank Account",
+                                java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(v.date), java.time.ZoneId.systemDefault()).toString(),
+                                String.format(java.util.Locale.US, "%.2f", v.netAmount),
+                                v.status
+                            )
                         }
-                        val result = ExportStorageManager.exportBytes(
-                            context = context,
-                            bytes = rows.toByteArray(),
-                            displayName = "vouchers_export_${System.currentTimeMillis()}.csv",
-                            mimeType = "text/csv",
-                            target = ExportTarget.Exports
+                        exportSelectedVouchers(
+                            "vouchers_export_${System.currentTimeMillis()}",
+                            "Vouchers",
+                            listOf("voucher_no", "type", "party", "date", "amount", "status"),
+                            rows
                         )
-                        android.widget.Toast.makeText(context, "Exported to ${result.locationLabel}", android.widget.Toast.LENGTH_LONG).show()
-                        selectionController.exitSelection()
                     }
                 )
             } else {
@@ -363,7 +356,9 @@ fun TabletVouchersScreen(
                 selectedIndex = statusTab,
                 onSelect = { statusTab = it },
                 modifier = Modifier.padding(horizontal = 20.dp),
-                fontSize = 16.sp
+                // Same segmented-tab sizes as Parties per orientation:
+                // compact 13sp in the narrow landscape pane, 16sp portrait.
+                fontSize = if (isLandscapeWindow) 13.sp else 16.sp
             )
 
             Spacer(modifier = Modifier.height(16.dp))

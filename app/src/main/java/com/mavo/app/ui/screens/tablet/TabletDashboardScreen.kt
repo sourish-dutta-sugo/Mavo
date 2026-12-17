@@ -64,8 +64,10 @@ import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.SearchField
 import com.mavo.app.ui.components.ZbCard
 import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.screens.AnalyticsChart
 import com.mavo.app.ui.screens.AnalyticsFilter
 import com.mavo.app.ui.screens.ChartType
+import com.mavo.app.ui.screens.computeAnalyticsPoints
 import com.mavo.app.ui.screens.DashboardBalanceSnapshot
 import com.mavo.app.ui.screens.KpiDetails
 import androidx.compose.foundation.border
@@ -974,9 +976,9 @@ private fun CompactKpiCard(
     onClick: () -> Unit
 ) {
     val series = remember(details.title, vouchers, products, ledgerEntries) {
-        computeTabletAnalyticsSeries(
+        computeAnalyticsPoints(
             details.title, AnalyticsFilter.THIS_MONTH, vouchers, products, ledgerEntries
-        )
+        ).map { it.value }
     }
     Card(
         modifier = modifier
@@ -1120,11 +1122,14 @@ private fun TabletKpiAnalyticsPopup(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
-    val analyticsSeries = remember(card.title, analyticsFilter, vouchers, products, ledgerEntries) {
-        computeTabletAnalyticsSeries(card.title, analyticsFilter, vouchers, products, ledgerEntries)
+    val analyticsPoints = remember(card.title, analyticsFilter, vouchers, products, ledgerEntries) {
+        computeAnalyticsPoints(card.title, analyticsFilter, vouchers, products, ledgerEntries)
     }
+    val analyticsSeries = analyticsPoints.map { it.value }
 
-    val currentValue = analyticsSeries.lastOrNull() ?: 0.0
+    // Headline = total over the selected period's buckets (matches the KPI
+    // card amount on the default This Month filter).
+    val currentValue = analyticsSeries.sum()
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -1215,13 +1220,16 @@ private fun TabletKpiAnalyticsPopup(
     // there): it dims and blocks the whole window — shell rail, search
     // button and bottom bar included. As an in-pane overlay those stayed
     // bright on top of the dimmed dashboard. The card fills nearly the
-    // whole window, leaving only small margins (landscape 32dp sides /
-    // 16dp top-bottom; portrait 24dp sides / 24dp top-bottom) so the
-    // chart inside gets maximum room.
+    // whole window, leaving only small margins (landscape 96dp sides /
+    // 32dp top-bottom; portrait 24dp sides / 24dp top-bottom) so the
+    // chart inside gets maximum room without stretching edge-to-edge.
     val popupConfig = LocalConfiguration.current
     val isLandscapeWindow = popupConfig.screenWidthDp > popupConfig.screenHeightDp
-    val popupSideMargin = if (isLandscapeWindow) 32.dp else 24.dp
-    val popupVerticalMargin = if (isLandscapeWindow) 16.dp else 24.dp
+    // Landscape: sides pulled in a bit (96dp) so the chart is not
+    // stretched edge-to-edge; top/bottom spacing back to 32dp. Height
+    // (chart 420dp) unchanged. Portrait margins unchanged.
+    val popupSideMargin = if (isLandscapeWindow) 96.dp else 24.dp
+    val popupVerticalMargin = if (isLandscapeWindow) 32.dp else 24.dp
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -1240,40 +1248,106 @@ private fun TabletKpiAnalyticsPopup(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                // Landscape: fill the padded height so the chart can
+                // extend to the bottom (portrait keeps wrapping).
+                .then(if (isLandscapeWindow) Modifier.fillMaxHeight() else Modifier)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .zIndex(101f),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.screenBg)
         ) {
+            val popupScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
-                    // Wrap content (phone dialog does the same) instead of
-                    // fillMaxSize, which stretched the card to 88% height
-                    // with dead space under the stats.
-                    .verticalScroll(rememberScrollState())
+                    // Landscape fills the card (chart extends to the
+                    // bottom); portrait wraps content and scrolls.
+                    .then(
+                        if (isLandscapeWindow) Modifier.fillMaxSize()
+                        else Modifier.verticalScroll(popupScrollState)
+                    )
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                // Portrait stat row (under the chart, 12dp gaps).
+                // Landscape places the three cards in the header instead
+                // (see below).
+                val statsRow: @Composable (Dp) -> Unit = { gap ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                            TabletAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
+                        }
+                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                            TabletAnalyticsStat("Lowest", Utils.formatIndianCurrency(lowestValue))
+                        }
+                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                            TabletAnalyticsStat("Average", Utils.formatIndianCurrency(averageValue))
+                        }
+                    }
+                }
+                if (isLandscapeWindow) {
+                    // Landscape header: all three stat cards together in
+                    // one row, dead-center on the title line (Highest,
+                    // Lowest, Average left to right) — narrower than the
+                    // previous 360dp arrow pair, with clear space left
+                    // before the close button so the cards are not
+                    // mistaken for part of its tap area.
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            card.title,
+                            text = card.title,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AppColors.textPrimary
+                            color = AppColors.textPrimary,
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        )
+                        Row(
+                            // Shifted a little right of dead-center so the
+                            // leftmost (Highest) card gets more spacing
+                            // from Sales on the left, while keeping clear
+                            // space before the close button.
+                            modifier = Modifier.align(Alignment.Center).offset(x = 48.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            ZbCard(modifier = Modifier.width(300.dp), contentPadding = 12) {
+                                TabletAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
+                            }
+                            ZbCard(modifier = Modifier.width(300.dp), contentPadding = 12) {
+                                TabletAnalyticsStat("Lowest", Utils.formatIndianCurrency(lowestValue))
+                            }
+                            ZbCard(modifier = Modifier.width(300.dp), contentPadding = 12) {
+                                TabletAnalyticsStat("Average", Utils.formatIndianCurrency(averageValue))
+                            }
+                        }
+                        CircleIconButton(
+                            icon = AppIcons.Close,
+                            contentDescription = "Close",
+                            onClick = onDismiss,
+                            modifier = Modifier.align(Alignment.CenterEnd)
                         )
                     }
-                    CircleIconButton(
-                        icon = AppIcons.Close,
-                        contentDescription = "Close",
-                        onClick = onDismiss
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                card.title,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                        }
+                        CircleIconButton(
+                            icon = AppIcons.Close,
+                            contentDescription = "Close",
+                            onClick = onDismiss
+                        )
+                    }
                 }
-
                 Text(
                     text = Utils.formatIndianCurrency(currentValue),
                     fontSize = 42.sp,
@@ -1308,121 +1382,23 @@ private fun TabletKpiAnalyticsPopup(
                     }
                 }
 
-                ZbCard(contentPadding = 16) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // Taller chart area (was 260dp both): the
-                                // card height grows with it, shrinking the
-                                // dim gaps top/bottom so the popup fills
-                                // the window more prominently.
-                                .height(if (isLandscapeWindow) 420.dp else 480.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                if (analyticsSeries.isNotEmpty()) {
-                                    val minValue = minOf(0.0, analyticsSeries.minOrNull() ?: 0.0)
-                                    val maxValue = maxOf(0.0, analyticsSeries.maxOrNull() ?: 1.0)
-                                    val valueRange = (maxValue - minValue).coerceAtLeast(1.0)
-                                    val padding = 16f
-                                    val chartWidth = size.width - padding * 2
-                                    val chartHeight = size.height - padding * 2
-                                    fun yFor(value: Double): Float =
-                                        (padding + chartHeight - ((value - minValue) / valueRange * chartHeight)).toFloat()
-
-                                    for (i in 0..4) {
-                                        val y = padding + i * (chartHeight / 4f)
-                                        drawLine(AppColors.divider, Offset(padding, y), Offset(size.width - padding, y), 1f)
-                                    }
-
-                                    when (chartType) {
-                                        ChartType.LINE -> {
-                                            val points = analyticsSeries.mapIndexed { index, value ->
-                                                val x = padding + index * (chartWidth / (analyticsSeries.size - 1).coerceAtLeast(1).toFloat())
-                                                Offset(x, yFor(value))
-                                            }
-                                            if (points.size >= 2) {
-                                                val path = androidx.compose.ui.graphics.Path().apply {
-                                                    moveTo(points.first().x, size.height - padding)
-                                                    points.forEach { lineTo(it.x, it.y) }
-                                                    lineTo(points.last().x, size.height - padding)
-                                                    close()
-                                                }
-                                                drawPath(
-                                                    path,
-                                                    brush = Brush.verticalGradient(
-                                                        colors = listOf(card.highlight.copy(alpha = 0.2f), Color.Transparent)
-                                                    )
-                                                )
-                                            }
-                                            points.windowed(2).forEach { (start, end) ->
-                                                drawLine(card.highlight, start, end, 3f)
-                                            }
-                                            points.forEach { point ->
-                                                drawCircle(card.highlight, 6f, point)
-                                                drawCircle(AppColors.cardBg, 3f, point)
-                                            }
-                                        }
-                                        ChartType.BAR -> {
-                                            val barWidth = chartWidth / analyticsSeries.size * 0.6f
-                                            val gap = chartWidth / analyticsSeries.size * 0.4f
-                                            analyticsSeries.forEachIndexed { index, value ->
-                                                val x = padding + index * (chartWidth / analyticsSeries.size) + gap / 2
-                                                val top = minOf(yFor(value), yFor(0.0))
-                                                val barHeight = (kotlin.math.abs(yFor(value) - yFor(0.0))).coerceAtLeast(2f)
-                                                drawRoundRect(
-                                                    color = card.highlight,
-                                                    topLeft = Offset(x, top),
-                                                    size = Size(barWidth, barHeight),
-                                                    cornerRadius = CornerRadius(6f, 6f)
-                                                )
-                                            }
-                                        }
-                                        ChartType.PIE -> {
-                                            val total = analyticsSeries.sumOf { abs(it) }.coerceAtLeast(1.0)
-                                            val centerX = size.width / 2f
-                                            val centerY = size.height / 2f
-                                            val radius = minOf(centerX, centerY) - 20f
-                                            var startAngle = -90f
-                                            val colors = listOf(
-                                                card.highlight,
-                                                AppColors.success,
-                                                AppColors.warning,
-                                                AppColors.error,
-                                                AppColors.gold,
-                                                Color(0xFF1A5C4B)
-                                            )
-                                            analyticsSeries.forEachIndexed { index, value ->
-                                                val sweep = (abs(value) / total * 360f).toFloat()
-                                                drawArc(
-                                                    color = colors[index % colors.size],
-                                                    startAngle = startAngle,
-                                                    sweepAngle = sweep,
-                                                    useCenter = true,
-                                                    topLeft = Offset(centerX - radius, centerY - radius),
-                                                    size = Size(radius * 2, radius * 2)
-                                                )
-                                                startAngle += sweep
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                ZbCard(
+                    // Landscape: chart card takes all remaining height
+                    // down to the bottom padding (24dp, same as sides).
+                    modifier = Modifier.then(if (isLandscapeWindow) Modifier.weight(1f) else Modifier),
+                    contentPadding = 16
+                ) {
+                    AnalyticsChart(
+                        points = analyticsPoints,
+                        chartType = chartType,
+                        highlight = card.highlight,
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (isLandscapeWindow) Modifier.fillMaxSize() else Modifier.height(480.dp)
+                        )
+                    )
                 }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                        TabletAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
-                    }
-                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                        TabletAnalyticsStat("Lowest", Utils.formatIndianCurrency(lowestValue))
-                    }
-                    ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                        TabletAnalyticsStat("Average", Utils.formatIndianCurrency(averageValue))
-                    }
+                if (!isLandscapeWindow) {
+                    statsRow(12.dp)
                 }
 
             }
@@ -1431,110 +1407,6 @@ private fun TabletKpiAnalyticsPopup(
     }
 }
 
-private fun computeTabletAnalyticsSeries(
-    title: String,
-    filter: AnalyticsFilter,
-    vouchers: List<Voucher>,
-    products: List<Product>,
-    ledgerEntries: List<LedgerEntry>
-): List<Double> {
-    val now = System.currentTimeMillis()
-    val dayMs = 24 * 3600 * 1000L
-    val (bucketCount, getBucketStart, getBucketEnd) = when (filter) {
-        AnalyticsFilter.TODAY -> Triple(6,
-            { i: Int -> now - (5 - i) * dayMs },
-            { i: Int -> now - (5 - i - 1) * dayMs }
-        )
-        AnalyticsFilter.THIS_WEEK -> Triple(7,
-            { i: Int ->
-                val cal = Calendar.getInstance().apply {
-                    add(Calendar.DAY_OF_YEAR, -(6 - i))
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }
-                cal.timeInMillis
-            },
-            { i: Int ->
-                val cal = Calendar.getInstance().apply {
-                    add(Calendar.DAY_OF_YEAR, -(6 - i - 1))
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }
-                cal.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_MONTH -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    add(Calendar.MONTH, -i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    add(Calendar.MONTH, -i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 1)
-                }.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_QUARTER -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, (get(Calendar.MONTH) / 3) * 3 - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, (get(Calendar.MONTH) / 3) * 3 - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 3)
-                }.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_YEAR -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, get(Calendar.MONTH) - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, get(Calendar.MONTH) - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 1)
-                }.timeInMillis
-            }
-        )
-    }
-
-    val buckets = mutableListOf<Double>()
-    repeat(bucketCount) { index ->
-        val bucketStart = getBucketStart(index)
-        val bucketEnd = getBucketEnd(index)
-        val value = when (title) {
-            "Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Purchase" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Profit" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
-                vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount }
-            "Receivables" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.35
-            "Payables" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.32
-            "Cash Account" -> ledgerEntries.filter { it.accountHead == "Cash" && it.date in bucketStart until bucketEnd }.sumOf { it.debit - it.credit }
-            "Bank & UPI" -> ledgerEntries.filter { it.accountHead == "Bank" && it.date in bucketStart until bucketEnd }.sumOf { it.debit - it.credit }
-            "Inventory" -> products.filter { it.createdAt in bucketStart until bucketEnd }.sumOf { it.currentStock * it.saleRate }
-            "GST" -> vouchers.filter { it.date in bucketStart until bucketEnd }.sumOf { it.cgst + it.sgst + it.igst }
-            else -> 0.0
-        }
-        buckets.add(value)
-    }
-    return buckets.reversed()
-}
 
 @Composable
 private fun TabletAnalyticsStat(

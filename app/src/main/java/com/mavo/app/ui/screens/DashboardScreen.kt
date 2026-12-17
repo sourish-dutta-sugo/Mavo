@@ -66,7 +66,7 @@ fun KpiAmountText(
     )
 }
 
-enum class ChartType { LINE, BAR, PIE }
+enum class ChartType { LINE, BAR }
 enum class AnalyticsFilter(val label: String) {
     TODAY("Today"), THIS_WEEK("This Week"), THIS_MONTH("This Month"),
     THIS_QUARTER("This Quarter"), THIS_YEAR("This Year"),

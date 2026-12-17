@@ -466,7 +466,8 @@ fun SearchField(
     placeholder: String = "Search",
     readOnly: Boolean = false,
     shape: Shape = ShapeTokens.pillShape,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val field: @Composable () -> Unit = {
         OutlinedTextField(
@@ -486,6 +487,7 @@ fun SearchField(
             },
             readOnly = readOnly,
             singleLine = true,
+            trailingIcon = trailingIcon,
             enabled = onClick == null,
             textStyle = TextStyle(
                 color = AppColors.inputText,

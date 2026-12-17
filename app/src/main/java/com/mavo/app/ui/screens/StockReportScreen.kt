@@ -38,6 +38,8 @@ import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.ExportTarget
+import com.mavo.app.services.TransferParsing
+import com.mavo.app.ui.components.rememberTableExporter
 import com.mavo.app.ui.components.ChoiceChipRow
 import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.ScreenBorder
@@ -58,6 +60,7 @@ private fun stockValueLabel(value: Double): String =
 @Composable
 fun StockReportScreen(products: List<Product>) {
     val context = LocalContext.current
+    val exportStock = rememberTableExporter(context, com.mavo.app.services.ExportTarget.Reports)
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf("ALL") }
     var searchVisible by remember { mutableStateOf(false) }
@@ -152,37 +155,29 @@ fun StockReportScreen(products: List<Product>) {
             modifier = Modifier.padding(horizontal = 16.dp),
             action = {
                 TextButton(onClick = {
-                    val rows = buildString {
-                        append("name,hsn,current_stock,unit,low_stock_threshold,status\n")
-                        filteredProducts.forEach { product ->
-                            val status = when {
-                                product.currentStock <= 0.0 -> "Out of Stock"
-                                product.enableStockAlert && product.currentStock <= product.lowStockThreshold -> "Low Stock"
-                                else -> "In Stock"
-                            }
-                            append(
-                                listOf(
-                                    product.name,
-                                    product.hsnCode,
-                                    product.currentStock.toString(),
-                                    product.stockUnit.ifBlank { product.unit },
-                                    product.lowStockThreshold.toString(),
-                                    status
-                                ).joinToString(",")
-                            )
-                            append('\n')
+                    val rows = filteredProducts.map { product ->
+                        val status = when {
+                            product.currentStock <= 0.0 -> "Out of Stock"
+                            product.enableStockAlert && product.currentStock <= product.lowStockThreshold -> "Low Stock"
+                            else -> "In Stock"
                         }
+                        listOf(
+                            product.name,
+                            product.hsnCode,
+                            TransferParsing.qty(product.currentStock),
+                            product.stockUnit.ifBlank { product.unit },
+                            TransferParsing.qty(product.lowStockThreshold),
+                            status
+                        )
                     }
-                    val result = ExportStorageManager.exportBytes(
-                        context = context,
-                        bytes = rows.toByteArray(),
-                        displayName = "Mavo_Stock_Report.csv",
-                        mimeType = "text/csv",
-                        target = ExportTarget.Reports
+                    exportStock(
+                        "Mavo_Stock_Report",
+                        "Stock",
+                        listOf("name", "hsn", "current_stock", "unit", "low_stock_threshold", "status"),
+                        rows
                     )
-                    Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
                 }) {
-                    Text("Export CSV")
+                    Text("Export")
                 }
             }
         )

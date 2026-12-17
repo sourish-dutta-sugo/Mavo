@@ -5,10 +5,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.screens.BusinessProfileSettingsSection
 import com.mavo.app.ui.screens.BankAndTaxSettingsSection
+import com.mavo.app.ui.screens.LegalTexts
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.text.format.DateUtils
@@ -19,6 +21,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
@@ -58,7 +62,11 @@ import com.mavo.app.data.*
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.CsvTransferManager
+import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.components.ExportFormatDialog
+import com.mavo.app.ui.components.ImportSummaryDialog
+import com.mavo.app.ui.components.TransferProgressDialog
 import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.EmptyState
 import com.mavo.app.ui.components.PrimaryButton
@@ -113,23 +121,31 @@ fun TabletSettingsScreen(
     val partiesForExport by viewModel.parties.collectAsState(initial = emptyList())
     val productsForExport by viewModel.products.collectAsState(initial = emptyList())
     val ledgerForExport by viewModel.ledgerEntries.collectAsState(initial = emptyList())
-    val importCsvLauncher = rememberLauncherForActivityResult(
+    val ledgerAccountsForExport by viewModel.ledgerAccounts.collectAsState(initial = emptyList())
+    val settingsScope = rememberCoroutineScope()
+    var transferProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
+    var transferError by remember { mutableStateOf<String?>(null) }
+    val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
-                val summary = withContext(Dispatchers.IO) {
-                    CsvTransferManager.importCsv(
+            settingsScope.launch {
+                transferProgress = Triple("Reading file", 0, 0)
+                try {
+                    val summary = CsvTransferManager.importFile(
                         context = context,
                         uri = uri,
                         financialYearCode = viewModel.financialYear.value
-                    )
+                    ) { processed, total, label ->
+                        settingsScope.launch(Dispatchers.Main) { if (transferProgress != null) transferProgress = Triple(label, processed, total) }
+                    }
+                    transferProgress = null
+                    importSummary = summary
+                } catch (e: Exception) {
+                    transferProgress = null
+                    transferError = e.message ?: "Import failed"
                 }
-                Toast.makeText(
-                    context,
-                    "Imported ${summary.importedCount} records, ${summary.skippedCount} skipped",
-                    Toast.LENGTH_LONG
-                ).show()
             }
         }
     }
@@ -153,24 +169,44 @@ fun TabletSettingsScreen(
         changelogData = ChangelogLoader.load(context)
     }
 
-    val exportCsv: () -> Unit = {
-        try {
-            CsvTransferManager.exportAll(
-                context = context,
-                vouchers = vouchersForExport,
-                parties = partiesForExport,
-                products = productsForExport,
-                ledgerEntries = ledgerForExport,
-                partyLookup = partiesForExport.associate { it.id to it.name },
-                financialYearLabel = viewModel.financialYear.value
-            )
-            Toast.makeText(context, "Exported to Downloads/Mavo/", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+    val exportWithFormat: (TransferFormat) -> Unit = { format ->
+        settingsScope.launch {
+            transferProgress = Triple("Preparing ${format.label} export", 0, 0)
+            try {
+                val snapshotVouchers = vouchersForExport
+                val snapshotParties = partiesForExport
+                val snapshotProducts = productsForExport
+                val snapshotLedger = ledgerForExport
+                val snapshotAccounts = ledgerAccountsForExport
+                val results = withContext(Dispatchers.IO) {
+                    CsvTransferManager.exportAll(
+                        context = context,
+                        vouchers = snapshotVouchers,
+                        parties = snapshotParties,
+                        products = snapshotProducts,
+                        ledgerEntries = snapshotLedger,
+                        partyLookup = snapshotParties.associate { it.id to it.name },
+                        financialYearLabel = viewModel.financialYear.value,
+                        ledgerAccounts = snapshotAccounts,
+                        format = format
+                    ) { processed, total, label ->
+                        settingsScope.launch(Dispatchers.Main) { if (transferProgress != null) transferProgress = Triple(label, processed, total) }
+                    }
+                }
+                transferProgress = null
+                Toast.makeText(
+                    context,
+                    "Exported ${results.size} file(s) to ${results.firstOrNull()?.locationLabel ?: "Downloads/Mavo/"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (e: Exception) {
+                transferProgress = null
+                transferError = e.message ?: "Export failed"
+            }
         }
     }
-    val importCsv: () -> Unit = {
-        importCsvLauncher.launch(arrayOf("text/*", "text/csv", "application/csv", "*/*"))
+    val importFile: () -> Unit = {
+        importLauncher.launch(CsvTransferManager.importMimeTypes)
     }
 
     @Composable
@@ -192,110 +228,224 @@ fun TabletSettingsScreen(
         } else if (mode == "DATA") {
             DataManagementContent(
                 viewModel = viewModel,
-                exportCsv = exportCsv,
-                importCsv = importCsv,
+                onExportFormat = exportWithFormat,
+                importCsv = importFile,
                 recordCount = vouchersForExport.size + partiesForExport.size +
                     productsForExport.size + ledgerForExport.size,
                 onBack = { activeSubMode = "MENU" }
             )
         } else if (mode == "ABOUT") {
-        // About & compliance view
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!isDesktop) {
-                        CircleIconButton(
-                            icon = AppIcons.Back,
-                            contentDescription = "Back",
-                            onClick = { activeSubMode = "MENU" }
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                    }
-                    Text(
-                        text = "About Mavo Detail",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        color = AppColors.textPrimary
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(AppColors.screenBg)
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_mavo_logo),
-                    contentDescription = "Mavo",
-                    modifier = Modifier.size(72.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Text(
-                    text = "Mavo",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.textPrimary
-                )
-                Text(
-                    text = "Record. Transact. Grow.",
-                    fontSize = 13.sp,
-                    color = AppColors.textSecondary
-                )
-                Text(
-                    text = "Version ${BuildConfig.VERSION_NAME}",
-                    fontSize = 12.sp,
-                    color = AppColors.textSecondary
-                )
-                Text(
-                    text = "Built for Indian small retailers",
-                    fontSize = 11.sp,
-                    color = AppColors.textSecondary
-                )
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showChangelogDialog = true },
-                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                    border = BorderStroke(1.dp, AppColors.border),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
+            // About Mavo screen: one Data-Management-style card (Terms /
+            // Privacy / Change Log + app identity footer row), then the
+            // "Built for Indian retailers" line and GitHub/LinkedIn below.
+            var readingDoc by remember { mutableStateOf<String?>(null) }
+            var showChangelogInPane by remember { mutableStateOf(false) }
+            Scaffold(
+                containerColor = Color.Transparent,
+                topBar = {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Change Log", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                            Text(
-                                "View the full release history",
-                                fontSize = 11.sp,
-                                color = AppColors.textSecondary
+                        if (!isDesktop) {
+                            CircleIconButton(
+                                icon = AppIcons.Back,
+                                contentDescription = "Back",
+                                onClick = { activeSubMode = "MENU" }
                             )
+                            Spacer(modifier = Modifier.width(16.dp))
                         }
-                        Icon(
-                            imageVector = AppIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = AppColors.textTertiary
+                        Text(
+                            text = "About Mavo",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            color = AppColors.textPrimary
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(AppColors.screenBg)
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    ZbCard(contentPadding = 0) {
+                        SettingsRow(
+                            icon = AppIcons.ScrollText,
+                            title = "Terms & Conditions",
+                            onClick = { readingDoc = "terms" }
+                        )
+                        HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
+                        SettingsRow(
+                            icon = AppIcons.Shield,
+                            title = "Privacy Policy",
+                            onClick = { readingDoc = "privacy" }
+                        )
+                        HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
+                        SettingsRow(
+                            icon = AppIcons.History,
+                            title = "Change Log",
+                            onClick = { if (isDesktop) showChangelogInPane = true else showChangelogDialog = true }
+                        )
+                        HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_mavo_logo),
+                                contentDescription = "Mavo",
+                                modifier = Modifier.size(44.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text("Mavo", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                                Text("Record. Transact. Grow.", fontSize = 13.sp, color = AppColors.textSecondary)
+                            }
+                            Text(
+                                text = "Version ${BuildConfig.VERSION_NAME}",
+                                fontSize = 13.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text(
+                        text = "Built for Indian retailers",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AboutSocialButton(
+                            icon = AppIcons.Github,
+                            label = "GitHub",
+                            url = "https://github.com/sourish-dutta-sugo",
+                            appPackage = "com.github.android",
+                            modifier = Modifier.weight(1f)
+                        )
+                        AboutSocialButton(
+                            icon = AppIcons.Linkedin,
+                            label = "LinkedIn",
+                            url = "https://www.linkedin.com/in/sourishduttasugo",
+                            appPackage = "com.linkedin.android",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
-        }
+            if (readingDoc != null && isDesktop) {
+                AboutPanePopup(
+                    title = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
+                    onDismiss = { readingDoc = null }
+                ) {
+                    val docScrollState = rememberScrollState()
+                    Text(
+                        text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
+                        fontSize = 18.sp,
+                        lineHeight = 27.sp,
+                        color = AppColors.textSecondary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(docScrollState)
+                    )
+                }
+            } else if (readingDoc != null) {
+                // Same AlertDialog system as the Change Log popup (title /
+                // scrollable text / Close button pinned at the bottom).
+                // Height wraps the content up to the ~85% boundary; longer
+                // texts scroll inside that boundary instead of stretching
+                // the card. Type scales by device class so the tablet
+                // (portrait or landscape) stays readable.
+                val popupConfig = androidx.compose.ui.platform.LocalConfiguration.current
+                val isLandscapeWindow = popupConfig.screenWidthDp > popupConfig.screenHeightDp
+                val isTabletClass = popupConfig.smallestScreenWidthDp >= 600
+                AlertDialog(
+                    onDismissRequest = { readingDoc = null },
+                    properties = DialogProperties(usePlatformDefaultWidth = false),
+                    modifier = Modifier
+                        .padding(
+                            horizontal = if (isLandscapeWindow) 64.dp else 24.dp,
+                            vertical = 24.dp
+                        )
+                        .fillMaxWidth()
+                        .heightIn(max = ((popupConfig.screenHeightDp - 48) * 0.85).dp),
+                    containerColor = AppColors.cardBg,
+                    textContentColor = AppColors.textPrimary,
+                    titleContentColor = AppColors.textPrimary,
+                    title = {
+                        Text(
+                            text = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
+                            fontSize = if (isTabletClass) 26.sp else 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        val docScrollState = rememberScrollState()
+                        Text(
+                            text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
+                            fontSize = if (isTabletClass) 18.sp else 15.sp,
+                            lineHeight = if (isTabletClass) 27.sp else 23.sp,
+                            color = AppColors.textSecondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(docScrollState)
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = { readingDoc = null }) {
+                            Text("Close")
+                        }
+                    }
+                )
+            }
+            if (showChangelogInPane && changelogData != null) {
+                AboutPanePopup(title = "Change Log", onDismiss = { showChangelogInPane = false }) {
+                    val changelogPaneScrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(changelogPaneScrollState),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        changelogData?.history?.forEach { entry ->
+                            Text(
+                                text = "Version ${entry.version}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = AppColors.textPrimary
+                            )
+                            entry.changes.forEach { change ->
+                                Text(
+                                    text = "• $change",
+                                    fontSize = 16.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
     } else if (mode == "FY") {
         val context = LocalContext.current
         val profile = origProfile ?: BusinessProfile(
@@ -611,6 +761,23 @@ fun TabletSettingsScreen(
     }
 }
 
+    transferProgress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total)
+    }
+    importSummary?.let { summary ->
+        ImportSummaryDialog(summary) { importSummary = null }
+    }
+    transferError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { transferError = null },
+            title = { Text("Transfer failed") },
+            text = { Text(message) },
+            confirmButton = {
+                Button(onClick = { transferError = null }) { Text("OK") }
+            }
+        )
+    }
+
     if (isDesktop) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.width(menuWidthDp.dp).fillMaxHeight()) {
@@ -690,7 +857,7 @@ fun TabletSettingsScreen(
         }
     }
 
-    if (showChangelogDialog && changelogData != null) {
+    if (showChangelogDialog && changelogData != null && !isDesktop) {
         AlertDialog(
             onDismissRequest = { showChangelogDialog = false },
             confirmButton = {
@@ -1105,10 +1272,106 @@ private fun SettingsRow(
     }
 }
 
+
+@Composable
+private fun AboutPanePopup(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    // In-pane version of the legal/changelog AlertDialogs for the tablet
+    // landscape two-pane layout: the scrim and card are confined to the
+    // right detail pane instead of covering the whole window, while the
+    // look (card colour/shape, title, pinned Close button) matches the
+    // window AlertDialogs used everywhere else.
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxHeight * 0.9f)
+                .pointerInput(Unit) { detectTapGestures { } },
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                content()
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Button(onClick = onDismiss) { Text("Close") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSocialButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    url: String,
+    appPackage: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = modifier
+            .height(52.dp)
+            .clip(ShapeTokens.pillShape)
+            .background(AppColors.cardBg)
+            .border(1.dp, AppColors.border, ShapeTokens.pillShape)
+            .clickable {
+                // App first (GitHub/LinkedIn app when installed), else the
+                // browser / web profile page.
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    appPackage?.let { setPackage(it) }
+                }
+                try {
+                    context.startActivity(appIntent)
+                } catch (e: Exception) {
+                    try {
+                        context.startActivity(webIntent)
+                    } catch (e2: Exception) {
+                        Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = AppColors.textPrimary,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+    }
+}
+
 @Composable
 private fun DataManagementContent(
     viewModel: AppViewModel,
-    exportCsv: () -> Unit,
+    onExportFormat: (TransferFormat) -> Unit,
     importCsv: () -> Unit,
     recordCount: Int,
     onBack: () -> Unit
@@ -1126,6 +1389,72 @@ private fun DataManagementContent(
             .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
     }
     val dbSizeMb = dbFile.length() / (1024.0 * 1024.0)
+    var showExportFormat by remember { mutableStateOf(false) }
+    var showBackupFormat by remember { mutableStateOf(false) }
+    var backupChoice by remember { mutableStateOf("DB") }
+    var backupFormatChoice by remember { mutableStateOf(TransferFormat.EXCEL) }
+
+    fun runDbBackup() {
+        scope.launch(Dispatchers.IO) {
+            val result = viewModel.backupDatabase(context)
+            withContext(Dispatchers.Main) {
+                if (result != null) {
+                    sp.edit().putLong("last_backup_at", System.currentTimeMillis()).apply()
+                    lastBackupAt = System.currentTimeMillis()
+                    Toast.makeText(context, "Backup saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    if (showExportFormat) {
+        ExportFormatDialog(
+            title = "Export data",
+            subtitle = "Vouchers, parties, products and ledger",
+            onDismiss = { showExportFormat = false },
+            onChoose = { format -> showExportFormat = false; onExportFormat(format) }
+        )
+    }
+    if (showBackupFormat) {
+        AlertDialog(
+            onDismissRequest = { showBackupFormat = false },
+            title = { Text("Backup now") },
+            text = {
+                Column {
+                    Text("Choose backup format")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    listOf(
+                        "DB" to "Full database (.db) — exact restore",
+                        "EXCEL" to "Excel workbook (.xlsx)",
+                        "CSV" to "CSV files (.csv)"
+                    ).forEach { (key, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = backupChoice == key,
+                                onClick = {
+                                    backupChoice = key
+                                    if (key == "EXCEL") backupFormatChoice = TransferFormat.EXCEL
+                                    if (key == "CSV") backupFormatChoice = TransferFormat.CSV
+                                }
+                            )
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showBackupFormat = false
+                    if (backupChoice == "DB") runDbBackup() else onExportFormat(backupFormatChoice)
+                }) { Text("Backup") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBackupFormat = false }) { Text("Cancel") }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1217,21 +1546,8 @@ private fun DataManagementContent(
                 SettingsRow(
                     icon = AppIcons.Download,
                     title = "Backup now",
-                    subtitle = "Full database copy to Downloads/Mavo/Backups",
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            val result = viewModel.backupDatabase(context)
-                            withContext(Dispatchers.Main) {
-                                if (result != null) {
-                                    sp.edit().putLong("last_backup_at", System.currentTimeMillis()).apply()
-                                    lastBackupAt = System.currentTimeMillis()
-                                    Toast.makeText(context, "Backup saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    }
+                    subtitle = "Database (.db), Excel or CSV copy",
+                    onClick = { showBackupFormat = true }
                 )
                 HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
@@ -1244,14 +1560,14 @@ private fun DataManagementContent(
                 SettingsRow(
                     icon = AppIcons.Description,
                     title = "Export as CSV / Excel",
-                    subtitle = "Vouchers, parties, stock",
-                    onClick = exportCsv
+                    subtitle = "Vouchers, parties, stock, ledger accounts",
+                    onClick = { showExportFormat = true }
                 )
                 HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
                     icon = AppIcons.Description,
-                    title = "Import from CSV",
-                    subtitle = "Add vouchers, parties, stock from a file",
+                    title = "Import from CSV / Excel",
+                    subtitle = "Adds records, merging duplicates instead of repeating them",
                     onClick = importCsv
                 )
             }

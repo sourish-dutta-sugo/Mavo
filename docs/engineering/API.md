@@ -31,11 +31,11 @@ Mavo is an **offline-first local application** with no backend server dependency
 
 ## Data Transfer & File Export Services
 
-### 1. CSV Export & Import Manager
-- **File:** `services/CsvTransferManager.kt`
-- **Export:** Serializes vouchers, parties, products, and ledger entries into standard CSV files.
-- **Import:** Parses uploaded CSV files and inserts valid records into Room database tables.
-- **Usage:** Data migration, Excel reporting, offline backups.
+### 1. CSV / Excel Transfer Manager
+- **Files:** `services/CsvTransferManager.kt`, `services/XlsxSupport.kt`
+- **Export:** User picks a format (`TransferFormat`): CSV writes one streamed file per table; Excel writes one .xlsx workbook (Vouchers, Parties, Products, Ledger, Ledger Accounts sheets) via `XlsxSupport`, a dependency-free zip+SAX reader/writer (inline strings, numeric cells, shared-string reading). Streaming goes through `ExportStorageManager.exportStream`.
+- **Import:** Picker offers only CSV/XLSX MIME types. Format is detected by magic bytes; every sheet is header-detected by synonym mapping (`TransferParsing` normalizes headers, amounts ₹/,/(negatives), and dates ISO/dd-MM-yyyy/dd/MM/yyyy/Excel serials), title rows above the header are skipped, and tables import masters-first (parties → products → ledger accounts → vouchers → ledger entries) under a progress callback. Consolidation: parties dedupe by GSTIN/phone/name (blank fields only filled = "merged"), products/ledger accounts by name, vouchers by type+number in the current FY, ledger entries by account+date+amounts+ref; parties/products named only in vouchers are created. Old binary `.xls` is rejected with a save-as-.xlsx message. Progress totals are row counts; the workbook is held in memory (see ceiling note in `XlsxSupport.kt`).
+- **Usage:** Data migration, Excel reporting, offline backups. Onboarding import is intentionally not wired to this yet (separate step).
 
 ### 2. Export Storage Manager
 - **File:** `services/ExportStorageManager.kt`

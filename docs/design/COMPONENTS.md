@@ -36,6 +36,12 @@
 - **States:** Shimmer animation during asynchronous data reads, replaced seamlessly by content when loaded.
 - **Where used:** List screens, dashboard summary cards, reports, and detail sheets.
 
+### AnalyticsChart
+
+- **File:** `ui/screens/AnalyticsChart.kt`
+- **Purpose:** Shared interactive KPI analytics chart for the phone and tablet dashboard popups. X axis is time only (real hour/date labels from `computeAnalyticsPoints`: Today hourly, This Week daily, This Month every day, This Quarter weekly, This Year monthly); Y axis is money spanning negative values below a stronger zero line to positives above, with compact ₹ labels at the ends and at zero. Pinch zooms the time window around the fingers, two-finger drag pans, one-finger drag/tap scrubs a crosshair (date + exact ₹ tooltip pill, defaults to the latest bucket), double-tap or the Reset chip restores the full range. Line is one solid path with an area fill to the zero line and a marker at every zero crossing; Bar grows from zero up/down with a pill-shaped far end. There is no Pie chart type (removed entirely — only Line and Bar). No hint line in any mode; the tooltip pill sits in the top-right corner and carries no year. Plot padding hugs the card on phones: the phone left pad is sized from the widest ₹ label of the full range (text ~8dp from the card border, 6dp card padding) with 6dp right; tablet keeps a fixed 58dp / 10dp. X-axis date labels are vertical reading top-to-bottom (date first, e.g. "01" at the top then "Dec") and as dense as point spacing allows, with the bottom pad fitted to the longest label. A one-finger drag pans the window whenever zoomed in (at full fit it scrubs), and line/bar drawing is clipped to the plot with neighbour points included so zoomed edges run to the border.
+- **Where used:** `MobileKpiAnalyticsPopup` (220dp portrait / 150dp landscape chart) and `TabletKpiAnalyticsPopup` (480dp portrait / remaining height landscape).
+
 ### ZeroUi Kit
 
 - **File:** `ui/components/ZeroUi.kt`

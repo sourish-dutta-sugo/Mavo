@@ -1,6 +1,7 @@
 package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.components.rememberTableExporter
 import com.mavo.app.ui.components.CircleIconButton
 import android.app.DatePickerDialog
 import android.view.ContextThemeWrapper
@@ -232,6 +233,7 @@ private fun LedgerListScreen(
     modifier: Modifier = Modifier
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
+    val exportRegister = rememberTableExporter(viewModel.getApplication(), ExportTarget.Reports)
     var showForm by remember { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<LedgerRow?>(null) }
     var selectedRow by remember { mutableStateOf<LedgerRow?>(null) }
@@ -396,20 +398,19 @@ private fun LedgerListScreen(
                                 Toast.makeText(viewModel.getApplication(), "No records to export", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            val csv = buildString {
-                                append("date,category,description,amount,payment_mode,reference\n")
-                                filteredRows.forEach { row ->
-                                    append("${Utils.formatDate(row.date)},${row.category},${row.description},${row.amount},${row.paymentMode},${row.referenceNo}\n")
+                            exportRegister(
+                                kind.csvFileName.removeSuffix(".csv"),
+                                kind.title,
+                                listOf("date", "category", "description", "amount", "payment_mode", "reference"),
+                                filteredRows.map { row ->
+                                    listOf(
+                                        java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(row.date), java.time.ZoneId.systemDefault()).toString(),
+                                        row.category, row.description,
+                                        String.format(java.util.Locale.US, "%.2f", row.amount),
+                                        row.paymentMode, row.referenceNo
+                                    )
                                 }
-                            }
-                            val result = ExportStorageManager.exportBytes(
-                                context = viewModel.getApplication(),
-                                bytes = csv.toByteArray(),
-                                displayName = kind.csvFileName,
-                                mimeType = "text/csv",
-                                target = ExportTarget.Reports
                             )
-                            Toast.makeText(viewModel.getApplication(), "Saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -421,7 +422,7 @@ private fun LedgerListScreen(
                         ),
                         border = BorderStroke(1.dp, Surface.cardBorder)
                     ) {
-                        Text("Export to CSV")
+                        Text("Export")
                     }
                 }
             }

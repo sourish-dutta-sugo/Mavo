@@ -130,10 +130,7 @@ private fun OnboardingNotesScreen(
             },
             text = {
                 Text(
-                    text = if (readingDoc == "terms")
-                        "1. Acceptance of Terms: By using Mavo, you agree to comply with and be bound by these terms.\n\n2. Usage: Mavo is an offline-first accounting companion. You are responsible for maintaining the security of your device and data.\n\n3. Liability: Mavo is provided as-is without warranty of any kind."
-                    else
-                        "1. Data Privacy: Mavo operates primarily offline. Your financial data stays securely on your local device.\n\n2. Cloud Backup: Cloud backups are optional and encrypted.\n\n3. No Tracking: We do not sell or share your personal business data with third parties.",
+                    text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
                     color = AppColors.textSecondary,
                     fontSize = 14.sp
                 )

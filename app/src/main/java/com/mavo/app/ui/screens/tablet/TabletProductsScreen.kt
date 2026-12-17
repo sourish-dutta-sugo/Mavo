@@ -4,6 +4,9 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.CircleIconButton
+import com.mavo.app.ui.components.SearchField
+import com.mavo.app.ui.components.HeaderCreateButton
+import com.mavo.app.ui.theme.BrandColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +34,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +46,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -183,6 +195,11 @@ fun TabletProductsScreen(
     val productsReadState by viewModel.productsUiState.collectAsState()
     val products = productsReadState.valueOrEmpty()
     var searchQuery by remember { mutableStateOf("") }
+    val productsListState = rememberLazyListState()
+    val productsGridState = rememberLazyGridState()
+    var savedScrollIndex by remember { mutableStateOf(0) }
+    var savedScrollOffset by remember { mutableStateOf(0) }
+    var hasSavedScroll by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf<ProductSheetMode?>(null) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
     val openCreateProduct by viewModel.openCreateProduct.collectAsState()
@@ -204,6 +221,20 @@ fun TabletProductsScreen(
         products.filter { product ->
             val haystack = "${product.name} ${product.hsnCode} ${product.barcodeValue}".lowercase(Locale.US)
             normalizedQuery.isEmpty() || haystack.contains(normalizedQuery)
+        }
+    }
+
+    // Restore the pre-search scroll place when the query is cleared, so
+    // closing search leaves the user where they were in the list/grid.
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isEmpty() && hasSavedScroll && filteredProducts.isNotEmpty()) {
+            hasSavedScroll = false
+            val targetIndex = savedScrollIndex.coerceAtMost(filteredProducts.lastIndex)
+            if (isLandscapeWindow) {
+                productsGridState.scrollToItem(targetIndex, savedScrollOffset)
+            } else {
+                productsListState.scrollToItem(targetIndex, savedScrollOffset)
+            }
         }
     }
 
@@ -268,27 +299,88 @@ fun TabletProductsScreen(
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (isLandscapeWindow) {
+                        HeaderCreateButton(
+                            onClick = {
+                                editingProductId = null
+                                sheetMode = ProductSheetMode.ADD
+                            },
+                            contentDescription = "Add Product",
+                            testTag = "add_product_fab"
+                        )
+                    }
                 }
             }
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(
-                onClick = {
-                    editingProductId = null
-                    sheetMode = ProductSheetMode.ADD
-                },
-                containerColor = AppColors.primary,
-                contentColor = AppColors.textOnPrimary,
+            // Same lime squircle create button as Vouchers/Parties (shell
+            // FAB metrics); landscape uses the header-line button instead.
+            if (!isLandscapeWindow) {
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .premiumFabEntrance()
+                        .pressScale()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(BrandColors.mangoPunch)
+                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .clickable {
+                            editingProductId = null
+                            sheetMode = ProductSheetMode.ADD
+                        }
+                        .testTag("add_product_fab"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        AppIcons.Add,
+                        contentDescription = "Add Product",
+                        tint = BrandColors.aubergineInk,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            // Samsung-style bottom search bar: thumb-reachable, rides above
+            // the keyboard, same field on phone and tablet.
+            Box(
                 modifier = Modifier
-                    .size(76.dp)
-                    .premiumFabEntrance()
-                    .pressScale()
-                    .testTag("add_product_fab")
+                    .fillMaxWidth()
+                    .background(AppColors.screenBg)
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                    .padding(horizontal = 48.dp, vertical = 12.dp)
             ) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = "Add Product",
-                    modifier = Modifier.size(34.dp)
+                SearchField(
+                    value = searchQuery,
+                    onValueChange = { newQuery ->
+                        if (searchQuery.isEmpty() && newQuery.isNotEmpty()) {
+                            if (isLandscapeWindow) {
+                                savedScrollIndex = productsGridState.firstVisibleItemIndex
+                                savedScrollOffset = productsGridState.firstVisibleItemScrollOffset
+                            } else {
+                                savedScrollIndex = productsListState.firstVisibleItemIndex
+                                savedScrollOffset = productsListState.firstVisibleItemScrollOffset
+                            }
+                            hasSavedScroll = true
+                        }
+                        searchQuery = newQuery
+                    },
+                    placeholder = "Search products",
+                    shape = RoundedCornerShape(28.dp),
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    AppIcons.Close,
+                                    contentDescription = "Clear search",
+                                    tint = AppColors.textSecondary,
+                                    modifier = Modifier.size(20.dp).testTag("product_search_clear")
+                                )
+                            }
+                        }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().testTag("product_search_bar")
                 )
             }
         }
@@ -301,25 +393,9 @@ fun TabletProductsScreen(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .background(AppColors.screenBg)
-                    .imePadding()
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 100.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search by product, HSN, or barcode") },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.inputBg,
-                    unfocusedContainerColor = AppColors.inputBg,
-                    focusedBorderColor = AppColors.primary,
-                    unfocusedBorderColor = AppColors.border
-                )
-            )
             UiLoadStateNotice(
                 state = productsReadState,
                 onRetry = viewModel::retryFailedReads
@@ -373,13 +449,15 @@ fun TabletProductsScreen(
                 // used sideways); portrait stays one card per row.
                 if (isLandscapeWindow) {
                     LazyVerticalGrid(
+                        state = productsGridState,
                         columns = GridCells.Fixed(2),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp)
+                        contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
-                        gridItems(items = filteredProducts, key = { it.id }) { product ->
+                        gridItemsIndexed(items = filteredProducts, key = { _, product -> product.id }) { index, product ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
                             ProductRow(
                                 product = product,
                                 isSelected = selectionController.isSelected(product.id),
@@ -393,13 +471,27 @@ fun TabletProductsScreen(
                                 onMore = { actionProduct = product },
                                 onLongPress = { selectionController.enterSelection(product.id) }
                             )
+                            // Vertical divider centred in the 14dp gap
+                            // between the two landscape columns.
+                            if (index % 2 == 0 && index + 1 < filteredProducts.size) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .offset(x = 7.dp)
+                                        .height(76.dp)
+                                        .width(1.5.dp)
+                                        .background(AppColors.divider)
+                                )
+                            }
+                            }
                         }
                     }
                 } else {
                     LazyColumn(
+                        state = productsListState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp)
+                        contentPadding = PaddingValues(bottom = 112.dp)
                     ) {
                         items(items = filteredProducts, key = { it.id }) { product ->
                             Box(modifier = Modifier.animateItem()) {
@@ -671,7 +763,7 @@ private fun ProductRow(
 
                 IconButton(onClick = onEdit) {
                     Icon(
-                        AppIcons.ChevronRight,
+                        AppIcons.Edit,
                         contentDescription = "Edit Product",
                         tint = AppColors.textSecondary
                     )

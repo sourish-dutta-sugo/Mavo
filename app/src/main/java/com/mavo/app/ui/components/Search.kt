@@ -367,8 +367,8 @@ val defaultSettingsSearchItems = listOf(
     SettingsSearchItem("Bank & Tax", "Default Tax Rates", "GST rate and tax configuration", "bank_tax"),
     SettingsSearchItem("Financial Year", "Active Financial Year", "Switch or manage financial year (e.g. 2025-26)", "financial_year"),
     SettingsSearchItem("Appearance", "Theme & Dark Mode", "Switch between light, dark, or system theme", "appearance"),
-    SettingsSearchItem("Data & Backup", "Export Data (CSV)", "Export vouchers, parties, products, ledger to CSV", "export_csv"),
-    SettingsSearchItem("Data & Backup", "Import Data (CSV)", "Import financial records from CSV backup", "import_csv"),
+    SettingsSearchItem("Data & Backup", "Export Data (CSV)", "Export vouchers, parties, products, ledger to CSV or Excel", "export_csv"),
+    SettingsSearchItem("Data & Backup", "Import Data (CSV)", "Import financial records from a CSV or Excel file", "import_csv"),
     SettingsSearchItem("About", "App Version & Changelog", "View Mavo version and release notes", "changelog")
 )
 

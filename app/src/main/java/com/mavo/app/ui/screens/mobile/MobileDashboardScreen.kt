@@ -72,8 +72,10 @@ import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.ScreenBorder
 import com.mavo.app.ui.components.SearchField
 import com.mavo.app.ui.components.ZbCard
+import com.mavo.app.ui.screens.AnalyticsChart
 import com.mavo.app.ui.screens.AnalyticsFilter
 import com.mavo.app.ui.screens.ChartType
+import com.mavo.app.ui.screens.computeAnalyticsPoints
 import com.mavo.app.ui.screens.DashboardBalanceSnapshot
 import com.mavo.app.ui.screens.KpiDetails
 import com.mavo.app.ui.theme.AppColors
@@ -891,11 +893,14 @@ private fun MobileKpiAnalyticsPopup(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
-    val analyticsSeries = remember(card.title, analyticsFilter, vouchers, products, ledgerEntries) {
-        computeMobileAnalyticsSeries(card.title, analyticsFilter, vouchers, products, ledgerEntries)
+    val analyticsPoints = remember(card.title, analyticsFilter, vouchers, products, ledgerEntries) {
+        computeAnalyticsPoints(card.title, analyticsFilter, vouchers, products, ledgerEntries)
     }
+    val analyticsSeries = analyticsPoints.map { it.value }
 
-    val currentValue = analyticsSeries.lastOrNull() ?: 0.0
+    // Headline = total over the selected period's buckets (matches the KPI
+    // card amount on the default This Month filter).
+    val currentValue = analyticsSeries.sum()
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -1053,107 +1058,19 @@ private fun MobileKpiAnalyticsPopup(
                     }
                 }
 
-                ZbCard(contentPadding = 12) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                if (analyticsSeries.isNotEmpty()) {
-                                    val minValue = minOf(0.0, analyticsSeries.minOrNull() ?: 0.0)
-                                    val maxValue = maxOf(0.0, analyticsSeries.maxOrNull() ?: 1.0)
-                                    val valueRange = (maxValue - minValue).coerceAtLeast(1.0)
-                                    val padding = 16f
-                                    val chartWidth = size.width - padding * 2
-                                    val chartHeight = size.height - padding * 2
-                                    fun yFor(value: Double): Float =
-                                        (padding + chartHeight - ((value - minValue) / valueRange * chartHeight)).toFloat()
-
-                                    for (i in 0..4) {
-                                        val y = padding + i * (chartHeight / 4f)
-                                        drawLine(AppColors.divider, Offset(padding, y), Offset(size.width - padding, y), 1f)
-                                    }
-
-                                    when (chartType) {
-                                        ChartType.LINE -> {
-                                            val points = analyticsSeries.mapIndexed { index, value ->
-                                                val x = padding + index * (chartWidth / (analyticsSeries.size - 1).coerceAtLeast(1).toFloat())
-                                                Offset(x, yFor(value))
-                                            }
-                                            if (points.size >= 2) {
-                                                val path = androidx.compose.ui.graphics.Path().apply {
-                                                    moveTo(points.first().x, size.height - padding)
-                                                    points.forEach { lineTo(it.x, it.y) }
-                                                    lineTo(points.last().x, size.height - padding)
-                                                    close()
-                                                }
-                                                drawPath(
-                                                    path,
-                                                    brush = Brush.verticalGradient(
-                                                        colors = listOf(card.highlight.copy(alpha = 0.2f), Color.Transparent)
-                                                    )
-                                                )
-                                            }
-                                            points.windowed(2).forEach { (start, end) ->
-                                                drawLine(card.highlight, start, end, 3f)
-                                            }
-                                            points.forEach { point ->
-                                                drawCircle(card.highlight, 5f, point)
-                                                drawCircle(AppColors.cardBg, 3f, point)
-                                            }
-                                        }
-                                        ChartType.BAR -> {
-                                            val barWidth = chartWidth / analyticsSeries.size * 0.6f
-                                            val gap = chartWidth / analyticsSeries.size * 0.4f
-                                            analyticsSeries.forEachIndexed { index, value ->
-                                                val x = padding + index * (chartWidth / analyticsSeries.size) + gap / 2
-                                                val top = minOf(yFor(value), yFor(0.0))
-                                                val barHeight = (kotlin.math.abs(yFor(value) - yFor(0.0))).coerceAtLeast(2f)
-                                                drawRoundRect(
-                                                    color = card.highlight,
-                                                    topLeft = Offset(x, top),
-                                                    size = Size(barWidth, barHeight),
-                                                    cornerRadius = CornerRadius(6f, 6f)
-                                                )
-                                            }
-                                        }
-                                        ChartType.PIE -> {
-                                            val total = analyticsSeries.sumOf { abs(it) }.coerceAtLeast(1.0)
-                                            val centerX = size.width / 2f
-                                            val centerY = size.height / 2f
-                                            val radius = minOf(centerX, centerY) - 20f
-                                            var startAngle = -90f
-                                            val colors = listOf(
-                                                card.highlight,
-                                                AppColors.success,
-                                                AppColors.warning,
-                                                AppColors.error,
-                                                AppColors.gold,
-                                                Color(0xFF1A5C4B)
-                                            )
-                                            analyticsSeries.forEachIndexed { index, value ->
-                                                val sweep = (abs(value) / total * 360f).toFloat()
-                                                drawArc(
-                                                    color = colors[index % colors.size],
-                                                    startAngle = startAngle,
-                                                    sweepAngle = sweep,
-                                                    useCenter = true,
-                                                    topLeft = Offset(centerX - radius, centerY - radius),
-                                                    size = Size(radius * 2, radius * 2)
-                                                )
-                                                startAngle += sweep
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // Tight 6dp card padding: with the chart's dynamic phone left
+                // pad, the ₹ axis text sits ~8dp from the card border.
+                ZbCard(contentPadding = 6) {
+                    // Landscape phone windows are short: a shorter chart keeps
+                    // the plot visible without scrolling the dialog first.
+                    val chartHeight = if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) 150.dp else 220.dp
+                    AnalyticsChart(
+                        points = analyticsPoints,
+                        chartType = chartType,
+                        highlight = card.highlight,
+                        modifier = Modifier.fillMaxWidth().height(chartHeight)
+                    )
                 }
-
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
                         MobileAnalyticsStat("Highest", Utils.formatIndianCurrency(highestValue))
@@ -1178,110 +1095,6 @@ private fun MobileKpiAnalyticsPopup(
     )
 }
 
-private fun computeMobileAnalyticsSeries(
-    title: String,
-    filter: AnalyticsFilter,
-    vouchers: List<Voucher>,
-    products: List<Product>,
-    ledgerEntries: List<LedgerEntry>
-): List<Double> {
-    val now = System.currentTimeMillis()
-    val dayMs = 24 * 3600 * 1000L
-    val (bucketCount, getBucketStart, getBucketEnd) = when (filter) {
-        AnalyticsFilter.TODAY -> Triple(6,
-            { i: Int -> now - (5 - i) * dayMs },
-            { i: Int -> now - (5 - i - 1) * dayMs }
-        )
-        AnalyticsFilter.THIS_WEEK -> Triple(7,
-            { i: Int ->
-                val cal = Calendar.getInstance().apply {
-                    add(Calendar.DAY_OF_YEAR, -(6 - i))
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }
-                cal.timeInMillis
-            },
-            { i: Int ->
-                val cal = Calendar.getInstance().apply {
-                    add(Calendar.DAY_OF_YEAR, -(6 - i - 1))
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }
-                cal.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_MONTH -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    add(Calendar.MONTH, -i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    add(Calendar.MONTH, -i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 1)
-                }.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_QUARTER -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, (get(Calendar.MONTH) / 3) * 3 - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, (get(Calendar.MONTH) / 3) * 3 - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 3)
-                }.timeInMillis
-            }
-        )
-        AnalyticsFilter.THIS_YEAR -> Triple(6,
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, get(Calendar.MONTH) - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            },
-            { i: Int ->
-                Calendar.getInstance().apply {
-                    set(Calendar.MONTH, get(Calendar.MONTH) - i)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MONTH, 1)
-                }.timeInMillis
-            }
-        )
-    }
-
-    val buckets = mutableListOf<Double>()
-    repeat(bucketCount) { index ->
-        val bucketStart = getBucketStart(index)
-        val bucketEnd = getBucketEnd(index)
-        val value = when (title) {
-            "Sales" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Purchase" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount }
-            "Profit" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount } -
-                vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.taxableAmount }
-            "Receivables" -> vouchers.filter { it.type == "SALE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.35
-            "Payables" -> vouchers.filter { it.type == "PURCHASE" && it.date in bucketStart until bucketEnd }.sumOf { it.netAmount } * 0.32
-            "Cash Account" -> ledgerEntries.filter { it.accountHead == "Cash" && it.date in bucketStart until bucketEnd }.sumOf { it.debit - it.credit }
-            "Bank & UPI" -> ledgerEntries.filter { it.accountHead == "Bank" && it.date in bucketStart until bucketEnd }.sumOf { it.debit - it.credit }
-            "Inventory" -> products.filter { it.createdAt in bucketStart until bucketEnd }.sumOf { it.currentStock * it.saleRate }
-            "GST" -> vouchers.filter { it.date in bucketStart until bucketEnd }.sumOf { it.cgst + it.sgst + it.igst }
-            else -> 0.0
-        }
-        buckets.add(value)
-    }
-    return buckets.reversed()
-}
 
 @Composable
 private fun MobileAnalyticsStat(

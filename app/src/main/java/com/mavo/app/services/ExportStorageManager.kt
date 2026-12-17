@@ -34,6 +34,15 @@ object ExportStorageManager {
         displayName: String,
         mimeType: String,
         target: ExportTarget
+    ): ExportResult = exportStream(context, displayName, mimeType, target) { it.write(bytes) }
+
+    /** Streams a (possibly large) export to storage without holding it all in memory. */
+    fun exportStream(
+        context: Context,
+        displayName: String,
+        mimeType: String,
+        target: ExportTarget,
+        writer: (java.io.OutputStream) -> Unit
     ): ExportResult {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
@@ -46,7 +55,13 @@ object ExportStorageManager {
             val uri = requireNotNull(
                 resolver.insert(MediaStore.Files.getContentUri("external"), values)
             ) { "Unable to create export file." }
-            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+            try {
+                resolver.openOutputStream(uri)?.use { out -> writer(out) }
+                    ?: error("Unable to open export file.")
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -58,7 +73,7 @@ object ExportStorageManager {
             )
             if (!exportDir.exists()) exportDir.mkdirs()
             val exportedFile = File(exportDir, displayName)
-            exportedFile.writeBytes(bytes)
+            exportedFile.outputStream().use { out -> writer(out) }
             ExportResult(
                 fileName = displayName,
                 locationLabel = exportedFile.absolutePath,

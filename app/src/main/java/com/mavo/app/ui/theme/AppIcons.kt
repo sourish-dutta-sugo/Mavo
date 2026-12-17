@@ -74,7 +74,6 @@ object AppIcons {
     val Info: ImageVector get() = Lucide.Info
     val ChartLine: ImageVector get() = Lucide.TrendingUp
     val ChartBar: ImageVector get() = Lucide.ChartColumn
-    val ChartPie: ImageVector get() = Lucide.ChartPie
     val Bank: ImageVector get() = Lucide.Landmark
     val Percent: ImageVector get() = Lucide.Percent
     val Sale: ImageVector get() = Lucide.BadgePercent
@@ -83,4 +82,8 @@ object AppIcons {
     val Sort: ImageVector get() = Lucide.ArrowUpDown
     val ArrowDownward: ImageVector get() = Lucide.ArrowDown
     val ArrowUpward: ImageVector get() = Lucide.ArrowUp
+    val Shield: ImageVector get() = Lucide.Shield
+    val ScrollText: ImageVector get() = Lucide.ScrollText
+    val Github: ImageVector get() = Lucide.Github
+    val Linkedin: ImageVector get() = Lucide.Linkedin
 }

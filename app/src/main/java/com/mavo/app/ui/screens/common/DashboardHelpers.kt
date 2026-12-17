@@ -22,7 +22,7 @@ data class KpiDetails(
     val highlight: Color
 )
 
-enum class ChartType { LINE, BAR, PIE }
+enum class ChartType { LINE, BAR }
 
 enum class AnalyticsFilter(val label: String) {
     TODAY("Today"),
