@@ -1847,6 +1847,38 @@ class AppRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Rebuilds stock/party analytics for the given rows after a bulk import. */
+    suspend fun refreshDerivedData(
+        financialYearCode: String,
+        productIds: Set<String> = emptySet(),
+        partyIds: Set<String> = emptySet()
+    ) {
+        if (productIds.isNotEmpty()) recalculateProductStocks(financialYearCode, productIds)
+        if (partyIds.isNotEmpty()) updatePartyAnalytics(financialYearCode, partyIds)
+    }
+
+    /**
+     * Deletes all business data in every financial year but keeps the business
+     * profile, email login and app preferences. Used by the red delete card in
+     * Data Management after a 4-second hold.
+     */
+    suspend fun deleteAllBusinessData(currentFinancialYearCode: String) {
+        db.withTransaction {
+            val sql = db.openHelper.writableDatabase
+            listOf(
+                "receipt_allocations", "bills_receivable", "bank_cash_transactions",
+                "journal_draft_lines", "voucher_items", "ledger_entries", "vouchers",
+                "party_financial_year_balances", "product_financial_year_balances",
+                "ledger_account_financial_year_balances", "parties", "products",
+                "ledger_accounts", "financial_year_audit_logs", "expenses", "incomes",
+                "email_automation_rules", "email_history", "financial_years"
+            ).forEach { sql.execSQL("DELETE FROM $it") }
+        }
+        // The profile (and its FY label) survives, so the app stays set up.
+        ensureFinancialYearExists(currentFinancialYearCode)
+        seedLedgersIfEmpty()
+    }
+
     private suspend fun updatePartyAnalytics(financialYearCode: String, partyIds: Set<String>) {
         if (partyIds.isEmpty()) return
         val formatter = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH)

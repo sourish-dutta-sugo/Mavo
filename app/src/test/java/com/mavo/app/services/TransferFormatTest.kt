@@ -170,6 +170,116 @@ class TransferFormatTest {
         assertEquals("DRAFT", TransferParsing.normalizeStatus("Draft"))
     }
 
+    @Test
+    fun xlsxRoundTrip_keepsNewlinesTabsAndUnicode() {
+        val out = ByteArrayOutputStream()
+        val text = "first line\nsecond\tline ₹"
+        XlsxSupport.writeWorkbook(
+            out,
+            listOf(XlsxSupport.SheetSpec("Notes", listOf("narration"), listOf(listOf(text)).iterator()))
+        )
+        val sheets = XlsxSupport.readWorkbook(ByteArrayInputStream(out.toByteArray()))
+        assertEquals(text, sheets[0].rows[1][0])
+    }
+
+    @Test
+    fun csvText_decodesBomUtf16AndSniffsSemicolon() {
+        val semicolon = "name;amount\nAcme;500\n"
+        val rows = CsvTransferManager.parseCsvText(semicolon)
+        assertEquals(listOf("name", "amount"), rows[0])
+        assertEquals(listOf("Acme", "500"), rows[1])
+
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) +
+            "name,amount\nAcme,500\n".toByteArray(Charsets.UTF_16LE)
+        val decoded = CsvTransferManager.decodeText(utf16)
+        assertTrue(decoded.startsWith("name,amount"))
+        assertEquals(listOf("Acme", "500"), CsvTransferManager.parseCsvText(decoded)[1])
+
+        val utf8Bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+            "name,amount\n".toByteArray(Charsets.UTF_8)
+        assertEquals("name,amount", CsvTransferManager.decodeText(utf8Bom).lineSequence().first())
+    }
+
+    @Test
+    fun csvExport_escapesFormulaInjectionWithoutTouchingNumbers() {
+        assertTrue(TransferParsing.csvSafe("=1+1").startsWith("\t"))
+        assertTrue(TransferParsing.csvSafe("@SUM(A1)").startsWith("\t"))
+        assertEquals("Mehta Traders", TransferParsing.csvSafe("Mehta Traders"))
+        // Negative amounts must stay numeric for Excel and for our own re-import.
+        assertEquals("-500.00", TransferParsing.csvSafe("-500.00"))
+    }
+
+    @Test
+    fun detection_voucherItemsSheet() {
+        val items = CsvTransferManager.parseTable(
+            "Voucher Items",
+            listOf(
+                listOf("voucherNo", "productName", "hsnCode", "unit", "qty", "rate", "discount", "discountType", "gstRate", "taxableAmount", "cgstAmount", "sgstAmount", "igstAmount", "totalAmount"),
+                listOf("SAL/2026-27/0001", "Pen", "9608", "PCS", "2", "10", "0", "PERCENT", "18", "20", "1.8", "1.8", "0", "23.6")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.VOUCHER_ITEM, items.kind)
+        assertEquals(1, items.dataRows.size)
+    }
+
+    @Test
+    fun exportTables_includeVoucherItemsLedgerLinksAndReports() {
+        val day = 1770000000000L
+        val voucher = com.mavo.app.data.Voucher(
+            id = "v1", voucherNo = "SAL/1", type = "SALE", date = day, partyId = "p1",
+            narration = "sale", taxableAmount = 100.0, cgst = 9.0, sgst = 9.0, igst = 0.0,
+            roundOff = 0.0, netAmount = 118.0, paymentMode = "CREDIT",
+            chequeNo = null, chequeDate = null, bankName = null, isIgst = false, status = "POSTED"
+        )
+        val party = com.mavo.app.data.Party(
+            id = "p1", name = "Acme", type = "CUSTOMER", phone = "", email = "", address = "",
+            city = "", state = "", stateCode = "19", gstin = null, pan = null,
+            openingBalance = 500.0, balanceType = "DR"
+        )
+        val product = com.mavo.app.data.Product(
+            id = "pr1", name = "Pen", hsnCode = "9608", unit = "PCS",
+            saleRate = 10.0, purchaseRate = 6.0, gstRate = 18.0, openingStock = 10.0
+        )
+        val item = com.mavo.app.data.VoucherItem(
+            id = "i1", voucherId = "v1", productId = "pr1", productName = "Pen", hsnCode = "9608",
+            qty = 2.0, unit = "PCS", rate = 10.0, discount = 0.0, discountType = "PERCENT",
+            taxableAmount = 20.0, gstRate = 18.0, cgstAmount = 1.8, sgstAmount = 1.8,
+            igstAmount = 0.0, totalAmount = 23.6
+        )
+        val ledger = com.mavo.app.data.LedgerEntry(
+            id = "l1", accountHead = "Party: Acme", partyId = "p1", voucherId = "v1",
+            date = day, debit = 200.0, credit = 0.0, narration = "sale"
+        )
+        val tables = CsvTransferManager.buildTables(
+            listOf(voucher), listOf(party), listOf(product), listOf(ledger),
+            emptyList(), mapOf("p1" to "Acme"), listOf(item)
+        )
+        val byName = tables.associateBy { it.name }
+        assertEquals("SAL/1", byName.getValue("Voucher Items").rows[0][0])
+        assertEquals("SAL/1", byName.getValue("Ledger").rows[0][5])
+        assertEquals(listOf("Acme", "700.00"), byName.getValue("Report Receivables").rows[0])
+        assertEquals("118.00", byName.getValue("Report Sales by Day").rows[0][6])
+        assertEquals("Pen", byName.getValue("Report Stock Summary").rows[0][0])
+    }
+
+    @Test
+    fun voucherLines_areSummedIntoOneVoucher() {
+        val rows = listOf(
+            listOf("A/1", "118", "9", "9", "0", "100"),
+            listOf("A/1", "236", "18", "18", "0", "200"),
+            listOf("A/2", "59", "4.5", "4.5", "0", "50")
+        )
+        val index = mapOf(
+            "voucherNo" to 0, "netAmount" to 1, "cgst" to 2, "sgst" to 3,
+            "igst" to 4, "taxableAmount" to 5
+        )
+        val sums = CsvTransferManager.aggregateVoucherAmounts(rows, index)
+        assertEquals(354.0, sums.getValue("a/1|SALE").net, 0.001)
+        assertEquals(300.0, sums.getValue("a/1|SALE").taxable ?: 0.0, 0.001)
+        assertEquals(27.0, sums.getValue("a/1|SALE").cgst, 0.001)
+        assertEquals(59.0, sums.getValue("a/2|SALE").net, 0.001)
+    }
+
     private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->

@@ -526,6 +526,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun deleteAllBusinessData() = withContext(Dispatchers.IO) {
+        repository.deleteAllBusinessData(financialYear.value)
+    }
+
     fun backupDatabase(context: Context): ExportStorageManager.ExportResult? {
         return try {
             // Flush the write-ahead log into the main file so the copy includes recent writes.

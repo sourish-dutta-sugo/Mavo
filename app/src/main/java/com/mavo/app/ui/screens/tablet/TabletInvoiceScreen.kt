@@ -30,7 +30,6 @@ import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
-import com.mavo.app.services.shareInvoicePdfToWhatsApp
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.theme.AppColors
 import kotlinx.coroutines.launch
@@ -163,12 +162,6 @@ fun TabletInvoiceScreen(
                     IconButton(onClick = { webViewRef?.zoomIn() }) {
                         Icon(AppIcons.Add, contentDescription = "Zoom In", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { refreshBundle() }) {
-                        Icon(AppIcons.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onEditVoucher(voucherId) }) {
-                        Icon(AppIcons.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -264,14 +257,10 @@ fun TabletInvoiceScreen(
                             }
                         )
                         TabletInvoiceActionButton(
-                            icon = AppIcons.Send,
-                            label = "WhatsApp",
+                            icon = AppIcons.Edit,
+                            label = "Edit",
                             enabled = !isWorking,
-                            onClick = {
-                                runPdfAction { _, pdfFile ->
-                                    shareInvoicePdfToWhatsApp(context, pdfFile)
-                                }
-                            }
+                            onClick = { onEditVoucher(voucherId) }
                         )
                         TabletInvoiceActionButton(
                             icon = AppIcons.Close,

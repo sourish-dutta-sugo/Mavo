@@ -126,7 +126,7 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 |---------|--------|-------|
 | PDF invoice generation (HTML → WebView → PDF) | ✅ | `InvoiceGenerator.kt` |
 | Configurable invoice layout | ✅ | Logo, signature, bank details, UPI QR, terms |
-| CSV + Excel export / import (with dedupe/merge) | ✅ | `CsvTransferManager.kt`, `XlsxSupport.kt` |
+| CSV + Excel export / import (with dedupe/merge) | ✅ | `CsvTransferManager.kt`, `XlsxSupport.kt`; vouchers, items, parties, products, ledgers + report sheets; imports post like manual entry |
 
 ## UI / Theme
 
@@ -159,6 +159,6 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 | Location permission step | ✅ | Optional GST state code auto-detect; skippable |
 | Business type & selling type | ✅ | Manufacturer/Wholesaler/Retailer · Products/Services |
 | Settings screen | ✅ | Zero-style grouped menu: Profile & master data, Appearance, Financial, Data sections |
-| Data management screen | ✅ | Settings → Data Management: DB size/records, backup (.db/Excel/CSV), restore, CSV/Excel export/import with progress + summary, audit log viewer |
+| Data management screen | ✅ | Settings → Data Management: DB size/records, backup (.db/Excel/CSV), restore, CSV/Excel export/import with progress + summary (imports update ledger, receivables, stock and KPIs), hold-to-delete danger zone (4s red fill; keeps profile/settings), audit log viewer |
 | In-app changelog (What's New) | ✅ | Reads from `changelog.json` |
 | Version display | ✅ | From `BuildConfig.VERSION_NAME` |

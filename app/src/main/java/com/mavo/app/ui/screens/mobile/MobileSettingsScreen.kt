@@ -71,6 +71,7 @@ import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.ExportFormatDialog
+import com.mavo.app.ui.components.DeleteAllDataCard
 import com.mavo.app.ui.components.ImportSummaryDialog
 import com.mavo.app.ui.components.TransferProgressDialog
 import com.mavo.app.ui.components.CircleIconButton
@@ -170,6 +171,8 @@ fun MobileSettingsScreen(
                 val snapshotLedger = ledgerForExport
                 val snapshotAccounts = ledgerAccountsForExport
                 val results = withContext(Dispatchers.IO) {
+                    val snapshotItems = AppDatabase.getDatabase(context).voucherItemDao()
+                        .getAllItemsForYearSync(viewModel.financialYear.value)
                     CsvTransferManager.exportAll(
                         context = context,
                         vouchers = snapshotVouchers,
@@ -179,6 +182,7 @@ fun MobileSettingsScreen(
                         partyLookup = snapshotParties.associate { it.id to it.name },
                         financialYearLabel = viewModel.financialYear.value,
                         ledgerAccounts = snapshotAccounts,
+                        voucherItems = snapshotItems,
                         format = format
                     ) { processed, total, label ->
                         settingsScope.launch(Dispatchers.Main) { if (transferProgress != null) transferProgress = Triple(label, processed, total) }
@@ -221,6 +225,7 @@ fun MobileSettingsScreen(
                 viewModel = viewModel,
                 onExportFormat = exportWithFormat,
                 importCsv = importFile,
+                onDeleteAllData = { viewModel.deleteAllBusinessData() },
                 recordCount = vouchersForExport.size + partiesForExport.size +
                     productsForExport.size + ledgerForExport.size,
                 onBack = { activeSubMode = "MENU" }
@@ -1247,6 +1252,7 @@ private fun DataManagementContent(
     viewModel: AppViewModel,
     onExportFormat: (TransferFormat) -> Unit,
     importCsv: () -> Unit,
+    onDeleteAllData: suspend () -> Unit,
     recordCount: Int,
     onBack: () -> Unit
 ) {
@@ -1430,21 +1436,32 @@ private fun DataManagementContent(
                     subtitle = "Overwrites current data",
                     onClick = { restoreLauncher.launch(arrayOf("*/*")) }
                 )
-                HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ZbCard(contentPadding = 0) {
                 SettingsRow(
                     icon = AppIcons.Description,
                     title = "Export as CSV / Excel",
-                    subtitle = "Vouchers, parties, stock, ledger accounts",
+                    subtitle = "Vouchers, items, parties, stock, ledgers and reports",
                     onClick = { showExportFormat = true }
                 )
                 HorizontalDivider(color = AppColors.divider, modifier = Modifier.padding(horizontal = 20.dp))
                 SettingsRow(
                     icon = AppIcons.Description,
                     title = "Import from CSV / Excel",
-                    subtitle = "Adds records, merging duplicates instead of repeating them",
+                    subtitle = "Adds records, merging duplicates; never deletes existing data",
                     onClick = importCsv
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            DeleteAllDataCard(
+                onExport = { showExportFormat = true },
+                onDelete = onDeleteAllData
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
         }

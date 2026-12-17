@@ -39,13 +39,13 @@ Triggered when no `business_profile` record exists. Subsequent launches skip to 
 
 | Step | Trigger | UI State / Composable | Data Processed | Result / Transition |
 |------|---------|-----------------------|----------------|---------------------|
-| 1 | New Voucher action | `NewVoucherScreen` | Voucher type selection | Opens 3-step voucher editor (Details → Items → Review) |
+| 1 | New Voucher or Edit action | `NewVoucherScreen` | Voucher type selection or existing voucher | Opens 3-step voucher editor (Details → Items → Review); edit reuses the same wizard with Update in place of Post |
 | 2 | Step 1: Details | Voucher number, Date, Party picker | `partyDao.getAllParties()` | Party selected, GST mode auto-determined (IGST vs CGST+SGST) |
 | 3 | Step 2: Line Items | `VoucherItemSheet` | Products, Qty, Rate, Discount | Calculates taxable value and GST per line item |
 | 4 | Step 3: Review & Post | Voucher summary & totals breakdown | Financial Year status check | Saves voucher with `POSTED` status; updates ledger entries and inventory |
 | 5 | Post-save | PDF rendering | `InvoiceGenerator` HTML template | Navigates to `InvoiceScreen` for PDF sharing or printing |
 
-Back/exit behaviour (2026-12-14): top-bar back arrows pop to the previous screen (list/detail), not Dashboard. Leaving the wizard or voucher edit with unsaved entries asks for discard confirmation (X button or back at step 1); voucher number is read-only while editing. Step 1 Continue requires a party for party-based types (Purchase, Payment, Receipt, orders/GRN, returns, notes, credit/part-payment sales); Step 2 Review requires at least one line item for item-based types. Expense rows tap through to details with Edit/Delete.
+Back/exit behaviour (2026-12-14): top-bar back arrows pop to the previous screen (list/detail), not Dashboard. Leaving the wizard or voucher edit with unsaved entries asks for discard confirmation (X button or back at step 1); voucher number is read-only while editing. Edit uses the same three-step wizard as create since 2026-12-17 (Details → Items → Review, Update on the final step), and discarding an edit returns to the voucher detail screen, never the create/type-selection screen. Step 1 Continue requires a party for party-based types (Purchase, Payment, Receipt, orders/GRN, returns, notes, credit/part-payment sales); Step 2 Review requires at least one line item for item-based types. Expense rows tap through to details with Edit/Delete.
 
 ---
 
@@ -78,5 +78,6 @@ Back/exit behaviour (2026-12-14): top-bar back arrows pop to the previous screen
 | 1 | Data Management | Settings → Data Management | Local database file & preferences | Shows record counts and last backup timestamp |
 | 2 | Backup | Tap "Backup Now", choose format | `AppViewModel.backupDatabase()` (.db) or `CsvTransferManager.exportAll` (CSV/Excel) | Copies DB file to Downloads/Mavo/Backups, or writes CSV files / one Excel workbook to Downloads/Mavo |
 | 3 | Restore Database | Tap "Restore from Backup" | System FilePicker document selector | Restores SQLite database file and prompts app restart |
-| 4 | Export | Tap "Export as CSV / Excel", choose format | `CsvTransferManager` | Writes vouchers, parties, products, ledger and ledger accounts as CSV files or one Excel workbook, with a progress dialog |
-| 5 | Import | Tap "Import from CSV / Excel" (picker shows only CSV/Excel files) | `CsvTransferManager.importFile` | Progress dialog while importing; summary dialog afterwards (imported / merged / skipped per table). Duplicates consolidate instead of repeating |
+| 4 | Export | Tap "Export as CSV / Excel", choose format | `CsvTransferManager` | Writes vouchers, voucher items, parties, products, ledger entries, ledger accounts and report sheets (day-wise sales/purchases, receivables, payables, stock summary) as CSV files or one Excel workbook, with a progress dialog |
+| 5 | Import | Tap "Import from CSV / Excel" (picker shows only CSV/Excel files) | `CsvTransferManager.importFile` | Progress dialog while importing; summary dialog afterwards (imported / merged / skipped per table, plus the reason for each skipped row). Vouchers post through the same path as manual entry, so ledger balances, receivables/payables, cash/bank rows, bills and stock update. Duplicates consolidate instead of repeating; nothing existing is deleted |
+| 6 | Delete app data | Danger zone → "Delete app data" → warning (Export first / Continue) → press and hold 4s | `AppRepository.deleteAllBusinessData` | Red fill and countdown while holding; all business data in every FY is deleted, business profile and settings stay; success popup scales from the button |

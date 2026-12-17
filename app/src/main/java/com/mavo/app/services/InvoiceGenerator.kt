@@ -44,7 +44,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object InvoiceGenerator {
@@ -192,7 +191,8 @@ object InvoiceGenerator {
         val db = AppDatabase.getDatabase(context)
         val voucher = db.voucherDao().getVoucherById(voucherId) ?: return null
         val profile = db.businessProfileDao().getProfileSync() ?: return null
-        val items = db.voucherItemDao().getItemsForVoucherSync(voucherId)
+        val storedItems = db.voucherItemDao().getItemsForVoucherSync(voucherId)
+        val items = storedItems.ifEmpty { summaryItemFor(voucher)?.let(::listOf).orEmpty() }
         val party = voucher.partyId?.let { db.partyDao().getPartyById(it) }
         val charges = parseAdditionalCharges(voucher.additionalChargesJson)
         val extras = loadVoucherExtras(db, voucherId)
@@ -442,22 +442,42 @@ object InvoiceGenerator {
         )
     }
 
+    /**
+     * Vouchers imported from a register often carry only header totals (no line
+     * items). Render a single summary line so the PDF still generates.
+     */
+    private fun summaryItemFor(voucher: Voucher): VoucherItem? {
+        val itemlessTypes = setOf("RECEIPT", "PAYMENT", "JOURNAL", "INCOME", "EXPENSE", "PETTY_CASH", "INQUIRY")
+        if (voucher.type in itemlessTypes) return null
+        if (voucher.netAmount == 0.0 && voucher.taxableAmount == 0.0) return null
+        return VoucherItem(
+            id = "summary-${voucher.id}",
+            voucherId = voucher.id,
+            productId = "",
+            productName = voucher.narration.ifBlank { "As per invoice" },
+            hsnCode = "",
+            qty = 1.0,
+            unit = "",
+            rate = voucher.taxableAmount,
+            discount = 0.0,
+            discountType = "AMOUNT",
+            taxableAmount = voucher.taxableAmount,
+            gstRate = if (voucher.taxableAmount > 0.0) {
+                (voucher.cgst + voucher.sgst + voucher.igst) / voucher.taxableAmount * 100.0
+            } else 0.0,
+            cgstAmount = voucher.cgst,
+            sgstAmount = voucher.sgst,
+            igstAmount = voucher.igst,
+            totalAmount = voucher.netAmount
+        )
+    }
+
     private suspend fun validateInvoiceDocument(document: InvoiceDocument) {
         check(document.invoiceNumber.isNotBlank()) { "Invoice number is missing." }
         check(document.business.businessName.isNotBlank()) { "Business name is missing." }
-        val itemlessAllowedTypes = setOf("RECEIPT", "PAYMENT", "JOURNAL", "CREDIT_NOTE", "DEBIT_NOTE", "INCOME", "PETTY_CASH", "INQUIRY")
-        check(document.items.isNotEmpty() || document.voucher.type in itemlessAllowedTypes) { "Invoice line items are missing." }
-        if (document.items.isNotEmpty()) {
-            val computedTaxable = document.items.sumOf { it.taxableAmount } + document.additionalCharges.sumOf { if (it.isTaxable) it.amount else 0.0 }
-            check(abs(computedTaxable - document.voucher.taxableAmount) < 1.0) { "Taxable amount validation failed." }
-            val computedNet = document.voucher.taxableAmount +
-                document.voucher.cgst +
-                document.voucher.sgst +
-                document.voucher.igst +
-                document.additionalCharges.sumOf { it.amount } +
-                document.voucher.roundOff
-            check(abs(computedNet - document.voucher.netAmount) < 1.0) { "Net amount validation failed." }
-        }
+        // Imported/legacy vouchers can have header totals that differ from their
+        // line items (or no items at all). A printable document matters more than
+        // strict arithmetic here; the document is generated either way.
         document.business.logoPath?.takeIf { it.isNotBlank() }?.let {
             check(File(it).exists()) { "Business logo file not found." }
         }

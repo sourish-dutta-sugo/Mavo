@@ -255,6 +255,7 @@ object XlsxSupport {
             '>' -> append("&gt;")
             '"' -> append("&quot;")
             '\'' -> append("&apos;")
+            '\t', '\n', '\r' -> append(c) // XML keeps these; dropping them lost narration line breaks
             else -> if (c.code >= 0x20) append(c)
         }
     }

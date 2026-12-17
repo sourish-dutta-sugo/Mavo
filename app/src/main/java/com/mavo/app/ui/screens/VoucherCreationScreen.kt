@@ -412,7 +412,7 @@ fun NewVoucherScreen(
             if (voucher != null) {
                 selectedType = voucher.type
                 existingVoucherStatus = voucher.status
-                formStep = if (voucher.type == "SALE" || voucher.type == "PURCHASE") 3 else 1
+                formStep = 1
                 voucherNo = voucher.voucherNo
                 voucherDate = voucher.date
                 dateText = Utils.formatDate(voucher.date)
@@ -633,8 +633,10 @@ fun NewVoucherScreen(
         "GOODS_RECEIPT_NOTE", "SALE_RETURN", "PURCHASE_RETURN",
         "CREDIT_NOTE", "DEBIT_NOTE"
     ) || (selectedType == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
-    // Edit mode stays on one page; new vouchers use the three-step phone flow.
-    val isThreeStepVoucher = !isEditMode
+    // Create and edit share the three-step flow (Details, Items, Review), so
+    // edit gets the same pager, stepper and tablet-landscape two-pane layout.
+    // JOURNAL edit is handled by its own screen above and never reaches here.
+    val isThreeStepVoucher = true
     val pagerState = rememberPagerState(initialPage = (formStep - 1).coerceIn(0, 2), pageCount = { 3 })
     val voucherTabs = remember(selectedType) {
         if (selectedType == "PURCHASE" || selectedType == "PURCHASE_ORDER" || selectedType == "GOODS_RECEIPT_NOTE") {
@@ -3489,7 +3491,7 @@ fun NewVoucherScreen(
                             .fillMaxHeight()
                     ) {
                         LabeledStepProgress(
-                            step = if (canPostLandscape) 3 else formStep,
+                            step = if (!isEditMode && canPostLandscape) 3 else formStep,
                             total = 3,
                             stepLabels = listOf("Details", "Items", "Review"),
                             modifier = Modifier.padding(top = 8.dp)
@@ -4106,7 +4108,7 @@ fun NewVoucherScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardConfirm = false
-                    if (isThreeStepVoucher && step == 2 && pagerState.currentPage == 0 && !openedFromPicker) {
+                    if (!isEditMode && isThreeStepVoucher && step == 2 && pagerState.currentPage == 0 && !openedFromPicker) {
                         step = 1
                     } else {
                         onNavigateBack()
