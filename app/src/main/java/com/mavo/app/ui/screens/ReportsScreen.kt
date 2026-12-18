@@ -11,16 +11,13 @@ import com.mavo.app.data.Product
 import com.mavo.app.data.Voucher
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.screens.mobile.MobileReportsScreen
-import com.mavo.app.ui.screens.mobile.AgedBillsListView as MobileAgedBillsListView
-import com.mavo.app.ui.screens.mobile.PayablesBillsListView as MobilePayablesBillsListView
-import com.mavo.app.ui.screens.tablet.TabletReportsScreen
-import com.mavo.app.ui.screens.tablet.AgedBillsListView as TabletAgedBillsListView
-import com.mavo.app.ui.screens.tablet.PayablesBillsListView as TabletPayablesBillsListView
+import com.mavo.app.ui.screens.androidscreens.AgedBillsListView as AndroidAgedBillsListView
+import com.mavo.app.ui.screens.androidscreens.PayablesBillsListView as AndroidPayablesBillsListView
+import com.mavo.app.ui.screens.androidscreens.ReportsScreenContent
 
 /**
  * Dispatcher router for ReportsScreen.
- * Delegates to MobileReportsScreen or TabletReportsScreen based on device window size.
+ * Delegates to [ReportsScreenContent] with `isTablet` based on device window size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,29 +32,18 @@ fun ReportsScreen(
 ) {
     val isTablet = LocalUseTabletScreens.current || isDesktop
 
-    if (isTablet) {
-        TabletReportsScreen(
-            viewModel = viewModel,
-            // Tablet reports are a full-screen hub -> full-screen report flow
-            // (insight-card grid), never the two-pane desktop layout.
-            isDesktop = false,
-            modifier = modifier,
-            navigateToLedgerBooks = navigateToLedgerBooks,
-            navigateToExpenses = navigateToExpenses,
-            navigateToNewVoucher = navigateToNewVoucher,
-            onNavigateBack = onNavigateBack
-        )
-    } else {
-        MobileReportsScreen(
-            viewModel = viewModel,
-            isDesktop = isDesktop,
-            modifier = modifier,
-            navigateToLedgerBooks = navigateToLedgerBooks,
-            navigateToExpenses = navigateToExpenses,
-            navigateToNewVoucher = navigateToNewVoucher,
-            onNavigateBack = onNavigateBack
-        )
-    }
+    ReportsScreenContent(
+        viewModel = viewModel,
+        // Tablet reports are a full-screen hub -> full-screen report flow
+        // (insight-card grid), never the two-pane desktop layout.
+        isDesktop = isDesktop && !isTablet,
+        isTablet = isTablet,
+        modifier = modifier,
+        navigateToLedgerBooks = navigateToLedgerBooks,
+        navigateToExpenses = navigateToExpenses,
+        navigateToNewVoucher = navigateToNewVoucher,
+        onNavigateBack = onNavigateBack
+    )
 }
 
 @Composable
@@ -68,25 +54,13 @@ fun PayablesBillsListView(
     modifier: Modifier = Modifier,
     navigateToNewVoucher: (String?) -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletPayablesBillsListView(
-            vouchers = vouchers,
-            parties = parties,
-            viewModel = viewModel,
-            modifier = modifier,
-            navigateToNewVoucher = navigateToNewVoucher
-        )
-    } else {
-        MobilePayablesBillsListView(
-            vouchers = vouchers,
-            parties = parties,
-            viewModel = viewModel,
-            modifier = modifier,
-            navigateToNewVoucher = navigateToNewVoucher
-        )
-    }
+    AndroidPayablesBillsListView(
+        vouchers = vouchers,
+        parties = parties,
+        viewModel = viewModel,
+        modifier = modifier,
+        navigateToNewVoucher = navigateToNewVoucher
+    )
 }
 
 @Composable
@@ -97,23 +71,11 @@ fun AgedBillsListView(
     modifier: Modifier = Modifier,
     navigateToNewVoucher: (String?) -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletAgedBillsListView(
-            bills = bills,
-            parties = parties,
-            viewModel = viewModel,
-            modifier = modifier,
-            navigateToNewVoucher = navigateToNewVoucher
-        )
-    } else {
-        MobileAgedBillsListView(
-            bills = bills,
-            parties = parties,
-            viewModel = viewModel,
-            modifier = modifier,
-            navigateToNewVoucher = navigateToNewVoucher
-        )
-    }
+    AndroidAgedBillsListView(
+        bills = bills,
+        parties = parties,
+        viewModel = viewModel,
+        modifier = modifier,
+        navigateToNewVoucher = navigateToNewVoucher
+    )
 }

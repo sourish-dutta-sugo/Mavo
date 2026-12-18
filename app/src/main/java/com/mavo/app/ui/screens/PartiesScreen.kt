@@ -6,18 +6,14 @@ import androidx.compose.ui.Modifier
 import com.mavo.app.data.Party
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.screens.mobile.MobilePartiesScreen
-import com.mavo.app.ui.screens.mobile.PartyDetailScreen as MobilePartyDetailScreen
-import com.mavo.app.ui.screens.mobile.AddPartyForm as MobileAddPartyForm
-import com.mavo.app.ui.screens.mobile.EditPartyForm as MobileEditPartyForm
-import com.mavo.app.ui.screens.tablet.TabletPartiesScreen
-import com.mavo.app.ui.screens.tablet.PartyDetailScreen as TabletPartyDetailScreen
-import com.mavo.app.ui.screens.tablet.AddPartyForm as TabletAddPartyForm
-import com.mavo.app.ui.screens.tablet.EditPartyForm as TabletEditPartyForm
+import com.mavo.app.ui.screens.androidscreens.AddPartyFormContent
+import com.mavo.app.ui.screens.androidscreens.EditPartyFormContent
+import com.mavo.app.ui.screens.androidscreens.PartiesScreenContent
+import com.mavo.app.ui.screens.androidscreens.PartyDetailScreenContent
 
 /**
  * Dispatcher router for PartiesScreen.
- * Delegates to MobilePartiesScreen or TabletPartiesScreen based on device window size.
+ * Delegates to [PartiesScreenContent] with `isTablet` based on device window size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,25 +28,16 @@ fun PartiesScreen(
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscapeWindow = config.screenWidthDp > config.screenHeightDp
 
-    if (isTablet) {
-        TabletPartiesScreen(
-            viewModel = viewModel,
-            // Portrait: single-column list, tap opens detail. Landscape only:
-            // two-pane (list + detail side by side).
-            isDesktop = isDesktop && isLandscapeWindow,
-            modifier = modifier,
-            onPartySelected = onPartySelected,
-            onNavigateBack = onNavigateBack
-        )
-    } else {
-        MobilePartiesScreen(
-            viewModel = viewModel,
-            isDesktop = isDesktop,
-            modifier = modifier,
-            onPartySelected = onPartySelected,
-            onNavigateBack = onNavigateBack
-        )
-    }
+    PartiesScreenContent(
+        viewModel = viewModel,
+        // Portrait: single-column list, tap opens detail. Landscape tablet only:
+        // two-pane (list + detail side by side).
+        isDesktop = isDesktop && (!isTablet || isLandscapeWindow),
+        isTablet = isTablet,
+        modifier = modifier,
+        onPartySelected = onPartySelected,
+        onNavigateBack = onNavigateBack
+    )
 }
 
 @Composable
@@ -60,23 +47,13 @@ fun PartyDetailScreen(
     modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletPartyDetailScreen(
-            viewModel = viewModel,
-            partyId = partyId,
-            modifier = modifier,
-            onNavigateBack = onNavigateBack
-        )
-    } else {
-        MobilePartyDetailScreen(
-            viewModel = viewModel,
-            partyId = partyId,
-            modifier = modifier,
-            onNavigateBack = onNavigateBack
-        )
-    }
+    PartyDetailScreenContent(
+        viewModel = viewModel,
+        partyId = partyId,
+        modifier = modifier,
+        isTablet = LocalUseTabletScreens.current,
+        onNavigateBack = onNavigateBack
+    )
 }
 
 @Composable
@@ -84,19 +61,11 @@ fun AddPartyForm(
     viewModel: AppViewModel,
     onDismiss: () -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletAddPartyForm(
-            viewModel = viewModel,
-            onDismiss = onDismiss
-        )
-    } else {
-        MobileAddPartyForm(
-            viewModel = viewModel,
-            onDismiss = onDismiss
-        )
-    }
+    AddPartyFormContent(
+        viewModel = viewModel,
+        isTablet = LocalUseTabletScreens.current,
+        onDismiss = onDismiss
+    )
 }
 
 @Composable
@@ -105,19 +74,10 @@ fun EditPartyForm(
     party: Party,
     onDismiss: () -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletEditPartyForm(
-            viewModel = viewModel,
-            party = party,
-            onDismiss = onDismiss
-        )
-    } else {
-        MobileEditPartyForm(
-            viewModel = viewModel,
-            party = party,
-            onDismiss = onDismiss
-        )
-    }
+    EditPartyFormContent(
+        viewModel = viewModel,
+        party = party,
+        isTablet = LocalUseTabletScreens.current,
+        onDismiss = onDismiss
+    )
 }

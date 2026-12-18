@@ -15,8 +15,7 @@ import androidx.compose.ui.unit.TextUnit
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.screens.mobile.MobileDashboardScreen
-import com.mavo.app.ui.screens.tablet.TabletDashboardScreen
+import com.mavo.app.ui.screens.androidscreens.DashboardScreenContent
 import com.mavo.app.ui.theme.AppColors
 
 @Immutable
@@ -74,7 +73,7 @@ enum class AnalyticsFilter(val label: String) {
 
 /**
  * Dispatcher router for DashboardScreen.
- * Delegates cleanly to MobileDashboardScreen or TabletDashboardScreen based on device window size.
+ * Delegates to [DashboardScreenContent] with `isTablet` based on device window size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,21 +87,12 @@ fun DashboardScreen(
 ) {
     val isTablet = LocalUseTabletScreens.current || isDesktop
 
-    if (isTablet) {
-        TabletDashboardScreen(
-            viewModel = viewModel,
-            dashboardViewModel = dashboardViewModel,
-            modifier = modifier,
-            onQuickAction = onQuickAction,
-            onVoucherClick = onVoucherClick
-        )
-    } else {
-        MobileDashboardScreen(
-            viewModel = viewModel,
-            dashboardViewModel = dashboardViewModel,
-            modifier = modifier,
-            onQuickAction = onQuickAction,
-            onVoucherClick = onVoucherClick
-        )
-    }
+    DashboardScreenContent(
+        viewModel = viewModel,
+        dashboardViewModel = dashboardViewModel,
+        modifier = modifier,
+        isTablet = isTablet,
+        onQuickAction = onQuickAction,
+        onVoucherClick = onVoucherClick
+    )
 }

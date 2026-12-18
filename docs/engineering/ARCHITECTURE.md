@@ -45,10 +45,10 @@ app/src/main/java/com/mavo/app/
 │   │   ├── LoadingIndicator.kt   # Shimmer & skeleton loading composables
 │   │   ├── UiLoadStateNotice.kt  # Loading, empty, and retryable error state UI
 │   │   └── ZeroUi.kt             # Atomic design system controls (ZbField, buttons, cards)
-│   ├── screens/              # Screen architecture with mobile & tablet split
+│   ├── screens/              # Unified adaptive screens & thin routers
+│   │   ├── androidscreens/   # Combined phone + tablet screen implementations
 │   │   ├── common/           # Shared form support, profile helpers & components
-│   │   ├── mobile/           # Mobile screen implementations
-│   │   ├── tablet/           # Tablet screen implementations
+│   │   ├── Shared*.kt        # Shared BankCash, Invoice, Ledger implementations
 │   │   └── *.kt              # Thin routers (DashboardScreen, VouchersScreen, PartiesScreen, etc.)
 │   ├── theme/                # Mavo Loop 60:30:10 design tokens, AppTheme, Type, Icons
 │   ├── animation/            # PremiumMotion transitions & spring press effects
@@ -90,7 +90,7 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 
 ### Layer Responsibilities
 
-1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens. Screens collect `StateFlow` values emitted by `AppViewModel` and delegate responsive layout rendering to `mobile/` or `tablet/` packages based on `WindowWidthSizeClass`.
+1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens. Screens collect `StateFlow` values emitted by `AppViewModel` and delegate responsive layout rendering to unified `androidscreens/` and `Shared*` composables parameterized by `isTablet`.
 2. **ViewModel Layer (`AppViewModel`, `DashboardViewModel`):** Manages UI state, handles user interactions, runs background coroutines on `Dispatchers.IO`, and updates process-local read caches (`UiDataCache`).
 3. **Repository Layer (`AppRepository`):** Central source of truth for all business operations (posting vouchers, double-entry ledger creation, stock calculations, financial year closes, database backups).
 4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 16, 21 entities), DAOs, DataStore preferences, and registered migrations plus defensive column checks on open.

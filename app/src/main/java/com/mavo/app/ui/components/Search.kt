@@ -69,7 +69,7 @@ import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.ui.SearchContext
-import com.mavo.app.ui.screens.mobile.getVoucherDisplayName
+import com.mavo.app.ui.screens.androidscreens.getVoucherDisplayName
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.theme.BrandColors

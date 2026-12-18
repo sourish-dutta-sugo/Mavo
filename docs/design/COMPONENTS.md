@@ -80,12 +80,6 @@
 - **Purpose:** Bottom sheets for customer/supplier creation, editing, and party summary.
 - **Where used:** `PartiesScreen`, `NewVoucherScreen` (party selection picker).
 
-### BarcodeScannerDialog
-
-- **File:** `ui/screens/BarcodeScannerDialog.kt`
-- **Purpose:** Camera preview overlay for scanning product barcodes or reading text via CameraX and ML Kit.
-- **Where used:** `ProductsScreen` (barcode field), `NewVoucherScreen` (line item scanning).
-
 ### ProductOptionalFields
 
 - **File:** `ui/screens/ProductOptionalFields.kt`

@@ -6,11 +6,9 @@ import androidx.compose.ui.Modifier
 import com.mavo.app.data.Product
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.screens.androidscreens.ProductEditorScreenContent
+import com.mavo.app.ui.screens.androidscreens.ProductsScreenContent
 import com.mavo.app.ui.screens.common.ProductSheetMode
-import com.mavo.app.ui.screens.mobile.MobileProductsScreen
-import com.mavo.app.ui.screens.mobile.ProductEditorScreen as MobileProductEditorScreen
-import com.mavo.app.ui.screens.tablet.TabletProductsScreen
-import com.mavo.app.ui.screens.tablet.ProductEditorScreen as TabletProductEditorScreen
 
 typealias ProductSheetMode = com.mavo.app.ui.screens.common.ProductSheetMode
 
@@ -19,7 +17,7 @@ fun Product.isLowStockAlertTriggered(): Boolean =
 
 /**
  * Dispatcher router for ProductsScreen.
- * Delegates to MobileProductsScreen or TabletProductsScreen based on device window size.
+ * Delegates to [ProductsScreenContent] with `isTablet` based on device window size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,23 +27,13 @@ fun ProductsScreen(
     modifier: Modifier = Modifier,
     onNavigateToLowStock: () -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletProductsScreen(
-            viewModel = viewModel,
-            onNavigateBack = onNavigateBack,
-            modifier = modifier,
-            onNavigateToLowStock = onNavigateToLowStock
-        )
-    } else {
-        MobileProductsScreen(
-            viewModel = viewModel,
-            onNavigateBack = onNavigateBack,
-            modifier = modifier,
-            onNavigateToLowStock = onNavigateToLowStock
-        )
-    }
+    ProductsScreenContent(
+        viewModel = viewModel,
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        onNavigateToLowStock = onNavigateToLowStock,
+        isTablet = LocalUseTabletScreens.current
+    )
 }
 
 @Composable
@@ -56,23 +44,12 @@ fun ProductEditorScreen(
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletProductEditorScreen(
-            viewModel = viewModel,
-            mode = mode,
-            existingProduct = existingProduct,
-            modifier = modifier,
-            onDismiss = onDismiss
-        )
-    } else {
-        MobileProductEditorScreen(
-            viewModel = viewModel,
-            mode = mode,
-            existingProduct = existingProduct,
-            modifier = modifier,
-            onDismiss = onDismiss
-        )
-    }
+    ProductEditorScreenContent(
+        viewModel = viewModel,
+        mode = mode,
+        existingProduct = existingProduct,
+        modifier = modifier,
+        isTablet = LocalUseTabletScreens.current,
+        onDismiss = onDismiss
+    )
 }
