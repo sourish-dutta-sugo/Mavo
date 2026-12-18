@@ -27,7 +27,8 @@ enum class SearchContext {
 }
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = AppRepository(AppDatabase.getDatabase(application))
+    // Lazy: must not open the database before AppViewModel has initialized it.
+    private val repository by lazy { AppRepository(AppDatabase.getDatabase(application)) }
 
 
     val headerState: StateFlow<DashboardHeaderState> = repository.profile

@@ -9,7 +9,6 @@
 
 | Document | Description |
 |---|---|
-| [AI slop.md](AI%20slop.md) | Standard engineering and design rules for preventing low-quality AI slop |
 | [agent-rules/CHANGE_REPORT_GUIDE.md](agent-rules/CHANGE_REPORT_GUIDE.md) | Standard operating procedure and template for post-task change reports in `docs/changes/` |
 | [agent-rules/DOC_SYNC_MAP.md](agent-rules/DOC_SYNC_MAP.md) | Lookup table: "if you changed X, also update these docs" |
 
@@ -36,8 +35,6 @@
 | [design/TYPOGRAPHY.md](design/TYPOGRAPHY.md) | Material 3 type scale, font weights, line heights, and numeric formatting rules |
 | [design/COMPONENTS.md](design/COMPONENTS.md) | Shared UI composables catalog, properties, states, and usage locations |
 | [design/design.md](design/design.md) | Responsive Compose design direction, layout contract, token rules, and visual QA checklist |
-| [../Newlook.md](../Newlook.md) | Proposed Mavo brand direction, palette, typography, pattern, spacing, and research |
-| [../NativeCS.md](../NativeCS.md) | Native semantic color system for light, dark, contrast, adaptive, foldable, and desktop contexts |
 
 ---
 
@@ -46,13 +43,10 @@
 | Document | Description |
 |---|---|
 | [engineering/ARCHITECTURE.md](engineering/ARCHITECTURE.md) | Package structure, MVVM pattern, state management, and voucher data flow |
-| [engineering/DATABASE.md](engineering/DATABASE.md) | Room SQLite schema, 20 entities, migrations rules, and relations |
+| [engineering/DATABASE.md](engineering/DATABASE.md) | Room SQLite schema, 21 entities, migrations rules, and relations |
 | [engineering/API.md](engineering/API.md) | Internal services: PDF generation, JavaMail, CSV transfer, CameraX/MLKit |
 | [engineering/TESTING.md](engineering/TESTING.md) | Testing strategy, Robolectric, Roborazzi screenshot tests, and verification commands |
 | [engineering/DECISIONS.md](engineering/DECISIONS.md) | Architecture Decision Records (ADRs) explaining technical trade-offs |
-| [superpowers/specs/2026-10-24_complete-ui-redesign-design.md](superpowers/specs/2026-10-24_complete-ui-redesign-design.md) | Approved Material 3 UI rebuild design |
-| [superpowers/specs/2026-10-01-responsive-counter-layout-design.md](superpowers/specs/2026-10-01-responsive-counter-layout-design.md) | Approved responsive counter layout specification |
-| [superpowers/specs/2026-10-25_kmp-ready-source-organization-design.md](superpowers/specs/2026-10-25_kmp-ready-source-organization-design.md) | Proposed KMP-ready source boundaries and repository organization |
 
 ---
 

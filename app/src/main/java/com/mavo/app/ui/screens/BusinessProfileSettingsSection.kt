@@ -284,7 +284,7 @@ fun BusinessProfileSettingsSection(
     val businessNameFocusRequester = remember { FocusRequester() }
 
     PinAutoFillEffect(
-        pin = pinCode,
+        pin = if (isEditing) pinCode else "",
         onInvalid = {},
         onStart = {},
         onResolved = { result ->

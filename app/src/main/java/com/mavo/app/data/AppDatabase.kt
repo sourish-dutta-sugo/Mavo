@@ -49,8 +49,8 @@ internal fun migrateLegacyDbFiles(databasesDir: File) {
         EmailAutomationRule::class,
         EmailHistory::class
     ],
-    version = 1,
-    exportSchema = false
+    version = 16,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun financialYearDao(): FinancialYearDao
@@ -71,9 +71,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun financialYearAuditLogDao(): FinancialYearAuditLogDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun incomeDao(): IncomeDao
-    abstract fun emailAccountDao(): EmailAccountDao
-    abstract fun emailAutomationRuleDao(): EmailAutomationRuleDao
-    abstract fun emailHistoryDao(): EmailHistoryDao
+    // Email entities stay in the schema for database compatibility, but no
+    // DAO exposes them: there is no email sender in the app.
 
     companion object {
         @Volatile
@@ -94,7 +93,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "Mavo.db"
                 )
-                .fallbackToDestructiveMigration(true)
+                .addMigrations(
+                    MIGRATION_1_16, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                    MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                    MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
+                )
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

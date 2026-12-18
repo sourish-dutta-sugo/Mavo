@@ -478,18 +478,6 @@ fun Modifier.premiumFabEntrance(visible: Boolean = true): Modifier {
     }
 }
 
-@Composable
-fun Modifier.scrollBlurEffect(
-    scrollState: ScrollState,
-    maxBlur: Dp = 6.dp
-): Modifier = this
-
-@Composable
-fun Modifier.lazyScrollBlurEffect(
-    lazyListState: LazyListState,
-    maxBlur: Dp = 6.dp
-): Modifier = this
-
 /** Doherty threshold target constraint in milliseconds (< 300ms for immediate engagement). */
 const val DohertyThresholdMs = 280
 

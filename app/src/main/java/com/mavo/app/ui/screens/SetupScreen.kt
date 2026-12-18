@@ -62,8 +62,6 @@ import androidx.compose.ui.unit.sp
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.Utils
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.screens.mobile.MobilePair
-import com.mavo.app.ui.screens.tablet.TabletPair
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.parseGstinInput
 import java.io.Serializable
@@ -135,9 +133,21 @@ private fun AdaptivePair(
     second: @Composable () -> Unit
 ) {
     if (isTablet) {
-        TabletPair(first = first, second = second)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) { first() }
+            Box(modifier = Modifier.weight(1f)) { second() }
+        }
     } else {
-        MobilePair(first = first, second = second)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            first()
+            second()
+        }
     }
 }
 

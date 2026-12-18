@@ -1245,7 +1245,7 @@ internal fun ParsedBillItemsDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Skip â€” add manually") }
+            TextButton(onClick = onDismiss) { Text("Skip — add manually") }
         }
     )
 }

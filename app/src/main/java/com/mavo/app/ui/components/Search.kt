@@ -445,11 +445,11 @@ fun UniversalSearchResultsContent(
 
     val q = query.lowercase().trim()
 
-    val foundVouchers = remember(vouchers, q, searchContext) {
+    val foundVouchers = remember(vouchers, q, searchContext, partyNameMap) {
         if (searchContext == SearchContext.DASHBOARD || searchContext == SearchContext.VOUCHERS) {
             vouchers.filter {
                 it.voucherNo.lowercase().contains(q) ||
-                    (it.partyId?.lowercase()?.contains(q) == true) ||
+                    (partyNameMap[it.partyId]?.lowercase()?.contains(q) == true) ||
                     it.type.lowercase().contains(q) ||
                     Utils.formatDate(it.date).lowercase().contains(q)
             }.take(if (searchContext == SearchContext.VOUCHERS) 10 else 5)

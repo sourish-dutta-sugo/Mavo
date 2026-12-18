@@ -96,3 +96,12 @@ Supersedes the previous Mavo Loop peach/aubergine/mango palette (2026-12-13). Tw
 **Chose:** Phone-vs-tablet screen implementations and top-level navigation follow the **device class** (`LocalUseTabletScreens` = `smallestScreenWidthDp >= 600` **and** window not Compact), provided once in `MainActivity`. Window width (`WindowWidthSizeClass`) still drives in-screen adaptation *within* an implementation (two-pane splits on tablets, pane layouts, max-width caps).
 **Over:** Choosing implementations by window width alone (the pre-2026-12-15 rule: every router used `usesNavigationRail()` = window ≥600dp).
 **Why:** A phone in landscape is an Expanded-width window (≈891dp wide, 411dp smallest width) — window width alone routed it to the tablet screens, the pill rail, and two-pane branches, with tablet-sized cards/spacing squeezed into a ~411dp-tall viewport. Device class keeps phones on phone screens at phone sizes in both orientations and keeps narrow tablet split-screen panes on phone screens. Verified on Galaxy A34 (SM-A346E) over wireless ADB: landscape Dashboard/Vouchers/Parties/Settings/Products/New Voucher/Reports all render their mobile implementations; portrait is unchanged.
+
+---
+
+## D12: Room Schema Version 16 With Registered Migrations, No Destructive Fallback
+
+**Chose:** `@Database(version = 16, exportSchema = true)` with every migration registered (`MIGRATION_1_16` composite for databases created while the version was pinned at 1, plus `4_5`…`15_16`), and `fallbackToDestructiveMigration` removed. The defensive `ensure*` helpers still run on open for columns they own.
+**Over:** The previous `version = 1` + destructive fallback, which would drop all tables on any schema mismatch and never ran the written migrations.
+**Why:** A mismatch must fail loudly instead of erasing books. The composite migration reuses the idempotent `ensure*` helpers, so v1-era databases gain missing columns/tables without data loss. Schema JSON is exported to `app/schemas/` for review.
+**Verified:** `testDebugUnitTest` + `assembleDebug` pass. Not yet verified on a real device upgrade from a v1 database — do that before shipping.

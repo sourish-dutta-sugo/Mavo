@@ -25,8 +25,9 @@ object DocumentHtmlComponents {
      * Format a number as currency.
      */
     fun formatMoney(value: Double): String {
-        // DecimalFormat is not thread-safe; create one per call.
-        return DecimalFormat("#,##0.00").format(value)
+        // DecimalFormat is not thread-safe; create one per call. US symbols
+        // keep the decimal point fixed regardless of device locale.
+        return DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(value)
     }
     
     /**

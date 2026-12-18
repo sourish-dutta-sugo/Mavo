@@ -45,16 +45,12 @@ Mavo is an **offline-first local application** with no backend server dependency
 
 ## Email Services & Dispatch Automation
 
-### 1. Email Composition & Transport
-- **Files:** `services/EmailComposer.kt` & `services/EmailAutomationService.kt`
-- **Transport:** Direct JavaMail SMTP client (`com.sun.mail:android-mail:1.6.7`).
-- **Default Host:** `smtp.gmail.com:587` (TLS enabled).
-- **Authentication:** Password-based SMTP or Google OAuth 2.0 (`play-services-auth:21.3.0`).
-- **Attachment:** PDF invoices attached directly to MIME emails.
-
-### 2. Scheduled Dispatch Automation
-- **Engine:** Android WorkManager (`androidx.work:work-runtime-ktx:2.10.1`).
-- **Functionality:** Periodically checks active `email_automation_rules`, generates requested PDF documents, dispatches email notifications, and logs history in `email_history`.
+Not implemented. There is no email sender, no OAuth linking, and no
+WorkManager job in the app. The `email_accounts`, `email_automation_rules`,
+and `email_history` Room tables exist for database compatibility only, and
+the SMTP fields on `business_profile` are unused legacy columns. Invoice
+sharing uses system share intents (`InvoiceGenerator.emailInvoicePdf`
+opens a mail app chooser with the PDF attached).
 
 ---
 
@@ -77,4 +73,4 @@ Mavo is an **offline-first local application** with no backend server dependency
 
 - **File:** `data/AppPreferences.kt`
 - **Preference Store Name:** `mavo_prefs`
-- **Keys:** Financial Year last checked date, last seen changelog version, setup completion status, progress tracker flags.
+- **Keys:** Financial year last checked date (`fy_last_checked_date`), last seen changelog version (`last_seen_changelog_version`).

@@ -92,6 +92,7 @@ fun BillingScreen(
     val partiesReadState by viewModel.partiesUiState.collectAsState()
     val products = productsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
+    val profile by viewModel.profile.collectAsState()
     val cart = remember { mutableStateListOf<VoucherItem>() }
     var selectedUnitFilter by remember { mutableStateOf("ALL") }
     var walkInCustomer by remember { mutableStateOf(true) }
@@ -108,6 +109,12 @@ fun BillingScreen(
         }
     }
     val total = cart.sumOf { it.totalAmount }
+    val billingIsIgst = remember(profile, parties, selectedPartyId) {
+        val party = parties.find { it.id == selectedPartyId }
+        party != null && profile != null &&
+            party.stateCode.isNotBlank() && profile!!.stateCode.isNotBlank() &&
+            party.stateCode != profile!!.stateCode
+    }
 
     Scaffold(
         modifier = modifier,
@@ -359,13 +366,9 @@ fun BillingScreen(
                                     val existing = cart.indexOfFirst { it.productId == product.id }
                                     if (existing >= 0) {
                                         val current = cart[existing]
-                                        cart[existing] = current.copy(
-                                            qty = current.qty + 1,
-                                            taxableAmount = (current.qty + 1) * current.rate,
-                                            totalAmount = ((current.qty + 1) * current.rate) + current.cgstAmount + current.sgstAmount + current.igstAmount
-                                        )
+                                        cart[existing] = current.copy(qty = current.qty + 1).withBillingTax(billingIsIgst)
                                     } else {
-                                        cart.add(product.toBillingItem())
+                                        cart.add(product.toBillingItem(billingIsIgst))
                                     }
                                 }
                         ) {
@@ -510,11 +513,7 @@ fun BillingScreen(
                                                     cart.remove(item)
                                                 } else {
                                                     val index = cart.indexOfFirst { it.id == item.id }
-                                                    cart[index] = item.copy(
-                                                        qty = newQty,
-                                                        taxableAmount = newQty * item.rate,
-                                                        totalAmount = newQty * item.rate
-                                                    )
+                                                    cart[index] = item.copy(qty = newQty).withBillingTax(billingIsIgst)
                                                 }
                                             },
                                             modifier = Modifier
@@ -542,11 +541,7 @@ fun BillingScreen(
                                             onClick = {
                                                 val index = cart.indexOfFirst { it.id == item.id }
                                                 val newQty = item.qty + 1
-                                                cart[index] = item.copy(
-                                                    qty = newQty,
-                                                    taxableAmount = newQty * item.rate,
-                                                    totalAmount = newQty * item.rate
-                                                )
+                                                cart[index] = item.copy(qty = newQty).withBillingTax(billingIsIgst)
                                             },
                                             modifier = Modifier
                                                 .size(28.dp)
@@ -640,6 +635,7 @@ fun BillingScreen(
                                 val now = System.currentTimeMillis()
                                 CoroutineScope(Dispatchers.Main).launch {
                                     val voucherNo = viewModel.generateNextVoucherNo("SALE", now)
+                                    val finalItems = cart.map { it.withBillingTax(billingIsIgst) }
                                     viewModel.saveVoucher(
                                         voucher = Voucher(
                                             id = UUID.randomUUID().toString(),
@@ -648,20 +644,20 @@ fun BillingScreen(
                                             date = now,
                                             partyId = selectedPartyId,
                                             narration = "Counter POS sale",
-                                            taxableAmount = cart.sumOf { it.taxableAmount },
-                                            cgst = cart.sumOf { it.cgstAmount },
-                                            sgst = cart.sumOf { it.sgstAmount },
-                                            igst = cart.sumOf { it.igstAmount },
+                                            taxableAmount = finalItems.sumOf { it.taxableAmount },
+                                            cgst = finalItems.sumOf { it.cgstAmount },
+                                            sgst = finalItems.sumOf { it.sgstAmount },
+                                            igst = finalItems.sumOf { it.igstAmount },
                                             roundOff = 0.0,
-                                            netAmount = total,
+                                            netAmount = finalItems.sumOf { it.totalAmount },
                                             paymentMode = paymentMode,
                                             chequeNo = null,
                                             chequeDate = null,
                                             bankName = null,
-                                            isIgst = false,
+                                            isIgst = billingIsIgst,
                                             status = "POSTED"
                                         ),
-                                        items = cart.toList(),
+                                        items = finalItems,
                                         partyName = parties.find { it.id == selectedPartyId }?.name
                                     ) {
                                         cart.clear()
@@ -705,7 +701,19 @@ fun BillingScreen(
 
 }
 
-private fun Product.toBillingItem(): VoucherItem = VoucherItem(
+internal fun VoucherItem.withBillingTax(isIgst: Boolean): VoucherItem {
+    val taxable = qty * rate
+    val gst = taxable * gstRate / 100.0
+    return copy(
+        taxableAmount = taxable,
+        cgstAmount = if (isIgst) 0.0 else gst / 2.0,
+        sgstAmount = if (isIgst) 0.0 else gst / 2.0,
+        igstAmount = if (isIgst) gst else 0.0,
+        totalAmount = taxable + gst
+    )
+}
+
+private fun Product.toBillingItem(isIgst: Boolean = false): VoucherItem = VoucherItem(
     id = UUID.randomUUID().toString(),
     voucherId = "",
     productId = id,
@@ -718,8 +726,8 @@ private fun Product.toBillingItem(): VoucherItem = VoucherItem(
     discountType = "AMOUNT",
     taxableAmount = saleRate,
     gstRate = gstRate,
-    cgstAmount = (saleRate * gstRate / 100.0) / 2.0,
-    sgstAmount = (saleRate * gstRate / 100.0) / 2.0,
+    cgstAmount = 0.0,
+    sgstAmount = 0.0,
     igstAmount = 0.0,
-    totalAmount = saleRate + (saleRate * gstRate / 100.0)
-)
+    totalAmount = saleRate
+).withBillingTax(isIgst)

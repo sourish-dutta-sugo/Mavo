@@ -126,7 +126,7 @@ fun ensureProductExtensionColumns(db: SupportSQLiteDatabase) {
     }
 
     ensureColumn("current_stock", "ALTER TABLE products ADD COLUMN current_stock REAL NOT NULL DEFAULT 0")
-    ensureColumn("enable_stock_alert", "ALTER TABLE products ADD COLUMN IF NOT EXISTS enable_stock_alert INTEGER NOT NULL DEFAULT 0")
+    ensureColumn("enable_stock_alert", "ALTER TABLE products ADD COLUMN enable_stock_alert INTEGER NOT NULL DEFAULT 0")
     ensureColumn("low_stock_threshold", "ALTER TABLE products ADD COLUMN low_stock_threshold REAL NOT NULL DEFAULT 5")
     ensureColumn("stock_unit", "ALTER TABLE products ADD COLUMN stock_unit TEXT NOT NULL DEFAULT 'PCS'")
     ensureColumn("barcode_value", "ALTER TABLE products ADD COLUMN barcode_value TEXT NOT NULL DEFAULT ''")
@@ -746,5 +746,25 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
             )
             """.trimIndent()
         )
+    }
+}
+
+// Databases created while the schema version was pinned at 1 (the defensive
+// ensure* helpers in onOpen evolved the schema without a version bump) jump
+// straight to 16 through the same idempotent helpers.
+val MIGRATION_1_16 = object : Migration(1, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        ensureVoucherExtensionColumns(db)
+        ensureBusinessProfileExtensionColumns(db)
+        ensurePartyExtensionColumns(db)
+        ensureProductExtensionColumns(db)
+        ensureBankCashSourceVoucherColumn(db)
+        ensureLedgerEntryPartyIdColumn(db)
+        ensureFinancialYearColumnsAndIndexes(db)
+        ensureReminderScheduleTable(db)
+        ensureExpenseTable(db)
+        ensureIncomeTable(db)
+        ensureEmailAutomationTables(db)
+        MIGRATION_15_16.migrate(db)
     }
 }

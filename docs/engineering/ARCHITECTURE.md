@@ -8,7 +8,7 @@
 app/src/main/java/com/mavo/app/
 ├── MainActivity.kt          # Single Activity, NavHost, adaptive shell, theme setup
 ├── data/
-│   ├── AppDatabase.kt        # Room database class (version 1, 21 entities)
+│   ├── AppDatabase.kt        # Room database class (version 16, 21 entities)
 │   ├── AppDaos.kt            # All Room DAO interfaces
 │   ├── AppRepository.kt      # Single central repository (all business logic)
 │   ├── Entities.kt           # All Room entity data classes
@@ -52,8 +52,7 @@ app/src/main/java/com/mavo/app/
 │   │   └── *.kt              # Thin routers (DashboardScreen, VouchersScreen, PartiesScreen, etc.)
 │   ├── theme/                # Mavo Loop 60:30:10 design tokens, AppTheme, Type, Icons
 │   ├── animation/            # PremiumMotion transitions & spring press effects
-│   ├── selection/            # Universal selection state helpers
-│   └── format/               # Number & currency formatting utilities
+│   └── selection/            # Universal selection state helpers
 └── utils/
     └── FilePicker.kt         # System file picker wrapper
 ```
@@ -94,7 +93,7 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens. Screens collect `StateFlow` values emitted by `AppViewModel` and delegate responsive layout rendering to `mobile/` or `tablet/` packages based on `WindowWidthSizeClass`.
 2. **ViewModel Layer (`AppViewModel`, `DashboardViewModel`):** Manages UI state, handles user interactions, runs background coroutines on `Dispatchers.IO`, and updates process-local read caches (`UiDataCache`).
 3. **Repository Layer (`AppRepository`):** Central source of truth for all business operations (posting vouchers, double-entry ledger creation, stock calculations, financial year closes, database backups).
-4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 1, 21 entities), DAOs, DataStore preferences, and defensive migration checking.
+4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 16, 21 entities), DAOs, DataStore preferences, and registered migrations plus defensive column checks on open.
 
 ---
 

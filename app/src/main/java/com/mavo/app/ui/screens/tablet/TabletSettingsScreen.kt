@@ -66,7 +66,10 @@ import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.ExportFormatDialog
 import com.mavo.app.ui.components.DeleteAllDataCard
+import com.mavo.app.ui.components.DeleteAllDataDialogs
+import com.mavo.app.ui.components.rememberDeleteAllDataState
 import com.mavo.app.ui.components.ImportSummaryDialog
+import com.mavo.app.ui.components.PaneDialog
 import com.mavo.app.ui.components.TransferProgressDialog
 import com.mavo.app.ui.components.CircleIconButton
 import com.mavo.app.ui.components.EmptyState
@@ -237,6 +240,7 @@ fun TabletSettingsScreen(
                 onDeleteAllData = { viewModel.deleteAllBusinessData() },
                 recordCount = vouchersForExport.size + partiesForExport.size +
                     productsForExport.size + ledgerForExport.size,
+                isDesktop = isDesktop,
                 onBack = { activeSubMode = "MENU" }
             )
         } else if (mode == "ABOUT") {
@@ -465,7 +469,7 @@ fun TabletSettingsScreen(
         val availableFys = remember(currentFyLabel) {
             val currentStart = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
             ((currentStart - 10)..(currentStart + 5)).map { yr ->
-                String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
+                String.format(Locale.ENGLISH, "%04d-%02d", yr, (yr + 1) % 100)
             }.sortedDescending()
         }
         val fyRangeText = remember(currentFyLabel) {
@@ -482,7 +486,7 @@ fun TabletSettingsScreen(
         val previousFyLabel = remember(currentFyLabel) {
             val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
             val prevStart = startYear - 1
-            String.format(Locale.getDefault(), "%04d-%02d", prevStart, (prevStart + 1) % 100)
+            String.format(Locale.ENGLISH, "%04d-%02d", prevStart, (prevStart + 1) % 100)
         }
         val prevFyRangeText = remember(previousFyLabel) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -662,7 +666,7 @@ fun TabletSettingsScreen(
                             val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
                             (2..5).forEach { offset ->
                                 val yr = startYear - offset
-                                val label = String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
+                                val label = String.format(Locale.ENGLISH, "%04d-%02d", yr, (yr + 1) % 100)
                                 val rangeText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                     runCatching {
                                         val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
@@ -766,23 +770,6 @@ fun TabletSettingsScreen(
     }
 }
 
-    transferProgress?.let { (label, processed, total) ->
-        TransferProgressDialog(label, processed, total)
-    }
-    importSummary?.let { summary ->
-        ImportSummaryDialog(summary) { importSummary = null }
-    }
-    transferError?.let { message ->
-        AlertDialog(
-            onDismissRequest = { transferError = null },
-            title = { Text("Transfer failed") },
-            text = { Text(message) },
-            confirmButton = {
-                Button(onClick = { transferError = null }) { Text("OK") }
-            }
-        )
-    }
-
     if (isDesktop) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.width(menuWidthDp.dp).fillMaxHeight()) {
@@ -795,7 +782,7 @@ fun TabletSettingsScreen(
                         SettingsMenuSection(
                             viewModel = viewModel,
                             currentThemeLabel = currentTheme.name.lowercase()
-                                .replaceFirstChar { it.uppercase(Locale.getDefault()) },
+                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                             onSelect = { activeSubMode = it },
                             onNavigateBack = onNavigateBack,
                             isDarkMode = currentTheme.isDark,
@@ -850,7 +837,7 @@ fun TabletSettingsScreen(
                 SettingsMenuSection(
                     viewModel = viewModel,
                     currentThemeLabel = currentTheme.name.lowercase()
-                        .replaceFirstChar { it.uppercase(Locale.getDefault()) },
+                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                     onSelect = { activeSubMode = it },
                     onNavigateBack = onNavigateBack,
                     isDarkMode = currentTheme.isDark,
@@ -900,6 +887,36 @@ fun TabletSettingsScreen(
             textContentColor = AppColors.textPrimary,
             titleContentColor = AppColors.textPrimary
         )
+    }
+
+    // Transfer dialogs live at the Settings root, not inside the Data pane:
+    // navigating away mid-transfer must not hide progress or the result.
+    transferProgress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total, inPane = isDesktop)
+    }
+    importSummary?.let { summary ->
+        ImportSummaryDialog(summary, { importSummary = null }, inPane = isDesktop)
+    }
+    transferError?.let { message ->
+        val errorBody: @Composable () -> Unit = { Text(message) }
+        val errorOk: @Composable () -> Unit = {
+            Button(onClick = { transferError = null }) { Text("OK") }
+        }
+        if (isDesktop) {
+            PaneDialog(
+                title = "Transfer failed",
+                onDismiss = { transferError = null },
+                content = errorBody,
+                confirmButton = errorOk
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { transferError = null },
+                title = { Text("Transfer failed") },
+                text = { errorBody() },
+                confirmButton = { errorOk() }
+            )
+        }
     }
 }
 
@@ -1009,7 +1026,7 @@ fun SettingsMenuSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.getDefault())?.ifBlank { "MS" } ?: "MS",
+                            text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.ENGLISH)?.ifBlank { "MS" } ?: "MS",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textOnPrimary
@@ -1313,7 +1330,9 @@ private fun AboutPanePopup(
                     color = AppColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                content()
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    content()
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1380,6 +1399,7 @@ private fun DataManagementContent(
     importCsv: () -> Unit,
     onDeleteAllData: suspend () -> Unit,
     recordCount: Int,
+    isDesktop: Boolean,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1399,6 +1419,7 @@ private fun DataManagementContent(
     var showBackupFormat by remember { mutableStateOf(false) }
     var backupChoice by remember { mutableStateOf("DB") }
     var backupFormatChoice by remember { mutableStateOf(TransferFormat.EXCEL) }
+    val deleteState = rememberDeleteAllDataState()
 
     fun runDbBackup() {
         scope.launch(Dispatchers.IO) {
@@ -1415,52 +1436,7 @@ private fun DataManagementContent(
         }
     }
 
-    if (showExportFormat) {
-        ExportFormatDialog(
-            title = "Export data",
-            subtitle = "Vouchers, parties, products and ledger",
-            onDismiss = { showExportFormat = false },
-            onChoose = { format -> showExportFormat = false; onExportFormat(format) }
-        )
-    }
-    if (showBackupFormat) {
-        AlertDialog(
-            onDismissRequest = { showBackupFormat = false },
-            title = { Text("Backup now") },
-            text = {
-                Column {
-                    Text("Choose backup format")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    listOf(
-                        "DB" to "Full database (.db) — exact restore",
-                        "EXCEL" to "Excel workbook (.xlsx)",
-                        "CSV" to "CSV files (.csv)"
-                    ).forEach { (key, label) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = backupChoice == key,
-                                onClick = {
-                                    backupChoice = key
-                                    if (key == "EXCEL") backupFormatChoice = TransferFormat.EXCEL
-                                    if (key == "CSV") backupFormatChoice = TransferFormat.CSV
-                                }
-                            )
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showBackupFormat = false
-                    if (backupChoice == "DB") runDbBackup() else onExportFormat(backupFormatChoice)
-                }) { Text("Backup") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBackupFormat = false }) { Text("Cancel") }
-            }
-        )
-    }
+    Box(modifier = Modifier.fillMaxSize()) {
 
     Column(
         modifier = Modifier
@@ -1585,8 +1561,9 @@ private fun DataManagementContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             DeleteAllDataCard(
-                onExport = { showExportFormat = true },
-                onDelete = onDeleteAllData
+                state = deleteState,
+                onDelete = onDeleteAllData,
+                hasData = { viewModel.hasBusinessData() }
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -1595,40 +1572,122 @@ private fun DataManagementContent(
 
     val pendingUri = restoreUri.value
     if (pendingUri != null) {
-        AlertDialog(
-            onDismissRequest = { restoreUri.value = null },
-            title = { Text("Restore backup?") },
-            text = {
-                Text(
-                    "This overwrites all current data with the selected backup. " +
-                        "Restart Mavo afterwards to load the restored database."
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    restoreUri.value = null
-                    scope.launch(Dispatchers.IO) {
-                        val path = copyUriToInternalStorage(
-                            context, pendingUri, "restore_${System.currentTimeMillis()}.db"
-                        )
-                        val ok = path != null && viewModel.restoreDatabase(context, File(path))
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context,
-                                if (ok) "Backup restored — restart Mavo to load it" else "Restore failed",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+        val restoreBody: @Composable () -> Unit = {
+            Text(
+                "This overwrites all current data with the selected backup. " +
+                    "Restart Mavo afterwards to load the restored database."
+            )
+        }
+        val restoreConfirm: @Composable () -> Unit = {
+            Button(onClick = {
+                restoreUri.value = null
+                scope.launch(Dispatchers.IO) {
+                    val path = copyUriToInternalStorage(
+                        context, pendingUri, "restore_${System.currentTimeMillis()}.db"
+                    )
+                    val ok = path != null && viewModel.restoreDatabase(context, File(path))
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context,
+                            if (ok) "Backup restored — restart Mavo to load it" else "Restore failed",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
-                }) {
-                    Text("Restore")
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { restoreUri.value = null }) {
-                    Text("Cancel")
+            }) {
+                Text("Restore")
+            }
+        }
+        val restoreDismiss: @Composable () -> Unit = {
+            TextButton(onClick = { restoreUri.value = null }) {
+                Text("Cancel")
+            }
+        }
+        if (isDesktop) {
+            PaneDialog(
+                title = "Restore backup?",
+                onDismiss = { restoreUri.value = null },
+                content = restoreBody,
+                confirmButton = restoreConfirm,
+                dismissButton = restoreDismiss
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { restoreUri.value = null },
+                title = { Text("Restore backup?") },
+                text = { restoreBody() },
+                confirmButton = { restoreConfirm() },
+                dismissButton = { restoreDismiss() }
+            )
+        }
+    }
+
+    if (showExportFormat) {
+        ExportFormatDialog(
+            title = "Export data",
+            subtitle = "Vouchers, items, parties, stock, ledgers and reports",
+            onDismiss = { showExportFormat = false },
+            onChoose = { format -> showExportFormat = false; onExportFormat(format) },
+            inPane = isDesktop
+        )
+    }
+
+    if (showBackupFormat) {
+        val backupBody: @Composable () -> Unit = {
+            Column {
+                Text("Choose backup format")
+                Spacer(modifier = Modifier.height(8.dp))
+                listOf(
+                    "DB" to "Full database (.db) — exact restore",
+                    "EXCEL" to "Excel workbook (.xlsx)",
+                    "CSV" to "CSV files (.csv)"
+                ).forEach { (key, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = backupChoice == key,
+                            onClick = {
+                                backupChoice = key
+                                if (key == "EXCEL") backupFormatChoice = TransferFormat.EXCEL
+                                if (key == "CSV") backupFormatChoice = TransferFormat.CSV
+                            }
+                        )
+                        Text(label)
+                    }
                 }
             }
-        )
+        }
+        val backupConfirm: @Composable () -> Unit = {
+            Button(onClick = {
+                showBackupFormat = false
+                if (backupChoice == "DB") runDbBackup() else onExportFormat(backupFormatChoice)
+            }) { Text("Backup") }
+        }
+        val backupDismiss: @Composable () -> Unit = {
+            TextButton(onClick = { showBackupFormat = false }) { Text("Cancel") }
+        }
+        if (isDesktop) {
+            PaneDialog(
+                title = "Backup now",
+                onDismiss = { showBackupFormat = false },
+                content = backupBody,
+                confirmButton = backupConfirm,
+                dismissButton = backupDismiss
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showBackupFormat = false },
+                title = { Text("Backup now") },
+                text = { backupBody() },
+                confirmButton = { backupConfirm() },
+                dismissButton = { backupDismiss() }
+            )
+        }
+    }
+
+    DeleteAllDataDialogs(
+        state = deleteState,
+        onBackup = { showBackupFormat = true },
+        inPane = isDesktop
+    )
     }
 }

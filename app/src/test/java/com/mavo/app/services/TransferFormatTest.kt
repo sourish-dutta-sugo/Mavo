@@ -280,6 +280,64 @@ class TransferFormatTest {
         assertEquals(59.0, sums.getValue("a/2|SALE").net, 0.001)
     }
 
+    @Test
+    fun strictAmountParsing_flagsGarbageAndReadsLocalForms() {
+        assertEquals(1234.56, TransferParsing.parseAmountOrNull("1,234.56/-")!!, 0.001)
+        assertEquals(1234.56, TransferParsing.parseAmountOrNull("Rs 1234.56")!!, 0.001)
+        assertEquals(1234.56, TransferParsing.parseAmountOrNull("1.234,56")!!, 0.001)
+        assertEquals(0.0, TransferParsing.parseAmountOrNull("")!!, 0.001)
+        assertEquals(null, TransferParsing.parseAmountOrNull("abc"))
+        assertEquals(null, TransferParsing.parseAmountOrNull("1,2OO"))
+    }
+
+    @Test
+    fun strictDateParsing_flagsGarbageAndReadsUsOrder() {
+        fun dayOf(raw: String): String {
+            val millis = TransferParsing.parseDateMillisOrNull(raw)!!
+            return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        }
+        assertEquals("2026-03-15", dayOf("03/15/2026"))
+        assertEquals(null, TransferParsing.parseDateMillisOrNull("31/02/2026"))
+        assertEquals(null, TransferParsing.parseDateMillisOrNull("garbage"))
+        assertEquals(null, TransferParsing.parseDateMillisOrNull(""))
+    }
+
+    @Test
+    fun xlsxReader_formulaCellReadsCachedValueOnly() {
+        val bytes = zipOf(
+            "[Content_Types].xml" to """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>""",
+            "_rels/.rels" to """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+            "xl/workbook.xml" to """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Totals" sheetId="1" r:id="rId7"/></sheets></workbook>""",
+            "xl/_rels/workbook.xml.rels" to """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+            "xl/worksheets/sheet1.xml" to """<worksheet xmlns="http://schemas.openxmlformats.org/package/2006/spreadsheetml/main"><sheetData><row r="1"><c r="A1"><f>SUM(B1:B2)</f><v>42</v></c><c r="B1"><v>20</v></c></row></sheetData></worksheet>"""
+        )
+        val sheets = XlsxSupport.readWorkbook(ByteArrayInputStream(bytes))
+        assertEquals("42", sheets[0].rows[0][0])
+        assertEquals("20", sheets[0].rows[0][1])
+    }
+
+    @Test
+    fun csvParser_inchQuoteInsideUnquotedFieldIsLiteral() {
+        val rows = CsvTransferManager.parseCsvText("name,amount\n5\" Pipe,10\nNext,20\n")
+        assertEquals(3, rows.size)
+        assertEquals(listOf("5\" Pipe", "10"), rows[1])
+        assertEquals(listOf("Next", "20"), rows[2])
+    }
+
+    @Test
+    fun formatMoney_keepsDecimalPointUnderCommaLocale() {
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            assertEquals(
+                "1,234.56",
+                com.mavo.app.services.documents.DocumentHtmlComponents.formatMoney(1234.56)
+            )
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
+
     private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->

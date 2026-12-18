@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.mavo.app.ui.theme.AppIcons
-import com.mavo.app.ui.animation.lazyScrollBlurEffect
-import com.mavo.app.ui.animation.scrollBlurEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
@@ -265,7 +263,7 @@ fun MobileDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .scrollBlurEffect(scrollState)
+                
         ) {
             // Header for Phone
             Column(
@@ -355,7 +353,7 @@ fun MobileDashboardScreen(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = AppColors.textPrimary
                                             )
-                                            Text("Stock ${product.currentStock} ${product.unit} Ã‚Â· reorder at ${product.lowStockThreshold}", fontSize = 12.sp, color = AppColors.textSecondary)
+                                            Text("Stock ${product.currentStock} ${product.unit} · reorder at ${product.lowStockThreshold}", fontSize = 12.sp, color = AppColors.textSecondary)
                                         }
                                     },
                                     onClick = {
@@ -516,7 +514,7 @@ fun MobileDashboardScreen(
                                         .fillMaxWidth()
                                         .heightIn(max = 380.dp)
                                         .verticalScroll(recentScrollState)
-                                        .scrollBlurEffect(recentScrollState)
+                                        
                                 ) {
                                     recentTransactions.forEachIndexed { index, voucher ->
                                         if (index > 0) {
@@ -663,7 +661,7 @@ private fun MobileDashboardReadStateCard(
             Text(
                 modifier = Modifier.weight(1f),
                 text = when {
-                    isLoading -> "Loading your booksÃ¢â‚¬Â¦"
+                    isLoading -> "Loading your books…"
                     hasCachedValue -> "Showing saved data. Some records could not refresh."
                     else -> "Some records are unavailable. Retry to load them."
                 },
@@ -826,7 +824,7 @@ private fun DashboardKpiHorizontalGrid(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .lazyScrollBlurEffect(listState),
+            ,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 0.dp)
     ) {
@@ -1002,7 +1000,7 @@ private fun MobileKpiAnalyticsPopup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(popupScrollState)
-                    .scrollBlurEffect(popupScrollState)
+                    
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

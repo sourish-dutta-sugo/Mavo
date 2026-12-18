@@ -58,7 +58,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -489,6 +491,9 @@ private fun AppContent(
     val showBottomBar = (!isTabletWindow || isPortraitTabletWindow) && !isPhoneLandscape
     val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
     val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
+    val pendingFinancialYear by viewModel.pendingFinancialYearAdvance.collectAsState()
+    val activeProfileForFy by viewModel.profile.collectAsState()
+    val currentFinancialYear by viewModel.financialYear.collectAsState()
     // rememberSaveable: never replay the splash on rotation/recreation -
     // portrait <-> landscape should cross-fade layouts, not restart the app.
     var showSplash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
@@ -507,9 +512,7 @@ private fun AppContent(
 
             LaunchedEffect(isSetupCompleted) {
                 if (isSetupCompleted) {
-                    viewModel.autoAdvanceFinancialYearIfNeeded(context)?.let { updatedFy ->
-                        Toast.makeText(context, "Financial year updated to FY $updatedFy", Toast.LENGTH_LONG).show()
-                    }
+                    viewModel.autoAdvanceFinancialYearIfNeeded(context)
                     val loadedChangelog = ChangelogLoader.load(context)
                     val lastSeenVersion = AppPreferences.getLastSeenChangelogVersion(context)
                     if (loadedChangelog != null && (lastSeenVersion == null || lastSeenVersion != loadedChangelog.version)) {
@@ -890,6 +893,45 @@ private fun AppContent(
                                 }
                             )
                         }
+                    }
+
+                    if (pendingFinancialYear != null) {
+                        val targetFy = pendingFinancialYear!!
+                        val sourceFy = activeProfileForFy?.fyLabel?.takeIf { it.isNotBlank() }
+                            ?: currentFinancialYear
+                        AlertDialog(
+                            onDismissRequest = { viewModel.dismissPendingFinancialYearAdvance() },
+                            title = { Text("New financial year") },
+                            text = {
+                                Text(
+                                    "FY $sourceFy has ended. Close it and carry forward party, " +
+                                        "product and ledger balances into FY $targetFy? The old year will be locked."
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    viewModel.closeFinancialYear(
+                                        sourceFinancialYearCode = sourceFy,
+                                        targetFinancialYearCode = targetFy,
+                                        lockSourceYear = true,
+                                        onSuccess = {
+                                            viewModel.switchFinancialYear(targetFy) {
+                                                viewModel.dismissPendingFinancialYearAdvance()
+                                            }
+                                        },
+                                        onError = { error ->
+                                            viewModel.dismissPendingFinancialYearAdvance()
+                                            Toast.makeText(context, error.message ?: "Could not close the financial year", Toast.LENGTH_LONG).show()
+                                        }
+                                    )
+                                }) { Text("Close & switch") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { viewModel.dismissPendingFinancialYearAdvance() }) {
+                                    Text("Later")
+                                }
+                            }
+                        )
                     }
 
                     if (showChangelog && changelogData != null) {

@@ -151,20 +151,6 @@ internal data class ParsedBillItemDraft(
     val included: Boolean = true
 )
 
-internal data class VoucherTypeCardData(
-    val key: String,
-    val title: String,
-    val description: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val accent: Color
-)
-
-private data class VoucherTabGroup(
-    val name: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val types: List<VoucherTypeCardData>
-)
-
 internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
     // Row 1
     VoucherTypeCardData("QUOTATION", "Quotation", "Create estimate or quote", AppIcons.RequestQuote, voucherBadgeColor("QUOTATION")),
@@ -230,33 +216,6 @@ private fun voucherTypeTabs(): List<VoucherTabGroup> = listOf(
     ))
 )
 
-fun voucherTypeLabel(type: String): String = when (type) {
-    "SALE" -> "Tax Invoice"
-    "PURCHASE" -> "Purchase Invoice"
-    "RECEIPT" -> "Receipt"
-    "PAYMENT" -> "Payment"
-    "JOURNAL" -> "Journal"
-    "SALE_RETURN" -> "Sales Return"
-    "PURCHASE_RETURN" -> "Purchase Return"
-    "BILLS_RECEIVABLE" -> "Bills Receivable"
-    "BILLS_PAYABLE" -> "Bills Payable"
-    "DEBIT_NOTE" -> "Debit Note"
-    "CREDIT_NOTE" -> "Credit Note"
-    "QUOTATION" -> "Quotation"
-    "DELIVERY_CHALLAN" -> "Delivery Challan"
-    "INCOME" -> "Income"
-    "EXPENSE" -> "Expense"
-    "INQUIRY" -> "Inquiry / RFQ"
-    "SALES_ORDER" -> "Sales Order"
-    "PURCHASE_ORDER" -> "Purchase Order"
-    "GOODS_RECEIPT_NOTE" -> "Goods Receipt Note"
-    "MATERIAL_NOTE" -> "Material In/Out"
-    "REJECTION_NOTE" -> "Rejection In/Out"
-    "PETTY_CASH" -> "Petty Cash"
-    "PROFORMA" -> "Proforma Invoice"
-    else -> type.replace('_', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-}
-
 // These types use financial rows or one amount instead of inventory product rows.
 private val itemlessVoucherTypes = setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY")
 
@@ -278,40 +237,12 @@ private val voucherSortOptions = listOf(
     VoucherSortOption(SORT_HIGHEST_AMOUNT, "Highest Amount"),
     VoucherSortOption(SORT_LOWEST_AMOUNT, "Lowest Amount"),
     VoucherSortOption(SORT_VOUCHER_NUMBER, "Voucher Number"),
-    VoucherSortOption(SORT_PARTY_NAME_AZ, "Party Name (Aâ€“Z)"),
-    VoucherSortOption(SORT_PARTY_NAME_ZA, "Party Name (Zâ€“A)")
+    VoucherSortOption(SORT_PARTY_NAME_AZ, "Party Name (A–Z)"),
+    VoucherSortOption(SORT_PARTY_NAME_ZA, "Party Name (Z–A)")
 )
-
-// One hue per voucher group: money in, money out, pre-sale docs, returns and
-// adjustments, stock movement, cash in hand. Card accents and badges both read
-// this so the two lists can never drift apart.
-private fun voucherBadgeColor(type: String): Color = when (type) {
-    "SALE", "RECEIPT", "INCOME", "BILLS_RECEIVABLE" -> AppColors.success
-    "PURCHASE", "PAYMENT", "EXPENSE", "BILLS_PAYABLE" -> AppColors.error
-    "QUOTATION", "SALES_ORDER", "PURCHASE_ORDER", "PROFORMA", "INQUIRY" -> AppColors.warning
-    "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> Color(0xFF0F766E)
-    "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
-    "PETTY_CASH" -> AppColors.primaryText
-    else -> AppColors.primaryText
-}
 
 private fun voucherSortLabel(sortOption: String): String =
     voucherSortOptions.firstOrNull { it.value == sortOption }?.label ?: "Default order"
-
-private fun applyVoucherSorting(
-    vouchers: List<Voucher>,
-    sortOption: String,
-    partyNameById: Map<String, String>
-): List<Voucher> = when (sortOption) {
-    SORT_NEWEST_FIRST -> vouchers.sortedByDescending { it.date }
-    SORT_OLDEST_FIRST -> vouchers.sortedBy { it.date }
-    SORT_HIGHEST_AMOUNT -> vouchers.sortedByDescending { it.netAmount }
-    SORT_LOWEST_AMOUNT -> vouchers.sortedBy { it.netAmount }
-    SORT_VOUCHER_NUMBER -> vouchers.sortedBy { it.voucherNo.lowercase(Locale.getDefault()) }
-    SORT_PARTY_NAME_AZ -> vouchers.sortedBy { (it.partyId?.let { partyId -> partyNameById[partyId] } ?: "Cash / Bank").lowercase(Locale.getDefault()) }
-    SORT_PARTY_NAME_ZA -> vouchers.sortedByDescending { (it.partyId?.let { partyId -> partyNameById[partyId] } ?: "Cash / Bank").lowercase(Locale.getDefault()) }
-    else -> vouchers
-}
 
 // Interactive Sub-screen for Voucher Add / Post Flow
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -404,6 +335,20 @@ fun NewVoucherScreen(
     // Line items
     val lineItems = remember { mutableStateListOf<VoucherItem>() }
     val additionalCharges = remember { mutableStateListOf<AdditionalCharge>() }
+
+    // Any user-entered field counts as dirty, so back/close always confirms
+    // before discarding (cheque, transport, charges, attachment, part payment).
+    val isDirty = isEditMode || selectedParty != null || lineItems.isNotEmpty() ||
+        narration.isNotBlank() || chequeNo.isNotBlank() || bankName.isNotBlank() ||
+        bankIfsc.isNotBlank() || bankAccountHolder.isNotBlank() || bankNameDetail.isNotBlank() ||
+        memoNumber.isNotBlank() || branchName.isNotBlank() ||
+        transportName.isNotBlank() || transportVehicle.isNotBlank() || transportLrNo.isNotBlank() ||
+        transportGstin.isNotBlank() || transportDestination.isNotBlank() ||
+        saleReferenceNo.isNotBlank() || saleOtherReferences.isNotBlank() ||
+        additionalCharges.isNotEmpty() || attachmentUri != null ||
+        partialAmountPaidText.isNotBlank() || creditDueDateText.isNotBlank() ||
+        advanceForText.isNotBlank() || isAdvanceReceipt || financialAmount > 0.0 ||
+        journalRows.any { it.accountHead.isNotBlank() || it.debitText.isNotBlank() || it.creditText.isNotBlank() }
     
     // Load existing data if editing
     LaunchedEffect(voucherId) {
@@ -524,6 +469,7 @@ fun NewVoucherScreen(
             val newProduct = products.firstOrNull { it.id !in previousProductIds }
             if (newProduct != null) {
                 pendingSelectedProduct = newProduct
+                editingItemIndex = null
                 showItemEntrySheet = true
             }
         }
@@ -882,7 +828,7 @@ fun NewVoucherScreen(
             }
             viewModel.setVoucherPrefillRequest(null)
         } else if (request.voucherType == "PURCHASE" && request.sourceVoucherId.isNullOrBlank()) {
-            // ponytail: type preselect only, no line-item prefill â€” upgrade path: productIds in VoucherPrefillRequest.
+            // ponytail: type preselect only, no line-item prefill — upgrade path: productIds in VoucherPrefillRequest.
             selectedType = "PURCHASE"
             viewModel.setVoucherPrefillRequest(null)
         }
@@ -1588,7 +1534,7 @@ fun NewVoucherScreen(
         val listState = rememberLazyListState()
         val financialYearState by viewModel.financialYear.collectAsState()
         val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: financialYearState
-        // ponytail: wizard chrome only â€” list/detail screens keep voucherTypeLabel wording.
+        // ponytail: wizard chrome only — list/detail screens keep voucherTypeLabel wording.
         val wizardName = when (selectedType) {
             "SALE" -> "Sales"
             "PURCHASE" -> "Purchase"
@@ -1597,8 +1543,8 @@ fun NewVoucherScreen(
             else -> voucherTypeLabel(selectedType)
         }
         val wizardTitle = when {
-            isThreeStepVoucher && formStep == 2 -> "$wizardName Â· Line items"
-            isThreeStepVoucher && formStep == 3 -> "$wizardName Â· Review"
+            isThreeStepVoucher && formStep == 2 -> "$wizardName · Line items"
+            isThreeStepVoucher && formStep == 3 -> "$wizardName · Review"
             isEditMode -> "Editing voucher"
             else -> "New $wizardName"
         }
@@ -1608,9 +1554,9 @@ fun NewVoucherScreen(
             isEditMode -> listOfNotNull(
                 voucherNo.trim().takeIf { it.isNotBlank() },
                 selectedParty?.name ?: "FY $fyLabel"
-            ).joinToString(" Â· ")
+            ).joinToString(" · ")
             else -> listOfNotNull(voucherNo.trim().takeIf { it.isNotBlank() }, "FY $fyLabel")
-                .joinToString(" Â· ")
+                .joinToString(" · ")
         }
         // Tablet landscape (new vouchers only): left pane (60%, draggable)
         // holds heading steps + Details/Items; right pane always shows the
@@ -1636,6 +1582,23 @@ fun NewVoucherScreen(
             voucherConfig.screenWidthDp * 0.8f
         )
 
+        // System back follows the header back: step back in the wizard, or
+        // confirm before discarding a dirty draft. The stock sheet keeps its
+        // own BackHandler below (it is composed later and wins while shown).
+        BackHandler(enabled = !showStockReportSheet) {
+            if (isThreeStepVoucher && pagerState.currentPage > 0) {
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                }
+            } else if (isDirty) {
+                showDiscardConfirm = true
+            } else if (openedFromPicker) {
+                onNavigateBack()
+            } else {
+                step = 1
+            }
+        }
+
         Scaffold(
             // Two-pane landscape: draw the bottom bar to the physical
             // bottom edge (zero insets here; WizardHeader pads the status
@@ -1656,7 +1619,7 @@ fun NewVoucherScreen(
                                 coroutineScope.launch {
                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                 }
-                            } else if (isEditMode || selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank()) {
+                            } else if (isDirty) {
                                 showDiscardConfirm = true
                             } else if (openedFromPicker) {
                                 // Launched from the tablet Vouchers picker
@@ -1666,7 +1629,7 @@ fun NewVoucherScreen(
                             } else step = 1
                         },
                         onClose = {
-                            if (isEditMode || selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank()) {
+                            if (isDirty) {
                                 showDiscardConfirm = true
                             } else {
                                 onNavigateBack()
@@ -2020,16 +1983,16 @@ fun NewVoucherScreen(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Return against which invoice?", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
+                                Text("Return against which invoice?", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                                 if (sourceVoucher == null) {
-                                        Text("Tap to search by voucher number or party name", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Tap to search by voucher number or party name", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else {
                                     val sourcePartyName = parties.find { it.id == sourceVoucher.partyId }?.name.orEmpty()
-                                        Text(sourceVoucher.voucherNo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(sourceVoucher.voucherNo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        "$sourcePartyName  â€¢  ${Utils.formatDate(sourceVoucher.date)}  â€¢  ${Utils.formatIndianCurrency(sourceVoucher.netAmount)}",
+                                        "$sourcePartyName  •  ${Utils.formatDate(sourceVoucher.date)}  •  ${Utils.formatIndianCurrency(sourceVoucher.netAmount)}",
                                         fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -4413,7 +4376,7 @@ fun NewVoucherScreen(
                                 Text(invoice.voucherNo, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                                 Text(partyName, fontSize = 12.sp, color = AppColors.textHint)
                                 Text(
-                                    "${Utils.formatDate(invoice.date)}  â€¢  ${Utils.formatIndianCurrency(invoice.netAmount)}",
+                                    "${Utils.formatDate(invoice.date)}  •  ${Utils.formatIndianCurrency(invoice.netAmount)}",
                                     fontSize = 12.sp,
                                     color = AppColors.textHint
                                 )
@@ -4437,7 +4400,10 @@ fun NewVoucherScreen(
             globalGstRate = globalGstRate,
             isInterstate = isInterstate,
             preselectedProduct = pendingSelectedProduct,
-            onDismiss = { showItemEntrySheet = false },
+            onDismiss = {
+                showItemEntrySheet = false
+                editingItemIndex = null
+            },
             onSave = { item ->
                 val idx = editingItemIndex
                 if (idx != null && idx < lineItems.size) {
@@ -4449,6 +4415,7 @@ fun NewVoucherScreen(
             },
             onCreateProduct = { initialName ->
                 showItemEntrySheet = false
+                editingItemIndex = null
                 quickAddInitialProductName = initialName
                 showQuickAddProductDialog = true
             },

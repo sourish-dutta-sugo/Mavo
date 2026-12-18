@@ -199,6 +199,7 @@ fun TabletProductsScreen(
     val productsGridState = rememberLazyGridState()
     var savedScrollIndex by remember { mutableStateOf(0) }
     var savedScrollOffset by remember { mutableStateOf(0) }
+    var savedScrollProductId by remember { mutableStateOf<String?>(null) }
     var hasSavedScroll by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf<ProductSheetMode?>(null) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
@@ -229,7 +230,11 @@ fun TabletProductsScreen(
     LaunchedEffect(searchQuery) {
         if (searchQuery.isEmpty() && hasSavedScroll && filteredProducts.isNotEmpty()) {
             hasSavedScroll = false
-            val targetIndex = savedScrollIndex.coerceAtMost(filteredProducts.lastIndex)
+            // Restore by product ID: a grid row index is not a list index
+            // after rotation switches the layout.
+            val byIdIndex = filteredProducts.indexOfFirst { it.id == savedScrollProductId }
+            val targetIndex = if (byIdIndex >= 0) byIdIndex
+                else savedScrollIndex.coerceAtMost(filteredProducts.lastIndex)
             if (isLandscapeWindow) {
                 productsGridState.scrollToItem(targetIndex, savedScrollOffset)
             } else {
@@ -362,6 +367,7 @@ fun TabletProductsScreen(
                                 savedScrollIndex = productsListState.firstVisibleItemIndex
                                 savedScrollOffset = productsListState.firstVisibleItemScrollOffset
                             }
+                            savedScrollProductId = filteredProducts.getOrNull(savedScrollIndex)?.id
                             hasSavedScroll = true
                         }
                         searchQuery = newQuery

@@ -11,7 +11,6 @@ Mavo is a native Android retail accounting & GST invoicing app for small Indian 
 
 | Doc | What it covers |
 |-----|----------------|
-| [docs/AI slop.md](docs/AI%20slop.md) | **Read before any AI edit** — anti-slop rules for text, code, UI, refactors |
 | [docs/agent-rules/DOC_SYNC_MAP.md](docs/agent-rules/DOC_SYNC_MAP.md) | Lookup table: "if you changed X, also update these docs" |
 | [docs/agent-rules/CHANGE_REPORT_GUIDE.md](docs/agent-rules/CHANGE_REPORT_GUIDE.md) | Standard report format & template for every task |
 | [docs/product/PRODUCT.md](docs/product/PRODUCT.md) | What the app is, who uses it, goals, non-goals |
@@ -75,7 +74,7 @@ DB migration: yes / no
 
 1. **App version ≠ DB schema version.** They are tracked separately.
    - App version: `versionName` in `app/build.gradle.kts`
-   - DB schema version: `version = N` in `AppDatabase.kt` (currently `14`)
+   - DB schema version: `version = N` in `AppDatabase.kt` (currently `16`)
 2. Every schema change **must** have a migration in `Migrations.kt`. Never edit old data by hand.
 3. **Never delete, reset, or drop the database** without explicit developer approval.
 4. Changelog must state `DB migration: yes` if a release includes schema changes.

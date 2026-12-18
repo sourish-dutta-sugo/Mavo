@@ -21,7 +21,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.mavo.app.ui.animation.lazyScrollBlurEffect
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -251,88 +250,6 @@ fun TabletPartiesScreen(
         }
         return
     }
-
-    if (activeReceivablesPayablesScreen != null) {
-        val isReceivables = activeReceivablesPayablesScreen == "RECEIVABLES"
-        val title = if (isReceivables) "Outstanding Receivables" else "Outstanding Payables"
-        val targetParties = remember(parties, partyBalances, isReceivables) {
-            parties.filter { p ->
-                val bal = partyBalances[p.id] ?: 0.0
-                if (isReceivables) bal > 0.005 else bal < -0.005
-            }
-        }
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircleIconButton(
-                        icon = AppIcons.Back,
-                        contentDescription = "Back",
-                        onClick = { activeReceivablesPayablesScreen = null }
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(
-                        text = title,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp)
-            ) {
-                if (targetParties.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
-                        ) {
-                            Text(
-                                text = if (isReceivables) "No receivables found." else "No payables found.",
-                                color = AppColors.textSecondary,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp)
-                    ) {
-                        item(key = "target_parties_list") {
-                            GroupedPartySurface(
-                                partiesGroup = targetParties,
-                                partyBalances = partyBalances,
-                                selectionController = selectionController,
-                                selectedPartyId = selectedPartyId,
-                                onPartySelected = { pId ->
-                                    if (isDesktop) {
-                                        selectedPartyId = pId
-                                    } else {
-                                        onPartySelected(pId)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-
     if (isDesktop) {
         Row(modifier = modifier.fillMaxSize()) {
             // Master Pane (Parties List)
@@ -625,7 +542,14 @@ fun TabletPartiesScreen(
                             visibleItemCount = filteredParties.size,
                             onClose = { selectionController.exitSelection() },
                             onSelectAll = { selectionController.toggleSelectAll(filteredParties.map { it.id }) },
-                            onDelete = { deleteConfirmPartyIds = selectionController.selectedIdsSnapshot().toList() }
+                            onDelete = { deleteConfirmPartyIds = selectionController.selectedIdsSnapshot().toList() },
+                            onEdit = {
+                                val selectedId = selectionController.selectedIdsSnapshot().firstOrNull()
+                                if (selectedId != null) {
+                                    editingPartyId = selectedId
+                                    selectionController.exitSelection()
+                                }
+                            }
                         )
                     } else {
                         Row(

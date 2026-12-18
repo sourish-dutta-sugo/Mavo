@@ -20,6 +20,7 @@ import java.nio.charset.Charset
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 import java.util.UUID
 
@@ -30,19 +31,23 @@ enum class TransferFormat(val extension: String, val mimeType: String, val label
 
 /** Pure parsing helpers (unit-testable without Android). */
 object TransferParsing {
+    // STRICT resolution: 31/02/2026 is rejected instead of smart-adjusting
+    // to 28 Feb. uuuu (proleptic year) is required for strict parsing.
     private val dateFormatters = listOf(
         DateTimeFormatter.ISO_LOCAL_DATE,
-        DateTimeFormatter.ofPattern("dd-MM-yyyy"),
-        DateTimeFormatter.ofPattern("dd/MM/yyyy"),
-        DateTimeFormatter.ofPattern("d/M/yyyy"),
-        DateTimeFormatter.ofPattern("dd-MM-yy"),
-        DateTimeFormatter.ofPattern("dd/MM/yy"),
-        DateTimeFormatter.ofPattern("yyyy/MM/dd"),
-        DateTimeFormatter.ofPattern("dd MMM yyyy"),
-        DateTimeFormatter.ofPattern("dd-MMM-yyyy"),
-        DateTimeFormatter.ofPattern("d MMM yyyy"),
-        DateTimeFormatter.ofPattern("MMM dd, yyyy")
-    )
+        DateTimeFormatter.ofPattern("dd-MM-uuuu"),
+        DateTimeFormatter.ofPattern("dd/MM/uuuu"),
+        DateTimeFormatter.ofPattern("d/M/uuuu"),
+        DateTimeFormatter.ofPattern("dd-MM-uu"),
+        DateTimeFormatter.ofPattern("dd/MM/uu"),
+        DateTimeFormatter.ofPattern("uuuu/MM/dd"),
+        DateTimeFormatter.ofPattern("dd MMM uuuu"),
+        DateTimeFormatter.ofPattern("dd-MMM-uuuu"),
+        DateTimeFormatter.ofPattern("d MMM uuuu"),
+        DateTimeFormatter.ofPattern("MMM dd, uuuu"),
+        // US order last: dd/MM is tried first, so 03/15/2026 only lands here.
+        DateTimeFormatter.ofPattern("MM/dd/uuuu")
+    ).map { it.withResolverStyle(ResolverStyle.STRICT) }
 
     fun normalizeHeader(raw: String): String =
         raw.trim().lowercase(Locale.ENGLISH).replace(Regex("[^a-z0-9]"), "")
@@ -50,20 +55,36 @@ object TransferParsing {
     fun normalizeName(raw: String): String =
         raw.trim().lowercase(Locale.ENGLISH).replace(Regex("\\s+"), " ")
 
-    fun parseAmount(raw: String?): Double {
+    fun parseAmount(raw: String?): Double = parseAmountOrNull(raw) ?: 0.0
+
+    /** Null only when non-blank text is not a number; blank is a real zero. */
+    fun parseAmountOrNull(raw: String?): Double? {
         if (raw.isNullOrBlank()) return 0.0
         var s = raw.trim()
         val negative = s.startsWith("(") && s.endsWith(")")
-        s = s.trim('(', ')').replace("₹", "").replace("$", "").replace(",", "").replace("%", "")
-            .replace(Regex("(?i)\\b(DR|CR)$"), "").trim()
-        val value = s.toDoubleOrNull() ?: return 0.0
+        s = s.trim('(', ')')
+            .replace(Regex("(?i)^\\s*(rs\\.?|inr)\\s*"), "")
+            .replace("₹", "").replace("$", "")
+            .replace(Regex("(?i)\\b(DR|CR)$"), "")
+            .replace("%", "").trim()
+        if (s.endsWith("/-")) s = s.dropLast(2).trim()
+        // European grouping 1.234,56: dots are thousands, comma is decimal.
+        if (Regex("^-?\\d{1,3}(\\.\\d{3})+,\\d+$").matches(s)) {
+            s = s.replace(".", "").replace(",", ".")
+        } else {
+            s = s.replace(",", "")
+        }
+        val value = s.toDoubleOrNull() ?: return null
         return if (negative) -value else value
     }
 
-    fun parseDateMillis(raw: String?): Long {
-        val fallback = System.currentTimeMillis()
+    fun parseDateMillis(raw: String?): Long =
+        parseDateMillisOrNull(raw) ?: System.currentTimeMillis()
+
+    /** Null when the text matches no known format (blank included). */
+    fun parseDateMillisOrNull(raw: String?): Long? {
         val s = raw?.trim().orEmpty()
-        if (s.isBlank()) return fallback
+        if (s.isBlank()) return null
         // Excel serial date (also how .xlsx readers surface real date cells)
         s.toDoubleOrNull()?.let { num ->
             when {
@@ -79,7 +100,7 @@ object TransferParsing {
             }
         }
         runCatching { return java.time.Instant.parse(s).toEpochMilli() }
-        return fallback
+        return null
     }
 
     fun normalizeVoucherType(raw: String): String {
@@ -637,6 +658,13 @@ object CsvTransferManager {
             if (processed % 20 == 0 || processed == totalRows) onProgress(processed, totalRows, label)
         }
 
+        /** First field whose non-blank text is not a number, so bad money rows are skipped. */
+        private fun invalidAmountField(table: ParsedTable, row: List<String>, vararg fields: String): String? =
+            fields.firstOrNull { field ->
+                val raw = value(row, table, field)
+                raw.isNotBlank() && TransferParsing.parseAmountOrNull(raw) == null
+            }
+
         private fun problem(table: ParsedTable, rowIndex: Int, label: String, reason: String) {
             problemTotal++
             if (problemLines.size < 30) {
@@ -685,6 +713,10 @@ object CsvTransferManager {
                 try {
                     val name = value(row, table, "name")
                     if (name.isBlank()) { c.skipped++; problem(table, rowIndex, "", "name is empty"); continue }
+                    val badPartyAmount = invalidAmountField(table, row, "openingBalance")
+                    if (badPartyAmount != null) {
+                        c.skipped++; problem(table, rowIndex, name, "amount in $badPartyAmount is not a number"); continue
+                    }
                     val gstin = value(row, table, "gstin")
                     val phone = value(row, table, "phone")
                     val existing = findParty(name, gstin, phone)
@@ -740,6 +772,12 @@ object CsvTransferManager {
                 try {
                     val name = value(row, table, "name")
                     if (name.isBlank()) { c.skipped++; problem(table, rowIndex, "", "name is empty"); continue }
+                    val badProductAmount = invalidAmountField(
+                        table, row, "saleRate", "purchaseRate", "gstRate", "openingStock", "currentStock"
+                    )
+                    if (badProductAmount != null) {
+                        c.skipped++; problem(table, rowIndex, name, "amount in $badProductAmount is not a number"); continue
+                    }
                     val hsn = value(row, table, "hsnCode")
                     val existing = productsByKey[productKey(name, hsn)]
                         ?: if (hsn.isBlank()) productsByName[TransferParsing.normalizeName(name)] else null
@@ -782,6 +820,10 @@ object CsvTransferManager {
                 try {
                     val name = value(row, table, "name")
                     if (name.isBlank()) { c.skipped++; problem(table, rowIndex, "", "name is empty"); continue }
+                    val badAccountAmount = invalidAmountField(table, row, "openingBalance")
+                    if (badAccountAmount != null) {
+                        c.skipped++; problem(table, rowIndex, name, "amount in $badAccountAmount is not a number"); continue
+                    }
                     val key = TransferParsing.normalizeName(name)
                     val existing = ledgerAccountsByName[key]
                     if (existing == null) {
@@ -831,6 +873,17 @@ object CsvTransferManager {
                     val voucherNo = value(row, table, "voucherNo")
                     if (voucherNo.isBlank()) {
                         c.skipped++; problem(table, rowIndex, "", "voucher number is empty"); continue
+                    }
+                    val badAmountField = invalidAmountField(
+                        table, row, "netAmount", "cgst", "sgst", "igst", "taxAmount",
+                        "taxableAmount", "roundOff", "paidAmount", "dueAmount", "qty", "rate"
+                    )
+                    if (badAmountField != null) {
+                        c.skipped++; problem(table, rowIndex, voucherNo, "amount in $badAmountField is not a number"); continue
+                    }
+                    val dateRaw = value(row, table, "date")
+                    if (dateRaw.isNotBlank() && TransferParsing.parseDateMillisOrNull(dateRaw) == null) {
+                        c.skipped++; problem(table, rowIndex, voucherNo, "date '$dateRaw' is not recognised"); continue
                     }
                     val type = TransferParsing.normalizeVoucherType(value(row, table, "type")).ifBlank { "SALE" }
                     val key = voucherKey(voucherNo)
@@ -955,6 +1008,13 @@ object CsvTransferManager {
                     if (productName.isBlank()) {
                         c.skipped++; problem(table, rowIndex, voucherNo, "product name is empty"); continue
                     }
+                    val badItemAmount = invalidAmountField(
+                        table, row, "qty", "rate", "taxableAmount", "discount",
+                        "gstRate", "cgstAmount", "sgstAmount", "igstAmount", "totalAmount"
+                    )
+                    if (badItemAmount != null) {
+                        c.skipped++; problem(table, rowIndex, voucherNo, "amount in $badItemAmount is not a number"); continue
+                    }
                     val qty = TransferParsing.parseAmount(value(row, table, "qty"))
                     val rate = TransferParsing.parseAmount(value(row, table, "rate"))
                     val taxableRaw = TransferParsing.parseAmount(value(row, table, "taxableAmount"))
@@ -1013,7 +1073,15 @@ object CsvTransferManager {
                     if (accountHead.isBlank()) {
                         c.skipped++; problem(table, rowIndex, "", "account head is empty"); continue
                     }
-                    val date = TransferParsing.parseDateMillis(value(row, table, "date"))
+                    val badLedgerAmount = invalidAmountField(table, row, "debit", "credit", "amount")
+                    if (badLedgerAmount != null) {
+                        c.skipped++; problem(table, rowIndex, accountHead, "amount in $badLedgerAmount is not a number"); continue
+                    }
+                    val ledgerDateRaw = value(row, table, "date")
+                    if (ledgerDateRaw.isNotBlank() && TransferParsing.parseDateMillisOrNull(ledgerDateRaw) == null) {
+                        c.skipped++; problem(table, rowIndex, accountHead, "date '$ledgerDateRaw' is not recognised"); continue
+                    }
+                    val date = TransferParsing.parseDateMillis(ledgerDateRaw)
                     var debit = TransferParsing.parseAmount(value(row, table, "debit"))
                     var credit = TransferParsing.parseAmount(value(row, table, "credit"))
                     if (debit == 0.0 && credit == 0.0) {
@@ -1383,7 +1451,11 @@ object CsvTransferManager {
                 char == '"' && inQuotes && index + 1 < content.length && content[index + 1] == '"' -> {
                     currentField.append('"'); index++
                 }
-                char == '"' -> inQuotes = !inQuotes
+                // Only a quote at field start opens quoting; a quote inside an
+                // unquoted field (inch marks) is literal text.
+                char == '"' && !inQuotes && currentField.isEmpty() -> inQuotes = true
+                char == '"' && inQuotes -> inQuotes = false
+                char == '"' -> currentField.append('"')
                 char == delimiter && !inQuotes -> {
                     currentRow += currentField.toString(); currentField = StringBuilder()
                 }

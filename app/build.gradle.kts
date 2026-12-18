@@ -6,6 +6,11 @@ plugins {
 
 val releaseKeystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
 val hasReleaseKeystore = file(releaseKeystorePath).exists()
+// ABI splits are a release-size optimisation only; debug builds stay a
+// single universal APK that installs on any emulator or device.
+val releaseRequested = gradle.startParameter.taskNames.any {
+  it.substringAfterLast(':').lowercase().contains("release")
+}
 
 android {
   namespace = "com.mavo.app"
@@ -47,22 +52,20 @@ android {
   }
   splits {
     abi {
-      isEnable = true
+      isEnable = releaseRequested
       reset()
-      include("armeabi-v7a", "arm64-v8a")
+      include("armeabi-v7a", "arm64-v8a", "x86_64")
       isUniversalApk = false
     }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
     buildConfig = true
-  }
-  defaultConfig {
-    buildConfigField("String", "GOOGLE_CLIENT_ID", "\"410477764687-qk981vbhhhhia5nc06utcc5m5iag6rmk.apps.googleusercontent.com\"")
   }
   packaging {
     jniLibs {
@@ -95,7 +98,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.camera.camera2)
   implementation(libs.androidx.camera.core)
@@ -107,11 +109,9 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
-  implementation(libs.androidx.compose.ui.text.googlefonts)
   implementation(libs.androidx.core.ktx)
   implementation("androidx.core:core-splashscreen:1.0.1")
   implementation(libs.androidx.datastore.preferences)
-  implementation("androidx.work:work-runtime-ktx:2.10.1")
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -123,11 +123,15 @@ dependencies {
   implementation(libs.play.services.mlkit.text.recognition)
   implementation(libs.play.services.mlkit.barcode.scanning)
   implementation(libs.play.services.location)
-  implementation("com.sun.mail:android-mail:1.6.7")
-  implementation("com.sun.mail:android-activation:1.6.7")
-  implementation("com.google.android.gms:play-services-auth:21.3.0")
-  implementation("androidx.security:security-crypto:1.1.0-alpha06")
   testImplementation(libs.junit)
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(libs.androidx.test.uiautomator)
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
+}
+

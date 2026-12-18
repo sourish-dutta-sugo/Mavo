@@ -43,9 +43,11 @@ fun missingFieldsFor(
 ): List<RequiredBusinessField> = when (step) {
     SetupStep.Basic -> buildList {
         if (businessName.isBlank()) add(RequiredBusinessField.BusinessName)
-        if (address.isBlank()) add(RequiredBusinessField.Address)
     }
-    SetupStep.Location -> if (pinCode.isBlank()) listOf(RequiredBusinessField.PinCode) else emptyList()
+    SetupStep.Location -> buildList {
+        if (address.isBlank()) add(RequiredBusinessField.Address)
+        if (pinCode.isBlank()) add(RequiredBusinessField.PinCode)
+    }
     else -> emptyList()
 }
 

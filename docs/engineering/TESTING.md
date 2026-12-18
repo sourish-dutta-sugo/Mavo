@@ -6,11 +6,8 @@
 
 | Tool | Purpose |
 |------|---------|
-| **JUnit 4** | Standard unit test runner |
-| **Robolectric** | Android framework mocking on JVM for unit testing |
-| **Compose UI Test** | Declarative Compose UI semantics and interaction testing |
-| **Coroutines Test** | `kotlinx-coroutines-test` for coroutine and flow verification |
-| **Espresso** | Android instrumentation testing on emulators/devices |
+| **JUnit 4** | Standard unit test runner (the only JVM test dependency) |
+| **UIAutomator** | The single instrumented test (`MavoUiTest`) drives the real app |
 
 ---
 

@@ -1,4 +1,4 @@
-﻿package com.mavo.app.ui.screens.tablet
+package com.mavo.app.ui.screens.tablet
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.res.Configuration
@@ -18,8 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.mavo.app.ui.animation.lazyScrollBlurEffect
-import com.mavo.app.ui.animation.scrollBlurEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.text.SimpleDateFormat
@@ -331,7 +329,7 @@ fun TabletDashboardScreen(
                 // matches Vouchers/Parties/Settings exactly.
                 .align(if (isPortraitWindow) Alignment.TopCenter else Alignment.TopStart)
                 .verticalScroll(scrollState)
-                .scrollBlurEffect(scrollState)
+                
         ) {
             // Header for Tablet
             Column(
@@ -591,7 +589,7 @@ private fun TabletNotificationsSection(
                         .fillMaxWidth()
                         .heightIn(max = 480.dp)
                         .verticalScroll(scrollState)
-                        .scrollBlurEffect(scrollState)
+                        
                 ) {
                     notifications.forEachIndexed { index, notification ->
                         if (index > 0) {
@@ -711,7 +709,7 @@ private fun TabletRecentTransactionsSection(
                         .fillMaxWidth()
                         .heightIn(max = 480.dp)
                         .verticalScroll(recentScrollState)
-                        .scrollBlurEffect(recentScrollState)
+                        
                 ) {
                     recentTransactions.forEachIndexed { index, voucher ->
                         if (index > 0) {
@@ -951,7 +949,7 @@ private fun DashboardKpiHorizontalGrid(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .lazyScrollBlurEffect(listState),
+            ,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(cards) { card ->

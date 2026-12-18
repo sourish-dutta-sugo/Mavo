@@ -115,6 +115,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val isSetupCompleted = MutableStateFlow(false)
     val setupStatusResolved = MutableStateFlow(false)
     val financialYear = MutableStateFlow(FinancialYearUtils.currentFinancialYearCode())
+    /** Set when the stored FY has ended; the UI asks before closing/carrying. */
+    val pendingFinancialYearAdvance = MutableStateFlow<String?>(null)
+
+    fun dismissPendingFinancialYearAdvance() {
+        pendingFinancialYearAdvance.value = null
+    }
     val voucherPrefillRequest = MutableStateFlow<VoucherPrefillRequest?>(null)
     val openCreateParty = MutableStateFlow(false)
     val openCreateProduct = MutableStateFlow(false)
@@ -125,17 +131,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setOpenCreateLedger(open: Boolean) { openCreateLedger.value = open }
 
     init {
-        val tempRepo = try {
-            val db = AppDatabase.getDatabase(application)
+        val db = AppDatabase.getDatabase(application)
+        try {
             db.openHelper.writableDatabase
             dbInitState.value = DbInitState.Success
-            AppRepository(db)
         } catch (e: Exception) {
             e.printStackTrace()
             dbInitState.value = DbInitState.Error(e.localizedMessage ?: "Failed to initialize SQLite Database.")
-            AppRepository(AppDatabase.getDatabase(application))
         }
-        repository = tempRepo
+        repository = AppRepository(db)
 
         profileUiState = cachedReadState(
             dataset = "profile",
@@ -302,7 +306,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveProfile(profile: BusinessProfile, onSuccess: () -> Unit) {
         viewModelScope.launch {
             repository.insertProfile(profile.copy(fyLabel = financialYear.value))
-            syncBusinessProfileTerms(profile.termsAndConditions)
             setupStatusResolved.value = true
             isSetupCompleted.value = true
             onSuccess()
@@ -312,7 +315,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateProfile(profile: BusinessProfile, onSuccess: () -> Unit) {
         viewModelScope.launch {
             repository.insertProfile(profile)
-            syncBusinessProfileTerms(profile.termsAndConditions)
             setupStatusResolved.value = true
             onSuccess()
         }
@@ -495,14 +497,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun syncBusinessProfileTerms(termsAndConditions: String) {
-        val db = AppDatabase.getDatabase(getApplication())
-        db.openHelper.writableDatabase.execSQL(
-            "UPDATE business_profile SET terms_and_conditions = ? WHERE id = 1",
-            arrayOf(termsAndConditions)
-        )
-    }
-
     fun saveTransaction(tx: BankCashTransaction, onSuccess: () -> Unit) {
         viewModelScope.launch {
             repository.saveBankCashTransaction(tx.copy(financialYearCode = financialYear.value))
@@ -530,13 +524,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.deleteAllBusinessData(financialYear.value)
     }
 
+    suspend fun hasBusinessData(): Boolean = withContext(Dispatchers.IO) {
+        repository.hasBusinessData()
+    }
+
     fun backupDatabase(context: Context): ExportStorageManager.ExportResult? {
         return try {
             // Flush the write-ahead log into the main file so the copy includes recent writes.
-            runCatching {
-                AppDatabase.getDatabase(context).openHelper.writableDatabase
-                    .query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-            }
+            // Busy (first result column = 1) means the WAL was not fully checkpointed:
+            // copying only Mavo.db would silently drop the newest writes, so fail.
+            val checkpointed = AppDatabase.getDatabase(context).openHelper.writableDatabase
+                .query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() && it.getInt(0) == 0 }
+            if (!checkpointed) return null
             val dbFile = context.getDatabasePath("Mavo.db").let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
             if (dbFile.exists()) {
                 ExportStorageManager.exportFile(
@@ -573,18 +572,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             AppDatabase.closeAndReset()
+            // Keep the current database as .bak until the restored file is
+            // verified openable; only then is it deleted.
+            val currentNames = listOf("Mavo.db", "Mavo.db-wal", "Mavo.db-shm")
+            val backedUp = currentNames.mapNotNull { name ->
+                val file = File(dbDir, name)
+                if (!file.exists()) return@mapNotNull null
+                val bak = File(dbDir, "$name.bak")
+                bak.delete()
+                if (file.renameTo(bak)) bak else null
+            }
+            try {
+                if (!tempFile.renameTo(dbFile)) {
+                    FileInputStream(tempFile).use { input ->
+                        FileOutputStream(dbFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    tempFile.delete()
+                }
+                AppDatabase.getDatabase(context).openHelper.writableDatabase
+                    .query("SELECT COUNT(*) FROM sqlite_master").use { require(it.moveToFirst()) }
+            } catch (restoreFailure: Exception) {
+                AppDatabase.closeAndReset()
+                currentNames.forEach { File(dbDir, it).delete() }
+                backedUp.forEach { bak ->
+                    val target = File(dbDir, bak.name.removeSuffix(".bak"))
+                    if (!target.exists()) bak.renameTo(target)
+                }
+                if (tempFile.exists()) tempFile.delete()
+                throw restoreFailure
+            }
+            backedUp.forEach { it.delete() }
             listOf(
-                "Mavo.db", "Mavo.db-wal", "Mavo.db-shm",
                 "ZeroBook.db", "ZeroBook.db-wal", "ZeroBook.db-shm"
             ).forEach { File(dbDir, it).delete() }
-            if (!tempFile.renameTo(dbFile)) {
-                FileInputStream(tempFile).use { input ->
-                    FileOutputStream(dbFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                tempFile.delete()
-            }
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -672,9 +694,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val updatedLabel = if (today.isAfter(fyEndDate)) {
             val newFyCode = FinancialYearUtils.financialYearCodeFor(today)
             if (newFyCode != currentFyCode) {
-                repository.ensureFinancialYearExists(newFyCode)
-                financialYear.value = newFyCode
-                activeProfile?.let { repository.insertProfile(it.copy(fyLabel = newFyCode)) }
+                // Do not switch silently: the old FY must be closed and its
+                // balances carried first. The UI prompts the user to close.
+                pendingFinancialYearAdvance.value = newFyCode
                 newFyCode
             } else {
                 null

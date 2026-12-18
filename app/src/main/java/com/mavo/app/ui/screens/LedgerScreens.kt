@@ -4,45 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.screens.mobile.MobileExpensesScreen
-import com.mavo.app.ui.screens.tablet.TabletExpensesScreen
 
-internal val incomeCategories = listOf(
-    "Sales Commission", "Interest Received", "Rental Income", "Freelance Services",
-    "Consulting Fees", "Investment Returns", "Grants", "Donations",
-    "Refunds Received", "Other Income"
-)
-
-internal val expenseCategories = listOf(
-    "Rent", "Electricity", "Water", "Telephone", "Internet",
-    "Staff Salary", "Transport", "Packaging", "Maintenance",
-    "Office Supplies", "Advertising", "Insurance", "Bank Charges",
-    "Miscellaneous", "Other"
-)
-
-/**
- * Dispatcher router for ExpensesScreen (LedgerScreens).
- * Delegates to MobileExpensesScreen or TabletExpensesScreen based on device window size.
- */
 @Composable
 fun ExpensesScreen(
     viewModel: AppViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isTablet = LocalUseTabletScreens.current
-
-    if (isTablet) {
-        TabletExpensesScreen(
-            viewModel = viewModel,
-            onNavigateBack = onNavigateBack,
-            modifier = modifier
-        )
-    } else {
-        MobileExpensesScreen(
-            viewModel = viewModel,
-            onNavigateBack = onNavigateBack,
-            modifier = modifier
-        )
-    }
+    ExpensesScreenContent(
+        viewModel = viewModel,
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        isTablet = LocalUseTabletScreens.current
+    )
 }

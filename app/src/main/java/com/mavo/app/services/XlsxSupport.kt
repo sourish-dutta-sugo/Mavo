@@ -183,6 +183,7 @@ object XlsxSupport {
         var text: StringBuilder? = null // <v> content
         var inline: StringBuilder? = null // <is><t> content
         var inT = false
+        var inV = false
 
         parseXml(bytes, object : DefaultHandler() {
             override fun startElement(uri: String, local: String, qName: String, attributes: Attributes) {
@@ -197,14 +198,17 @@ object XlsxSupport {
                     }
                     "is" -> inline = StringBuilder()
                     "t" -> if (inline != null) inT = true
+                    // Formula text (<f>) must not pollute the cached value in <v>.
+                    "v" -> { inV = true; text = StringBuilder() }
                 }
             }
             override fun characters(ch: CharArray, start: Int, length: Int) {
-                if (inT) inline?.append(ch, start, length) else text?.append(ch, start, length)
+                if (inT) inline?.append(ch, start, length) else if (inV) text?.append(ch, start, length)
             }
             override fun endElement(uri: String, local: String, qName: String) {
                 when (qName.substringAfterLast(':')) {
                     "t" -> inT = false
+                    "v" -> inV = false
                     "c" -> if (inRow) {
                         val value = when (cellType) {
                             "s" -> text?.toString()?.toIntOrNull()?.let { sharedStrings.getOrNull(it) }.orEmpty()

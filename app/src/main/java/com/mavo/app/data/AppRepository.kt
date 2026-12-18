@@ -59,11 +59,6 @@ class AppRepository(private val db: AppDatabase) {
                     product.copy(
                         openingStock = yearBalance.openingStock,
                         purchaseRate = derivedPurchaseRate,
-                        currentStock = if (product.currentStock == 0.0 && yearBalance.openingStock > 0.0) {
-                            yearBalance.openingStock
-                        } else {
-                            product.currentStock
-                        },
                         stockUnit = product.stockUnit.ifBlank { product.unit }
                     )
                 } ?: product.copy(stockUnit = product.stockUnit.ifBlank { product.unit })
@@ -602,6 +597,36 @@ class AppRepository(private val db: AppDatabase) {
         )
     }
 
+    /** CGST+SGST or IGST lines for one voucher side; narration wording stays per type. */
+    private fun MutableList<LedgerEntry>.addGstEntries(
+        voucher: Voucher,
+        headSuffix: String,
+        isDebit: Boolean,
+        narration: (String) -> String
+    ) {
+        fun addEntry(prefix: String, amount: Double) {
+            if (amount <= 0.0) return
+            add(
+                LedgerEntry(
+                    id = UUID.randomUUID().toString(),
+                    accountHead = "$prefix $headSuffix",
+                    voucherId = voucher.id,
+                    date = voucher.date,
+                    debit = if (isDebit) amount else 0.0,
+                    credit = if (isDebit) 0.0 else amount,
+                    narration = narration(prefix),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+        if (voucher.isIgst) {
+            addEntry("IGST", voucher.igst)
+        } else {
+            addEntry("CGST", voucher.cgst)
+            addEntry("SGST", voucher.sgst)
+        }
+    }
+
     private fun roundOffEntry(voucher: Voucher, positiveIsDebit: Boolean): LedgerEntry? {
         val amount = voucher.roundOff
         if (amount == 0.0) return null
@@ -638,6 +663,10 @@ class AppRepository(private val db: AppDatabase) {
             // Capture affected rows before the old version is deleted, so only they are recalculated below.
             val previousVoucher = db.voucherDao().getVoucherById(resolvedVoucher.id)
             val previousProductIds = db.voucherItemDao().getItemsForVoucherSync(resolvedVoucher.id).map { it.productId }.toSet()
+            // Extras live in raw columns outside the entity; a caller that
+            // passes defaults must not wipe a re-saved voucher's part payment.
+            val previousExtras = getVoucherSaveExtras(resolvedVoucher.id)
+            val effectiveExtras = if (extras == VoucherSaveExtras()) previousExtras else extras
             val previousAllocatedInvoiceIds = db.receiptAllocationDao().getAllocationsForReceiptSync(resolvedVoucher.id).map { it.invoiceId }.toSet()
 
             // 1. Delete if existing
@@ -735,22 +764,22 @@ class AppRepository(private val db: AppDatabase) {
                 }
                 "SALE" -> {
                     if (resolvedVoucher.paymentMode == "PART PAYMENT") {
-                        val paidHead = if (extras.partialPaymentSubmode == "CASH") "Cash" else "Bank"
-                        if (extras.partialAmountPaid > 0.0) {
+                        val paidHead = if (effectiveExtras.partialPaymentSubmode == "CASH") "Cash" else "Bank"
+                        if (effectiveExtras.partialAmountPaid > 0.0) {
                             ledgerList.add(
                                 LedgerEntry(
                                     id = UUID.randomUUID().toString(),
                                     accountHead = paidHead,
                                     voucherId = voucher.id,
                                     date = voucher.date,
-                                    debit = extras.partialAmountPaid,
+                                    debit = effectiveExtras.partialAmountPaid,
                                     credit = 0.0,
                                     narration = "Part payment received for voucher ${voucher.voucherNo}",
                                     createdAt = System.currentTimeMillis()
                                 )
                             )
                         }
-                        if (extras.remainingCreditAmount > 0.0) {
+                        if (effectiveExtras.remainingCreditAmount > 0.0) {
                             ledgerList.add(
                                 LedgerEntry(
                                     id = UUID.randomUUID().toString(),
@@ -758,7 +787,7 @@ class AppRepository(private val db: AppDatabase) {
                                     partyId = voucher.partyId,
                                     voucherId = voucher.id,
                                     date = voucher.date,
-                                    debit = extras.remainingCreditAmount,
+                                    debit = effectiveExtras.remainingCreditAmount,
                                     credit = 0.0,
                                     narration = "Remaining credit for voucher ${voucher.voucherNo}",
                                     createdAt = System.currentTimeMillis()
@@ -795,52 +824,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // CR: CGST / SGST / IGST
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.igst,
-                                    narration = "IGST liability",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.cgst,
-                                    narration = "CGST liability",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.sgst,
-                                    narration = "SGST liability",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Payable", isDebit = false) { "$it liability" }
                     // CR: Additional charges
                     additionalChargesEntry(voucher, "Additional Charges Income", isCredit = true)?.let(ledgerList::add)
                     // CR/DR: Round Off (positive round-off means bill rounded up, so credit it)
@@ -861,52 +845,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // DR: CGST / SGST / IGST Receivable
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.igst,
-                                    credit = 0.0,
-                                    narration = "IGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.cgst,
-                                    credit = 0.0,
-                                    narration = "CGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.sgst,
-                                    credit = 0.0,
-                                    narration = "SGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Receivable", isDebit = true) { "$it receivable" }
                     // DR/CR: Round off
                     if (voucher.roundOff != 0.0) {
                         ledgerList.add(
@@ -1019,52 +958,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // DR: CGST / SGST / IGST Payable
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.igst,
-                                    credit = 0.0,
-                                    narration = "IGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.cgst,
-                                    credit = 0.0,
-                                    narration = "CGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.sgst,
-                                    credit = 0.0,
-                                    narration = "SGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Payable", isDebit = true) { "$it reversal" }
                     // CR: Party / Cash / Bank
                     val crHead = if (voucher.paymentMode == "CASH") "Cash" else if (voucher.paymentMode == "BANK" || voucher.paymentMode == "UPI") "Bank" else "Party: $partyDesc"
                     val crPartyId = if (crHead.startsWith("Party: ")) voucher.partyId else null
@@ -1117,52 +1011,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // CR: CGST / SGST / IGST Receivable
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.igst,
-                                    narration = "IGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.cgst,
-                                    narration = "CGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.sgst,
-                                    narration = "SGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Receivable", isDebit = false) { "$it Receivable reversal" }
                     // CR: Additional charges reversal
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(ledgerList::add)
                     roundOffEntry(voucher, positiveIsDebit = false)?.let(ledgerList::add)
@@ -1182,52 +1031,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // DR: CGST / SGST / IGST Payable
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.igst,
-                                    credit = 0.0,
-                                    narration = "IGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.cgst,
-                                    credit = 0.0,
-                                    narration = "CGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Payable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.sgst,
-                                    credit = 0.0,
-                                    narration = "SGST reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Payable", isDebit = true) { "$it reversal" }
                     // CR: Party / Cash / Bank
                     val crHead = if (voucher.paymentMode == "CASH") "Cash" else if (voucher.paymentMode == "BANK" || voucher.paymentMode == "UPI") "Bank" else "Party: $partyDesc"
                     val crPartyId = if (crHead.startsWith("Party: ")) voucher.partyId else null
@@ -1279,52 +1083,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // CR: CGST / SGST / IGST Receivable
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.igst,
-                                    narration = "IGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.cgst,
-                                    narration = "CGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = 0.0,
-                                    credit = voucher.sgst,
-                                    narration = "SGST Receivable reversal",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Receivable", isDebit = false) { "$it Receivable reversal" }
                     // CR: Additional charges
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(ledgerList::add)
                     roundOffEntry(voucher, positiveIsDebit = false)?.let(ledgerList::add)
@@ -1399,52 +1158,7 @@ class AppRepository(private val db: AppDatabase) {
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    // DR: GST receivable (mirrors PURCHASE so the entry balances)
-                    if (voucher.isIgst) {
-                        if (voucher.igst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "IGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.igst,
-                                    credit = 0.0,
-                                    narration = "IGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    } else {
-                        if (voucher.cgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "CGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.cgst,
-                                    credit = 0.0,
-                                    narration = "CGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                        if (voucher.sgst > 0) {
-                            ledgerList.add(
-                                LedgerEntry(
-                                    id = UUID.randomUUID().toString(),
-                                    accountHead = "SGST Receivable",
-                                    voucherId = voucher.id,
-                                    date = voucher.date,
-                                    debit = voucher.sgst,
-                                    credit = 0.0,
-                                    narration = "SGST receivable",
-                                    createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-                    }
+                    ledgerList.addGstEntries(voucher, "Receivable", isDebit = true) { "$it receivable" }
                     // DR: Additional charges
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = false)?.let(ledgerList::add)
                     roundOffEntry(voucher, positiveIsDebit = true)?.let(ledgerList::add)
@@ -1589,7 +1303,7 @@ class AppRepository(private val db: AppDatabase) {
                 }
             }
 
-            saveVoucherExtras(resolvedVoucher.id, resolvedVoucher.paymentMode, extras)
+            saveVoucherExtras(resolvedVoucher.id, resolvedVoucher.paymentMode, effectiveExtras)
 
             // 4. Auto-register Cash or Bank trans
             val isReceipt = (resolvedVoucher.type == "RECEIPT" || resolvedVoucher.type == "SALE" || resolvedVoucher.type == "PURCHASE_RETURN" || resolvedVoucher.type == "INCOME")
@@ -1597,8 +1311,8 @@ class AppRepository(private val db: AppDatabase) {
             
             if (shouldPostAccounts && (isReceipt || isPayment) && resolvedVoucher.paymentMode != "CREDIT") {
                 val txType = if (isReceipt) "RECEIPT" else "PAYMENT"
-                val transactionMode = if (resolvedVoucher.paymentMode == "PART PAYMENT") extras.partialPaymentSubmode else resolvedVoucher.paymentMode
-                val transactionAmount = if (resolvedVoucher.paymentMode == "PART PAYMENT") extras.partialAmountPaid else resolvedVoucher.netAmount
+                val transactionMode = if (resolvedVoucher.paymentMode == "PART PAYMENT") effectiveExtras.partialPaymentSubmode else resolvedVoucher.paymentMode
+                val transactionAmount = if (resolvedVoucher.paymentMode == "PART PAYMENT") effectiveExtras.partialAmountPaid else resolvedVoucher.netAmount
                 if (transactionAmount > 0.0) {
                 db.bankCashDao().insertTransaction(
                     BankCashTransaction(
@@ -1625,9 +1339,9 @@ class AppRepository(private val db: AppDatabase) {
             // 5. Auto-register Credit Sale under BillReceivable
             if (shouldPostAccounts && resolvedVoucher.type == "SALE" && (resolvedVoucher.paymentMode == "CREDIT" || resolvedVoucher.paymentMode == "PART PAYMENT") && resolvedVoucher.partyId != null) {
                 val creditPeriodMs = 15L * 24L * 3600L * 1000L // 15 days credit term
-                val dueDateVal = extras.creditDueDate.takeIf { it.isNotBlank() }?.let(::parseCreditDueDateToMillis)
+                val dueDateVal = effectiveExtras.creditDueDate.takeIf { it.isNotBlank() }?.let(::parseCreditDueDateToMillis)
                     ?: (resolvedVoucher.date + creditPeriodMs)
-                val originalOutstanding = if (resolvedVoucher.paymentMode == "PART PAYMENT") extras.remainingCreditAmount else resolvedVoucher.netAmount
+                val originalOutstanding = if (resolvedVoucher.paymentMode == "PART PAYMENT") effectiveExtras.remainingCreditAmount else resolvedVoucher.netAmount
                 val bill = BillReceivable(
                     id = UUID.randomUUID().toString(),
                     voucherId = resolvedVoucher.id,
@@ -1855,6 +1569,17 @@ class AppRepository(private val db: AppDatabase) {
     ) {
         if (productIds.isNotEmpty()) recalculateProductStocks(financialYearCode, productIds)
         if (partyIds.isNotEmpty()) updatePartyAnalytics(financialYearCode, partyIds)
+    }
+
+    /** True when any user-entered business row exists (system ledger accounts alone don't count). */
+    suspend fun hasBusinessData(): Boolean {
+        val sql = db.openHelper.readableDatabase
+        return listOf(
+            "vouchers", "parties", "products", "ledger_entries",
+            "bank_cash_transactions", "bills_receivable", "expenses", "incomes"
+        ).any { table ->
+            sql.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst() && it.getInt(0) > 0 }
+        }
     }
 
     /**

@@ -1,7 +1,8 @@
-package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,22 +34,20 @@ import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.theme.AppColors
 import kotlinx.coroutines.launch
 
-/**
- * Full Mobile screen view for Invoice preview and generator.
- * Compact mobile layout with vertical action bar and touch-friendly controls.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MobileInvoiceScreen(
+fun InvoiceScreenContent(
     viewModel: AppViewModel,
     voucherId: String,
     onNavigateBack: () -> Unit,
     onEditVoucher: (String) -> Unit,
     onCreateSaleFromVoucher: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var renderBundle by remember { mutableStateOf<InvoiceGenerator.InvoiceRenderBundle?>(null) }
     var isWorking by remember { mutableStateOf(false) }
@@ -140,7 +140,7 @@ fun MobileInvoiceScreen(
                         )
                         Text(
                             renderBundle?.document?.invoiceNumber ?: "",
-                            fontSize = 11.sp,
+                            fontSize = if (isTablet) 12.sp else 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -184,9 +184,12 @@ fun MobileInvoiceScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(
+                            horizontal = if (isTablet) 16.dp else 8.dp,
+                            vertical = if (isTablet) 12.dp else 8.dp
+                        ),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(if (isTablet) 16.dp else 12.dp)
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -217,11 +220,15 @@ fun MobileInvoiceScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                            .padding(
+                                horizontal = if (isTablet) (if (isLandscape) 32.dp else 16.dp) else 12.dp,
+                                vertical = if (isTablet) 16.dp else 12.dp
+                            ),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MobileInvoiceActionButton(
+                        InvoiceActionButton(
+                            isTablet = isTablet,
                             icon = AppIcons.Share,
                             label = "Share",
                             enabled = !isWorking,
@@ -229,7 +236,8 @@ fun MobileInvoiceScreen(
                                 runPdfAction { _, pdfFile -> shareInvoicePdf(context, pdfFile) }
                             }
                         )
-                        MobileInvoiceActionButton(
+                        InvoiceActionButton(
+                            isTablet = isTablet,
                             icon = AppIcons.Download,
                             label = "Save As",
                             tint = AppColors.primaryText,
@@ -241,7 +249,8 @@ fun MobileInvoiceScreen(
                                 }
                             }
                         )
-                        MobileInvoiceActionButton(
+                        InvoiceActionButton(
+                            isTablet = isTablet,
                             icon = AppIcons.Print,
                             label = "Print",
                             enabled = !isWorking,
@@ -251,13 +260,15 @@ fun MobileInvoiceScreen(
                                 }
                             }
                         )
-                        MobileInvoiceActionButton(
+                        InvoiceActionButton(
+                            isTablet = isTablet,
                             icon = AppIcons.Edit,
                             label = "Edit",
                             enabled = !isWorking,
                             onClick = { onEditVoucher(voucherId) }
                         )
-                        MobileInvoiceActionButton(
+                        InvoiceActionButton(
+                            isTablet = isTablet,
                             icon = AppIcons.Close,
                             label = "Close",
                             enabled = !isWorking,
@@ -270,8 +281,11 @@ fun MobileInvoiceScreen(
                         onClick = { onCreateSaleFromVoucher(voucherId) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .height(48.dp),
+                            .padding(
+                                horizontal = if (isTablet) 16.dp else 12.dp,
+                                vertical = if (isTablet) 10.dp else 8.dp
+                            )
+                            .height(if (isTablet) 52.dp else 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                     ) {
                         val convertLabel = when (bundle.document.voucher.type) {
@@ -286,7 +300,8 @@ fun MobileInvoiceScreen(
                         Text(
                             convertLabel,
                             color = AppColors.textOnPrimary,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (isTablet) 16.sp else MaterialTheme.typography.labelLarge.fontSize
                         )
                     }
                 }
@@ -296,31 +311,32 @@ fun MobileInvoiceScreen(
 }
 
 @Composable
-private fun MobileInvoiceActionButton(
+private fun InvoiceActionButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
     tint: Color = AppColors.textSecondary,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .width(64.dp)
+            .width(if (isTablet) 80.dp else 64.dp)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 4.dp)
+            .padding(vertical = if (isTablet) 6.dp else 4.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (enabled) tint else AppColors.textTertiary,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(if (isTablet) 28.dp else 24.dp)
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = if (isTablet) 12.sp else 10.sp,
             color = if (enabled) tint else AppColors.textTertiary,
             textAlign = TextAlign.Center,
             maxLines = 1

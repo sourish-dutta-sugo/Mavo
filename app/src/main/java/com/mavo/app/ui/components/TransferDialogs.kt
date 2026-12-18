@@ -15,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,11 +47,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
@@ -69,67 +75,80 @@ fun ExportFormatDialog(
     title: String,
     subtitle: String = "",
     onDismiss: () -> Unit,
-    onChoose: (TransferFormat) -> Unit
+    onChoose: (TransferFormat) -> Unit,
+    inPane: Boolean = false
 ) {
     var selected by remember { mutableStateOf(TransferFormat.EXCEL) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                if (subtitle.isNotBlank()) {
-                    Text(subtitle)
-                    Spacer(Modifier.height(8.dp))
-                }
-                TransferFormat.values().forEach { format ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    ) {
-                        RadioButton(selected = selected == format, onClick = { selected = format })
-                        Text(
-                            when (format) {
-                                TransferFormat.CSV -> "CSV (.csv)"
-                                TransferFormat.EXCEL -> "Excel (.xlsx)"
-                            }
-                        )
-                    }
+    val body: @Composable () -> Unit = {
+        Column {
+            if (subtitle.isNotBlank()) {
+                Text(subtitle)
+                Spacer(Modifier.height(8.dp))
+            }
+            TransferFormat.values().forEach { format ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                ) {
+                    RadioButton(selected = selected == format, onClick = { selected = format })
+                    Text(
+                        when (format) {
+                            TransferFormat.CSV -> "CSV (.csv)"
+                            TransferFormat.EXCEL -> "Excel (.xlsx)"
+                        }
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onChoose(selected) }) { Text("Continue") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
+    val confirm: @Composable () -> Unit = {
+        Button(onClick = { onChoose(selected) }) { Text("Continue") }
+    }
+    val dismiss: @Composable () -> Unit = {
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+    }
+    if (inPane) {
+        PaneDialog(title, onDismiss, body, confirm, dismiss)
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = { body() },
+            confirmButton = { confirm() },
+            dismissButton = { dismiss() }
+        )
+    }
 }
 
 @Composable
-fun TransferProgressDialog(label: String, processed: Int, total: Int) {
-    AlertDialog(
-        onDismissRequest = { /* wait for the transfer to finish */ },
-        title = { Text("Please wait…") },
-        text = {
-            Column {
-                if (total > 0) {
-                    LinearProgressIndicator(
-                        progress = { (processed.toFloat() / total).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("$label\n$processed of $total records")
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Text(label)
-                }
+fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Boolean = false) {
+    val body: @Composable () -> Unit = {
+        Column {
+            if (total > 0) {
+                LinearProgressIndicator(
+                    progress = { (processed.toFloat() / total).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("$label\n$processed of $total records")
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text(label)
             }
-        },
-        confirmButton = {},
-        dismissButton = {}
-    )
+        }
+    }
+    if (inPane) {
+        PaneDialog("Please wait…", onDismiss = {}, content = body)
+    } else {
+        AlertDialog(
+            onDismissRequest = { /* wait for the transfer to finish */ },
+            title = { Text("Please wait…") },
+            text = { body() },
+            confirmButton = {},
+            dismissButton = {}
+        )
+    }
 }
 
 private data class PendingTableExport(
@@ -210,51 +229,74 @@ fun rememberTableExporter(
 }
 
 @Composable
-fun ImportSummaryDialog(summary: CsvTransferManager.ImportSummary, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Import complete") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("Imported: ${summary.importedCount}")
-                if (summary.mergedCount > 0) Text("Merged with existing: ${summary.mergedCount}")
-                if (summary.skippedCount > 0) Text("Skipped (duplicate/invalid): ${summary.skippedCount}")
-                if (summary.detail.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(summary.detail)
-                }
+fun ImportSummaryDialog(
+    summary: CsvTransferManager.ImportSummary,
+    onDismiss: () -> Unit,
+    inPane: Boolean = false
+) {
+    val body: @Composable () -> Unit = {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Text("Imported: ${summary.importedCount}")
+            if (summary.mergedCount > 0) Text("Merged with existing: ${summary.mergedCount}")
+            if (summary.skippedCount > 0) Text("Skipped (duplicate/invalid): ${summary.skippedCount}")
+            if (summary.detail.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(summary.detail)
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("Done") }
         }
-    )
+    }
+    val done: @Composable () -> Unit = {
+        Button(onClick = onDismiss) { Text("Done") }
+    }
+    if (inPane) {
+        PaneDialog("Import complete", onDismiss, body, done)
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Import complete") },
+            text = { body() },
+            confirmButton = { done() }
+        )
+    }
 }
 
 private const val HOLD_TO_DELETE_MS = 4000
+
+/** Hoisted state so the delete card and its popup can render in different layout slots. */
+@Stable
+class DeleteAllDataState {
+    var armed by mutableStateOf(false)
+    var deleting by mutableStateOf(false)
+    var done by mutableStateOf(false)
+    var showWarning by mutableStateOf(false)
+    var showNoData by mutableStateOf(false)
+}
+
+@Composable
+fun rememberDeleteAllDataState(): DeleteAllDataState = remember { DeleteAllDataState() }
 
 /**
  * Red "delete all business data" card for Data Management. First tap opens the
  * warning; after that the button must be held for 4 seconds, with the red fill
  * and countdown showing the remaining time. Nothing is deleted on a short tap.
+ *
+ * The card does not render its popups: call [DeleteAllDataDialogs] where they
+ * belong (a window dialog on phones, the right pane on tablet).
  */
 @Composable
 fun DeleteAllDataCard(
-    onExport: () -> Unit,
+    state: DeleteAllDataState,
     onDelete: suspend () -> Unit,
+    hasData: suspend () -> Boolean = { true },
     modifier: Modifier = Modifier
 ) {
-    var armed by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
-    var showWarning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(done) {
-        if (done) {
+    LaunchedEffect(state.done) {
+        if (state.done) {
             delay(3500)
-            done = false
-            armed = false
+            state.done = false
+            state.armed = false
         }
     }
 
@@ -282,74 +324,122 @@ fun DeleteAllDataCard(
         )
         Spacer(Modifier.height(14.dp))
         Box(modifier = Modifier.fillMaxWidth()) {
-            if (!done) {
+            if (!state.done) {
                 HoldToDeleteButton(
-                    armed = armed,
-                    deleting = deleting,
-                    onTap = { showWarning = true },
-                    onIdleTimeout = { if (!deleting) armed = false },
+                    armed = state.armed,
+                    deleting = state.deleting,
+                    onTap = {
+                        scope.launch {
+                            if (hasData()) state.showWarning = true else state.showNoData = true
+                        }
+                    },
+                    onIdleTimeout = { if (!state.deleting) state.armed = false },
                     onHoldComplete = {
                         scope.launch {
-                            deleting = true
+                            state.deleting = true
                             val ok = runCatching { onDelete() }.isSuccess
-                            deleting = false
+                            state.deleting = false
                             if (ok) {
-                                armed = false
-                                done = true
+                                state.armed = false
+                                state.done = true
                             }
                         }
                     }
                 )
             }
-            DeletedSuccessBanner(done)
+            DeletedSuccessBanner(state.done)
+        }
+    }
+}
+
+/** Warning / nothing-to-delete popups for [DeleteAllDataCard]. */
+@Composable
+fun DeleteAllDataDialogs(
+    state: DeleteAllDataState,
+    onBackup: () -> Unit,
+    inPane: Boolean = false
+) {
+    val warningBody: @Composable () -> Unit = {
+        Column {
+            Text(
+                "Back up or export your data first. This permanently deletes every voucher, party, product, " +
+                    "ledger entry, bill, expense and income in all financial years. Business profile and app " +
+                    "settings stay. This cannot be undone."
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Button(
+                    onClick = {
+                        state.showWarning = false
+                        onBackup()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF16181D),
+                        contentColor = Color.White
+                    )
+                ) { Text("Backup my data first") }
+            }
+        }
+    }
+    val warningConfirm: @Composable () -> Unit = {
+        Button(
+            onClick = {
+                state.showWarning = false
+                state.armed = true
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppColors.error,
+                contentColor = Color.White
+            )
+        ) { Text("Continue") }
+    }
+    val warningDismiss: @Composable () -> Unit = {
+        TextButton(onClick = { state.showWarning = false }) {
+            Text("Cancel", color = AppColors.textPrimary)
         }
     }
 
-    if (showWarning) {
-        AlertDialog(
-            onDismissRequest = { showWarning = false },
-            icon = { Icon(AppIcons.Warning, contentDescription = null, tint = AppColors.error) },
-            title = { Text("Delete all app data?") },
-            text = {
-                Column {
-                    Text(
-                        "Back up or export your data first. This permanently deletes every voucher, party, product, " +
-                            "ledger entry, bill, expense and income in all financial years. Business profile and app " +
-                            "settings stay. This cannot be undone."
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        Button(
-                            onClick = {
-                                showWarning = false
-                                onExport()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF16181D),
-                                contentColor = Color.White
-                            )
-                        ) { Text("Export my data first") }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showWarning = false
-                        armed = true
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.error,
-                        contentColor = Color.White
-                    )
-                ) { Text("Continue") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWarning = false }) {
-                    Text("Cancel", color = AppColors.textPrimary)
-                }
-            }
-        )
+    if (state.showWarning) {
+        if (inPane) {
+            PaneDialog(
+                title = "Delete all app data?",
+                onDismiss = { state.showWarning = false },
+                content = warningBody,
+                confirmButton = warningConfirm,
+                dismissButton = warningDismiss
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { state.showWarning = false },
+                icon = { Icon(AppIcons.Warning, contentDescription = null, tint = AppColors.error) },
+                title = { Text("Delete all app data?") },
+                text = { warningBody() },
+                confirmButton = { warningConfirm() },
+                dismissButton = { warningDismiss() }
+            )
+        }
+    }
+
+    if (state.showNoData) {
+        val noDataBody: @Composable () -> Unit = { Text("There is no data to clear.") }
+        val okButton: @Composable () -> Unit = {
+            Button(onClick = { state.showNoData = false }) { Text("OK") }
+        }
+        if (inPane) {
+            PaneDialog(
+                title = "Nothing to delete",
+                onDismiss = { state.showNoData = false },
+                content = noDataBody,
+                confirmButton = okButton
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { state.showNoData = false },
+                title = { Text("Nothing to delete") },
+                text = { noDataBody() },
+                confirmButton = { okButton() }
+            )
+        }
     }
 }
 
@@ -408,11 +498,11 @@ private fun HoldToDeleteButton(
         if (!armed || deleting) progress.snapTo(0f)
     }
 
-    // No interaction for 2.5s: go back to the plain "Delete app data" state.
+    // No interaction for 4s: go back to the plain "Delete app data" state.
     val isHolding = progress.value > 0f
     LaunchedEffect(armed, deleting, isHolding) {
         if (armed && !deleting && !isHolding) {
-            delay(2500)
+            delay(4000)
             currentOnIdleTimeout()
         }
     }
@@ -482,5 +572,62 @@ private fun HoldToDeleteButton(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 14.dp)
         )
+    }
+}
+
+/**
+ * In-pane AlertDialog replacement for tablet two-pane layouts: the scrim and
+ * card stay inside the detail pane instead of covering the whole window.
+ */
+@Composable
+fun PaneDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit = {},
+    dismissButton: @Composable () -> Unit = {}
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxHeight * 0.9f)
+                .pointerInput(Unit) { detectTapGestures { } },
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    content()
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    dismissButton()
+                    Spacer(Modifier.width(8.dp))
+                    confirmButton()
+                }
+            }
+        }
     }
 }

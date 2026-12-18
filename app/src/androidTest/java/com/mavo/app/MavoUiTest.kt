@@ -104,11 +104,8 @@ class MavoUiTest {
 
     // ----- Helper Functions -----
     private fun clickByText(text: String) {
-        if (!device.wait(Until.hasObject(By.text(text)), timeout)) {
-            // Fallback: try coordinate tap (hard‑coded example, adjust per device)
-            // TODO: replace with actual coordinates from ARTEMIS exploration
-            return
-        }
+        // Fail loudly: a silent return here turned missing UI into a pass.
+        assertTrue("No element with text '$text'", device.wait(Until.hasObject(By.text(text)), timeout))
         device.findObject(By.text(text)).click()
     }
 
@@ -122,11 +119,11 @@ class MavoUiTest {
     }
 
     private fun setTextByHint(hint: String, value: String) {
-        if (!device.wait(Until.hasObject(By.descContains(hint)), timeout)) {
-            // Fallback: text field may not have hint as content‑desc; try text match
-            // Assume first editable field is the target
-        }
-        val edit = device.findObject(By.descContains(hint))
+        assertTrue(
+            "No editable field matching '$hint'",
+            device.wait(Until.hasObject(By.descContains(hint)), timeout)
+        )
+        val edit = requireNotNull(device.findObject(By.descContains(hint))) { "Field '$hint' vanished" }
         edit.clear()
         edit.text = value
     }

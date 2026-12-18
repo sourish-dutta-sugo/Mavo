@@ -1,0 +1,22 @@
+name: Android
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --console=plain
+      - name: Assemble release APKs
+        run: ./gradlew assembleRelease --console=plain

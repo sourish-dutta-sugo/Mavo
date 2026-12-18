@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
+import com.mavo.app.ui.screens.common.voucherTypeLabel
 import com.mavo.app.ui.theme.AppColors
 import com.mavo.app.ui.theme.Badge
 import com.mavo.app.ui.theme.ShapeTokens

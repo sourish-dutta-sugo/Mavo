@@ -1,4 +1,4 @@
-package com.mavo.app.ui.screens.mobile
+package com.mavo.app.ui.screens
 
 import com.mavo.app.ui.theme.AppIcons
 import com.mavo.app.ui.components.rememberTableExporter
@@ -212,14 +212,15 @@ private fun Expense.toLedgerRow() = LedgerRow(
 )
 
 @Composable
-fun MobileExpensesScreen(
+fun ExpensesScreenContent(
     viewModel: AppViewModel,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false
 ) {
     val expenseReadState by viewModel.expensesUiState.collectAsState()
     val expenses = expenseReadState.valueOrEmpty()
-    LedgerListScreen(ExpenseKind, expenses.map { it.toLedgerRow() }, expenseReadState, viewModel, onNavigateBack, modifier)
+    LedgerListScreen(ExpenseKind, expenses.map { it.toLedgerRow() }, expenseReadState, viewModel, onNavigateBack, modifier, isTablet)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -230,7 +231,8 @@ private fun LedgerListScreen(
     readState: UiLoadState<*>,
     viewModel: AppViewModel,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     val exportRegister = rememberTableExporter(viewModel.getApplication(), ExportTarget.Reports)
@@ -361,10 +363,14 @@ private fun LedgerListScreen(
             ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .then(
+                        if (isTablet) Modifier.border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                        else Modifier
+                    ),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                elevation = CardDefaults.cardElevation(0.dp)
+                elevation = CardDefaults.cardElevation(if (isTablet) 1.dp else 0.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -446,10 +452,14 @@ private fun LedgerListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem()
+                                .then(
+                                    if (isTablet) Modifier.border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                                    else Modifier
+                                )
                                 .premiumClickable { selectedRow = row },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                            elevation = CardDefaults.cardElevation(0.dp)
+                            elevation = CardDefaults.cardElevation(if (isTablet) 1.dp else 0.dp)
                         ) {
                             Row(
                                 modifier = Modifier

@@ -646,7 +646,7 @@ object InvoiceGenerator {
                       <td><div class='small-label'>Dated</div><div class='meta-value'>${escapeHtml(document.issuedAtLabel)}</div></td>
                     </tr>
                     <tr>
-                      <td><div class='small-label'>Mode / Terms of Payment</div><div class='meta-value'>${buildModeTermsValue(document)}</div>$modeTermsSubDetailsHtml</td>
+                      <td><div class='small-label'>Mode / Terms of Payment</div><div class='meta-value'>${escapeHtml(buildModeTermsValue(document))}</div>$modeTermsSubDetailsHtml</td>
                       <td><div class='small-label'>Due Date</div><div class='meta-value'>${escapeHtml(dueDateValue)}</div></td>
                     </tr>
                     <tr>
@@ -1277,7 +1277,8 @@ fun shareInvoicePdfToWhatsApp(
 private fun toFileUrl(path: String): String =
     if (path.startsWith("/")) "file://$path" else "file:///$path"
 
-private fun formatMoney(value: Double): String = DecimalFormat("#,##0.00").format(value)
+private fun formatMoney(value: Double): String =
+    DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols(Locale.US)).format(value)
 
 private fun formatQty(value: Double): String =
     String.format(Locale.ENGLISH, "%.3f", value)

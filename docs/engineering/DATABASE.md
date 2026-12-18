@@ -2,14 +2,14 @@
 
 > Last updated: 2026-11-04  
 > DB file: `Mavo.db` (SQLite via Room)  
-> Current schema version: **1** (in `AppDatabase.kt`)
+> Current schema version: **16** (in `AppDatabase.kt`)
 
 ## Version Tracking & Migration Helper
 
 | Concept | Where Defined | Current Value |
 |---------|---------------|---------------|
 | App version | `app/build.gradle.kts` → `versionName` | `0.0.01` |
-| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `1` |
+| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `16` |
 
 **Legacy DB File Migration:** `migrateLegacyDbFiles()` checks `context.databasesDir` on launch. If `ZeroBook.db` (pre-rebrand file) exists and `Mavo.db` does not, it safely copies `ZeroBook.db` (and `-shm`, `-wal` files) to `Mavo.db` before Room opens the database.
 

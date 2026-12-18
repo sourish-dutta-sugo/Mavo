@@ -36,7 +36,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import com.mavo.app.ui.animation.rememberPremiumMotionPrefs
 import com.mavo.app.ui.animation.screenSwapTransition
-import com.mavo.app.ui.animation.scrollBlurEffect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.material3.*
@@ -72,6 +71,8 @@ import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.components.ExportFormatDialog
 import com.mavo.app.ui.components.DeleteAllDataCard
+import com.mavo.app.ui.components.DeleteAllDataDialogs
+import com.mavo.app.ui.components.rememberDeleteAllDataState
 import com.mavo.app.ui.components.ImportSummaryDialog
 import com.mavo.app.ui.components.TransferProgressDialog
 import com.mavo.app.ui.components.CircleIconButton
@@ -412,7 +413,7 @@ fun MobileSettingsScreen(
         val availableFys = remember(currentFyLabel) {
             val currentStart = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
             ((currentStart - 10)..(currentStart + 5)).map { yr ->
-                String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
+                String.format(Locale.ENGLISH, "%04d-%02d", yr, (yr + 1) % 100)
             }.sortedDescending()
         }
         val fyRangeText = remember(currentFyLabel) {
@@ -429,7 +430,7 @@ fun MobileSettingsScreen(
         val previousFyLabel = remember(currentFyLabel) {
             val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
             val prevStart = startYear - 1
-            String.format(Locale.getDefault(), "%04d-%02d", prevStart, (prevStart + 1) % 100)
+            String.format(Locale.ENGLISH, "%04d-%02d", prevStart, (prevStart + 1) % 100)
         }
         val prevFyRangeText = remember(previousFyLabel) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -475,7 +476,7 @@ fun MobileSettingsScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(financialScrollState)
-                    .scrollBlurEffect(financialScrollState)
+                    
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -611,7 +612,7 @@ fun MobileSettingsScreen(
                             val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
                             (2..5).forEach { offset ->
                                 val yr = startYear - offset
-                                val label = String.format(Locale.getDefault(), "%04d-%02d", yr, (yr + 1) % 100)
+                                val label = String.format(Locale.ENGLISH, "%04d-%02d", yr, (yr + 1) % 100)
                                 val rangeText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                     runCatching {
                                         val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
@@ -719,7 +720,7 @@ fun MobileSettingsScreen(
         TransferProgressDialog(label, processed, total)
     }
     importSummary?.let { summary ->
-        ImportSummaryDialog(summary) { importSummary = null }
+        ImportSummaryDialog(summary, onDismiss = { importSummary = null })
     }
     transferError?.let { message ->
         AlertDialog(
@@ -748,7 +749,7 @@ fun MobileSettingsScreen(
                         SettingsMenuSection(
                             viewModel = viewModel,
                             currentThemeLabel = currentTheme.name.lowercase()
-                                .replaceFirstChar { it.uppercase(Locale.getDefault()) },
+                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                             onSelect = { activeSubMode = it },
                             onNavigateBack = onNavigateBack,
                             isDarkMode = currentTheme.isDark,
@@ -780,7 +781,7 @@ fun MobileSettingsScreen(
                 SettingsMenuSection(
                     viewModel = viewModel,
                     currentThemeLabel = currentTheme.name.lowercase()
-                        .replaceFirstChar { it.uppercase(Locale.getDefault()) },
+                        .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                     onSelect = { activeSubMode = it },
                     onNavigateBack = onNavigateBack,
                     isDarkMode = currentTheme.isDark,
@@ -810,7 +811,7 @@ fun MobileSettingsScreen(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .verticalScroll(changelogScrollState)
-                        .scrollBlurEffect(changelogScrollState),
+                        ,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     changelogData?.history?.forEach { entry ->
@@ -940,7 +941,7 @@ fun SettingsMenuSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.getDefault())?.ifBlank { "MS" } ?: "MS",
+                            text = profile?.businessName?.filter { it.isLetter() }?.take(2)?.uppercase(Locale.ENGLISH)?.ifBlank { "MS" } ?: "MS",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textOnPrimary
@@ -1273,6 +1274,7 @@ private fun DataManagementContent(
     var showBackupFormat by remember { mutableStateOf(false) }
     var backupChoice by remember { mutableStateOf("DB") }
     var backupFormatChoice by remember { mutableStateOf(TransferFormat.EXCEL) }
+    val deleteState = rememberDeleteAllDataState()
 
     fun runDbBackup() {
         scope.launch(Dispatchers.IO) {
@@ -1459,8 +1461,13 @@ private fun DataManagementContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             DeleteAllDataCard(
-                onExport = { showExportFormat = true },
-                onDelete = onDeleteAllData
+                state = deleteState,
+                onDelete = onDeleteAllData,
+                hasData = { viewModel.hasBusinessData() }
+            )
+            DeleteAllDataDialogs(
+                state = deleteState,
+                onBackup = { showBackupFormat = true }
             )
 
             Spacer(modifier = Modifier.height(20.dp))

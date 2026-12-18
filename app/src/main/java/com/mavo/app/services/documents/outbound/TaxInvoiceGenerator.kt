@@ -162,7 +162,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
                     </tr>
                     <tr>
                       <td><div class='small-label'>Mode / Terms of Payment</div><div class='meta-value'>${escapeHtml(voucher.paymentMode)}</div></td>
-                      <td><div class='small-label'>Due Date</div><div class='meta-value'>${extras.creditDueDate.ifBlank { "-" }}</div></td>
+                      <td><div class='small-label'>Due Date</div><div class='meta-value'>${escapeHtml(extras.creditDueDate.ifBlank { "-" })}</div></td>
                     </tr>
                     <tr>
                       <td class='wrap-cell'><div class='small-label'>Reference No. &amp; Date</div><div class='meta-value'>${escapeHtml(extras.referenceNo.ifBlank { "-" })}</div></td>

@@ -56,126 +56,6 @@ import com.mavo.app.ui.theme.ShapeTokens
 import com.mavo.app.ui.theme.Surface
 import com.mavo.app.ui.theme.TextSizeTokens
 
-fun Modifier.topHeaderBlurEffect(
-    baseColor: Color = Surface.card,
-    blurRadius: Dp = 8.dp
-): Modifier = this
-    .blur(radius = blurRadius)
-    .background(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                baseColor,
-                baseColor.copy(alpha = 0.88f),
-                baseColor.copy(alpha = 0.45f),
-                Color.Transparent
-            )
-        )
-    )
-
-fun Modifier.bottomHeaderBlurEffect(
-    baseColor: Color = Surface.card,
-    blurRadius: Dp = 8.dp
-): Modifier = this
-    .blur(radius = blurRadius)
-    .background(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                baseColor.copy(alpha = 0.45f),
-                baseColor.copy(alpha = 0.88f),
-                baseColor
-            )
-        )
-    )
-
-fun Modifier.horizontalStartHeaderBlurEffect(
-    baseColor: Color = Surface.card,
-    blurRadius: Dp = 8.dp
-): Modifier = this
-    .blur(radius = blurRadius)
-    .background(
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                baseColor,
-                baseColor.copy(alpha = 0.88f),
-                baseColor.copy(alpha = 0.45f),
-                Color.Transparent
-            )
-        )
-    )
-
-fun Modifier.horizontalEndHeaderBlurEffect(
-    baseColor: Color = Surface.card,
-    blurRadius: Dp = 8.dp
-): Modifier = this
-    .blur(radius = blurRadius)
-    .background(
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                baseColor.copy(alpha = 0.45f),
-                baseColor.copy(alpha = 0.88f),
-                baseColor
-            )
-        )
-    )
-
-@Composable
-fun TopHeaderCard(
-    modifier: Modifier = Modifier,
-    baseColor: Color = Surface.card,
-    blurHeight: Dp = 20.dp,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) {
-        content()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(blurHeight)
-                .align(Alignment.BottomCenter)
-                .bottomHeaderBlurEffect(baseColor = baseColor, blurRadius = 8.dp)
-        )
-    }
-}
-
-@Composable
-fun BottomHeaderCard(
-    modifier: Modifier = Modifier,
-    baseColor: Color = Surface.card,
-    blurHeight: Dp = 20.dp,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) {
-        content()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(blurHeight)
-                .align(Alignment.TopCenter)
-                .topHeaderBlurEffect(baseColor = baseColor, blurRadius = 8.dp)
-        )
-    }
-}
-
-@Composable
-fun HorizontalStartHeaderCard(
-    modifier: Modifier = Modifier,
-    baseColor: Color = Surface.card,
-    blurWidth: Dp = 20.dp,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) {
-        content()
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(blurWidth)
-                .align(Alignment.CenterEnd)
-                .horizontalEndHeaderBlurEffect(baseColor = baseColor, blurRadius = 8.dp)
-        )
-    }
-}
 
 /**
  * Clean Mavo Navigation Bar: Floating Pill Design with 24dp bottom spacing,
@@ -349,7 +229,7 @@ fun AdaptiveNavigationRail(
     ) {
         val itemHeight = if (compact) 54.dp else 88.dp
         val spacing = if (compact) 4.dp else 6.dp
-        BoxWithConstraints {
+        Box {
             val indicatorOffsetVertical by animateDpAsState(
                 targetValue = (itemHeight + spacing) * selectedIndex,
                 animationSpec = spring(

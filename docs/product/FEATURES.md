@@ -114,11 +114,11 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Email composer (JavaMail) | ✅ | Send invoices/reports |
-| Google OAuth email account linking | ✅ | |
-| Email automation rules per customer | ✅ | Schedule, frequency, template |
-| Email reminders (WorkManager) | ✅ | Scheduled background send |
-| Email history log | ✅ | |
+| Email composer (JavaMail) | 📋 Planned | Not implemented: no sender exists; sharing uses system share intents |
+| Google OAuth email account linking | 📋 Planned | Not implemented |
+| Email automation rules per customer | 📋 Planned | Schema tables exist, no UI or worker |
+| Email reminders (WorkManager) | 📋 Planned | Not implemented (no WorkManager dependency) |
+| Email history log | 📋 Planned | Schema table exists, never written |
 
 ## Invoice / Document Generation
 
@@ -132,8 +132,8 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| 4 light themes (Zero, Saffron, Slate, Ledger) | ✅ | Material 3 |
-| Dark mode (Night theme) | ✅ | |
+| Single MAVO light theme (legacy names Zero/Saffron/Slate/Ledger/Night all map to it) | ✅ | Material 3 |
+| Dark mode toggle | ✅ | Settings → Dark Mode; light stays the default |
 | Skeleton loading states | ✅ | |
 | Premium motion system (transitions, press feedback) | ✅ | |
 | Splash screen | ✅ | AndroidX SplashScreen; Zero restyle: dark icon tile + "Mavo" wordmark on light bg |
