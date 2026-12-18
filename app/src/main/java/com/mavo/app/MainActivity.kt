@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import com.mavo.app.ui.theme.AppIcons
+import com.mavo.app.ui.AppIcons
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -117,23 +117,21 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import com.mavo.app.ui.UiLoadState
-import com.mavo.app.ui.components.AdaptiveNavigationBar
-import com.mavo.app.ui.components.AdaptiveNavigationRail
-import com.mavo.app.ui.components.FloatingSearchButton
-import com.mavo.app.ui.components.UniversalSearchOverlay
-import com.mavo.app.ui.components.UniversalSearchResultsContent
+import com.mavo.app.ui.AdaptiveNavigationBar
+import com.mavo.app.ui.AdaptiveNavigationRail
+import com.mavo.app.ui.FloatingSearchButton
+import com.mavo.app.ui.UniversalSearchOverlay
+import com.mavo.app.ui.UniversalSearchResultsContent
 import com.mavo.app.ui.SearchContext
 import com.mavo.app.ui.usesTwoPaneLayout
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.components.ScreenBorder
+import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.DashboardViewModel
-import com.mavo.app.ui.animation.NavBarContent
-import com.mavo.app.ui.animation.clickableScale
-import com.mavo.app.ui.animation.dialogEnter
-import com.mavo.app.ui.animation.pressScale
-import com.mavo.app.ui.animation.dialogExit
-import com.mavo.app.ui.animation.enterTransition
-import com.mavo.app.ui.animation.exitTransition
+import com.mavo.app.ui.dialogEnter
+import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.dialogExit
+import com.mavo.app.ui.enterTransition
+import com.mavo.app.ui.exitTransition
 import com.mavo.app.ui.screens.BankCashScreen
 import com.mavo.app.ui.screens.DashboardScreen
 import com.mavo.app.ui.screens.ExpensesScreen
@@ -144,19 +142,19 @@ import com.mavo.app.ui.screens.NewVoucherScreen
 import com.mavo.app.ui.screens.PartiesScreen
 import com.mavo.app.ui.screens.PartyDetailScreen
 import com.mavo.app.ui.screens.ProductsScreen
-import com.mavo.app.feature.billing.BillingScreen
+import com.mavo.app.ui.screens.BillingScreen
 import com.mavo.app.ui.screens.ReportsScreen
 import com.mavo.app.ui.screens.SettingsScreen
 import com.mavo.app.ui.screens.FirstRunFlow
 import com.mavo.app.ui.screens.SplashScreen
 import com.mavo.app.ui.screens.VoucherDetailScreen
 import com.mavo.app.ui.screens.VouchersScreen
-import com.mavo.app.ui.theme.AppColors
-import com.mavo.app.ui.theme.BrandColors
-import com.mavo.app.ui.theme.LocalAppTheme
-import com.mavo.app.ui.theme.MavoTheme
-import com.mavo.app.ui.theme.ThemeRuntime
-import com.mavo.app.ui.theme.ThemeViewModel
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.BrandColors
+import com.mavo.app.ui.LocalAppTheme
+import com.mavo.app.ui.MavoTheme
+import com.mavo.app.ui.ThemeRuntime
+import com.mavo.app.ui.ThemeViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -215,7 +213,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        com.mavo.app.ui.animation.MotionSettings.immersive =
+        com.mavo.app.ui.MotionSettings.immersive =
             getSharedPreferences("motion_prefs", MODE_PRIVATE).getBoolean("immersive_animations", true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
@@ -250,7 +248,7 @@ class MainActivity : ComponentActivity() {
                     // Animations toggle OFF: no reveal animation — snap
                     // straight to the new theme (icons/text/colours change
                     // instantly, exactly like every other motion setting).
-                    if (!com.mavo.app.ui.animation.MotionSettings.immersive) {
+                    if (!com.mavo.app.ui.MotionSettings.immersive) {
                         ThemeRuntime.currentTheme.value = currentTheme
                         appliedTheme = currentTheme
                         revealActive = false
@@ -751,7 +749,7 @@ private fun AppContent(
                                                     drawCircle(
                                                         color = revealBg,
                                                         radius = revealRadius.value,
-                                                        center = com.mavo.app.ui.animation.ThemeRevealState.origin - contentBoxOrigin
+                                                        center = com.mavo.app.ui.ThemeRevealState.origin - contentBoxOrigin
                                                     )
                                                 }
                                         )

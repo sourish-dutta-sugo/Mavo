@@ -6,55 +6,44 @@
 
 ```
 app/src/main/java/com/mavo/app/
-├── MainActivity.kt          # Single Activity, NavHost, adaptive shell, theme setup
+├── MainActivity.kt              # Single Activity, NavHost, adaptive shell, theme setup
 ├── data/
-│   ├── AppDatabase.kt        # Room database class (version 16, 21 entities)
-│   ├── AppDaos.kt            # All Room DAO interfaces
-│   ├── AppRepository.kt      # Single central repository (all business logic)
-│   ├── Entities.kt           # All Room entity data classes
-│   ├── Migrations.kt         # Defensive migration & schema validation helpers
-│   ├── AppPreferences.kt     # Jetpack DataStore wrapper
-│   ├── ChangelogLoader.kt    # Loads changelog.json from assets
-│   ├── FinancialYearUtils.kt # FY date calculations & range helpers
-│   ├── HsnLookup.kt          # Built-in Indian HSN/SAC code lookup database
-│   ├── InvoiceDefaults.kt    # Default terms and conditions text
-│   ├── Utils.kt              # Data layer formatting utilities
-│   └── VoucherExtras.kt      # Voucher entity helper extension functions
-├── feature/
-│   └── billing/              # BillingScreen.kt & ResponsivePaneLayout.kt
+│   ├── AccountingRepository.kt  # Single central repository (all business logic)
+│   ├── AppPrefs.kt              # Jetpack DataStore wrapper & asset changelog loader
+│   ├── Database.kt              # Room database (version 16, 21 entities) & all DAOs
+│   ├── Formatters.kt            # Currency/date/qty formatters, FY utils, file picker
+│   ├── HsnCatalog.kt            # Built-in Indian HSN/SAC code lookup & input filters
+│   ├── Migrations.kt            # Defensive migration & schema validation helpers
+│   └── Models.kt                # Room entities, VoucherSaveExtras, invoice defaults
 ├── services/
-│   ├── InvoiceGenerator.kt   # HTML → WebView → PDF invoice generation engine
-│   ├── WebViewPdfWriter.java # Java WebView PDF printing bridge
-│   ├── CsvTransferManager.kt # CSV/Excel data export & import (synonyms, dedupe/merge)
-│   ├── XlsxSupport.kt        # Dependency-free .xlsx reader/writer (zip + SAX)
-│   ├── ExportStorageManager.kt# External device storage file export helper
-│   └── documents/            # Modular PDF document generators & registry
-│       ├── DocumentGenerator.kt
-│       ├── DocumentGeneratorRegistry.kt
-│       ├── DocumentHtmlComponents.kt
-│       ├── DocumentType.kt
-│       └── outbound/         # TaxInvoice, CreditNote, DeliveryChallan, etc.
+│   ├── DataTransfer.kt          # CSV/Excel export & import, XlsxSupport, ExportStorageManager
+│   ├── InvoicePdf.kt            # HTML -> WebView -> PDF engine & print/share bridge
+│   └── InvoiceTemplates.kt      # DocumentType, registry, HTML helpers & outbound templates
 ├── ui/
-│   ├── AdaptiveLayout.kt    # Window size decisions & local composition provider
-│   ├── AppViewModel.kt       # Primary ViewModel (database init, state management)
-│   ├── DashboardViewModel.kt # Dashboard-specific KPI ViewModel
-│   ├── UiDataCache.kt        # Process-local cached UI snapshots & read states
-│   ├── components/
-│   │   ├── AdaptiveAppShell.kt # Material 3 bottom navigation bar & rail
-│   │   ├── (flat canvas in MainActivity) # 60% Soft Off-White canvas (#F9F9F6)
-│   │   ├── LoadingIndicator.kt   # Shimmer & skeleton loading composables
-│   │   ├── UiLoadStateNotice.kt  # Loading, empty, and retryable error state UI
-│   │   └── ZeroUi.kt             # Atomic design system controls (ZbField, buttons, cards)
-│   ├── screens/              # Unified adaptive screens & thin routers
-│   │   ├── androidscreens/   # Combined phone + tablet screen implementations
-│   │   ├── common/           # Shared form support, profile helpers & components
-│   │   ├── Shared*.kt        # Shared BankCash, Invoice, Ledger implementations
-│   │   └── *.kt              # Thin routers (DashboardScreen, VouchersScreen, PartiesScreen, etc.)
-│   ├── theme/                # Mavo Loop 60:30:10 design tokens, AppTheme, Type, Icons
-│   ├── animation/            # PremiumMotion transitions & spring press effects
-│   └── selection/            # Universal selection state helpers
-└── utils/
-    └── FilePicker.kt         # System file picker wrapper
+│   ├── AppState.kt              # AppViewModel, DashboardViewModel & UiDataCache
+│   ├── Controls.kt              # Atomic controls (ZeroUi, loaders, selection, delete sheets, GSTIN, shared inputs)
+│   ├── Motion.kt                # Motion specs, transitions & spring press effects
+│   ├── Navigation.kt            # Window size decisions, Locals & adaptive bar/rail shell
+│   ├── Overlays.kt              # Universal search overlay & import/export/delete dialogs
+│   ├── Theme.kt                 # 60:30:10 design tokens, MavoTheme, Type, AppColors, AppIcons
+│   └── screens/                 # 15 unified adaptive domain screens (phone + tablet via isTablet)
+│       ├── BankAndCash.kt       # Cash & bank registers and entry form
+│       ├── Billing.kt           # Counter sale & split-pane ResponsivePaneLayout
+│       ├── BusinessProfile.kt   # Business profile & bank/tax settings sections
+│       ├── ExpensesAndLedgers.kt# Expenses/income registers & Chart of Accounts
+│       ├── Home.kt              # Dashboard KPIs, quick actions, recent & notifications
+│       ├── InvoiceViewer.kt     # Printable invoice preview, PDF export, share & print
+│       ├── KpiChart.kt          # Interactive analytics chart & bucket computation
+│       ├── Onboarding.kt        # Splash, first-run wizard, setup steps, location & legal texts
+│       ├── Parties.kt           # Party directory, add/edit forms, detail & ledger statement
+│       ├── Products.kt          # Product catalog, editor, HSN dialog & low-stock alerts
+│       ├── Reports.kt           # Financial reports, stock summary & reminder/bills views
+│       ├── Settings.kt          # More menu hub, About, FY & data management
+│       ├── VoucherForm.kt       # 3-step create/edit voucher wizard (Details, Items, Review)
+│       ├── VoucherPreview.kt    # Ticket preview, journal editor, transport, OCR & item sheet
+│       └── Vouchers.kt          # Voucher list, detail view, sort/filter & type helpers
+└── android/print/
+    └── PrintResultCallbackBridge.java # Package-private PrintDocumentAdapter callback bridge
 ```
 
 ---
@@ -90,7 +79,7 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 
 ### Layer Responsibilities
 
-1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens. Screens collect `StateFlow` values emitted by `AppViewModel` and delegate responsive layout rendering to unified `androidscreens/` and `Shared*` composables parameterized by `isTablet`.
+1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens in `ui/screens/` and shared UI infrastructure in `ui/`. Screens collect `StateFlow` values emitted by `AppViewModel` and adapt phone vs. tablet layouts via `isTablet` (`LocalUseTabletScreens`).
 2. **ViewModel Layer (`AppViewModel`, `DashboardViewModel`):** Manages UI state, handles user interactions, runs background coroutines on `Dispatchers.IO`, and updates process-local read caches (`UiDataCache`).
 3. **Repository Layer (`AppRepository`):** Central source of truth for all business operations (posting vouchers, double-entry ledger creation, stock calculations, financial year closes, database backups).
 4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 16, 21 entities), DAOs, DataStore preferences, and registered migrations plus defensive column checks on open.

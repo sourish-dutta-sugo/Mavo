@@ -7,7 +7,7 @@
 | Tool | Purpose |
 |------|---------|
 | **JUnit 4** | Standard unit test runner (the only JVM test dependency) |
-| **UIAutomator** | The single instrumented test (`MavoUiTest`) drives the real app |
+| **UIAutomator** | The single instrumented test (`EndToEndFlowTest`) drives the real app |
 
 ---
 
@@ -17,14 +17,18 @@
 # Run all JVM unit tests (Robolectric + JUnit)
 ./gradlew testDebugUnitTest
 
-# Run specific UI data cache & ViewModel tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.ui.UiDataCacheTest"
+# Run specific UI data cache, adaptive layout, selection & theme tests
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.UiDataCacheTest"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AdaptiveLayoutTest"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AppThemeTest"
 
-# Run adaptive layout & window size class decision tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.ui.AdaptiveLayoutTest"
+# Run billing, chart & setup validation tests
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.BillingTaxTest"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AnalyticsChartTest"
 
-# Run theme & color system compatibility tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.ui.theme.AppThemeTest"
+# Run migration & CSV/XLSX transfer tests
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.LegacyDbMigrationTest"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.TransferFormatTest"
 
 # Run connected Android instrumentation tests (requires connected device/emulator)
 ./gradlew connectedDebugAndroidTest

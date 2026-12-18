@@ -68,26 +68,25 @@ The navigation shell is visible only on top-level destinations. It is hidden dur
 
 ## Full Screen Map & File Hierarchy
 
-Each major feature screen uses a thin router file in `ui/screens/` that delegates based on `LocalUseTabletScreens` (or window width) to unified `androidscreens/<Screen>.kt` (or `Shared<Screen>.kt`) implementations with an `isTablet` parameter, sharing state and models in `common/`.
+Each major feature screen lives in a unified file under `ui/screens/` with its router, phone/tablet adaptive implementation (`isTablet`), and screen-local helpers combined.
 
-| Screen Router File | Unified Implementation | Route | Purpose | Entry From |
-|--------------------|------------------------|-------|---------|------------|
-| `SplashScreen.kt` | `SplashScreen.kt` | (initial) | App logo & brand splash screen | App launch |
-| `DashboardScreen.kt` | `androidscreens/DashboardScreen.kt` | `dashboard` | Action-first daily workspace with bento metrics, stock alerts, notification bell/pane, and tappable recent vouchers | Shell (Home) |
-| `VouchersScreen.kt` | `androidscreens/VouchersScreen.kt` | `vouchers` | Searchable, filterable list of vouchers with multi-select, export, delete, and tablet landscape detail/picker pane | Shell (Vouchers) |
-| `PartiesScreen.kt` | `androidscreens/PartiesScreen.kt` | `parties` | Customer & supplier directory with CRUD, outstanding balance tracking, and tablet landscape split detail/forms | Shell (Parties) |
-| `SettingsScreen.kt` | `androidscreens/SettingsScreen.kt` | `settings` | More menu hub for Business Profile, Bank & Tax, Financial Year, Theme/Motion, Data Management, and About | Shell (More) |
-| `ProductsScreen.kt` | `androidscreens/ProductsScreen.kt` | `products` | Inventory product catalog with stock status, low-stock alerts, and CRUD | Settings → Products |
-| `ReportsScreen.kt` | `androidscreens/ReportsScreen.kt` | `reports` | Financial & business reports (Trial Balance, P&L, Balance Sheet, Aged Receivables) | Settings → Reports |
-| `BankCashScreen.kt` | `SharedBankCashScreen.kt` | `bank_cash` | Cash & bank registers, transaction logs, and entry dialogs | Settings → Bank & Cash |
-| `LedgerScreens.kt` | `SharedLedgerScreens.kt` | `expenses` | Expense & Income ledger tracking and category breakdowns | Settings → Expenses |
-| `InvoiceScreen.kt` | `SharedInvoiceScreen.kt` | `invoice/{voucherId}` | Printable invoice preview with PDF export, share, and print. Bottom bar: Share, Save As, Print, Edit, Close. Top bar: back + zoom out/in only. | Vouchers / NewVoucher |
-| `BillingScreen.kt` | (feature/billing package) | (feature/billing package) | `counter_sale` | Material 3 counter sale with product search and split product/cart pane on tablets | Dashboard quick action |
-| `VoucherCreationScreen.kt` (`NewVoucherScreen`) | (shared, adapts internally) | (shared, adapts internally) | `new_voucher?voucherId={id}` | 3-step wizard for creating or editing vouchers of any type (Sale, Purchase, Receipt, etc.); preview/print/journal/transport/bill-parse helpers in `VoucherPreviewHelpers.kt` | Dashboard / Vouchers |
-| `LowStockScreen.kt` | `lowstock` | `lowstock` | `lowstock` | Inventory alert screen listing products below low-stock threshold | Products / Dashboard |
-| `StockReportScreen.kt` | (inline in Reports) | (inline in Reports) | `stock_report` | Detailed SKU stock value summary, low/out chips, and CSV/Excel export | ReportsScreen |
-| `VoucherDetailScreen.kt` | `voucher_detail/{voucherId}` | `voucher_detail/{voucherId}` | `voucher_detail/{voucherId}` | Ticket preview (same `VoucherTicketPreview` as create-flow Review: scalloped perforation top/bottom edges, rounded corners, side tear cut-outs) extended below the tear line with an in-ticket details box first (posting status, party/business GSTIN + one-line address, payment mode, round-off, transport details when present — values ellipsized to one line) and the Description section always last (falls back to "Thank you for your business!" when no narration); header is a transparent row with back button only and a heading-sized centered title (20sp phone / 24sp tablet); bottom actions Edit/Share/PDF/Print/Delete (red) | Vouchers row tap |
-| `LedgerListScreen.kt` | `ledger_books` | `ledger_books` | `ledger_books` | Chart of accounts list and FY-scoped ledger balances | Settings → Ledger |
+| Screen File | Composable Entry | Route | Purpose | Entry From |
+|-------------|------------------|-------|---------|------------|
+| `Onboarding.kt` | `SplashScreen` / `FirstRunFlow` | (initial) | App logo splash, onboarding wizard, legal terms & setup steps | App launch |
+| `Home.kt` | `DashboardScreen` | `dashboard` | Action-first daily workspace with bento metrics, stock alerts, notification bell/pane, and tappable recent vouchers | Shell (Home) |
+| `Vouchers.kt` | `VouchersScreen` / `VoucherDetailScreen` | `vouchers`, `voucher_detail/{voucherId}` | Searchable, filterable list of vouchers, ticket detail view, delete/export, and tablet landscape detail/picker pane | Shell (Vouchers) |
+| `Parties.kt` | `PartiesScreen` / `PartyDetailScreen` | `parties`, `party_detail/{partyId}` | Customer & supplier directory with CRUD, outstanding balance tracking, and tablet landscape split detail/forms | Shell (Parties) |
+| `Settings.kt` | `SettingsScreen` | `settings` | More menu hub for Business Profile, Bank & Tax, Financial Year, Theme/Motion, Data Management, and About | Shell (More) |
+| `BusinessProfile.kt` | `BusinessProfileSettingsSection` / `BankAndTaxSettingsSection` | (inline in Settings) | Business profile, logo/signature cropper, and bank/tax settings | Settings → Profile / Bank & Tax |
+| `Products.kt` | `ProductsScreen` / `LowStockScreen` | `products`, `lowstock` | Inventory product catalog, editor, HSN search dialog, and low-stock alerts | Settings / Dashboard → Products |
+| `Reports.kt` | `ReportsScreen` / `StockReportScreen` | `reports` | Financial & business reports (Trial Balance, P&L, Balance Sheet, Aged Receivables, Stock Summary) | Settings / Dashboard → Reports |
+| `BankAndCash.kt` | `BankCashScreen` | `bank_cash` | Cash & bank registers, transaction logs, and entry dialogs | Settings / Dashboard → Bank & Cash |
+| `ExpensesAndLedgers.kt` | `ExpensesScreen` / `LedgerListScreen` | `expenses`, `ledger_books` | Expense/Income registers and Chart of Accounts with FY-scoped ledger balances | Settings / Reports |
+| `InvoiceViewer.kt` | `InvoiceScreen` | `invoice/{voucherId}` | Printable invoice preview with PDF export, share, and print | Vouchers / VoucherForm |
+| `Billing.kt` | `BillingScreen` | `counter_sale` | Material 3 counter sale with product search and split product/cart pane on tablets | Dashboard quick action |
+| `VoucherForm.kt` | `NewVoucherScreen` | `new_voucher?voucherId={id}` | 3-step wizard for creating or editing vouchers of any type | Dashboard / Vouchers |
+| `VoucherPreview.kt` | `VoucherTicketPreview` / `VoucherItemEntrySheet` | (shared helper) | Ticket preview, line-item sheet, journal editor, transport & bill OCR helpers | VoucherForm / Vouchers |
+| `KpiChart.kt` | `AnalyticsChart` | (popup component) | Interactive line/bar analytics chart for phone & tablet KPI popups | Home |
 
 ---
 
