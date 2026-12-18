@@ -1,0 +1,1777 @@
+package com.mavo.app.ui
+
+import com.mavo.app.ui.screens.resolveIndianStateInfo
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface as MaterialSurface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mavo.app.data.Utils
+import com.mavo.app.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+
+val ScreenBorder: Color = Color.Transparent
+val FieldBorder: Color get() = Surface.inputBorder
+
+@Composable
+fun CircleIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Int = 48,
+    tint: Color = AppColors.textPrimary
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(size.coerceAtLeast(DimensionTokens.minTouchTarget.value.toInt()).dp)
+            .border(DimensionTokens.borderThin, Surface.borderLight, CircleShape),
+        colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = Surface.inputDisabled,
+            contentColor = tint
+        )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconTokens.medium)
+        )
+    }
+}
+
+/** Lime create (+) button that sits on a screen's header line (same row as
+ * the back arrow + title), replacing the old floating shell FAB. */
+@Composable
+fun HeaderCreateButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    sizeDp: Int = 56
+) {
+    Box(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(BrandColors.mangoPunch)
+            .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = AppIcons.Add,
+            contentDescription = contentDescription,
+            tint = BrandColors.aubergineInk,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
+fun StepProgress(
+    step: Int,
+    total: Int = 3,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LayoutTokens.micro)
+    ) {
+        repeat(total) { index ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(LayoutTokens.micro)
+                    .clip(ShapeTokens.badge)
+                    .background(if (index < step) ThemeColors.progressActive else FieldBorder)
+            )
+        }
+    }
+}
+
+@Composable
+fun LabeledStepProgress(
+    step: Int,
+    total: Int = 3,
+    stepLabels: List<String> = listOf("Details", "Items", "Review"),
+    modifier: Modifier = Modifier
+) {
+    MaterialSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = ShapeTokens.card,
+        color = AppColors.cardBg,
+        tonalElevation = 0.dp,
+        shadowElevation = ElevationTokens.card,
+        border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Step",
+                    fontSize = TextSizeTokens.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Text(
+                    text = "$step of $total",
+                    fontSize = TextSizeTokens.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.textSecondary
+                )
+            }
+            Spacer(modifier = Modifier.height(LayoutTokens.small))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LayoutTokens.medium)
+            ) {
+                repeat(total) { index ->
+                    val currentStepIndex = index + 1
+                    val isCompletedOrActive = currentStepIndex <= step
+                    val isActive = currentStepIndex == step
+                    val label = stepLabels.getOrNull(index) ?: ""
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(ShapeTokens.badge)
+                                .background(
+                                    if (isCompletedOrActive) ThemeColors.progressActive else FieldBorder
+                                )
+                        )
+                        if (label.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = label,
+                                fontSize = TextSizeTokens.caption,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isActive) ThemeColors.progressActive else if (isCompletedOrActive) AppColors.textPrimary else AppColors.textSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WizardHeader(
+    stepLabel: String = "",
+    title: String = "",
+    onBack: (() -> Unit)?,
+    onClose: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = LayoutTokens.large, vertical = LayoutTokens.medium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            CircleIconButton(
+                icon = AppIcons.Back,
+                contentDescription = "Back",
+                onClick = onBack
+            )
+        } else {
+            Spacer(modifier = Modifier.width(44.dp))
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        val displayText = title.ifBlank { stepLabel }
+        if (displayText.isNotBlank()) {
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        if (onClose != null) {
+            CircleIconButton(
+                icon = AppIcons.Close,
+                contentDescription = "Close",
+                onClick = onClose
+            )
+        } else {
+            Spacer(modifier = Modifier.width(44.dp))
+        }
+    }
+}
+
+@Composable
+fun WizardTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.displaySmall,
+            color = AppColors.textPrimary,
+        )
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(LayoutTokens.small))
+            Text(
+                text = subtitle,
+                fontSize = TextSizeTokens.bodyLarge,
+                lineHeight = TextSizeTokens.bodyLargeLineHeight,
+                color = AppColors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+fun PrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    // Flow progression action (Save / Continue): Lime-500 with Jet text, pill, 56dp.
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(DimensionTokens.buttonHeightLarge)
+            .pressScale(enabled = enabled, interactionSource = interactionSource),
+        interactionSource = interactionSource,
+        enabled = enabled,
+        shape = ShapeTokens.button,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Lime.lime500,
+            contentColor = LimeTextOnAccent,
+            disabledContainerColor = Surface.inputDisabled,
+            disabledContentColor = AppColors.textTertiary
+        )
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+private val LimeTextOnAccent = Color(0xFF121212)
+
+@Composable
+fun SecondaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    // Utility action: flat tonal Elev-2 pill (Samsung secondary-button pattern).
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(DimensionTokens.buttonHeightLarge)
+            .pressScale(enabled = enabled, interactionSource = interactionSource),
+        interactionSource = interactionSource,
+        enabled = enabled,
+        shape = ShapeTokens.button,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Surface.sectionHeaderBg,
+            contentColor = AppColors.textPrimary,
+            disabledContainerColor = Surface.inputDisabled,
+            disabledContentColor = AppColors.textTertiary
+        )
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ZbField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    readOnly: Boolean = false,
+    singleLine: Boolean = true,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    isError: Boolean = false,
+    supportingText: @Composable (() -> Unit)? = null,
+    fieldModifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(isImeVisible) {
+        if (!isImeVisible) {
+            focusManager.clearFocus()
+        }
+    }
+
+    val mergedKeyboardActions = remember(keyboardActions, focusManager) {
+        KeyboardActions(
+            onDone = {
+                keyboardActions.onDone?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onNext = {
+                keyboardActions.onNext?.invoke(this)
+            },
+            onSearch = {
+                keyboardActions.onSearch?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onSend = {
+                keyboardActions.onSend?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onGo = {
+                keyboardActions.onGo?.invoke(this)
+                focusManager.clearFocus()
+            },
+            onPrevious = {
+                keyboardActions.onPrevious?.invoke(this)
+            }
+        )
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = TextSizeTokens.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.labelText
+        )
+        Spacer(modifier = Modifier.height(LayoutTokens.small))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = fieldModifier
+                .fillMaxWidth()
+                .heightIn(min = DimensionTokens.inputHeight),
+            placeholder = placeholder?.let {
+                {
+                    Text(
+                        text = it,
+                        fontSize = TextSizeTokens.bodyLarge,
+                        color = AppColors.inputPlaceholder
+                    )
+                }
+            },
+            readOnly = readOnly,
+            singleLine = singleLine,
+            textStyle = TextStyle(
+                color = AppColors.inputText,
+                fontFamily = com.mavo.app.ui.InterFontFamily,
+                fontSize = TextSizeTokens.bodyLarge,
+                fontFeatureSettings = "tnum"
+            ),
+            trailingIcon = trailingIcon,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = mergedKeyboardActions,
+            shape = ShapeTokens.input,
+            isError = isError,
+            supportingText = supportingText,
+            colors = mavoInputColors()
+        )
+    }
+}
+
+@Composable
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Search",
+    readOnly: Boolean = false,
+    shape: Shape = ShapeTokens.pillShape,
+    onClick: (() -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    val field: @Composable () -> Unit = {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(modifier),
+            placeholder = {
+                Text(
+                    text = placeholder,
+                    fontSize = TextSizeTokens.bodyLarge,
+                    color = AppColors.inputPlaceholder
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = AppIcons.Search,
+                    contentDescription = "Search",
+                    tint = AppColors.textTertiary,
+                    modifier = Modifier.size(IconTokens.standard)
+                )
+            },
+            readOnly = readOnly,
+            singleLine = true,
+            trailingIcon = trailingIcon,
+            enabled = onClick == null,
+            textStyle = TextStyle(
+                color = AppColors.inputText,
+                fontFamily = com.mavo.app.ui.InterFontFamily,
+                fontSize = TextSizeTokens.bodyLarge,
+                fontFeatureSettings = "tnum"
+            ),
+            shape = shape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Surface.inputBorderFocus,
+                unfocusedBorderColor = Surface.borderLight,
+                focusedContainerColor = AppColors.cardBg,
+                unfocusedContainerColor = AppColors.cardBg,
+                disabledContainerColor = Surface.inputDisabled,
+                cursorColor = Lime.lime700
+            )
+        )
+    }
+    if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick
+                )
+        ) { field() }
+    } else {
+        field()
+    }
+}
+
+@Composable
+fun ZbCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: Int = LayoutTokens.cardPadding.value.toInt(),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = ElevationTokens.card,
+                shape = ShapeTokens.card,
+                clip = false,
+                ambientColor = Surface.shadowDeep.copy(alpha = ElevationTokens.spotShadowAlpha),
+                spotColor = Surface.shadowDeep.copy(alpha = ElevationTokens.spotShadowAlpha)
+            )
+            .clip(ShapeTokens.card)
+            .background(Surface.card)
+            .border(DimensionTokens.borderThin, Surface.cardBorder, ShapeTokens.card)
+            .then(onClick?.let { Modifier.cardExpandClickable(onClick = it) } ?: Modifier)
+            .padding(contentPadding.dp),
+        content = content
+    )
+}
+
+@Composable
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            fontSize = TextSizeTokens.caption,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+            color = AppColors.textSecondary
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        action?.invoke()
+    }
+}
+
+@Composable
+fun ChoiceChipRow(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LayoutTokens.small)
+    ) {
+        options.forEachIndexed { index, option ->
+            FilterChip(
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                label = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1f),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Surface.card,
+                    labelColor = AppColors.textSecondary,
+                    selectedContainerColor = ThemeColors.chipSelectedBg,
+                    selectedLabelColor = ThemeColors.chipSelectedContent
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun ChipRow(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LayoutTokens.small),
+        contentPadding = PaddingValues(horizontal = LayoutTokens.large)
+    ) {
+        items(options.size) { index ->
+            FilterChip(
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                label = { Text(options[index], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Surface.card,
+                    labelColor = AppColors.textSecondary,
+                    selectedContainerColor = ThemeColors.chipSelectedBg,
+                    selectedLabelColor = ThemeColors.chipSelectedContent
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun SegmentedTabs(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    // Compact variants for narrow panes (e.g. the tablet Parties list pane,
+    // ~88dp per tab) where the default label padding ellipsises "Customer".
+    // Defaults preserve the phone look exactly.
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
+) {
+    // Light Elev-2 track (same treatment as the Reports tabs) with a dark
+    // selected segment (chipSelected tokens) — selection never reads as a
+    // bright white pill, and never lime.
+    MaterialSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = ShapeTokens.pillShape,
+        color = Surface.sectionHeaderBg,
+        border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
+    ) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier
+            .fillMaxWidth()
+            .padding(2.dp)) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.weight(1f),
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = AppColors.textSecondary
+                    )
+                ) {
+                    Text(
+                        option,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = fontSize
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = LayoutTokens.xxl, vertical = LayoutTokens.xxxl),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(IconTokens.hero)
+                .clip(CircleShape)
+                .background(AppColors.sectionHeaderBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Ink.jet,
+                modifier = Modifier.size(IconTokens.standard)
+            )
+        }
+        Spacer(modifier = Modifier.height(LayoutTokens.large))
+        Text(
+            text = title,
+            fontSize = TextSizeTokens.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.textPrimary
+        )
+        Spacer(modifier = Modifier.height(LayoutTokens.small))
+        Text(
+            text = message,
+            fontSize = TextSizeTokens.bodyMedium,
+            lineHeight = TextSizeTokens.bodyMediumLineHeight,
+            color = AppColors.textSecondary,
+            textAlign = TextAlign.Center
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(LayoutTokens.large))
+            TextButton(
+                onClick = onAction,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Lime.lime700)
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+object LoadingDefaults {
+    val placeholderColor: Color
+        @Composable get() = AppColors.shimmerBg
+
+    val highlightColor: Color
+        @Composable get() = AppColors.shimmerBg.copy(alpha = 0.75f)
+
+    val shape: Shape = ShapeTokens.input
+    val avatarShape: Shape = CircleShape
+    val lineHeight: Dp = LayoutTokens.large
+    val textSpacing: Dp = LayoutTokens.medium
+    val tileSpacing: Dp = LayoutTokens.medium
+    val tileCornerRadius: Dp = ShapeTokens.cardRadius
+    val cardCornerRadius: Dp = ShapeTokens.cardRadius
+}
+
+@Composable
+fun LoadingPlaceholder(
+    modifier: Modifier = Modifier,
+    shape: Shape = LoadingDefaults.shape,
+    color: Color = LoadingDefaults.placeholderColor,
+    highlightColor: Color = LoadingDefaults.highlightColor,
+    animate: Boolean = true
+) {
+    val brush = if (animate) {
+        loadingShimmerBrush(color, highlightColor)
+    } else {
+        Brush.verticalGradient(listOf(color, color))
+    }
+
+    Box(
+        modifier = modifier.background(brush = brush, shape = shape)
+    )
+}
+
+@Composable
+private fun loadingShimmerBrush(
+    baseColor: Color,
+    highlightColor: Color
+): Brush {
+    val transition = rememberInfiniteTransition()
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+
+    val startX = -200f + 400f * progress
+    val endX = startX + 250f
+    return Brush.linearGradient(
+        colors = listOf(baseColor, highlightColor, baseColor),
+        start = Offset(startX, 0f),
+        end = Offset(endX, 0f)
+    )
+}
+
+@Composable
+fun LoadingText(
+    modifier: Modifier = Modifier,
+    width: Dp = Dp.Unspecified,
+    height: Dp = LoadingDefaults.lineHeight,
+    shape: Shape = ShapeTokens.chip,
+    animate: Boolean = true
+) {
+    LoadingPlaceholder(
+        modifier = if (width != Dp.Unspecified) {
+            modifier
+                .width(width)
+                .height(height)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .height(height)
+        },
+        shape = shape,
+        animate = animate
+    )
+}
+
+@Composable
+fun LoadingAvatar(
+    modifier: Modifier = Modifier,
+    size: Dp = DimensionTokens.avatarMedium,
+    animate: Boolean = true
+) {
+    LoadingPlaceholder(
+        modifier = modifier
+            .width(size)
+            .height(size),
+        shape = LoadingDefaults.avatarShape,
+        animate = animate
+    )
+}
+
+@Composable
+fun LoadingRoundedPlaceholder(
+    modifier: Modifier = Modifier,
+    width: Dp = Dp.Unspecified,
+    height: Dp = LayoutTokens.large,
+    cornerRadius: Dp = ShapeTokens.xl,
+    animate: Boolean = true
+) {
+    LoadingPlaceholder(
+        modifier = if (width != Dp.Unspecified) {
+            modifier
+                .width(width)
+                .height(height)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .height(height)
+        },
+        shape = RoundedCornerShape(cornerRadius),
+        animate = animate
+    )
+}
+
+@Composable
+fun LoadingCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = ShapeTokens.card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Column(modifier = Modifier.padding(LayoutTokens.cardPadding), content = content)
+    }
+}
+
+@Composable
+fun LoadingListItem(
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    lineCount: Int = 2
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = LayoutTokens.small),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LoadingAvatar(animate = animate)
+        Spacer(modifier = Modifier.width(LayoutTokens.medium))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            repeat(lineCount) { index ->
+                LoadingText(
+                    modifier = Modifier.fillMaxWidth(if (index == 0) 0.65f else 0.5f),
+                    animate = animate
+                )
+                if (index < lineCount - 1) {
+                    Spacer(modifier = Modifier.height(LayoutTokens.small))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LoadingTile(
+    modifier: Modifier = Modifier,
+    animate: Boolean = true
+) {
+    LoadingCard(modifier = modifier) {
+        LoadingText(height = LayoutTokens.large, animate = animate)
+        Spacer(modifier = Modifier.height(LayoutTokens.medium))
+        LoadingText(width = 120.dp, height = LayoutTokens.large, animate = animate)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LoadingPreview() {
+    MavoTheme {
+        Column(modifier = Modifier.padding(LayoutTokens.large)) {
+            LoadingText(height = LayoutTokens.xl, animate = false)
+            Spacer(modifier = Modifier.height(LayoutTokens.large))
+            LoadingListItem(animate = false)
+            Spacer(modifier = Modifier.height(LayoutTokens.large))
+            LoadingTile(animate = false)
+        }
+    }
+}
+
+fun UiLoadState<*>.blocksContent(): Boolean = when (this) {
+    UiLoadState.Loading -> true
+    is UiLoadState.Error -> !hasCachedValue
+    else -> false
+}
+
+fun <T> UiLoadState<List<T>>.valueOrEmpty(): List<T> = when (this) {
+    is UiLoadState.Content -> value
+    is UiLoadState.Empty -> value
+    is UiLoadState.Error -> cachedValue.orEmpty()
+    UiLoadState.Loading -> emptyList()
+}
+
+@Composable
+fun UiLoadStateNotice(
+    state: UiLoadState<*>,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    loadingLabel: String = "Loading records..."
+) {
+    val error = state as? UiLoadState.Error<*>
+    val loading = state == UiLoadState.Loading
+    if (!loading && error == null) return
+    val cached = error?.hasCachedValue == true
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                loading -> MaterialTheme.colorScheme.surfaceContainerLow
+                cached -> MaterialTheme.colorScheme.secondaryContainer
+                else -> MaterialTheme.colorScheme.errorContainer
+            }
+        ),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+            Text(
+                modifier = Modifier.weight(1f),
+                text = when {
+                    loading -> loadingLabel
+                    cached -> "Showing saved data. Some records could not refresh."
+                    else -> error?.cause?.localizedMessage ?: "Some records are unavailable."
+                },
+                color = when {
+                    loading -> MaterialTheme.colorScheme.onSurface
+                    cached -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onErrorContainer
+                },
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (!loading) {
+                TextButton(onClick = onRetry) {
+                    Text("Retry")
+                }
+            }
+        }
+    }
+}
+
+@Stable
+data class UniversalSelectionSnapshot(
+    val isActive: Boolean = false,
+    val selectedIds: List<String> = emptyList()
+)
+
+@Stable
+class UniversalSelectionController(initialState: UniversalSelectionSnapshot = UniversalSelectionSnapshot()) {
+    private val selectedIds = mutableStateMapOf<String, Boolean>()
+
+    var isSelectionActive by mutableStateOf(initialState.isActive)
+        private set
+
+    init {
+        initialState.selectedIds.forEach { id -> selectedIds[id] = true }
+    }
+
+    val selectedCount: Int get() = selectedIds.size
+
+    fun isSelected(id: String): Boolean = selectedIds.containsKey(id)
+
+    fun enterSelection(id: String) {
+        if (!isSelectionActive) {
+            isSelectionActive = true
+        }
+        selectedIds[id] = true
+    }
+
+    fun exitSelection() {
+        selectedIds.clear()
+        isSelectionActive = false
+    }
+
+    fun toggleSelection(id: String) {
+        if (!isSelectionActive) {
+            isSelectionActive = true
+        }
+        if (selectedIds.containsKey(id)) {
+            selectedIds.remove(id)
+            if (selectedIds.isEmpty()) {
+                isSelectionActive = false
+            }
+        } else {
+            selectedIds[id] = true
+        }
+    }
+
+    fun selectAll(visibleIds: List<String>) {
+        if (visibleIds.isEmpty()) {
+            return
+        }
+        visibleIds.forEach { id -> selectedIds[id] = true }
+        isSelectionActive = true
+    }
+
+    fun toggleSelectAll(visibleIds: List<String>) {
+        if (visibleIds.isEmpty()) {
+            return
+        }
+        val allVisibleSelected = visibleIds.all { selectedIds.containsKey(it) }
+        if (allVisibleSelected) {
+            visibleIds.forEach { id -> selectedIds.remove(id) }
+            if (selectedIds.isEmpty()) {
+                isSelectionActive = false
+            }
+        } else {
+            visibleIds.forEach { id -> selectedIds[id] = true }
+            isSelectionActive = true
+        }
+    }
+
+    fun selectedIdsSnapshot(): Set<String> = selectedIds.keys.toSet()
+
+    fun selectedIdsState(): SnapshotStateMap<String, Boolean> = selectedIds
+
+    fun isAllSelected(visibleCount: Int): Boolean =
+        visibleCount > 0 && selectedIds.size == visibleCount
+
+    fun snapshot(): UniversalSelectionSnapshot = UniversalSelectionSnapshot(
+        isActive = isSelectionActive,
+        selectedIds = selectedIds.keys.toList()
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UniversalSelectionTopAppBar(
+    controller: UniversalSelectionController,
+    visibleItemCount: Int,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    if (!controller.isSelectionActive) return
+
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            Text(
+                text = "${controller.selectedCount} selected",
+                color = AppColors.textPrimary,
+                maxLines = 1
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(AppIcons.Close, contentDescription = "Close selection")
+            }
+        },
+        actions = {
+            if (controller.selectedCount > 0 && onExport != null) {
+                IconButton(onClick = onExport) {
+                    Icon(
+                        AppIcons.Download,
+                        contentDescription = "Export",
+                        tint = AppColors.textPrimary
+                    )
+                }
+            }
+            if (controller.selectedCount == 1 && onEdit != null) {
+                IconButton(onClick = onEdit) {
+                    Icon(AppIcons.Edit, contentDescription = "Edit", tint = AppColors.textPrimary)
+                }
+            }
+            if (onDelete != null && controller.selectedCount > 0) {
+                IconButton(onClick = onDelete) {
+                    Icon(AppIcons.Delete, contentDescription = "Delete", tint = AppColors.error)
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
+    )
+}
+
+@Composable
+fun UniversalSelectionIndicator(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    selectedColor: Color = AppColors.primary,
+    contentColor: Color = Color.White
+) {
+    val animatedBackground by animateColorAsState(
+        targetValue = if (isSelected) selectedColor else Color.Transparent,
+        animationSpec = tween(220),
+        label = "selection_indicator_background"
+    )
+    val animatedBorder by animateColorAsState(
+        targetValue = if (isSelected) selectedColor else AppColors.border,
+        animationSpec = tween(220),
+        label = "selection_indicator_border"
+    )
+
+    Box(
+        modifier = modifier
+            .size(24.dp)
+            .border(2.dp, animatedBorder, CircleShape)
+            .background(animatedBackground, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isSelected) {
+            Icon(
+                AppIcons.Check,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+data class PinLookupResult(
+    val city: String,
+    val state: String,
+    val stateCode: String
+)
+
+/**
+ * Debounced PIN auto-fill: runs [fetchPinLookup] once `pin` is 6 digits.
+ * Callbacks: [onStart]/[onFinish] wrap the fetch (for loading flags),
+ * [onResolved] on success, [onFailed] on lookup miss, [onInvalid] for
+ * non-6-digit input (also use to clear stale flags/messages).
+ */
+@Composable
+fun PinAutoFillEffect(
+    pin: String,
+    debounceMs: Long = 300L,
+    onResolved: (PinLookupResult) -> Unit,
+    onFailed: () -> Unit = {},
+    onInvalid: () -> Unit = {},
+    onStart: () -> Unit = {},
+    onFinish: () -> Unit = {}
+) {
+    LaunchedEffect(pin) {
+        if (pin.length == 6 && pin.all(Char::isDigit)) {
+            delay(debounceMs)
+            onStart()
+            val result = try {
+                fetchPinLookup(pin)
+            } finally {
+                onFinish()
+            }
+            if (result != null) onResolved(result) else onFailed()
+        } else {
+            onInvalid()
+        }
+    }
+}
+
+/**
+ * Normalize an IFSC code: uppercase, strip whitespace.
+ */
+fun normalizeIfsc(input: String): String =
+    input.uppercase().replace("\\s".toRegex(), "")
+
+fun ifscVerifiedMessage(bankName: String, branchName: String): String = buildString {
+    append("Bank verified: ")
+    append(bankName)
+    if (branchName.isNotBlank()) {
+        append(", ")
+        append(branchName)
+    }
+}
+
+/**
+ * Auto-verify an 11-character IFSC via [AppViewModel.fetchIfscDetails].
+ */
+@Composable
+fun IfscVerifyEffect(
+    viewModel: AppViewModel,
+    ifsc: String,
+    onResolved: (bankName: String, branchName: String, message: String) -> Unit,
+    onStart: () -> Unit = {},
+    onFinish: () -> Unit = {}
+) {
+    LaunchedEffect(ifsc) {
+        if (ifsc.length == 11) {
+            onStart()
+            viewModel.fetchIfscDetails(ifsc) { bankName, branchName ->
+                onFinish()
+                if (!bankName.isNullOrBlank()) {
+                    val branch = branchName.orEmpty()
+                    onResolved(bankName, branch, ifscVerifiedMessage(bankName, branch))
+                }
+            }
+        }
+    }
+}
+
+suspend fun fetchPinLookup(pinCode: String): PinLookupResult? = withContext(Dispatchers.IO) {
+    runCatching {
+        val response = java.net.URL("https://api.postalpincode.in/pincode/$pinCode").readText()
+        val root = JSONArray(response).optJSONObject(0) ?: return@runCatching null
+        if (!root.optString("Status").equals("Success", ignoreCase = true)) return@runCatching null
+        val postOffice =
+            root.optJSONArray("PostOffice")?.optJSONObject(0) ?: return@runCatching null
+        val city = postOffice.optString("District").trim()
+        val state = postOffice.optString("State").trim()
+        if (city.isBlank() || state.isBlank()) return@runCatching null
+        val stateCode = resolveIndianStateInfo(state)?.second.orEmpty()
+        PinLookupResult(city = city, state = state, stateCode = stateCode)
+    }.getOrNull()
+}
+
+@Composable
+fun StateDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onStateSelected: (Pair<String, String>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier
+            .fillMaxWidth(0.92f)
+            .height(280.dp)
+    ) {
+        Utils.INDIAN_STATES.forEach { statePair ->
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "${statePair.first} (Code ${statePair.second})",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                onClick = { onStateSelected(statePair) }
+            )
+        }
+    }
+}
+
+@Composable
+fun RetailTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    readOnly: Boolean = false,
+    singleLine: Boolean = true,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    isError: Boolean = false,
+    supportingText: @Composable (() -> Unit)? = null,
+    fieldModifier: Modifier = Modifier
+) = ZbField(
+    value = value,
+    onValueChange = onValueChange,
+    label = label,
+    modifier = modifier,
+    placeholder = placeholder,
+    readOnly = readOnly,
+    singleLine = singleLine,
+    trailingIcon = trailingIcon,
+    keyboardOptions = keyboardOptions,
+    keyboardActions = keyboardActions,
+    isError = isError,
+    supportingText = supportingText,
+    fieldModifier = fieldModifier
+)
+
+/**
+ * Shared chrome for the first-run wizard: header, scrollable body, pinned footer button.
+ * Used by every onboarding / terms / permission / setup step so back-stack, spacing and
+ * the primary action read the same on all of them.
+ */
+@Composable
+fun WizardScaffold(
+    title: String,
+    onNext: () -> Unit,
+    nextLabel: String = "Continue",
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    stepLabel: String? = null,
+    stepProgress: Int? = null,
+    onBack: (() -> Unit)? = null,
+    nextEnabled: Boolean = true,
+    hint: String? = null,
+    secondary: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        if (onBack != null || stepLabel != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    CircleIconButton(
+                        icon = AppIcons.Back,
+                        contentDescription = "Back",
+                        onClick = onBack
+                    )
+                } else {
+                    Spacer(modifier = Modifier.width(44.dp))
+                }
+                if (stepLabel != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stepLabel,
+                        fontSize = 15.sp,
+                        color = AppColors.textSecondary
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(4.dp))
+            if (stepProgress != null) {
+                StepProgress(step = stepProgress)
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+            WizardTitle(text = title, subtitle = subtitle)
+            content()
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppColors.textSecondary
+                )
+            }
+            secondary?.invoke()
+            Button(
+                onClick = onNext,
+                enabled = nextEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(
+                    text = nextLabel,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+val STATE_CODE_TO_NAME = Utils.STATE_NAME_BY_CODE
+
+private val GSTIN_REGEX = Regex(
+    "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"
+)
+
+data class GstinParseResult(
+    val gstin: String,
+    val valid: Boolean?,
+    val stateCode: String,
+    val pan: String,
+    val stateName: String?
+)
+
+fun parseGstinInput(
+    value: String,
+    currentPan: String,
+    currentState: String,
+    currentStateCode: String
+): GstinParseResult {
+    val v = value.uppercase().filter { it.isLetterOrDigit() }.take(15)
+    if (v.length != 15) {
+        return GstinParseResult(v, null, currentStateCode, currentPan, null)
+    }
+    val valid = GSTIN_REGEX.matches(v)
+    if (!valid) {
+        return GstinParseResult(v, false, currentStateCode, currentPan, null)
+    }
+    val code = v.substring(0, 2)
+    val extractedPan = v.substring(2, 12)
+    val stateName = STATE_CODE_TO_NAME[code]
+    return GstinParseResult(
+        gstin = v,
+        valid = true,
+        stateCode = code,
+        pan = extractedPan,
+        stateName = stateName
+    )
+}
+
+@Composable
+fun GstinValidationFeedback(
+    gstin: String,
+    gstinValid: Boolean?,
+    pan: String,
+    state: String,
+    stateCode: String,
+    modifier: Modifier = Modifier
+) {
+    when {
+        gstin.length == 15 && gstinValid == true -> {
+            Column(modifier = modifier.padding(top = 4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .background(AppColors.successBg, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = "Valid",
+                        tint = AppColors.success,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        "Valid GSTIN",
+                        color = AppColors.success,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (pan.isNotBlank()) {
+                    Text(
+                        "PAN: $pan (auto-extracted)",
+                        color = AppColors.textSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                if (state.isNotBlank()) {
+                    Text(
+                        "State: $state (Code: $stateCode)",
+                        color = AppColors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        gstin.length == 15 && gstinValid == false -> {
+            Column(modifier = modifier.padding(top = 4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .background(AppColors.errorBg, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = "Invalid",
+                        tint = AppColors.error,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        "Invalid GSTIN format",
+                        color = AppColors.error,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    "Check: 2 digits + 5 letters + 4 digits + letter + digit/letter + Z + digit/letter",
+                    color = AppColors.textTertiary,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteConfirmSheet(
+    visible: Boolean,
+    title: String,
+    body: String,
+    stats: List<Pair<String, String>>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    if (!visible) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        sheetState = sheetState,
+        onDismissRequest = onDismiss,
+        containerColor = AppColors.cardBg
+    ) {
+        // Scrollable so Cancel/Delete stay reachable in phone landscape,
+        // where the sheet content is taller than the short window.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Semantic.errorBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.Delete,
+                    contentDescription = null,
+                    tint = Semantic.error,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = body,
+                fontSize = 14.sp,
+                color = AppColors.textSecondary,
+                textAlign = TextAlign.Center,
+                lineHeight = 20.sp
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ZbCard(modifier = Modifier.fillMaxWidth()) {
+                stats.forEachIndexed { index, (label, value) ->
+                    DeleteStatRow(label = label, value = value)
+                    if (index != stats.lastIndex) {
+                        HorizontalDivider(color = AppColors.border)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SecondaryButton(
+                    label = "Cancel",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                val deleteInteractionSource = remember { MutableInteractionSource() }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .pressScale(interactionSource = deleteInteractionSource),
+                    interactionSource = deleteInteractionSource,
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.deleteBg,
+                        contentColor = Semantic.error
+                    )
+                ) {
+                    Text("Delete", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VoucherDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    totalValue: Double,
+    ledgerEntryCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this voucher?" else "Delete $count vouchers?",
+        body = "This will permanently remove the selected vouchers and reverse their ledger postings. This action cannot be undone.",
+        stats = listOf(
+            "Vouchers" to count.toString(),
+            "Ledger entries reversed" to ledgerEntryCount.toString(),
+            "Total value" to Utils.formatIndianCurrency(totalValue)
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun PartyDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    totalOutstanding: Double,
+    ledgerEntryCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this party?" else "Delete $count parties?",
+        body = "This will permanently remove the selected parties and their ledger history. This action cannot be undone.",
+        stats = listOf(
+            "Parties" to count.toString(),
+            "Ledger entries removed" to ledgerEntryCount.toString(),
+            "Total outstanding" to Utils.formatIndianCurrency(kotlin.math.abs(totalOutstanding))
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun ProductDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    stockUnits: Double,
+    stockValue: Double,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this product?" else "Delete $count products?",
+        body = "This will permanently remove the selected products from your catalog. This action cannot be undone.",
+        stats = listOf(
+            "Products" to count.toString(),
+            "Stock units removed" to (if (stockUnits % 1.0 == 0.0) stockUnits.toLong()
+                .toString() else stockUnits.toString()),
+            "Stock value removed" to Utils.formatIndianCurrency(stockValue)
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun DeleteStatRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 14.sp, color = AppColors.textSecondary)
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.textPrimary
+        )
+    }
+}

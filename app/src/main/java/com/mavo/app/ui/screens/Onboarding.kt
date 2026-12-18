@@ -1,0 +1,1545 @@
+package com.mavo.app.ui.screens
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.mavo.app.data.BusinessProfile
+import com.mavo.app.data.Utils
+import com.mavo.app.R
+import com.mavo.app.ui.PremiumFadeSpec
+import com.mavo.app.ui.PremiumSpringSpec
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.*
+import com.mavo.app.ui.parseGstinInput
+import com.mavo.app.ui.PrimaryButton
+import com.mavo.app.ui.SecondaryButton
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
+import java.io.Serializable
+import java.util.Locale
+import kotlin.coroutines.resume
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SplashScreen(
+    onTimeout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var visible by remember { mutableStateOf(false) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.85f,
+        animationSpec = PremiumSpringSpec
+    )
+
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = PremiumFadeSpec
+    )
+
+    LaunchedEffect(Unit) {
+        visible = true
+        snapshotFlow { alpha }.first { it >= 0.999f }
+        onTimeout()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_mavo_logo),
+                contentDescription = null,
+                modifier = Modifier.size(72.dp)
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "Mavo",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                letterSpacing = (-0.5).sp
+            )
+        }
+    }
+}
+
+/**
+ * First-run flow: onboarding quick notes -> basic setup -> location -> tax/bank.
+ */
+@Composable
+fun FirstRunFlow(
+    viewModel: AppViewModel,
+    modifier: Modifier = Modifier
+) {
+    var stepIndex by rememberSaveable { mutableStateOf(0) }
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(SetupDraft()) }
+
+    fun goTo(index: Int) {
+        stepIndex = index.coerceIn(0, 3)
+    }
+
+    BackHandler(enabled = stepIndex > 0) { goTo(stepIndex - 1) }
+
+    when (stepIndex) {
+        0 -> OnboardingNotesScreen(
+            onContinue = { goTo(1) },
+            modifier = modifier
+        )
+
+        1 -> SetupBasicScreen(
+            draft = draft,
+            updateDraft = { transform -> draft = transform(draft) },
+            onBack = { goTo(0) },
+            onNext = { goTo(2) }
+        )
+
+        2 -> SetupLocationScreen(
+            draft = draft,
+            updateDraft = { transform -> draft = transform(draft) },
+            onBack = { goTo(1) },
+            onNext = { goTo(3) }
+        )
+
+        3 -> SetupTaxBankScreen(
+            viewModel = viewModel,
+            draft = draft,
+            updateDraft = { transform -> draft = transform(draft) },
+            onBack = { goTo(2) },
+            onFinish = { loadSampleData ->
+                viewModel.saveProfile(draft.toProfile()) {
+                    if (loadSampleData) viewModel.loadSampleData()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun OnboardingNotesScreen(
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var agreementsAccepted by rememberSaveable { mutableStateOf(false) }
+    var readingDoc by rememberSaveable { mutableStateOf<String?>(null) } // "terms" or "privacy"
+
+    val allAccepted = agreementsAccepted
+
+    if (readingDoc != null) {
+        AlertDialog(
+            onDismissRequest = { readingDoc = null },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = AppColors.cardBg,
+            title = {
+                Text(
+                    text = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
+                    color = AppColors.textSecondary,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { readingDoc = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                ) {
+                    Text("Close", color = Color.White)
+                }
+            }
+        )
+    }
+
+    val notes = listOf(
+        Triple(
+            AppIcons.BookOpen,
+            "Your business, in a single ledger.",
+            "Mavo is a fast, offline-first accounting companion built for shopkeepers, traders and small businesses in India."
+        ),
+        Triple(
+            AppIcons.ReceiptLong,
+            "Post vouchers. Print invoices. Done.",
+            "Sales, purchase, receipts, payments and journals \u2014 all posted to the correct ledger automatically with GST, PDF export and party ledgers."
+        ),
+        Triple(
+            AppIcons.Check,
+            "A quick note before you begin.",
+            "Please review our terms and privacy practices. Your data stays on your device unless you choose to back it up."
+        )
+    )
+
+    val pagerState = rememberPagerState(pageCount = { notes.size })
+
+    // Smooth auto scroll sideways
+    LaunchedEffect(pagerState) {
+        while (true) {
+            delay(2000)
+            val nextPage = (pagerState.currentPage + 1) % notes.size
+            pagerState.animateScrollToPage(nextPage)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top sliding animation / indicator row with card background and proper distinction
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                elevation = CardDefaults.cardElevation(0.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Step ${pagerState.currentPage + 1} of ${notes.size}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.textPrimary
+                    )
+                    OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
+                }
+            }
+
+            // HorizontalPager for smooth sideways liquid scrolling of quick notes
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { page ->
+                val note = notes[page]
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 24.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier.size(128.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = note.first,
+                            contentDescription = null,
+                            tint = AppColors.textPrimary,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = note.second,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary,
+                            lineHeight = 38.sp
+                        )
+                        Text(
+                            text = note.third,
+                            fontSize = 17.sp,
+                            color = AppColors.textSecondary,
+                            lineHeight = 25.sp
+                        )
+                    }
+                }
+            }
+
+            // Universal T&C and Privacy Policy agreement
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = agreementsAccepted,
+                    onCheckedChange = { agreementsAccepted = it }
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "I accept ",
+                        fontSize = 13.sp,
+                        color = AppColors.textSecondary
+                    )
+                    Text(
+                        text = "Terms & Conditions",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.primaryText,
+                        modifier = Modifier.clickable { readingDoc = "terms" }
+                    )
+                    Text(
+                        text = " & ",
+                        fontSize = 13.sp,
+                        color = AppColors.textSecondary
+                    )
+                    Text(
+                        text = "Privacy Policy",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.primaryText,
+                        modifier = Modifier.clickable { readingDoc = "privacy" }
+                    )
+                }
+            }
+
+            // Enlarged Continue button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = allAccepted, onClick = onContinue),
+                    shape = RoundedCornerShape(32.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (allAccepted) AppColors.gold else AppColors.border
+                    ),
+                    elevation = CardDefaults.cardElevation(0.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Continue",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (allAccepted) AppColors.textOnPrimary else AppColors.textSecondary,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingDots(
+    activeIndex: Int,
+    count: Int,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(count) { index ->
+            if (index == activeIndex) {
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(8.dp)
+                        .background(AppColors.primary, RoundedCornerShape(4.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(AppColors.border, CircleShape)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * State shared by every setup step - one object, so stepping Back never drops
+ * what the user already typed.
+ * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
+ * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
+ */
+data class SetupDraft(
+    val businessName: String = "",
+    val ownerName: String = "",
+    val phone: String = "",
+    val altPhone: String = "",
+    val email: String = "",
+    val address: String = "",
+    val businessType: String = "",
+    val sellingType: String = "",
+    val pin: String = "",
+    val city: String = "",
+    val state: String = "",
+    val stateCode: String = "",
+    val gstEnabled: Boolean = false,
+    val gstin: String = "",
+    val pan: String = "",
+    val bankName: String = "",
+    val accountNo: String = "",
+    val ifsc: String = "",
+    val bankBranch: String = ""
+) : Serializable {
+    fun toProfile() = BusinessProfile(
+        businessName = businessName,
+        ownerName = ownerName,
+        address = address,
+        city = city,
+        state = state,
+        pin = pin,
+        phone = phone,
+        altPhone = altPhone,
+        email = email,
+        gstin = gstin,
+        pan = pan,
+        stateCode = stateCode,
+        businessType = businessType,
+        sellingType = sellingType,
+        bankName = bankName,
+        accountNo = accountNo,
+        ifsc = ifsc,
+        branchName = bankBranch
+    )
+}
+
+val DraftSaver = listSaver<SetupDraft, Any>(
+    save = { listOf(it) },
+    restore = { it[0] as SetupDraft }
+)
+
+typealias DraftUpdate = (transform: (SetupDraft) -> SetupDraft) -> Unit
+
+internal val BUSINESS_TYPES = listOf("Manufacturer", "Wholesaler", "Retailer")
+internal val SELLING_TYPES = listOf("Products", "Services")
+
+/** Row of fields on tablets (side-by-side), stacked on phones vertically. */
+@Composable
+private fun AdaptivePair(
+    isTablet: Boolean,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTablet) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) { first() }
+            Box(modifier = Modifier.weight(1f)) { second() }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            first()
+            second()
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(
+    label: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.labelText
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    label = { Text(option, fontSize = 13.sp) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
+}
+
+private fun stepHint(missing: List<RequiredBusinessField>): String? =
+    if (missing.isEmpty()) null else "Required to continue: ${missing.joinToString(", ") { it.label }}"
+
+@Composable
+fun SetupBasicScreen(
+    draft: SetupDraft,
+    updateDraft: DraftUpdate,
+    onBack: () -> Unit,
+    onNext: () -> Unit
+) {
+    val missing = missingFieldsFor(SetupStep.Basic, draft.businessName, draft.address, draft.pin)
+    var showAltPhone by rememberSaveable { mutableStateOf(draft.altPhone.isNotBlank()) }
+    var showEmail by rememberSaveable { mutableStateOf(draft.email.isNotBlank()) }
+
+    WizardScaffold(
+        title = "Basic details",
+        subtitle = "Business Profile Setup",
+        stepLabel = "Step 1 of 3",
+        stepProgress = 1,
+        onBack = onBack,
+        onNext = onNext,
+        nextEnabled = missing.isEmpty(),
+        hint = stepHint(missing)
+    ) {
+        SetupCard {
+            RetailTextField(
+                value = draft.businessName,
+                onValueChange = { updateDraft { d -> d.copy(businessName = it) } },
+                label = "Business Name *",
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.testTag("setup_business_name")
+            )
+            RetailTextField(
+                value = draft.ownerName,
+                onValueChange = { updateDraft { d -> d.copy(ownerName = it) } },
+                label = "Owner / Signatory Name",
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+            )
+            RetailTextField(
+                value = draft.phone,
+                onValueChange = { input ->
+                    updateDraft { d -> d.copy(phone = input.filter(Char::isDigit).take(15)) }
+                },
+                label = "Phone Number",
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                )
+            )
+
+            if (showAltPhone || draft.altPhone.isNotBlank()) {
+                RetailTextField(
+                    value = draft.altPhone,
+                    onValueChange = { input ->
+                        updateDraft { d -> d.copy(altPhone = input.filter(Char::isDigit).take(15)) }
+                    },
+                    label = "Alternate Phone Number",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Next
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            showAltPhone = false
+                            updateDraft { d -> d.copy(altPhone = "") }
+                        }) {
+                            Icon(
+                                imageVector = AppIcons.Remove,
+                                contentDescription = "Remove Alternate Phone",
+                                tint = AppColors.textSecondary
+                            )
+                        }
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAltPhone = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = AppColors.primaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add Alternate Phone Number",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.primaryText
+                    )
+                }
+            }
+
+            if (showEmail || draft.email.isNotBlank()) {
+                RetailTextField(
+                    value = draft.email,
+                    onValueChange = { updateDraft { d -> d.copy(email = it) } },
+                    label = "Email Address",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            showEmail = false
+                            updateDraft { d -> d.copy(email = "") }
+                        }) {
+                            Icon(
+                                imageVector = AppIcons.Remove,
+                                contentDescription = "Remove Email",
+                                tint = AppColors.textSecondary
+                            )
+                        }
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEmail = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = AppColors.primaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add Email Address",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.primaryText
+                    )
+                }
+            }
+
+            HorizontalDivider(color = AppColors.divider)
+            ChoiceRow(
+                label = "Type of Business",
+                options = BUSINESS_TYPES,
+                selected = draft.businessType,
+                onSelect = { updateDraft { d -> d.copy(businessType = it) } }
+            )
+            ChoiceRow(
+                label = "What do you sell?",
+                options = SELLING_TYPES,
+                selected = draft.sellingType,
+                onSelect = { updateDraft { d -> d.copy(sellingType = it) } }
+            )
+        }
+    }
+}
+
+@Composable
+fun SetupLocationScreen(
+    draft: SetupDraft,
+    updateDraft: DraftUpdate,
+    onBack: () -> Unit,
+    onNext: () -> Unit
+) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
+    var dropdownExpanded by remember { mutableStateOf(false) }
+    var showLocationPopup by rememberSaveable { mutableStateOf(draft.pin.isBlank() && draft.city.isBlank() && draft.address.isBlank() && draft.state.isBlank()) }
+    val missing = missingFieldsFor(SetupStep.Location, draft.businessName, draft.address, draft.pin)
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            coroutineScope.launch {
+                val detected = detectGstStateInfoFromLocation(context)
+                if (detected != null) {
+                    updateDraft { d ->
+                        d.copy(
+                            pin = detected.pin.ifBlank { d.pin },
+                            city = detected.city.ifBlank { d.city },
+                            state = detected.state.ifBlank { d.state },
+                            stateCode = detected.stateCode.ifBlank { d.stateCode }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    PinAutoFillEffect(
+        pin = draft.pin,
+        debounceMs = 300L,
+        onResolved = { result ->
+            updateDraft { d ->
+                d.copy(
+                    city = result.city,
+                    state = result.state,
+                    stateCode = result.stateCode
+                )
+            }
+        }
+    )
+
+    if (showLocationPopup) {
+        AlertDialog(
+            onDismissRequest = { showLocationPopup = false },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = AppColors.cardBg,
+            title = {
+                Text(
+                    "Location Access",
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    "Allow location access to collect your real location, or enter manually?",
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLocationPopup = false
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                ) {
+                    Text("Allow Location")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showLocationPopup = false
+                }) {
+                    Text("Enter Manually", color = AppColors.primaryText)
+                }
+            }
+        )
+    }
+
+    val stateSuggestions = remember(draft.state) {
+        if (draft.state.isBlank() || Utils.INDIAN_STATES.any {
+                it.first.equals(
+                    draft.state,
+                    ignoreCase = true
+                )
+            }) {
+            emptyList()
+        } else {
+            Utils.INDIAN_STATES.filter { it.first.contains(draft.state, ignoreCase = true) }.take(5)
+        }
+    }
+
+    WizardScaffold(
+        title = "Where you are",
+        subtitle = "Business Profile Setup",
+        stepLabel = "Step 2 of 3",
+        stepProgress = 2,
+        onBack = onBack,
+        onNext = onNext,
+        nextEnabled = missing.isEmpty(),
+        hint = stepHint(missing)
+    ) {
+        SetupCard {
+            RetailTextField(
+                value = draft.address,
+                onValueChange = { updateDraft { d -> d.copy(address = it) } },
+                label = "Address (Street / Area) *",
+                singleLine = false,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+            )
+            AdaptivePair(
+                isTablet = isTablet,
+                first = {
+                    RetailTextField(
+                        value = draft.pin,
+                        onValueChange = { input ->
+                            val clean = input.filter { it.isDigit() }
+                            if (clean.length <= 6) updateDraft { d -> d.copy(pin = clean) }
+                        },
+                        label = "PIN Code (6-digit) *",
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                },
+                second = {
+                    RetailTextField(
+                        value = draft.city,
+                        onValueChange = { updateDraft { d -> d.copy(city = it) } },
+                        label = "City / District",
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    )
+                }
+            )
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                RetailTextField(
+                    value = draft.state,
+                    onValueChange = { input ->
+                        updateDraft { d ->
+                            val matched = resolveIndianStateInfo(input)
+                            d.copy(state = input, stateCode = matched?.second ?: "")
+                        }
+                    },
+                    label = "State",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
+                    trailingIcon = {
+                        Icon(
+                            imageVector = AppIcons.ChevronDown,
+                            contentDescription = "Browse States",
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clickable { dropdownExpanded = true }
+                        )
+                    }
+                )
+                if (stateSuggestions.isNotEmpty()) {
+                    DropdownMenu(
+                        expanded = true,
+                        onDismissRequest = {},
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                        modifier = Modifier.fillMaxWidth(0.92f)
+                    ) {
+                        stateSuggestions.forEach { suggestion ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        suggestion.first,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    updateDraft { d ->
+                                        d.copy(
+                                            state = suggestion.first,
+                                            stateCode = suggestion.second
+                                        )
+                                    }
+                                    focusManager.clearFocus()
+                                }
+                            )
+                        }
+                    }
+                }
+                StateDropdownMenu(
+                    expanded = dropdownExpanded,
+                    onDismissRequest = { dropdownExpanded = false },
+                    onStateSelected = { pair ->
+                        updateDraft { d -> d.copy(state = pair.first, stateCode = pair.second) }
+                        dropdownExpanded = false
+                        focusManager.clearFocus()
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Registered under GST",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.textPrimary
+                    )
+                    Text(
+                        text = "Adds the GST state code, GSTIN and PAN fields to the next step.",
+                        fontSize = 12.sp,
+                        color = AppColors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = draft.gstEnabled,
+                    onCheckedChange = { checked -> updateDraft { d -> d.copy(gstEnabled = checked) } },
+                    colors = SwitchDefaults.colors(checkedTrackColor = AppColors.primary)
+                )
+            }
+
+            if (draft.gstEnabled) {
+                RetailTextField(
+                    value = draft.stateCode,
+                    onValueChange = {},
+                    label = "GST State Code",
+                    readOnly = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SetupTaxBankScreen(
+    viewModel: AppViewModel,
+    draft: SetupDraft,
+    updateDraft: DraftUpdate,
+    onBack: () -> Unit,
+    onFinish: (loadSampleData: Boolean) -> Unit
+) {
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
+    var isGstinLoading by remember { mutableStateOf(false) }
+    var gstinValid by remember { mutableStateOf<Boolean?>(null) }
+    var isIfscLoading by remember { mutableStateOf(false) }
+    var ifscMessage by remember { mutableStateOf("") }
+    var askForSampleData by remember { mutableStateOf(false) }
+
+    var showAccountNo by rememberSaveable { mutableStateOf(draft.accountNo.isNotBlank()) }
+    var showIfsc by rememberSaveable { mutableStateOf(draft.ifsc.isNotBlank()) }
+    var showBankBranch by rememberSaveable { mutableStateOf(draft.bankBranch.isNotBlank()) }
+    var showPan by rememberSaveable { mutableStateOf(draft.pan.isNotBlank()) }
+
+    WizardScaffold(
+        title = "Tax & bank",
+        subtitle = "Business Profile Setup",
+        stepLabel = "Step 3 of 3",
+        stepProgress = 3,
+        onBack = onBack,
+        onNext = { askForSampleData = true },
+        nextLabel = "Finish Setup",
+        nextEnabled = !draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true),
+        hint = when {
+            !draft.gstEnabled -> null
+            draft.gstin.isBlank() -> "Required to continue: GSTIN"
+            draft.gstin.length != 15 || gstinValid == false -> "Enter a valid 15-character GSTIN"
+            else -> null
+        }
+    ) {
+        // Bank Details first
+        SetupCard {
+            Text(
+                text = "Bank Details for Invoice Payments",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AppColors.primaryText
+            )
+
+            // Bank Name first (open text field)
+            RetailTextField(
+                value = draft.bankName,
+                onValueChange = { updateDraft { d -> d.copy(bankName = it) } },
+                label = "Bank Name",
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+            )
+
+            // Optional Account Number
+            if (showAccountNo || draft.accountNo.isNotBlank()) {
+                RetailTextField(
+                    value = draft.accountNo,
+                    onValueChange = { input ->
+                        updateDraft { d ->
+                            d.copy(
+                                accountNo = input.filter(
+                                    Char::isDigit
+                                )
+                            )
+                        }
+                    },
+                    label = "Account Number",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            showAccountNo = false
+                            updateDraft { d -> d.copy(accountNo = "") }
+                        }) {
+                            Icon(
+                                imageVector = AppIcons.Remove,
+                                contentDescription = "Remove Account Number",
+                                tint = AppColors.textSecondary
+                            )
+                        }
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAccountNo = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = AppColors.primaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add Account Number",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.primaryText
+                    )
+                }
+            }
+
+            // Optional IFSC Code
+            if (showIfsc || draft.ifsc.isNotBlank()) {
+                RetailTextField(
+                    value = draft.ifsc,
+                    onValueChange = { input ->
+                        val ifsc = normalizeIfsc(input)
+                        if (ifsc.length <= 11) {
+                            updateDraft { d -> d.copy(ifsc = ifsc) }
+                            ifscMessage = ""
+                        }
+                    },
+                    label = "IFSC Code",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isIfscLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            IconButton(onClick = {
+                                showIfsc = false
+                                updateDraft { d -> d.copy(ifsc = "", bankBranch = "") }
+                                ifscMessage = ""
+                            }) {
+                                Icon(
+                                    imageVector = AppIcons.Remove,
+                                    contentDescription = "Remove IFSC",
+                                    tint = AppColors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showIfsc = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = AppColors.primaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add IFSC Code",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.primaryText
+                    )
+                }
+            }
+
+            IfscVerifyEffect(
+                viewModel = viewModel,
+                ifsc = draft.ifsc,
+                onStart = { isIfscLoading = true },
+                onFinish = { isIfscLoading = false },
+                onResolved = { bank, branch, message ->
+                    updateDraft { d -> d.copy(bankName = bank, bankBranch = branch) }
+                    ifscMessage = message
+                }
+            )
+
+            if (ifscMessage.isNotBlank()) {
+                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 12.sp)
+            }
+
+            // Optional Bank Branch
+            if (showBankBranch || draft.bankBranch.isNotBlank()) {
+                RetailTextField(
+                    value = draft.bankBranch,
+                    onValueChange = { updateDraft { d -> d.copy(bankBranch = it) } },
+                    label = "Bank Branch",
+                    keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            showBankBranch = false
+                            updateDraft { d -> d.copy(bankBranch = "") }
+                        }) {
+                            Icon(
+                                imageVector = AppIcons.Remove,
+                                contentDescription = "Remove Bank Branch",
+                                tint = AppColors.textSecondary
+                            )
+                        }
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showBankBranch = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = AppColors.primaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add Bank Branch",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.primaryText
+                    )
+                }
+            }
+        }
+
+        // Tax Details second (if GST enabled)
+        if (draft.gstEnabled) {
+            SetupCard {
+                Text(
+                    text = "Tax Details (GST)",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.primaryText
+                )
+
+                // GSTIN remains open
+                RetailTextField(
+                    value = draft.gstin,
+                    onValueChange = { input ->
+                        val result = parseGstinInput(input, draft.pan, draft.state, draft.stateCode)
+                        updateDraft { d ->
+                            var next = d.copy(gstin = result.gstin)
+                            if (result.valid == true) {
+                                next = next.copy(pan = result.pan)
+                                result.stateName?.let {
+                                    next = next.copy(state = it, stateCode = result.stateCode)
+                                }
+                            }
+                            next
+                        }
+                        gstinValid = result.valid
+                        if (result.gstin.length == 15) {
+                            isGstinLoading = true
+                            viewModel.fetchGstinDetails(result.gstin) { trade, legal ->
+                                isGstinLoading = false
+                                val detectedName = trade ?: legal
+                                if (!detectedName.isNullOrBlank()) {
+                                    updateDraft { d ->
+                                        if (d.businessName.isBlank()) d.copy(
+                                            businessName = detectedName
+                                        ) else d
+                                    }
+                                }
+                            }
+                        } else {
+                            isGstinLoading = false
+                        }
+                    },
+                    label = "GSTIN *",
+                    isError = gstinValid == false,
+                    supportingText = if (gstinValid == false) {
+                        {
+                            Text(
+                                "Invalid GSTIN format or checksum",
+                                color = AppColors.error,
+                                fontSize = 12.sp
+                            )
+                        }
+                    } else null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    trailingIcon = {
+                        if (isGstinLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    }
+                )
+
+                // Optional PAN
+                if (showPan || draft.pan.isNotBlank()) {
+                    RetailTextField(
+                        value = draft.pan,
+                        onValueChange = { input -> updateDraft { d -> d.copy(pan = input.uppercase()) } },
+                        label = "PAN",
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                showPan = false
+                                updateDraft { d -> d.copy(pan = "") }
+                            }) {
+                                Icon(
+                                    imageVector = AppIcons.Remove,
+                                    contentDescription = "Remove PAN",
+                                    tint = AppColors.textSecondary
+                                )
+                            }
+                        }
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPan = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Add,
+                            contentDescription = null,
+                            tint = AppColors.primaryText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Add PAN",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppColors.primaryText
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (askForSampleData) {
+        AlertDialog(
+            onDismissRequest = { askForSampleData = false },
+            containerColor = AppColors.cardBg,
+            titleContentColor = AppColors.textPrimary,
+            textContentColor = AppColors.textSecondary,
+            title = {
+                Text(
+                    "Explore with Sample Data?",
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    "Would you like to load sample products, parties, and vouchers to instantly see how the charts, outstanding balances, and GST summary ledger reports operate?",
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onFinish(true) },
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                ) {
+                    Text("Yes, Import")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onFinish(false) }) {
+                    Text("No, Start Clean", color = AppColors.primaryText)
+                }
+            }
+        )
+    }
+}
+
+enum class RequiredBusinessField(val label: String) {
+    BusinessName("Business Name"),
+    Address("Address"),
+    PinCode("PIN Code")
+}
+
+enum class SetupStep {
+    Onboarding1, Onboarding2, Terms, Permission, Basic, Location, TaxBank
+}
+
+/** Fields a given wizard step refuses to advance without. */
+fun missingFieldsFor(
+    step: SetupStep,
+    businessName: String,
+    address: String,
+    pinCode: String
+): List<RequiredBusinessField> = when (step) {
+    SetupStep.Basic -> buildList {
+        if (businessName.isBlank()) add(RequiredBusinessField.BusinessName)
+    }
+
+    SetupStep.Location -> buildList {
+        if (address.isBlank()) add(RequiredBusinessField.Address)
+        if (pinCode.isBlank()) add(RequiredBusinessField.PinCode)
+    }
+
+    else -> emptyList()
+}
+
+fun resolveIndianStateInfo(rawValue: String): Pair<String, String>? {
+    val normalized = normalizeStateKey(rawValue)
+    if (normalized.isBlank()) return null
+
+    val stateMap = linkedMapOf<String, Pair<String, String>>()
+    Utils.INDIAN_STATES.forEach { (name, code) ->
+        stateMap[normalizeStateKey(name)] = name to code
+    }
+
+    val aliases = mapOf(
+        "jammu and kashmir" to ("Jammu & Kashmir" to "01"),
+        "nct of delhi" to ("Delhi" to "07"),
+        "new delhi" to ("Delhi" to "07"),
+        "orissa" to ("Odisha" to "21"),
+        "pondicherry" to ("Puducherry" to "34"),
+        "andaman and nicobar" to ("Andaman & Nicobar Islands" to "35"),
+        "andaman nicobar islands" to ("Andaman & Nicobar Islands" to "35"),
+        "dadra and nagar haveli" to ("Dadra & Nagar Haveli" to "26"),
+        "daman and diu" to ("Daman & Diu" to "25"),
+        "dadra and nagar haveli and daman and diu" to ("Dadra & Nagar Haveli" to "26"),
+        "andhra pradesh new" to ("Andhra Pradesh" to "37"),
+        "uttaranchal" to ("Uttarakhand" to "05"),
+        "lucknow" to ("Uttar Pradesh" to "09"),
+        "kolkata" to ("West Bengal" to "19"),
+        "calcutta" to ("West Bengal" to "19"),
+        "mumbai" to ("Maharashtra" to "27"),
+        "bombay" to ("Maharashtra" to "27"),
+        "bengaluru" to ("Karnataka" to "29"),
+        "bangalore" to ("Karnataka" to "29"),
+        "chennai" to ("Tamil Nadu" to "33")
+    )
+
+    return stateMap[normalized]
+        ?: aliases[normalized]
+        ?: stateMap.entries.firstOrNull { normalized.contains(it.key) || it.key.contains(normalized) }?.value
+}
+
+private fun normalizeStateKey(value: String): String = value
+    .trim()
+    .lowercase(Locale.ENGLISH)
+    .replace("&", " and ")
+    .replace(Regex("[^a-z0-9 ]"), " ")
+    .replace(Regex("\\s+"), " ")
+
+private fun hasLocationPermission(context: Context): Boolean {
+    val fine = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    return fine || coarse
+}
+
+@android.annotation.SuppressLint("MissingPermission")
+private suspend fun getLastKnownLocation(context: Context): Location? {
+    if (!hasLocationPermission(context)) return null
+    return suspendCancellableCoroutine { continuation ->
+        runCatching {
+            LocationServices.getFusedLocationProviderClient(context)
+                .lastLocation
+                .addOnSuccessListener { continuation.resume(it) }
+                .addOnFailureListener { continuation.resume(null) }
+        }.onFailure {
+            continuation.resume(null)
+        }
+    }
+}
+
+data class DetectedLocation(
+    val state: String,
+    val stateCode: String,
+    val pin: String,
+    val city: String
+)
+
+private suspend fun reverseGeocodeStateInfo(
+    context: Context,
+    latitude: Double,
+    longitude: Double
+): DetectedLocation? = withContext(Dispatchers.IO) {
+    if (!Geocoder.isPresent()) return@withContext null
+    runCatching {
+        @Suppress("DEPRECATION")
+        val addresses = Geocoder(context, Locale("en", "IN"))
+            .getFromLocation(latitude, longitude, 5)
+            .orEmpty()
+
+        // ponytail: geocoder postalCode is town-level approximate (may be a neighbouring town's pin);
+        // upgrade path = cross-check via fetchPinLookup, which already runs on the prefilled pin in SetupLocationScreen
+        addresses.firstNotNullOfOrNull { address ->
+            val stateInfo = sequenceOf(
+                address.adminArea,
+                address.subAdminArea,
+                address.locality,
+                address.subLocality
+            )
+                .mapNotNull { candidate -> candidate?.takeIf { it.isNotBlank() } }
+                .mapNotNull(::resolveIndianStateInfo)
+                .firstOrNull() ?: return@firstNotNullOfOrNull null
+            DetectedLocation(
+                state = stateInfo.first,
+                stateCode = stateInfo.second,
+                pin = address.postalCode?.trim().orEmpty()
+                    .takeIf { it.length == 6 && it.all { c -> c.isDigit() } } ?: "",
+                city = address.locality?.trim().orEmpty()
+            )
+        }
+    }.getOrNull()
+}
+
+suspend fun detectGstStateInfoFromLocation(context: Context): DetectedLocation? {
+    val location = getLastKnownLocation(context) ?: return null
+    return reverseGeocodeStateInfo(context, location.latitude, location.longitude)
+}
+
+/**
+ * Single source of truth for the Terms & Conditions and Privacy Policy
+ * texts. Used by both the onboarding agreement screen (FirstRunFlow) and
+ * the About Mavo screen popups, so updating the wording in one place
+ * updates it everywhere.
+ */
+object LegalTexts {
+    const val TERMS =
+        "1. Acceptance of Terms: By using Mavo, you agree to comply with and be bound by these terms.\n\n2. Usage: Mavo is an offline-first accounting companion. You are responsible for maintaining the security of your device and data.\n\n3. Liability: Mavo is provided as-is without warranty of any kind."
+
+    const val PRIVACY =
+        "1. Data Privacy: Mavo operates primarily offline. Your financial data stays securely on your local device.\n\n2. Cloud Backup: Cloud backups are optional and encrypted.\n\n3. No Tracking: We do not sell or share your personal business data with third parties."
+}
