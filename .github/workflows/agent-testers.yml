@@ -58,7 +58,7 @@ on:
         default: ""
       model:
         description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. opencode:<provider>/<model>: OpenCode, Android only, key in the LLM_API_KEY secret"
-        default: opencode:openrouter/google/gemini-4-neon
+        default: opencode:openrouter/nvidia/nemotron-3.5-super-vl:free
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
