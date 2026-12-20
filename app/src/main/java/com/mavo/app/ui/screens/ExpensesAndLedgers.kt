@@ -153,7 +153,7 @@ private class LedgerKind(
     val csvFileName: String,
     val voucherType: String,
     val categories: List<String>,
-    val save: (AppViewModel, LedgerDraft, onSuccess: () -> Unit) -> Unit,
+    val save: (AppViewModel, LedgerDraft, onSuccess: () -> Unit, onError: (Throwable) -> Unit) -> Unit,
     val delete: (AppViewModel, String) -> Unit
 )
 
@@ -167,7 +167,7 @@ private val IncomeKind = LedgerKind(
     csvFileName = "Mavo_Income.csv",
     voucherType = "INCOME",
     categories = incomeCategories,
-    save = { viewModel, draft, onSuccess ->
+    save = { viewModel, draft, onSuccess, onError ->
         viewModel.saveIncome(
             Income(
                 id = draft.id,
@@ -180,7 +180,8 @@ private val IncomeKind = LedgerKind(
                 attachmentPath = draft.attachmentPath,
                 voucherNo = draft.voucherNo
             ),
-            onSuccess
+            onSuccess = onSuccess,
+            onError = onError
         )
     },
     delete = { viewModel, id -> viewModel.deleteIncome(id) }
@@ -196,7 +197,7 @@ private val ExpenseKind = LedgerKind(
     csvFileName = "Mavo_Expenses.csv",
     voucherType = "EXPENSE",
     categories = expenseCategories,
-    save = { viewModel, draft, onSuccess ->
+    save = { viewModel, draft, onSuccess, onError ->
         viewModel.saveExpense(
             Expense(
                 id = draft.id,
@@ -209,11 +210,18 @@ private val ExpenseKind = LedgerKind(
                 attachmentPath = draft.attachmentPath,
                 voucherNo = draft.voucherNo
             ),
-            onSuccess
+            onSuccess = onSuccess,
+            onError = onError
         )
     },
     delete = { viewModel, id -> viewModel.deleteExpense(id) }
 )
+
+private fun deleteAttachmentFile(path: String) {
+    if (path.isNotBlank()) {
+        runCatching { java.io.File(path).delete() }
+    }
+}
 
 private fun Expense.toLedgerRow() = LedgerRow(
     id, date, category, description, amount, paymentMode, referenceNo,
@@ -336,6 +344,7 @@ private fun ExpenseIncomeListScreen(
             confirmButton = {
                 TextButton(onClick = {
                     kind.delete(viewModel, row.id)
+                    deleteAttachmentFile(row.attachmentPath)
                     deleteTargetRow = null
                 }) { Text("Delete", color = AppColors.error, fontWeight = FontWeight.Bold) }
             },
@@ -376,12 +385,15 @@ private fun ExpenseIncomeListScreen(
             }
         },
         floatingActionButton = {
+            val fabInteractionSource =
+                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             FloatingActionButton(
                 onClick = { showForm = true },
+                interactionSource = fabInteractionSource,
                 containerColor = AppColors.primary,
                 modifier = Modifier
                     .premiumFabEntrance()
-                    .pressScale()
+                    .pressScale(interactionSource = fabInteractionSource)
             ) {
                 Icon(
                     AppIcons.Add,
@@ -444,8 +456,11 @@ private fun ExpenseIncomeListScreen(
                                 )
                             }
                         }
+                        val exportInteractionSource =
+                            remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Button(
                             enabled = !readState.blocksContent(),
+                            interactionSource = exportInteractionSource,
                             onClick = {
                                 if (filteredRows.isEmpty()) {
                                     Toast.makeText(
@@ -482,7 +497,10 @@ private fun ExpenseIncomeListScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .pressScale(),
+                                .pressScale(
+                                    enabled = !readState.blocksContent(),
+                                    interactionSource = exportInteractionSource
+                                ),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Surface.sectionHeaderBg,
@@ -619,10 +637,26 @@ private fun LedgerEntryScreen(
     var amountError by remember { mutableStateOf(false) }
     var referenceNo by remember(initial?.id) { mutableStateOf(initial?.referenceNo.orEmpty()) }
     var attachmentPath by remember(initial?.id) { mutableStateOf(initial?.attachmentPath.orEmpty()) }
+    var isSaving by remember { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
     val attachLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            attachmentPath = uri?.toString().orEmpty()
+            if (uri != null) {
+                val copied = com.mavo.app.data.copyUriToInternalStorage(
+                    context,
+                    uri,
+                    "receipt_${System.currentTimeMillis()}_${
+                        uri.lastPathSegment?.takeLast(20)
+                            ?.replace(Regex("[^a-zA-Z0-9._-]"), "_") ?: "file"
+                    }"
+                )
+                if (!copied.isNullOrBlank()) {
+                    attachmentPath = copied
+                } else {
+                    Toast.makeText(context, "Could not copy receipt attachment", Toast.LENGTH_SHORT)
+                        .show()
+                }
+            }
         }
 
     LaunchedEffect(date, voucherNoTouched) {
@@ -784,40 +818,36 @@ private fun LedgerEntryScreen(
                 label = { Text(kind.noLabel) },
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = category,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Category") },
-                trailingIcon = {
-                    Icon(
-                        AppIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.padding(8.dp)
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 0.dp)
-            )
-            DropdownMenu(
-                expanded = categoryExpanded,
-                onDismissRequest = { categoryExpanded = false }) {
-                kind.categories.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = { category = option; categoryExpanded = false })
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Category") },
+                    trailingIcon = {
+                        Icon(
+                            AppIcons.ChevronDown,
+                            contentDescription = "Choose Category",
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { categoryExpanded = true }
+                )
+                DropdownMenu(
+                    expanded = categoryExpanded,
+                    onDismissRequest = { categoryExpanded = false }) {
+                    kind.categories.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = { category = option; categoryExpanded = false })
+                    }
                 }
             }
-            OutlinedButton(
-                onClick = { categoryExpanded = true },
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Surface.cardBorder),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Surface.sectionHeaderBg,
-                    contentColor = AppColors.textPrimary
-                )
-            ) { Text("Choose Category") }
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
@@ -868,7 +898,24 @@ private fun LedgerEntryScreen(
                 Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name)
             }
             Button(
-                onClick = {
+                enabled = !isSaving,
+                onClick = save@{
+                    if (isSaving) return@save
+                    val parsedDate = Utils.parseShorthandDate(dateText)
+                    val resolvedDate = if (dateText.isNotBlank()) {
+                        if (parsedDate == null) {
+                            Toast.makeText(
+                                viewModel.getApplication(),
+                                "Enter a valid date (DD/MM/YYYY)",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@save
+                        }
+                        date = parsedDate
+                        dateText = Utils.formatDate(parsedDate)
+                        isDateEditing = false
+                        parsedDate
+                    } else date
                     val amountValue = amount.toDoubleOrNull() ?: 0.0
                     if (amountValue <= 0.0) {
                         amountError = true
@@ -884,11 +931,12 @@ private fun LedgerEntryScreen(
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
+                        isSaving = true
                         kind.save(
                             viewModel,
                             LedgerDraft(
                                 id = initial?.id ?: UUID.randomUUID().toString(),
-                                date = date,
+                                date = resolvedDate,
                                 category = category,
                                 description = description,
                                 amount = amountValue,
@@ -896,10 +944,26 @@ private fun LedgerEntryScreen(
                                 referenceNo = referenceNo,
                                 attachmentPath = attachmentPath,
                                 voucherNo = voucherNo.trim()
-                            )
-                        ) {
-                            onDismiss()
-                        }
+                            ),
+                            {
+                                isSaving = false
+                                val replacedAttachment = initial?.attachmentPath.orEmpty()
+                                if (replacedAttachment.isNotBlank() &&
+                                    replacedAttachment != attachmentPath
+                                ) {
+                                    deleteAttachmentFile(replacedAttachment)
+                                }
+                                onDismiss()
+                            },
+                            { error ->
+                                isSaving = false
+                                Toast.makeText(
+                                    viewModel.getApplication(),
+                                    error.message ?: "Could not save. Please try again.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        )
                     }
                 },
                 modifier = Modifier
@@ -915,6 +979,46 @@ private fun LedgerEntryScreen(
             }
         }
     }
+}
+
+/**
+ * Signed balance per ledger account id: FY opening plus ledger movements.
+ * Party accounts match entries by partyId (their entries are headed
+ * "Party: <name>"); legacy entries with no partyId fall back to the name
+ * only when that party name is unambiguous.
+ */
+internal fun computeLedgerAccountBalances(
+    accounts: List<com.mavo.app.data.LedgerAccount>,
+    entries: List<com.mavo.app.data.LedgerEntry>
+): Map<String, Double> {
+    val balances = mutableMapOf<String, Double>()
+    accounts.forEach { account ->
+        val opening =
+            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
+        balances[account.id] = (balances[account.id] ?: 0.0) + opening
+    }
+    val partyAccountIdByPartyId = accounts.mapNotNull { account ->
+        account.partyId?.let { it to account.id }
+    }.toMap()
+    val nonPartyAccountByName = accounts
+        .filter { it.partyId == null }
+        .associateBy { it.name }
+    val unambiguousLegacyPartyAccountIdByName = accounts
+        .filter { it.partyId != null }
+        .groupBy { it.name }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, list) -> list.first().id }
+    entries.forEach { entry ->
+        val accountId = when {
+            entry.partyId != null -> partyAccountIdByPartyId[entry.partyId]
+            entry.accountHead.startsWith("Party: ") ->
+                unambiguousLegacyPartyAccountIdByName[entry.accountHead.removePrefix("Party: ")]
+
+            else -> nonPartyAccountByName[entry.accountHead]?.id
+        } ?: return@forEach
+        balances[accountId] = (balances[accountId] ?: 0.0) + (entry.debit - entry.credit)
+    }
+    return balances
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -935,6 +1039,8 @@ fun LedgerListScreen(
         ledgerAccountsReadState.blocksContent() || ledgerEntriesReadState.blocksContent()
     var viewingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var editingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
+    var deletingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
+    val partiesForLedgerEdit by viewModel.parties.collectAsState(initial = emptyList())
     val openCreateLedger by viewModel.openCreateLedger.collectAsState()
     LaunchedEffect(openCreateLedger) {
         if (openCreateLedger) {
@@ -951,9 +1057,8 @@ fun LedgerListScreen(
         }
     }
 
-    val balanceMap = remember(ledgerEntries) {
-        ledgerEntries.groupingBy { it.accountHead }
-            .fold(0.0) { acc, entry -> acc + entry.debit - entry.credit }
+    val balanceMap = remember(ledgerAccounts, ledgerEntries) {
+        computeLedgerAccountBalances(ledgerAccounts, ledgerEntries)
     }
 
     val groupedAccounts = remember(ledgerAccounts) {
@@ -965,6 +1070,8 @@ fun LedgerListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.screenBg,
         floatingActionButton = {
+            val ledgerFabInteractionSource =
+                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             FloatingActionButton(
                 onClick = {
                     editingLedger = LedgerAccount(
@@ -977,11 +1084,12 @@ fun LedgerListScreen(
                         isParty = 0
                     )
                 },
+                interactionSource = ledgerFabInteractionSource,
                 containerColor = AppColors.primary,
                 contentColor = AppColors.textOnPrimary,
                 modifier = Modifier
                     .premiumFabEntrance()
-                    .pressScale()
+                    .pressScale(interactionSource = ledgerFabInteractionSource)
                     .testTag("add_ledger_fab")
             ) {
                 Icon(imageVector = AppIcons.Add, contentDescription = "Add Ledger Account")
@@ -1067,7 +1175,7 @@ fun LedgerListScreen(
                                 item(key = account.id) {
                                     EditableLedgerAccountRow(
                                         account = account,
-                                        balance = balanceMap[account.name] ?: 0.0,
+                                        balance = balanceMap[account.id] ?: 0.0,
                                         rowIndex = rowIndex,
                                         onView = { viewingLedger = account },
                                         onEdit = { editingLedger = account },
@@ -1120,6 +1228,14 @@ fun LedgerListScreen(
                             fontSize = 12.sp
                         )
                     }
+                    if (account.isSystem == 0 && account.isParty == 0) {
+                        TextButton(onClick = {
+                            viewingLedger = null
+                            deletingLedger = account
+                        }) {
+                            Text("Delete ledger", color = AppColors.error)
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1141,10 +1257,55 @@ fun LedgerListScreen(
     editingLedger?.let { account ->
         EditLedgerSheet(
             ledger = account,
+            existingAccounts = ledgerAccounts,
             onDismiss = { editingLedger = null },
             onSave = { updated ->
-                viewModel.insertLedgerAccount(updated)
+                val partyId = updated.partyId
+                val party =
+                    partyId?.let { pid -> partiesForLedgerEdit.firstOrNull { it.id == pid } }
+                if (party != null) {
+                    // Party ledgers are owned by the Party row: edit that, and
+                    // the ledger account syncs from it.
+                    viewModel.saveParty(
+                        party.copy(
+                            name = updated.name,
+                            phone = updated.phone,
+                            email = updated.email,
+                            address = updated.address,
+                            gstin = updated.gstin.ifBlank { null },
+                            openingBalance = updated.openingBalance,
+                            balanceType = updated.balanceType
+                        )
+                    )
+                } else {
+                    viewModel.insertLedgerAccount(updated)
+                }
                 editingLedger = null
+            }
+        )
+    }
+
+    deletingLedger?.let { account ->
+        AlertDialog(
+            onDismissRequest = { deletingLedger = null },
+            containerColor = AppColors.cardBg,
+            title = { Text("Delete ledger?", color = AppColors.textPrimary) },
+            text = {
+                Text(
+                    "Delete the \"${account.name}\" ledger account? Its opening balance row is removed; past ledger entries keep their history.",
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteLedgerAccount(account.id)
+                    deletingLedger = null
+                }) { Text("Delete", color = AppColors.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingLedger = null }) {
+                    Text("Cancel", color = AppColors.textPrimary)
+                }
             }
         )
     }
@@ -1165,47 +1326,6 @@ private fun LedgerInfoRow(label: String, value: String) {
             fontWeight = FontWeight.Medium,
             color = AppColors.textPrimary,
             modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun LedgerAccountRow(
-    account: LedgerAccount,
-    balance: Double,
-    rowIndex: Int,
-    onView: () -> Unit,
-    onEdit: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDr = balance >= 0
-    val absBal = kotlin.math.abs(balance)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(AppColors.cardBg, RoundedCornerShape(16.dp))
-            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            account.name,
-            fontWeight = FontWeight.Normal,
-            fontSize = 13.sp,
-            color = AppColors.textPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = if (absBal < 0.01) "Settled" else "${Utils.formatIndianCurrency(absBal)} ${if (isDr) "DR" else "CR"}",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            color = when {
-                absBal < 0.01 -> AppColors.credit
-                isDr -> AppColors.textPrimary
-                else -> AppColors.credit
-            }
         )
     }
 }
@@ -1284,6 +1404,7 @@ private fun EditableLedgerAccountRow(
 @Composable
 private fun EditLedgerSheet(
     ledger: LedgerAccount,
+    existingAccounts: List<LedgerAccount> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (LedgerAccount) -> Unit,
     modifier: Modifier = Modifier
@@ -1295,6 +1416,7 @@ private fun EditLedgerSheet(
     var phone by remember(ledger.id) { mutableStateOf(ledger.phone) }
     var email by remember(ledger.id) { mutableStateOf(ledger.email) }
     var address by remember(ledger.id) { mutableStateOf(ledger.address) }
+    var validationError by remember(ledger.id) { mutableStateOf<String?>(null) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -1433,17 +1555,48 @@ private fun EditLedgerSheet(
                 )
             }
 
+            if (validationError != null) {
+                Text(
+                    text = validationError!!,
+                    color = AppColors.error,
+                    fontSize = 12.sp
+                )
+            }
+
             Button(
-                onClick = {
+                onClick = saveLedger@{
+                    val finalName = if (ledger.isSystem == 1) ledger.name else ledgerName.trim()
+                    if (finalName.isBlank()) {
+                        validationError = "Ledger name is required."
+                        return@saveLedger
+                    }
+                    val duplicateName = ledger.isSystem == 0 && existingAccounts.any {
+                        it.id != ledger.id && it.name.trim().equals(finalName, ignoreCase = true)
+                    }
+                    if (duplicateName) {
+                        validationError = "A ledger named \"$finalName\" already exists."
+                        return@saveLedger
+                    }
+                    val parsedOpening = if (openingBalance.isBlank()) {
+                        0.0
+                    } else {
+                        openingBalance.trim().toDoubleOrNull()
+                    }
+                    if (parsedOpening == null || parsedOpening < 0.0) {
+                        validationError = "Enter a valid non-negative opening balance."
+                        return@saveLedger
+                    }
+                    validationError = null
                     onSave(
                         ledger.copy(
-                            name = if (ledger.isSystem == 1) ledger.name else ledgerName.ifBlank { ledger.name },
-                            groupName = if (ledger.isSystem == 1) ledger.groupName else groupName.ifBlank { ledger.groupName },
-                            openingBalance = openingBalance.toDoubleOrNull() ?: 0.0,
+                            name = finalName,
+                            groupName = if (ledger.isSystem == 1) ledger.groupName else groupName.trim()
+                                .ifBlank { ledger.groupName },
+                            openingBalance = parsedOpening,
                             balanceType = balanceType,
-                            phone = phone,
-                            email = email,
-                            address = address
+                            phone = phone.trim(),
+                            email = email.trim(),
+                            address = address.trim()
                         )
                     )
                 },

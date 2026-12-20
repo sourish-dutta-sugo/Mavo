@@ -3,6 +3,9 @@ package com.mavo.app.services
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -12,6 +15,8 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.print.PrintResultCallbackBridge
+import android.print.pdf.PrintedPdfDocument
+import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
@@ -29,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -36,12 +42,16 @@ import java.security.MessageDigest
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object InvoiceGenerator {
@@ -54,7 +64,8 @@ object InvoiceGenerator {
         val isAdvance: Boolean = false,
         val advanceFor: String = "",
         val referenceNo: String = "",
-        val otherReferences: String = ""
+        val otherReferences: String = "",
+        val previousDue: Double = 0.0
     )
 
     data class InvoiceDocumentData(
@@ -161,7 +172,8 @@ object InvoiceGenerator {
                     gstAmount = obj.optDouble("gst_amount", 0.0)
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("InvoiceGenerator", "Malformed additional charges JSON: ${e.message}")
             emptyList()
         }
     }
@@ -194,7 +206,23 @@ object InvoiceGenerator {
         val items = storedItems.ifEmpty { summaryItemFor(voucher)?.let(::listOf).orEmpty() }
         val party = voucher.partyId?.let { db.partyDao().getPartyById(it) }
         val charges = parseAdditionalCharges(voucher.additionalChargesJson)
-        val extras = loadVoucherExtras(db, voucherId)
+        val rawExtras = loadVoucherExtras(db, voucherId)
+        val previousDue = if (party != null) {
+            val fyBalance = db.partyFinancialYearBalanceDao()
+                .getBalance(party.id, voucher.financialYearCode)
+            val openingBal = fyBalance?.openingBalance ?: party.openingBalance
+            val balType = fyBalance?.balanceType ?: party.balanceType
+            val signedOpening =
+                if (balType.equals("CR", ignoreCase = true)) -openingBal else openingBal
+            val partyEntries = db.ledgerDao()
+                .getAllLedgerEntriesForYearSync(voucher.financialYearCode)
+                .filter { it.partyId == party.id && it.voucherId != voucher.id && it.date <= voucher.date }
+            val netBefore = signedOpening + partyEntries.sumOf { it.debit - it.credit }
+            netBefore.coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        val extras = rawExtras.copy(previousDue = previousDue)
         return InvoiceDocumentData(
             voucher = voucher,
             items = items,
@@ -292,7 +320,7 @@ object InvoiceGenerator {
         )
         val paymentSnapshot = InvoicePaymentSnapshot(
             modeLabel = resolvePaymentLabel(voucher, renderExtras),
-            previousDue = 0.0,
+            previousDue = renderExtras.previousDue,
             currentInvoiceAmount = voucher.netAmount,
             advanceReceived = if (renderExtras.isAdvance) voucher.netAmount else 0.0,
             partPaymentReceived = renderExtras.partialAmountPaid.coerceAtLeast(0.0),
@@ -327,7 +355,7 @@ object InvoiceGenerator {
             issuedAtLabel = invoiceDateFormat.format(
                 Instant.ofEpochMilli(voucher.date).atZone(ZoneId.systemDefault())
             ),
-            dueDateLabel = "",
+            dueDateLabel = paymentSnapshot.dueDateLabel,
             business = business,
             buyer = party,
             voucher = voucher,
@@ -351,11 +379,28 @@ object InvoiceGenerator {
         val cacheDir = File(context.cacheDir, "mavo-invoice-render")
         if (!cacheDir.exists()) cacheDir.mkdirs()
         val pdfFile = File(cacheDir, "${bundle.cacheKey}.pdf")
-        if (pdfFile.exists()) {
-            pdfFile.delete()
+        if (pdfFile.exists() && runCatching { validatePdfFile(pdfFile, bundle) }.isSuccess) {
+            pdfFile.setLastModified(System.currentTimeMillis())
+            return pdfFile
         }
-        renderHtmlToPdf(context, bundle.html, bundle.document.invoiceNumber, pdfFile)
-        validatePdfFile(pdfFile, bundle)
+        val tmpFile = File(cacheDir, "${bundle.cacheKey}.${UUID.randomUUID()}.tmp")
+        try {
+            renderHtmlToPdf(context, bundle.html, bundle.document.invoiceNumber, tmpFile)
+            validatePdfFile(tmpFile, bundle)
+            if (pdfFile.exists()) pdfFile.delete()
+            if (!tmpFile.renameTo(pdfFile)) {
+                tmpFile.copyTo(pdfFile, overwrite = true)
+                tmpFile.delete()
+            }
+        } catch (e: Exception) {
+            tmpFile.delete()
+            throw e
+        }
+        // Keep cache bounded to the 20 most recent PDFs.
+        cacheDir.listFiles { f -> f.isFile && f.extension == "pdf" }
+            ?.sortedByDescending { it.lastModified() }
+            ?.drop(20)
+            ?.forEach { it.delete() }
         return pdfFile
     }
 
@@ -397,7 +442,7 @@ object InvoiceGenerator {
         }
         val paymentSnapshot = InvoicePaymentSnapshot(
             modeLabel = resolvePaymentLabel(source.voucher, source.extras),
-            previousDue = 0.0,
+            previousDue = source.extras.previousDue,
             currentInvoiceAmount = source.voucher.netAmount,
             advanceReceived = advanceReceived,
             partPaymentReceived = partPaymentReceived,
@@ -491,12 +536,6 @@ object InvoiceGenerator {
     private suspend fun validateInvoiceDocument(document: InvoiceDocument) {
         check(document.invoiceNumber.isNotBlank()) { "Invoice number is missing." }
         check(document.business.businessName.isNotBlank()) { "Business name is missing." }
-        // Imported/legacy vouchers can have header totals that differ from their
-        // line items (or no items at all). A printable document matters more than
-        // strict arithmetic here; the document is generated either way.
-        document.business.logoPath?.takeIf { it.isNotBlank() }?.let {
-            check(File(it).exists()) { "Business logo file not found." }
-        }
     }
 
     private fun buildInvoiceHtml(document: InvoiceDocument): String {
@@ -517,7 +556,7 @@ object InvoiceGenerator {
         )
         val showSignature =
             business.showSignature && !business.signaturePath.isNullOrBlank() && File(business.signaturePath!!).exists()
-        val isIntrastate = !voucher.isIgst && buyer?.stateCode == business.stateCode
+        val isIntrastate = !voucher.isIgst
         val showLogo =
             business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath!!).exists()
         val dueDateValue = document.dueDateLabel.ifBlank { "-" }
@@ -1153,31 +1192,19 @@ object InvoiceGenerator {
                 document.totals.taxableAmount
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'>${
-            rateLabel(
-                document.taxSummary.firstOrNull()?.cgstRate ?: 0.0
-            )
-        }</td>
+            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000000;padding:3px 4px;'>${
             formatMoney(
                 document.totals.cgst
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'>${
-            rateLabel(
-                document.taxSummary.firstOrNull()?.sgstRate ?: 0.0
-            )
-        }</td>
+            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000000;padding:3px 4px;'>${
             formatMoney(
                 document.totals.sgst
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'>${
-            rateLabel(
-                document.taxSummary.firstOrNull()?.igstRate ?: 0.0
-            )
-        }</td>
+            <td class='center bold num' style='border:1px solid #000000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000000;padding:3px 4px;'>${
             formatMoney(
                 document.totals.igst
@@ -1202,9 +1229,12 @@ object InvoiceGenerator {
         withContext(Dispatchers.Main) {
             val webView = createConfiguredWebView(context)
             try {
-                loadHtmlIntoWebView(webView, html)
-                writePrintAdapterToFile(webView, jobName, outputFile)
+                withTimeout(15_000L) {
+                    loadHtmlIntoWebView(webView, html)
+                    writePrintAdapterToFile(webView, jobName, outputFile)
+                }
             } finally {
+                runCatching { webView.stopLoading() }
                 webView.destroy()
             }
         }
@@ -1217,6 +1247,7 @@ object InvoiceGenerator {
 
     private suspend fun loadHtmlIntoWebView(webView: WebView, html: String) {
         suspendCancellableCoroutine<Unit> { continuation ->
+            continuation.invokeOnCancellation { runCatching { webView.stopLoading() } }
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     val target = view ?: return
@@ -1472,10 +1503,13 @@ object InvoiceGenerator {
     }
 
     fun amountInWords(amount: Double): String {
-        val safeAmount = amount.coerceAtLeast(0.0)
-        val rupees = safeAmount.toLong()
-        val paise = ((safeAmount - rupees) * 100).roundToInt().coerceIn(0, 99)
-        var result = "INR ${numToWords(rupees).trim().ifBlank { "Zero" }}"
+        val isNegative = amount < -0.005
+        // Round to paise first so 10.999 carries into Eleven, not 99 paise.
+        val totalPaise = kotlin.math.round(abs(amount) * 100).toLong()
+        val rupees = totalPaise / 100
+        val paise = (totalPaise % 100).toInt()
+        val prefix = if (isNegative) "INR Minus " else "INR "
+        var result = "$prefix${numToWords(rupees).trim().ifBlank { "Zero" }}"
         if (paise > 0) {
             result += " and ${numToWords(paise.toLong()).trim()} Paise"
         }
@@ -1537,7 +1571,7 @@ fun configureInvoiceWebView(webView: WebView) {
         @Suppress("DEPRECATION")
         allowFileAccessFromFileURLs = true
         @Suppress("DEPRECATION")
-        allowUniversalAccessFromFileURLs = true
+        allowUniversalAccessFromFileURLs = false
         javaScriptEnabled = false
         setSupportZoom(true)
         builtInZoomControls = true
@@ -1556,7 +1590,7 @@ fun printInvoice(
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
     printManager.print(
         safeName,
-        PdfFilePrintAdapter(pdfFile, safeName),
+        PdfFilePrintAdapter(context.applicationContext, pdfFile, safeName),
         PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
             .build()
@@ -1571,9 +1605,12 @@ fun printInvoice(
  * Save As writes) avoids WebView layout/lifecycle entirely.
  */
 private class PdfFilePrintAdapter(
+    private val context: Context,
     private val pdfFile: File,
     private val jobName: String
 ) : PrintDocumentAdapter() {
+
+    private var lastAttributes: PrintAttributes? = null
 
     override fun onLayout(
         oldAttributes: PrintAttributes?,
@@ -1582,12 +1619,17 @@ private class PdfFilePrintAdapter(
         callback: LayoutResultCallback,
         extras: android.os.Bundle?
     ) {
-        val pageCount = PdfRenderer(
-            ParcelFileDescriptor.open(
-                pdfFile,
-                ParcelFileDescriptor.MODE_READ_ONLY
-            )
-        ).use { it.pageCount }
+        if (signal?.isCanceled == true) {
+            callback.onLayoutCancelled()
+            return
+        }
+        lastAttributes = newAttributes
+        val pageCount = ParcelFileDescriptor.open(
+            pdfFile,
+            ParcelFileDescriptor.MODE_READ_ONLY
+        ).use { pfd ->
+            PdfRenderer(pfd).use { it.pageCount }
+        }
         val info = PrintDocumentInfo.Builder(jobName)
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
             .setPageCount(pageCount)
@@ -1602,10 +1644,71 @@ private class PdfFilePrintAdapter(
         callback: WriteResultCallback
     ) {
         try {
-            ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                pdfFile.inputStream().use { input -> input.copyTo(output) }
+            val isAllPages = pages.isEmpty() || pages.any {
+                it.start == PageRange.ALL_PAGES.start && it.end == PageRange.ALL_PAGES.end
             }
-            callback.onWriteFinished(pages)
+            if (isAllPages) {
+                ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                    pdfFile.inputStream().use { input -> input.copyTo(output) }
+                }
+                callback.onWriteFinished(pages)
+                return
+            }
+
+            ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    val selectedIndices = (0 until renderer.pageCount).filter { idx ->
+                        pages.any { range -> idx in range.start..range.end }
+                    }
+                    if (selectedIndices.isEmpty() || selectedIndices.size == renderer.pageCount) {
+                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                            pdfFile.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        callback.onWriteFinished(pages)
+                        return
+                    }
+                    val attrs = lastAttributes ?: PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .build()
+                    val outDoc = PrintedPdfDocument(context, attrs)
+                    try {
+                        selectedIndices.forEach { pageIndex ->
+                            if (signal?.isCanceled == true) {
+                                callback.onWriteCancelled()
+                                return
+                            }
+                            renderer.openPage(pageIndex).use { page ->
+                                val outPage = outDoc.startPage(pageIndex)
+                                val bmp = Bitmap.createBitmap(
+                                    outPage.info.pageWidth.coerceAtLeast(1),
+                                    outPage.info.pageHeight.coerceAtLeast(1),
+                                    Bitmap.Config.ARGB_8888
+                                )
+                                try {
+                                    Canvas(bmp).drawColor(Color.WHITE)
+                                    page.render(
+                                        bmp,
+                                        null,
+                                        null,
+                                        PdfRenderer.Page.RENDER_MODE_FOR_PRINT
+                                    )
+                                    outPage.canvas.drawBitmap(bmp, 0f, 0f, null)
+                                } finally {
+                                    bmp.recycle()
+                                }
+                                outDoc.finishPage(outPage)
+                            }
+                        }
+                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                            outDoc.writeTo(output)
+                        }
+                        callback.onWriteFinished(pages)
+                    } finally {
+                        outDoc.close()
+                    }
+                }
+            }
         } catch (error: Exception) {
             callback.onWriteFailed(error.message)
         }
@@ -1641,11 +1744,37 @@ private fun rateLabel(value: Double): String =
         value
     ) else String.format(Locale.ENGLISH, "%.2f%%", value)
 
-private fun formatDueDateText(raw: String): String {
-    val millis = raw.toLongOrNull()
-    return if (millis != null) {
-        SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(millis))
-    } else {
-        raw
+private val dueDateInputFormatters = listOf(
+    DateTimeFormatter.ISO_LOCAL_DATE,
+    DateTimeFormatter.ofPattern("dd-MM-uuuu"),
+    DateTimeFormatter.ofPattern("dd/MM/uuuu"),
+    DateTimeFormatter.ofPattern("d/M/uuuu"),
+    DateTimeFormatter.ofPattern("dd-MMM-uuuu"),
+    DateTimeFormatter.ofPattern("dd-MMM-uu"),
+    DateTimeFormatter.ofPattern("dd MMM uuuu")
+).map { it.withResolverStyle(ResolverStyle.STRICT) }
+
+private val dueDateOutputFormatter = DateTimeFormatter.ofPattern("dd-MMM-yy", Locale.ENGLISH)
+
+internal fun formatDueDateText(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return ""
+    trimmed.toDoubleOrNull()?.let { num ->
+        val date = when {
+            num in 20000.0..80000.0 -> LocalDate.of(1899, 12, 30).plusDays(num.toLong())
+            num > 1_000_000_000_000.0 -> Instant.ofEpochMilli(num.toLong())
+                .atZone(ZoneId.systemDefault()).toLocalDate()
+
+            num in 1_000_000_000.0..10_000_000_000.0 -> Instant.ofEpochMilli((num * 1000).toLong())
+                .atZone(ZoneId.systemDefault()).toLocalDate()
+
+            else -> null
+        }
+        if (date != null) return dueDateOutputFormatter.format(date)
     }
+    for (formatter in dueDateInputFormatters) {
+        val parsed = runCatching { LocalDate.parse(trimmed, formatter) }.getOrNull()
+        if (parsed != null) return dueDateOutputFormatter.format(parsed)
+    }
+    return trimmed
 }

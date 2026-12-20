@@ -442,15 +442,68 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
         """.trimIndent()
 
     // Legacy codes were written as "2026 to 2027"; canonical format is "2026-27".
-    // The LIKE guard makes this a no-op once rows are normalized.
+    // Preserve flags/rows and never blindly delete non-PK rows like vouchers.
     fun normalizeFinancialYearCode(tableName: String, columnName: String) {
         if (!tableExists(tableName) || columnName !in tableColumns(tableName)) return
+        val hasLegacy = db.query("SELECT 1 FROM $tableName WHERE $columnName LIKE '% to %' LIMIT 1")
+            .use { it.moveToFirst() }
+        if (!hasLegacy) return
+
+        if (tableName == "financial_years") {
+            db.execSQL(
+                """
+                UPDATE financial_years
+                SET isClosed = MAX(
+                        isClosed,
+                        COALESCE((SELECT MAX(l.isClosed) FROM financial_years l WHERE l.code LIKE '% to %' AND (substr(l.code, 1, 4) || '-' || substr(l.code, 11, 2)) = financial_years.code), 0)
+                    ),
+                    isLocked = MAX(
+                        isLocked,
+                        COALESCE((SELECT MAX(l.isLocked) FROM financial_years l WHERE l.code LIKE '% to %' AND (substr(l.code, 1, 4) || '-' || substr(l.code, 11, 2)) = financial_years.code), 0)
+                    ),
+                    closedAt = COALESCE(
+                        closedAt,
+                        (SELECT MAX(l.closedAt) FROM financial_years l WHERE l.code LIKE '% to %' AND (substr(l.code, 1, 4) || '-' || substr(l.code, 11, 2)) = financial_years.code)
+                    ),
+                    lockedAt = COALESCE(
+                        lockedAt,
+                        (SELECT MAX(l.lockedAt) FROM financial_years l WHERE l.code LIKE '% to %' AND (substr(l.code, 1, 4) || '-' || substr(l.code, 11, 2)) = financial_years.code)
+                    )
+                WHERE code IN (SELECT substr(l.code, 1, 4) || '-' || substr(l.code, 11, 2) FROM financial_years l WHERE l.code LIKE '% to %')
+                """.trimIndent()
+            )
+        }
+
         db.execSQL(
             "UPDATE OR IGNORE $tableName SET $columnName = substr($columnName, 1, 4) || '-' || substr($columnName, 11, 2) " +
                 "WHERE $columnName LIKE '% to %'"
         )
-        // PK tables: a both-formats duplicate blocks the update above; canonical row wins.
-        db.execSQL("DELETE FROM $tableName WHERE $columnName LIKE '% to %'")
+
+        when (tableName) {
+            "financial_years" -> {
+                db.execSQL(
+                    "DELETE FROM financial_years WHERE code LIKE '% to %' AND EXISTS (SELECT 1 FROM financial_years c WHERE c.code = substr(financial_years.code, 1, 4) || '-' || substr(financial_years.code, 11, 2))"
+                )
+            }
+
+            "party_financial_year_balances" -> {
+                db.execSQL(
+                    "DELETE FROM party_financial_year_balances WHERE financialYearCode LIKE '% to %' AND EXISTS (SELECT 1 FROM party_financial_year_balances c WHERE c.partyId = party_financial_year_balances.partyId AND c.financialYearCode = substr(party_financial_year_balances.financialYearCode, 1, 4) || '-' || substr(party_financial_year_balances.financialYearCode, 11, 2))"
+                )
+            }
+
+            "product_financial_year_balances" -> {
+                db.execSQL(
+                    "DELETE FROM product_financial_year_balances WHERE financialYearCode LIKE '% to %' AND EXISTS (SELECT 1 FROM product_financial_year_balances c WHERE c.productId = product_financial_year_balances.productId AND c.financialYearCode = substr(product_financial_year_balances.financialYearCode, 1, 4) || '-' || substr(product_financial_year_balances.financialYearCode, 11, 2))"
+                )
+            }
+
+            "ledger_account_financial_year_balances" -> {
+                db.execSQL(
+                    "DELETE FROM ledger_account_financial_year_balances WHERE financialYearCode LIKE '% to %' AND EXISTS (SELECT 1 FROM ledger_account_financial_year_balances c WHERE c.accountId = ledger_account_financial_year_balances.accountId AND c.financialYearCode = substr(ledger_account_financial_year_balances.financialYearCode, 1, 4) || '-' || substr(ledger_account_financial_year_balances.financialYearCode, 11, 2))"
+                )
+            }
+        }
     }
 
     normalizeFinancialYearCode("vouchers", "financialYearCode")
@@ -540,29 +593,35 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
     }
 
     val businessProfileColumns = if (tableExists("business_profile")) tableColumns("business_profile") else emptySet()
-    val defaultYearCode = if ("fyLabel" in businessProfileColumns) {
+    val rawProfileFy = if ("fyLabel" in businessProfileColumns) {
         db.query("SELECT fyLabel FROM business_profile WHERE id = 1 LIMIT 1").use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0).orEmpty().ifBlank { currentFinancialYear } else currentFinancialYear
+            if (cursor.moveToFirst()) cursor.getString(0).orEmpty().trim() else ""
         }
     } else {
-        currentFinancialYear
+        ""
     }
+    val defaultYearCode = rawProfileFy.takeIf {
+        it.isNotBlank() && runCatching { FinancialYearUtils.startDateFor(it) }.isSuccess
+    } ?: currentFinancialYear
     val defaultStart = FinancialYearUtils.startMillisFor(defaultYearCode)
     val defaultEnd = FinancialYearUtils.endMillisFor(defaultYearCode)
+    val now = System.currentTimeMillis()
     db.execSQL(
         """
         INSERT OR IGNORE INTO financial_years(code, startDate, endDate, isClosed, isLocked, sourceFinancialYearCode, createdAt, closedAt, lockedAt)
-        VALUES('$defaultYearCode', $defaultStart, $defaultEnd, 0, 0, NULL, ${System.currentTimeMillis()}, NULL, NULL)
-        """.trimIndent()
+        VALUES(?, ?, ?, 0, 0, NULL, ?, NULL, NULL)
+        """.trimIndent(),
+        arrayOf<Any?>(defaultYearCode, defaultStart, defaultEnd, now)
     )
 
     if (tableExists("party_financial_year_balances")) {
         db.execSQL(
             """
             INSERT OR IGNORE INTO party_financial_year_balances(partyId, financialYearCode, openingBalance, balanceType, createdAt, updatedAt)
-            SELECT id, '$defaultYearCode', openingBalance, balanceType, createdAt, ${System.currentTimeMillis()}
+            SELECT id, ?, openingBalance, balanceType, createdAt, ?
             FROM parties
-            """.trimIndent()
+            """.trimIndent(),
+            arrayOf<Any?>(defaultYearCode, now)
         )
     }
 
@@ -570,9 +629,10 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
         db.execSQL(
             """
             INSERT OR IGNORE INTO product_financial_year_balances(productId, financialYearCode, openingStock, openingStockValue, createdAt, updatedAt)
-            SELECT id, '$defaultYearCode', openingStock, openingStock * purchaseRate, createdAt, ${System.currentTimeMillis()}
+            SELECT id, ?, openingStock, openingStock * purchaseRate, createdAt, ?
             FROM products
-            """.trimIndent()
+            """.trimIndent(),
+            arrayOf<Any?>(defaultYearCode, now)
         )
     }
 
@@ -580,9 +640,10 @@ fun ensureFinancialYearColumnsAndIndexes(db: SupportSQLiteDatabase) {
         db.execSQL(
             """
             INSERT OR IGNORE INTO ledger_account_financial_year_balances(accountId, financialYearCode, openingBalance, balanceType, createdAt, updatedAt)
-            SELECT id, '$defaultYearCode', openingBalance, balanceType, createdAt, ${System.currentTimeMillis()}
+            SELECT id, ?, openingBalance, balanceType, createdAt, ?
             FROM ledger_accounts
-            """.trimIndent()
+            """.trimIndent(),
+            arrayOf<Any?>(defaultYearCode, now)
         )
     }
 
@@ -766,5 +827,289 @@ val MIGRATION_1_16 = object : Migration(1, 16) {
         ensureIncomeTable(db)
         ensureEmailAutomationTables(db)
         MIGRATION_15_16.migrate(db)
+    }
+}
+
+val MIGRATION_2_16 = object : Migration(2, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_1_16.migrate(db)
+    }
+}
+
+val MIGRATION_3_16 = object : Migration(3, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_1_16.migrate(db)
+    }
+}
+
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        ensureFinancialYearColumnsAndIndexes(db)
+        ensureVoucherExtensionColumns(db)
+
+        // Recreate vouchers so its columns match the entity exactly (Room validates
+        // column maps + index sets after migration). The raw extension columns are
+        // now declared fields; copy them across with defaults for any NULLs left by
+        // the old ALTER-TABLE era. Duplicate (type, FY, voucherNo) rows are renamed
+        // first so the unique index can be created.
+        val duplicateKeys = mutableListOf<Triple<String, String, String>>()
+        db.query(
+            """
+            SELECT type, financialYearCode, voucherNo FROM vouchers
+            GROUP BY type, financialYearCode, voucherNo HAVING COUNT(*) > 1
+            """.trimIndent()
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                duplicateKeys += Triple(
+                    cursor.getString(0) ?: "",
+                    cursor.getString(1) ?: "",
+                    cursor.getString(2) ?: ""
+                )
+            }
+        }
+        duplicateKeys.forEach { (type, fy, voucherNo) ->
+            val ids = mutableListOf<String>()
+            db.query(
+                "SELECT id FROM vouchers WHERE type = ? AND financialYearCode = ? AND voucherNo = ? ORDER BY createdAt ASC, id ASC",
+                arrayOf(type, fy, voucherNo)
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    cursor.getString(0)?.let { ids += it }
+                }
+            }
+            ids.drop(1).forEach { dupId ->
+                db.execSQL(
+                    "UPDATE vouchers SET voucherNo = ? WHERE id = ?",
+                    arrayOf<Any?>("$voucherNo-DUP-${dupId.take(8)}", dupId)
+                )
+            }
+        }
+        db.execSQL(
+            """
+            CREATE TABLE vouchers_new (
+                id TEXT NOT NULL PRIMARY KEY,
+                voucherNo TEXT NOT NULL,
+                type TEXT NOT NULL,
+                date INTEGER NOT NULL,
+                partyId TEXT,
+                narration TEXT NOT NULL,
+                taxableAmount REAL NOT NULL,
+                cgst REAL NOT NULL,
+                sgst REAL NOT NULL,
+                igst REAL NOT NULL,
+                roundOff REAL NOT NULL,
+                netAmount REAL NOT NULL,
+                paymentMode TEXT NOT NULL,
+                chequeNo TEXT,
+                chequeDate INTEGER,
+                bankName TEXT,
+                isIgst INTEGER NOT NULL,
+                documentType TEXT NOT NULL,
+                additionalChargesJson TEXT NOT NULL,
+                transport_name TEXT NOT NULL,
+                transport_lr_no TEXT NOT NULL,
+                lrDate INTEGER NOT NULL,
+                transport_vehicle TEXT NOT NULL,
+                transport_gstin TEXT NOT NULL,
+                dispatchDocNo TEXT NOT NULL,
+                dispatchDocDate INTEGER NOT NULL,
+                transport_destination TEXT NOT NULL,
+                termsOfDelivery TEXT NOT NULL,
+                buyerOrderNo TEXT NOT NULL,
+                buyerOrderDate INTEGER NOT NULL,
+                referenceNo TEXT NOT NULL,
+                status TEXT NOT NULL,
+                receiptImagePath TEXT,
+                attachmentPath TEXT,
+                bankIfsc TEXT,
+                bankAccountHolder TEXT,
+                bankNameDetail TEXT,
+                memoNumber TEXT,
+                branchName TEXT,
+                outstandingAmount REAL NOT NULL,
+                financialYearCode TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                payment_mode TEXT NOT NULL,
+                partial_amount_paid REAL NOT NULL,
+                partial_payment_submode TEXT NOT NULL,
+                credit_due_date TEXT NOT NULL,
+                reference_no TEXT NOT NULL,
+                other_references TEXT NOT NULL,
+                remaining_credit_amount REAL NOT NULL,
+                is_advance INTEGER NOT NULL,
+                advance_for TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO vouchers_new (
+                id, voucherNo, type, date, partyId, narration, taxableAmount, cgst, sgst, igst,
+                roundOff, netAmount, paymentMode, chequeNo, chequeDate, bankName, isIgst,
+                documentType, additionalChargesJson, transport_name, transport_lr_no, lrDate,
+                transport_vehicle, transport_gstin, dispatchDocNo, dispatchDocDate,
+                transport_destination, termsOfDelivery, buyerOrderNo, buyerOrderDate, referenceNo,
+                status, receiptImagePath, attachmentPath, bankIfsc, bankAccountHolder, bankNameDetail,
+                memoNumber, branchName, outstandingAmount, financialYearCode, createdAt,
+                payment_mode, partial_amount_paid, partial_payment_submode, credit_due_date,
+                reference_no, other_references, remaining_credit_amount, is_advance, advance_for
+            )
+            SELECT
+                id, COALESCE(voucherNo, ''), COALESCE(type, ''), COALESCE(date, 0), partyId,
+                COALESCE(narration, ''), COALESCE(taxableAmount, 0), COALESCE(cgst, 0),
+                COALESCE(sgst, 0), COALESCE(igst, 0), COALESCE(roundOff, 0), COALESCE(netAmount, 0),
+                COALESCE(paymentMode, ''), chequeNo, chequeDate, bankName, COALESCE(isIgst, 0),
+                COALESCE(documentType, ''), COALESCE(additionalChargesJson, '[]'),
+                COALESCE(transport_name, ''), COALESCE(transport_lr_no, ''), COALESCE(lrDate, 0),
+                COALESCE(transport_vehicle, ''), COALESCE(transport_gstin, ''),
+                COALESCE(dispatchDocNo, ''), COALESCE(dispatchDocDate, 0),
+                COALESCE(transport_destination, ''), COALESCE(termsOfDelivery, ''),
+                COALESCE(buyerOrderNo, ''), COALESCE(buyerOrderDate, 0), COALESCE(referenceNo, ''),
+                COALESCE(status, ''), receiptImagePath, attachmentPath, bankIfsc, bankAccountHolder,
+                bankNameDetail, memoNumber, branchName, COALESCE(outstandingAmount, 0),
+                COALESCE(financialYearCode, ''), COALESCE(createdAt, 0),
+                COALESCE(payment_mode, ''), COALESCE(partial_amount_paid, 0),
+                COALESCE(partial_payment_submode, ''), COALESCE(credit_due_date, ''),
+                COALESCE(reference_no, ''), COALESCE(other_references, ''),
+                COALESCE(remaining_credit_amount, 0), COALESCE(is_advance, 0),
+                COALESCE(advance_for, '')
+            FROM vouchers
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE vouchers")
+        db.execSQL("ALTER TABLE vouchers_new RENAME TO vouchers")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_financialYearCode ON vouchers(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_partyId ON vouchers(partyId)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_vouchers_type_fy_no ON vouchers(type, financialYearCode, voucherNo)")
+
+        // Recreate business_profile without the dead smtp_password credential column.
+        val hasSmtpPassword = db.query("PRAGMA table_info(business_profile)").use { cursor ->
+            val idx = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(idx) == "smtp_password") found = true
+            }
+            found
+        }
+        if (hasSmtpPassword) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS business_profile_new (
+                    id INTEGER NOT NULL PRIMARY KEY,
+                    businessName TEXT NOT NULL,
+                    ownerName TEXT NOT NULL,
+                    address TEXT NOT NULL,
+                    city TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    pin TEXT NOT NULL,
+                    phone TEXT NOT NULL,
+                    alt_phone TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    gstin TEXT NOT NULL,
+                    pan TEXT NOT NULL,
+                    stateCode TEXT NOT NULL,
+                    business_type TEXT NOT NULL,
+                    selling_type TEXT NOT NULL,
+                    bankName TEXT NOT NULL,
+                    accountNo TEXT NOT NULL,
+                    ifsc TEXT NOT NULL,
+                    bank_branch TEXT NOT NULL,
+                    upiId TEXT NOT NULL,
+                    upiPhone TEXT NOT NULL,
+                    logoPath TEXT,
+                    signaturePath TEXT,
+                    invoiceTitleDefault TEXT NOT NULL,
+                    invoiceFooterText TEXT NOT NULL,
+                    showLogo INTEGER NOT NULL,
+                    showSignature INTEGER NOT NULL,
+                    showBankDetails INTEGER NOT NULL,
+                    showUpiQr INTEGER NOT NULL,
+                    showTransportDetails INTEGER NOT NULL,
+                    showGstBreakup INTEGER NOT NULL,
+                    showHsnColumn INTEGER NOT NULL,
+                    showAmountInWords INTEGER NOT NULL,
+                    showTaxAmountInWords INTEGER NOT NULL,
+                    fyLabel TEXT NOT NULL,
+                    termsAndConditions TEXT NOT NULL,
+                    smtp_email TEXT NOT NULL,
+                    smtp_host TEXT NOT NULL,
+                    smtp_port TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO business_profile_new (
+                    id, businessName, ownerName, address, city, state, pin, phone, alt_phone,
+                    email, gstin, pan, stateCode, business_type, selling_type, bankName, accountNo,
+                    ifsc, bank_branch, upiId, upiPhone, logoPath, signaturePath, invoiceTitleDefault,
+                    invoiceFooterText, showLogo, showSignature, showBankDetails, showUpiQr,
+                    showTransportDetails, showGstBreakup, showHsnColumn, showAmountInWords,
+                    showTaxAmountInWords, fyLabel, termsAndConditions, smtp_email, smtp_host,
+                    smtp_port, createdAt
+                )
+                SELECT
+                    id, businessName, ownerName, address, city, state, pin, phone, alt_phone,
+                    email, gstin, pan, stateCode, business_type, selling_type, bankName, accountNo,
+                    ifsc, bank_branch, upiId, upiPhone, logoPath, signaturePath, invoiceTitleDefault,
+                    invoiceFooterText, showLogo, showSignature, showBankDetails, showUpiQr,
+                    showTransportDetails, showGstBreakup, showHsnColumn, showAmountInWords,
+                    showTaxAmountInWords, fyLabel, termsAndConditions, smtp_email, smtp_host,
+                    smtp_port, createdAt
+                FROM business_profile
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE business_profile")
+            db.execSQL("ALTER TABLE business_profile_new RENAME TO business_profile")
+        }
+
+        // Create Room-declared hot FK and FY indices.
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_financialYearCode ON vouchers(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_partyId ON vouchers(partyId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_voucher_items_voucherId ON voucher_items(voucherId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_voucher_items_productId ON voucher_items(productId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_voucher_items_financialYearCode ON voucher_items(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_entries_voucherId ON ledger_entries(voucherId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_entries_partyId ON ledger_entries(partyId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_entries_financialYearCode ON ledger_entries(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_cash_transactions_sourceVoucherId ON bank_cash_transactions(sourceVoucherId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_cash_transactions_financialYearCode ON bank_cash_transactions(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_receipt_allocations_receiptId ON receipt_allocations(receiptId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_receipt_allocations_invoiceId ON receipt_allocations(invoiceId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_receipt_allocations_financialYearCode ON receipt_allocations(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bills_receivable_voucherId ON bills_receivable(voucherId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bills_receivable_partyId ON bills_receivable(partyId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bills_receivable_financialYearCode ON bills_receivable(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_party_financial_year_balances_financialYearCode ON party_financial_year_balances(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_product_financial_year_balances_financialYearCode ON product_financial_year_balances(financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_account_financial_year_balances_financialYearCode ON ledger_account_financial_year_balances(financialYearCode)")
+    }
+}
+
+/** Fast onOpen guard: runs only missing raw extension columns or empty FY seed. */
+fun ensureExtensionColumnsIfMissing(db: SupportSQLiteDatabase) {
+    ensureVoucherNoUniqueIndex(db)
+    val hasPaymentMode = db.query("PRAGMA table_info(vouchers)").use { cursor ->
+        val idx = cursor.getColumnIndex("name")
+        var found = false
+        while (cursor.moveToNext()) {
+            if (cursor.getString(idx) == "payment_mode") found = true
+        }
+        found
+    }
+    if (!hasPaymentMode) {
+        ensureVoucherExtensionColumns(db)
+    }
+    val hasReminderTable = db.query(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reminder_schedules' LIMIT 1"
+    ).use { it.moveToFirst() }
+    if (!hasReminderTable) {
+        ensureReminderScheduleTable(db)
+    }
+    val hasFinancialYears = db.query("SELECT 1 FROM financial_years LIMIT 1")
+        .use { it.moveToFirst() }
+    if (!hasFinancialYears) {
+        ensureFinancialYearColumnsAndIndexes(db)
     }
 }

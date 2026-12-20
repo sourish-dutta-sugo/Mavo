@@ -165,43 +165,80 @@ fun computeAnalyticsPoints(
         return cal.timeInMillis
     }
 
-    fun valueFor(start: Long, end: Long): Double = when (title) {
-        "Sales" -> vouchers.filter { it.type == "SALE" && it.date in start until end }
-            .sumOf { it.netAmount }
+    // One pass: assign each record to its bucket once instead of
+    // rescanning every list for every bucket.
+    fun bucketIndexOf(date: Long): Int? {
+        val found = starts.binarySearch(date)
+        val index = if (found >= 0) found else -found - 2
+        if (index !in starts.indices) return null
+        return if (date in starts[index] until endOf(index)) index else null
+    }
 
-        "Purchase" -> vouchers.filter { it.type == "PURCHASE" && it.date in start until end }
-            .sumOf { it.netAmount }
+    val bucketCount = starts.size
+    val salesNet = DoubleArray(bucketCount)
+    val purchaseNet = DoubleArray(bucketCount)
+    val salesTaxable = DoubleArray(bucketCount)
+    val purchaseTaxable = DoubleArray(bucketCount)
+    val purchaseReturnTaxable = DoubleArray(bucketCount)
+    val receivableOutstanding = DoubleArray(bucketCount)
+    val payableOutstanding = DoubleArray(bucketCount)
+    val cashFlow = DoubleArray(bucketCount)
+    val bankFlow = DoubleArray(bucketCount)
+    val gstSigned = DoubleArray(bucketCount)
+    vouchers.forEach { voucher ->
+        if (voucher.status != "POSTED") return@forEach
+        val index = bucketIndexOf(voucher.date) ?: return@forEach
+        when (voucher.type) {
+            "SALE" -> {
+                salesNet[index] += voucher.netAmount
+                salesTaxable[index] += voucher.taxableAmount
+                receivableOutstanding[index] += voucher.outstandingAmount
+            }
 
-        "Profit" -> vouchers.filter { it.type == "SALE" && it.date in start until end }
-            .sumOf { it.taxableAmount } -
-                vouchers.filter { it.type == "PURCHASE" && it.date in start until end }
-                    .sumOf { it.taxableAmount }
+            "PURCHASE" -> {
+                purchaseNet[index] += voucher.netAmount
+                purchaseTaxable[index] += voucher.taxableAmount
+                payableOutstanding[index] += voucher.outstandingAmount
+            }
 
-        "Receivables" -> vouchers.filter { it.type == "SALE" && it.date in start until end }
-            .sumOf { it.netAmount } * 0.35
+            "PURCHASE_RETURN" -> purchaseReturnTaxable[index] += voucher.taxableAmount
+        }
+        val tax = voucher.cgst + voucher.sgst + voucher.igst
+        gstSigned[index] += when (voucher.type) {
+            "SALE", "PURCHASE_RETURN" -> tax
+            "PURCHASE", "SALE_RETURN" -> -tax
+            else -> 0.0
+        }
+    }
+    ledgerEntries.forEach { entry ->
+        val index = bucketIndexOf(entry.date) ?: return@forEach
+        when (entry.accountHead) {
+            "Cash" -> cashFlow[index] += entry.debit - entry.credit
+            "Bank" -> bankFlow[index] += entry.debit - entry.credit
+        }
+    }
+    val openingStockByBucket = DoubleArray(bucketCount)
+    products.forEach { product ->
+        val index = bucketIndexOf(product.createdAt) ?: return@forEach
+        openingStockByBucket[index] += product.openingStock * product.purchaseRate
+    }
 
-        "Payables" -> vouchers.filter { it.type == "PURCHASE" && it.date in start until end }
-            .sumOf { it.netAmount } * 0.32
-
-        "Cash Account" -> ledgerEntries.filter { it.accountHead == "Cash" && it.date in start until end }
-            .sumOf { it.debit - it.credit }
-
-        "Bank & UPI" -> ledgerEntries.filter { it.accountHead == "Bank" && it.date in start until end }
-            .sumOf { it.debit - it.credit }
-
-        "Inventory" -> products.filter { it.createdAt in start until end }
-            .sumOf { it.currentStock * it.saleRate }
-
-        "GST" -> vouchers.filter { it.date in start until end }
-            .sumOf { it.cgst + it.sgst + it.igst }
-
+    fun valueFor(index: Int): Double = when (title) {
+        "Sales" -> salesNet[index]
+        "Purchase" -> purchaseNet[index]
+        "Profit", "Gross margin" -> salesTaxable[index] - purchaseTaxable[index]
+        "Receivables" -> receivableOutstanding[index]
+        "Payables" -> payableOutstanding[index]
+        "Cash Account" -> cashFlow[index]
+        "Bank & UPI" -> bankFlow[index]
+        "Inventory" -> openingStockByBucket[index] + purchaseTaxable[index] - purchaseReturnTaxable[index]
+        "GST" -> gstSigned[index]
         else -> 0.0
     }
 
     // Tooltip labels carry no year (the axis/filter already gives the
     // period): "16 Dec", "16 Dec, 7 PM", "Dec".
     val dayFmt = SimpleDateFormat("dd MMM", locale)
-    val dayFullFmt = SimpleDateFormat("dd MMM", locale)
     val hourFmt = SimpleDateFormat("h a", locale)
     val hourFullFmt = SimpleDateFormat("dd MMM, h a", locale)
     val monthFmt = SimpleDateFormat("MMM ''yy", locale)
@@ -212,28 +249,23 @@ fun computeAnalyticsPoints(
         val (label, tooltip) = when (filter) {
             AnalyticsFilter.TODAY -> hourFmt.format(date) to hourFullFmt.format(date)
             AnalyticsFilter.THIS_YEAR -> monthFmt.format(date) to monthFullFmt.format(date)
-            AnalyticsFilter.THIS_QUARTER -> dayFmt.format(date) to "Week of ${dayFullFmt.format(date)}"
-            else -> dayFmt.format(date) to dayFullFmt.format(date)
+            AnalyticsFilter.THIS_QUARTER -> dayFmt.format(date) to "Week of ${dayFmt.format(date)}"
+            else -> dayFmt.format(date) to dayFmt.format(date)
         }
-        AnalyticsPoint(label, tooltip, start, valueFor(start, endOf(index)))
+        AnalyticsPoint(label, tooltip, start, valueFor(index))
     }
 }
 
 /** Compact axis money: ₹999, ₹3.4k, ₹1.2L — negatives keep the minus sign. */
 internal fun formatShortMoney(value: Double): String {
-    val absValue = abs(value)
-    val sign = if (value < 0) "-" else ""
+    val roundedAbs = kotlin.math.round(abs(value))
+    val sign = if (value < 0 && roundedAbs > 0.0) "-" else ""
+    fun compact(scaled: Double, suffix: String): String =
+        String.format(Locale.ENGLISH, "%.1f", scaled).removeSuffix(".0") + suffix
     return when {
-        absValue >= 100000.0 -> sign + "₹" + String.format(
-            Locale.ENGLISH,
-            "%.1fL",
-            absValue / 100000.0
-        ).removeSuffix(".0")
-
-        absValue >= 1000.0 -> sign + "₹" + String.format(Locale.ENGLISH, "%.1fk", absValue / 1000.0)
-            .removeSuffix(".0")
-
-        else -> sign + "₹" + absValue.roundToInt().toString()
+        roundedAbs >= 100000.0 -> sign + "₹" + compact(roundedAbs / 100000.0, "L")
+        roundedAbs >= 1000.0 -> sign + "₹" + compact(roundedAbs / 1000.0, "k")
+        else -> sign + "₹" + roundedAbs.toLong().toString()
     }
 }
 

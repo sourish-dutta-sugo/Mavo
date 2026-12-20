@@ -25,13 +25,13 @@ Triggered when no `business_profile` record exists. Subsequent launches skip to 
 
 ## Flow 2: Daily Workspace Navigation & Counter Sale
 
-| Step | Trigger | UI State / Composable | Data Processed | Result / Transition |
-|------|---------|-----------------------|----------------|---------------------|
-| 1 | Navigation | `AdaptiveAppShell` (Bottom bar / Rail) | Window size class | Selects Home, Vouchers, Parties, or More |
-| 2 | Open Counter Sale | Tap "New Sale" or Billing action | `BillingScreen` (`counter_sale` route) | Opens counter billing workspace |
-| 3 | Product Search & Add | Search bar query or barcode scan | Catalog products in active FY | Item added to cart with GST calculation |
-| 4 | Customer & Payment | Select customer chip & payment mode | `parties` table & payment mode selector | Totals update (Taxable, CGST, SGST/IGST, Net) |
-| 5 | Save & Invoice | Tap "Save Sale" | Inserts Sale voucher + ledger + inventory update | Clears cart → Opens `InvoiceScreen` PDF preview |
+| Step | Trigger              | UI State / Composable                    | Data Processed                                   | Result / Transition                             |
+|------|----------------------|------------------------------------------|--------------------------------------------------|-------------------------------------------------|
+| 1    | Navigation           | `MainActivity` shell (Bottom bar / Rail) | Window size class                                | Selects Home, Vouchers, Parties, or More        |
+| 2    | Open Counter Sale    | Tap "New Sale" or Billing action         | `BillingScreen` (`counter_sale` route)           | Opens counter billing workspace                 |
+| 3    | Product Search & Add | Search bar query or barcode scan         | Catalog products in active FY                    | Item added to cart with GST calculation         |
+| 4    | Customer & Payment   | Select customer chip & payment mode      | `parties` table & payment mode selector          | Totals update (Taxable, CGST, SGST/IGST, Net)   |
+| 5    | Save & Invoice       | Tap "Save Sale"                          | Inserts Sale voucher + ledger + inventory update | Clears cart → Opens `InvoiceScreen` PDF preview |
 
 ---
 

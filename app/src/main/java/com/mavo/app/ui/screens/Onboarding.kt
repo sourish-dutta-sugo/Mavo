@@ -10,10 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +54,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -191,6 +194,7 @@ fun FirstRunFlow(
         )
 
         2 -> SetupLocationScreen(
+            viewModel = viewModel,
             draft = draft,
             updateDraft = { transform -> draft = transform(draft) },
             onBack = { goTo(1) },
@@ -202,10 +206,19 @@ fun FirstRunFlow(
             draft = draft,
             updateDraft = { transform -> draft = transform(draft) },
             onBack = { goTo(2) },
-            onFinish = { loadSampleData ->
-                viewModel.saveProfile(draft.toProfile()) {
-                    if (loadSampleData) viewModel.loadSampleData()
-                }
+            onFinish = { loadSampleData, onDone, onError ->
+                val resolvedState = resolveIndianStateInfo(draft.state)
+                val normalizedDraft = if (resolvedState != null) {
+                    draft.copy(state = resolvedState.first, stateCode = resolvedState.second)
+                } else draft
+                viewModel.saveProfile(
+                    profile = normalizedDraft.toProfile(),
+                    onSuccess = {
+                        if (loadSampleData) viewModel.loadSampleData()
+                        onDone()
+                    },
+                    onError = { err -> onError(err) }
+                )
             }
         )
     }
@@ -270,13 +283,16 @@ private fun OnboardingNotesScreen(
     )
 
     val pagerState = rememberPagerState(pageCount = { notes.size })
+    val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
 
-    // Smooth auto scroll sideways
-    LaunchedEffect(pagerState) {
-        while (true) {
-            delay(2000)
-            val nextPage = (pagerState.currentPage + 1) % notes.size
-            pagerState.animateScrollToPage(nextPage)
+    // Smooth auto scroll sideways (pauses while user is interacting)
+    LaunchedEffect(pagerState, isPagerDragged) {
+        while (!isPagerDragged) {
+            delay(2500)
+            if (!pagerState.isScrollInProgress && !isPagerDragged) {
+                val nextPage = (pagerState.currentPage + 1) % notes.size
+                pagerState.animateScrollToPage(nextPage)
+            }
         }
     }
 
@@ -614,6 +630,16 @@ fun SetupBasicScreen(
     val missing = missingFieldsFor(SetupStep.Basic, draft.businessName, draft.address, draft.pin)
     var showAltPhone by rememberSaveable { mutableStateOf(draft.altPhone.isNotBlank()) }
     var showEmail by rememberSaveable { mutableStateOf(draft.email.isNotBlank()) }
+    val phoneValid = draft.phone.isBlank() || Utils.isValidPhone(draft.phone)
+    val altPhoneValid = draft.altPhone.isBlank() || Utils.isValidPhone(draft.altPhone)
+    val emailValid = draft.email.isBlank() || Utils.isValidEmail(draft.email)
+    val basicHint = when {
+        missing.isNotEmpty() -> stepHint(missing)
+        !phoneValid -> "Enter a valid phone number (at least 10 digits)"
+        !altPhoneValid -> "Enter a valid alternate phone number"
+        !emailValid -> "Enter a valid email address"
+        else -> null
+    }
 
     WizardScaffold(
         title = "Basic details",
@@ -622,8 +648,8 @@ fun SetupBasicScreen(
         stepProgress = 1,
         onBack = onBack,
         onNext = onNext,
-        nextEnabled = missing.isEmpty(),
-        hint = stepHint(missing)
+        nextEnabled = missing.isEmpty() && phoneValid && altPhoneValid && emailValid,
+        hint = basicHint
     ) {
         SetupCard {
             RetailTextField(
@@ -764,6 +790,7 @@ fun SetupBasicScreen(
 
 @Composable
 fun SetupLocationScreen(
+    viewModel: AppViewModel,
     draft: SetupDraft,
     updateDraft: DraftUpdate,
     onBack: () -> Unit,
@@ -774,8 +801,17 @@ fun SetupLocationScreen(
     val focusManager = LocalFocusManager.current
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     var dropdownExpanded by remember { mutableStateOf(false) }
+    var stateSuggestionsDismissed by remember { mutableStateOf(false) }
     var showLocationPopup by rememberSaveable { mutableStateOf(draft.pin.isBlank() && draft.city.isBlank() && draft.address.isBlank() && draft.state.isBlank()) }
     val missing = missingFieldsFor(SetupStep.Location, draft.businessName, draft.address, draft.pin)
+    val pinValid = Utils.isValidPin(draft.pin)
+    val resolvedState = remember(draft.state) { resolveIndianStateInfo(draft.state) }
+    val locationHint = when {
+        missing.isNotEmpty() -> stepHint(missing)
+        !pinValid -> "Enter a valid 6-digit PIN code"
+        resolvedState == null -> "Select a valid Indian state"
+        else -> null
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -800,6 +836,7 @@ fun SetupLocationScreen(
     PinAutoFillEffect(
         pin = draft.pin,
         debounceMs = 300L,
+        viewModel = viewModel,
         onResolved = { result ->
             updateDraft { d ->
                 d.copy(
@@ -869,9 +906,19 @@ fun SetupLocationScreen(
         stepLabel = "Step 2 of 3",
         stepProgress = 2,
         onBack = onBack,
-        onNext = onNext,
-        nextEnabled = missing.isEmpty(),
-        hint = stepHint(missing)
+        onNext = {
+            if (resolvedState != null && (draft.state != resolvedState.first || draft.stateCode != resolvedState.second)) {
+                updateDraft { d ->
+                    d.copy(
+                        state = resolvedState.first,
+                        stateCode = resolvedState.second
+                    )
+                }
+            }
+            onNext()
+        },
+        nextEnabled = missing.isEmpty() && pinValid && resolvedState != null,
+        hint = locationHint
     ) {
         SetupCard {
             RetailTextField(
@@ -907,16 +954,17 @@ fun SetupLocationScreen(
                 }
             )
 
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 RetailTextField(
                     value = draft.state,
                     onValueChange = { input ->
+                        stateSuggestionsDismissed = false
                         updateDraft { d ->
                             val matched = resolveIndianStateInfo(input)
                             d.copy(state = input, stateCode = matched?.second ?: "")
                         }
                     },
-                    label = "State",
+                    label = "State *",
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
                     trailingIcon = {
@@ -929,31 +977,70 @@ fun SetupLocationScreen(
                         )
                     }
                 )
-                if (stateSuggestions.isNotEmpty()) {
-                    DropdownMenu(
-                        expanded = true,
-                        onDismissRequest = {},
-                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                        modifier = Modifier.fillMaxWidth(0.92f)
+                if (!stateSuggestionsDismissed && stateSuggestions.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = AppColors.cardBg,
+                        border = BorderStroke(1.dp, AppColors.border),
+                        shadowElevation = 4.dp
                     ) {
-                        stateSuggestions.forEach { suggestion ->
-                            DropdownMenuItem(
-                                text = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "State suggestions",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.textSecondary
+                                )
+                                Text(
+                                    "Dismiss",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.primaryText,
+                                    modifier = Modifier.clickable {
+                                        stateSuggestionsDismissed = true
+                                    }
+                                )
+                            }
+                            HorizontalDivider(color = AppColors.divider)
+                            stateSuggestions.forEach { suggestion ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            updateDraft { d ->
+                                                d.copy(
+                                                    state = suggestion.first,
+                                                    stateCode = suggestion.second
+                                                )
+                                            }
+                                            stateSuggestionsDismissed = true
+                                            focusManager.clearFocus()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
                                     Text(
                                         suggestion.first,
+                                        fontSize = 13.sp,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                },
-                                onClick = {
-                                    updateDraft { d ->
-                                        d.copy(
-                                            state = suggestion.first,
-                                            stateCode = suggestion.second
-                                        )
-                                    }
-                                    focusManager.clearFocus()
+                                    Text(
+                                        suggestion.second,
+                                        fontSize = 12.sp,
+                                        color = AppColors.textSecondary
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -962,6 +1049,7 @@ fun SetupLocationScreen(
                     onDismissRequest = { dropdownExpanded = false },
                     onStateSelected = { pair ->
                         updateDraft { d -> d.copy(state = pair.first, stateCode = pair.second) }
+                        stateSuggestionsDismissed = true
                         dropdownExpanded = false
                         focusManager.clearFocus()
                     }
@@ -1011,33 +1099,46 @@ fun SetupTaxBankScreen(
     draft: SetupDraft,
     updateDraft: DraftUpdate,
     onBack: () -> Unit,
-    onFinish: (loadSampleData: Boolean) -> Unit
+    onFinish: (loadSampleData: Boolean, onDone: () -> Unit, onError: (Throwable) -> Unit) -> Unit
 ) {
-    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
+    val context = LocalContext.current
     var isGstinLoading by remember { mutableStateOf(false) }
-    var gstinValid by remember { mutableStateOf<Boolean?>(null) }
+    val gstinValid = remember(draft.gstin) {
+        draft.gstin.takeIf { it.length == 15 }?.let { Utils.isValidGstin(it) }
+    }
+    val panValid = remember(draft.pan) {
+        draft.pan.isBlank() || Utils.isValidPan(draft.pan)
+    }
+    val ifscValid = remember(draft.ifsc) {
+        draft.ifsc.isBlank() || Utils.isValidIfsc(draft.ifsc)
+    }
     var isIfscLoading by remember { mutableStateOf(false) }
     var ifscMessage by remember { mutableStateOf("") }
     var askForSampleData by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
 
     var showAccountNo by rememberSaveable { mutableStateOf(draft.accountNo.isNotBlank()) }
     var showIfsc by rememberSaveable { mutableStateOf(draft.ifsc.isNotBlank()) }
     var showBankBranch by rememberSaveable { mutableStateOf(draft.bankBranch.isNotBlank()) }
     var showPan by rememberSaveable { mutableStateOf(draft.pan.isNotBlank()) }
 
+    val canFinish =
+        (!draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true)) && panValid && ifscValid
     WizardScaffold(
         title = "Tax & bank",
         subtitle = "Business Profile Setup",
         stepLabel = "Step 3 of 3",
         stepProgress = 3,
         onBack = onBack,
-        onNext = { askForSampleData = true },
-        nextLabel = "Finish Setup",
-        nextEnabled = !draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true),
+        onNext = { if (!isSaving) askForSampleData = true },
+        nextLabel = if (isSaving) "Saving..." else "Finish Setup",
+        nextEnabled = canFinish && !isSaving,
         hint = when {
+            !ifscValid -> "Enter a valid 11-character IFSC code"
+            !panValid -> "Enter a valid 10-character PAN"
             !draft.gstEnabled -> null
             draft.gstin.isBlank() -> "Required to continue: GSTIN"
-            draft.gstin.length != 15 || gstinValid == false -> "Enter a valid 15-character GSTIN"
+            draft.gstin.length != 15 || gstinValid != true -> "Enter a valid 15-character GSTIN"
             else -> null
         }
     ) {
@@ -1259,8 +1360,7 @@ fun SetupTaxBankScreen(
                             }
                             next
                         }
-                        gstinValid = result.valid
-                        if (result.gstin.length == 15) {
+                        if (result.gstin.length == 15 && result.valid == true) {
                             isGstinLoading = true
                             viewModel.fetchGstinDetails(result.gstin) { trade, legal ->
                                 isGstinLoading = false
@@ -1368,14 +1468,52 @@ fun SetupTaxBankScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { onFinish(true) },
+                    enabled = !isSaving,
+                    onClick = {
+                        if (!isSaving) {
+                            isSaving = true
+                            askForSampleData = false
+                            onFinish(
+                                true,
+                                { isSaving = false },
+                                { err ->
+                                    isSaving = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        err.message ?: "Failed to save profile",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
+                        }
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                 ) {
                     Text("Yes, Import")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onFinish(false) }) {
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = {
+                        if (!isSaving) {
+                            isSaving = true
+                            askForSampleData = false
+                            onFinish(
+                                false,
+                                { isSaving = false },
+                                { err ->
+                                    isSaving = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        err.message ?: "Failed to save profile",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
+                        }
+                    }
+                ) {
                     Text("No, Start Clean", color = AppColors.primaryText)
                 }
             }
@@ -1541,5 +1679,5 @@ object LegalTexts {
         "1. Acceptance of Terms: By using Mavo, you agree to comply with and be bound by these terms.\n\n2. Usage: Mavo is an offline-first accounting companion. You are responsible for maintaining the security of your device and data.\n\n3. Liability: Mavo is provided as-is without warranty of any kind."
 
     const val PRIVACY =
-        "1. Data Privacy: Mavo operates primarily offline. Your financial data stays securely on your local device.\n\n2. Cloud Backup: Cloud backups are optional and encrypted.\n\n3. No Tracking: We do not sell or share your personal business data with third parties."
+        "1. Data Privacy: Mavo works offline first. Your books are stored only on this device unless you export or share them yourself.\n\n2. Backups and exports: Database backups, Excel/CSV exports and invoice PDFs are plain files you save or share yourself. They are not encrypted by Mavo, so keep them somewhere safe.\n\n3. Optional online lookups: Only with your permission, Mavo may send a PIN code, IFSC or GSTIN you type to a public lookup service (postalpincode.in, ifsc.razorpay.com, api.copreco.com) to fill in city, state or bank details. Nothing else is sent.\n\n4. No Tracking: We do not sell or share your personal business data with third parties, and Mavo has no ads or analytics."
 }

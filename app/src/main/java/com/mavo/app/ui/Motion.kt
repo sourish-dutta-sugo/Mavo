@@ -269,13 +269,11 @@ fun Modifier.cardExpandPress(
     expandScale: Float = 1.03f,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ): Modifier {
+    val prefs = rememberPremiumMotionPrefs()
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (enabled && isPressed) expandScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = premiumSpringSpec(prefs),
         label = "card_expand_scale"
     )
     return graphicsLayer {
@@ -305,7 +303,7 @@ fun Modifier.cardExpandClickable(
 @Composable
 fun Modifier.pressScale(
     enabled: Boolean = true,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
+    interactionSource: MutableInteractionSource
 ): Modifier {
     val prefs = rememberPremiumMotionPrefs()
     val isPressed by interactionSource.collectIsPressedAsState()

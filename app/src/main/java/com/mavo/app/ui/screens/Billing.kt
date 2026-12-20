@@ -48,6 +48,7 @@ import androidx.compose.material3.windowsizeclass.*
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,8 +80,6 @@ import com.mavo.app.ui.LayoutTokens
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.NumericFontFamily
 import java.util.UUID
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @OptIn(
@@ -106,6 +105,8 @@ fun BillingScreen(
     var selectedPartyId by remember { mutableStateOf<String?>(null) }
     var paymentMode by remember { mutableStateOf("CASH") }
     var search by remember { mutableStateOf("") }
+    var isSaving by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     // Use the app-provided (real) window size class.
     val widthSizeClass = LocalAppWindowSizeClass.current
 
@@ -115,12 +116,12 @@ fun BillingScreen(
                     it.name.contains(search, true)
         }
     }
-    val total = cart.sumOf { it.totalAmount }
+    val rawTotal = cart.sumOf { it.totalAmount }
+    val total = Math.round(rawTotal).toDouble()
+    val roundOff = total - rawTotal
     val billingIsIgst = remember(profile, parties, selectedPartyId) {
         val party = parties.find { it.id == selectedPartyId }
-        party != null && profile != null &&
-                party.stateCode.isNotBlank() && profile!!.stateCode.isNotBlank() &&
-                party.stateCode != profile!!.stateCode
+        isInterstateSupply(party, profile)
     }
 
     Scaffold(
@@ -703,7 +704,9 @@ fun BillingScreen(
 
                         // Final Submit Button
                         Button(
+                            enabled = !isSaving,
                             onClick = {
+                                if (isSaving) return@Button
                                 if (cart.isEmpty()) {
                                     Toast.makeText(
                                         viewModel.getApplication(),
@@ -711,11 +714,25 @@ fun BillingScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
+                                    isSaving = true
                                     val now = System.currentTimeMillis()
-                                    CoroutineScope(Dispatchers.Main).launch {
-                                        val voucherNo = viewModel.generateNextVoucherNo("SALE", now)
+                                    coroutineScope.launch {
+                                        val voucherNo = runCatching {
+                                            viewModel.generateNextVoucherNo("SALE", now)
+                                        }.getOrElse { error ->
+                                            isSaving = false
+                                            Toast.makeText(
+                                                viewModel.getApplication(),
+                                                error.message
+                                                    ?: "Failed to generate voucher number",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            return@launch
+                                        }
                                         val finalItems =
                                             cart.map { it.withBillingTax(billingIsIgst) }
+                                        val itemsRawTotal = finalItems.sumOf { it.totalAmount }
+                                        val roundedNet = Math.round(itemsRawTotal).toDouble()
                                         viewModel.saveVoucher(
                                             voucher = Voucher(
                                                 id = UUID.randomUUID().toString(),
@@ -728,8 +745,8 @@ fun BillingScreen(
                                                 cgst = finalItems.sumOf { it.cgstAmount },
                                                 sgst = finalItems.sumOf { it.sgstAmount },
                                                 igst = finalItems.sumOf { it.igstAmount },
-                                                roundOff = 0.0,
-                                                netAmount = finalItems.sumOf { it.totalAmount },
+                                                roundOff = roundedNet - itemsRawTotal,
+                                                netAmount = roundedNet,
                                                 paymentMode = paymentMode,
                                                 chequeNo = null,
                                                 chequeDate = null,
@@ -738,15 +755,25 @@ fun BillingScreen(
                                                 status = "POSTED"
                                             ),
                                             items = finalItems,
-                                            partyName = parties.find { it.id == selectedPartyId }?.name
-                                        ) {
-                                            cart.clear()
-                                            Toast.makeText(
-                                                viewModel.getApplication(),
-                                                "Counter sale invoice saved",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
+                                            partyName = parties.find { it.id == selectedPartyId }?.name,
+                                            onSuccess = {
+                                                isSaving = false
+                                                cart.clear()
+                                                Toast.makeText(
+                                                    viewModel.getApplication(),
+                                                    "Counter sale invoice saved",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            onError = { err ->
+                                                isSaving = false
+                                                Toast.makeText(
+                                                    viewModel.getApplication(),
+                                                    err.message ?: "Failed to save counter bill",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        )
                                     }
                                 }
                             },

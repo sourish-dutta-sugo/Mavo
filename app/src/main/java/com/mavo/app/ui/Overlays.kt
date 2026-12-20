@@ -57,6 +57,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -66,10 +67,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
@@ -204,13 +206,13 @@ fun UniversalSearchOverlay(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     // Absorb clicks so underlying UI is non-interactive
+                    detectTapGestures { }
                 }
         ) {
-            // Full-Screen Edge-to-Edge Dark Frosted Glass Blur Overlay
+            // Full-Screen Edge-to-Edge Dark Overlay
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(64.dp)
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
                             colors = listOf(
@@ -491,15 +493,16 @@ fun UniversalSearchResultsContent(
         return
     }
 
-    val q = query.lowercase().trim()
+    val q = query.lowercase(java.util.Locale.ROOT).trim()
 
     val foundVouchers = remember(vouchers, q, searchContext, partyNameMap) {
         if (searchContext == SearchContext.DASHBOARD || searchContext == SearchContext.VOUCHERS) {
             vouchers.filter {
-                it.voucherNo.lowercase().contains(q) ||
-                        (partyNameMap[it.partyId]?.lowercase()?.contains(q) == true) ||
-                        it.type.lowercase().contains(q) ||
-                        Utils.formatDate(it.date).lowercase().contains(q)
+                it.voucherNo.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        (partyNameMap[it.partyId]?.lowercase(java.util.Locale.ROOT)
+                            ?.contains(q) == true) ||
+                        it.type.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        Utils.formatDate(it.date).lowercase(java.util.Locale.ROOT).contains(q)
             }.take(if (searchContext == SearchContext.VOUCHERS) 10 else 5)
         } else emptyList()
     }
@@ -507,10 +510,10 @@ fun UniversalSearchResultsContent(
     val foundParties = remember(parties, q, searchContext) {
         if (searchContext == SearchContext.DASHBOARD || searchContext == SearchContext.PARTIES) {
             parties.filter {
-                it.name.lowercase().contains(q) ||
+                it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.phone.contains(q) ||
-                        (it.gstin?.lowercase()?.contains(q) == true) ||
-                        (it.city?.lowercase()?.contains(q) == true)
+                        (it.gstin?.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
+                        (it.city?.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
             }.take(if (searchContext == SearchContext.PARTIES) 10 else 5)
         } else emptyList()
     }
@@ -518,9 +521,9 @@ fun UniversalSearchResultsContent(
     val foundProducts = remember(products, q, searchContext) {
         if (searchContext == SearchContext.DASHBOARD) {
             products.filter {
-                it.id.lowercase().contains(q) ||
-                        it.name.lowercase().contains(q) ||
-                        (it.hsnCode?.lowercase()?.contains(q) == true)
+                it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        (it.hsnCode?.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
             }.take(5)
         } else emptyList()
     }
@@ -528,10 +531,10 @@ fun UniversalSearchResultsContent(
     val foundLedger = remember(ledgerEntries, q, searchContext) {
         if (searchContext == SearchContext.DASHBOARD) {
             ledgerEntries.filter {
-                it.id.lowercase().contains(q) ||
-                        it.accountHead.lowercase().contains(q) ||
-                        (it.narration?.lowercase()?.contains(q) == true) ||
-                        Utils.formatDate(it.date).lowercase().contains(q)
+                it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        it.accountHead.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        (it.narration?.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
+                        Utils.formatDate(it.date).lowercase(java.util.Locale.ROOT).contains(q)
             }.take(5)
         } else emptyList()
     }
@@ -539,9 +542,9 @@ fun UniversalSearchResultsContent(
     val foundSettings = remember(settingsItems, q, searchContext) {
         if (searchContext == SearchContext.DASHBOARD || searchContext == SearchContext.SETTINGS) {
             settingsItems.filter {
-                it.title.lowercase().contains(q) ||
-                        it.category.lowercase().contains(q) ||
-                        it.description.lowercase().contains(q)
+                it.title.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        it.category.lowercase(java.util.Locale.ROOT).contains(q) ||
+                        it.description.lowercase(java.util.Locale.ROOT).contains(q)
             }.take(if (searchContext == SearchContext.SETTINGS) 10 else 5)
         } else emptyList()
     }
@@ -781,7 +784,7 @@ fun UniversalSearchResultsContent(
                                     color = AppColors.textPrimary
                                 )
                                 Text(
-                                    text = "HSN: ${p.hsnCode ?: "N/A"} · Stock: ${p.openingStock}",
+                                    text = "HSN: ${p.hsnCode.ifBlank { "N/A" }} · Stock: ${p.openingStock}",
                                     fontSize = 11.sp,
                                     color = AppColors.textTertiary
                                 )
@@ -890,8 +893,7 @@ private data class PendingTableExport(
     val headers: List<String>,
     val rows: List<List<String>>,
     val target: ExportTarget,
-    val format: TransferFormat,
-    val token: Int
+    val format: TransferFormat
 )
 
 /**
@@ -908,7 +910,6 @@ fun rememberTableExporter(
     var pending by remember { mutableStateOf<PendingTableExport?>(null) }
     var awaitingFormat by remember { mutableStateOf<PendingTableExport?>(null) }
     var progress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
-    var tokenCounter by remember { mutableStateOf(0) }
     val currentOnDone by rememberUpdatedState(onDone)
 
     LaunchedEffect(pending) {
@@ -941,7 +942,7 @@ fun rememberTableExporter(
 
     awaitingFormat?.let { job ->
         ExportFormatDialog(
-            title = "Export ${job.sheetName.lowercase()}",
+            title = "Export ${job.sheetName.lowercase(java.util.Locale.ROOT)}",
             onDismiss = { awaitingFormat = null },
             onChoose = { format ->
                 awaitingFormat = null
@@ -953,10 +954,9 @@ fun rememberTableExporter(
 
     return remember {
         { baseName: String, sheetName: String, headers: List<String>, rows: List<List<String>> ->
-            tokenCounter++
             awaitingFormat = PendingTableExport(
                 baseName = baseName, sheetName = sheetName, headers = headers, rows = rows,
-                target = target, format = TransferFormat.EXCEL, token = tokenCounter
+                target = target, format = TransferFormat.EXCEL
             )
         }
     }
@@ -1004,6 +1004,7 @@ class DeleteAllDataState {
     var done by mutableStateOf(false)
     var showWarning by mutableStateOf(false)
     var showNoData by mutableStateOf(false)
+    var errorMessage by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -1063,6 +1064,7 @@ fun DeleteAllDataCard(
                     armed = state.armed,
                     deleting = state.deleting,
                     onTap = {
+                        state.errorMessage = null
                         scope.launch {
                             if (hasData()) state.showWarning = true else state.showNoData = true
                         }
@@ -1071,17 +1073,32 @@ fun DeleteAllDataCard(
                     onHoldComplete = {
                         scope.launch {
                             state.deleting = true
-                            val ok = runCatching { onDelete() }.isSuccess
-                            state.deleting = false
-                            if (ok) {
-                                state.armed = false
-                                state.done = true
-                            }
+                            state.errorMessage = null
+                            runCatching { onDelete() }
+                                .onSuccess {
+                                    state.deleting = false
+                                    state.armed = false
+                                    state.done = true
+                                }
+                                .onFailure { err ->
+                                    state.deleting = false
+                                    state.errorMessage = err.message
+                                        ?: "Failed to delete business data. Please try again."
+                                }
                         }
                     }
                 )
             }
             DeletedSuccessBanner(state.done)
+        }
+        state.errorMessage?.let { msg ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = msg,
+                color = AppColors.error,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -1231,7 +1248,13 @@ private fun HoldToDeleteButton(
     val scope = rememberCoroutineScope()
     val currentOnHoldComplete by rememberUpdatedState(onHoldComplete)
     val currentOnIdleTimeout by rememberUpdatedState(onIdleTimeout)
-    val remaining = (1f - progress.value) * (HOLD_TO_DELETE_MS / 1000f)
+    val isHolding by remember { derivedStateOf { progress.value > 0f } }
+    val pastHalf by remember { derivedStateOf { progress.value > 0.5f } }
+    val tenthsRemaining by remember {
+        derivedStateOf {
+            (((1f - progress.value) * HOLD_TO_DELETE_MS) / 100f).toInt().coerceAtLeast(0)
+        }
+    }
 
     // A failed delete leaves the button armed; clear the fill so it can be held again.
     LaunchedEffect(armed, deleting) {
@@ -1239,7 +1262,6 @@ private fun HoldToDeleteButton(
     }
 
     // No interaction for 4s: go back to the plain "Delete app data" state.
-    val isHolding = progress.value > 0f
     LaunchedEffect(armed, deleting, isHolding) {
         if (armed && !deleting && !isHolding) {
             delay(4000)
@@ -1247,12 +1269,22 @@ private fun HoldToDeleteButton(
         }
     }
 
+    val fillErrorColor = AppColors.error
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(if (armed && !deleting) AppColors.errorBg else AppColors.error)
+            .drawBehind {
+                val p = progress.value
+                if (armed && !deleting && p > 0f) {
+                    drawRect(
+                        color = fillErrorColor,
+                        size = Size(width = size.width * p, height = size.height)
+                    )
+                }
+            }
             .then(
                 if (armed && !deleting) {
                     Modifier.pointerInput(Unit) {
@@ -1291,24 +1323,15 @@ private fun HoldToDeleteButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (armed && !deleting && progress.value > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.value)
-                    .background(AppColors.error)
-                    .align(Alignment.CenterStart)
-            )
-        }
         Text(
             text = when {
                 deleting -> "Deleting…"
                 !armed -> "Delete app data"
-                progress.value > 0f -> "Keep holding… ${"%.1f".format(Locale.US, remaining)}s"
+                isHolding -> "Keep holding… ${tenthsRemaining / 10}.${tenthsRemaining % 10}s"
                 else -> "Press and hold for 4 seconds to delete data"
             },
             color = if (armed && !deleting) {
-                if (progress.value > 0.5f) Color.White else AppColors.error
+                if (pastHalf) Color.White else AppColors.error
             } else Color.White,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
@@ -1330,6 +1353,7 @@ fun PaneDialog(
     confirmButton: @Composable () -> Unit = {},
     dismissButton: @Composable () -> Unit = {}
 ) {
+    BackHandler { onDismiss() }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()

@@ -57,7 +57,7 @@ data class AppTheme(
         // 10% Electric Lime: primary = lime-500 flow CTA (#8CE025);
         //     hero creation FABs use lime-400 (#A8F542) via Lime.lime400.
         val MAVO = AppTheme(
-            name = ThemeNames.MAVO,
+            name = "MAVO",
             backgroundPrimary = Color(0xFFF9F9F6),
             backgroundSecondary = Color(0xFFFFFFFF),
             backgroundTertiary = Color(0xFFF1F3F5),
@@ -73,7 +73,7 @@ data class AppTheme(
         // Dark-mode twin (same MAJOR scheme, inverted neutrals per dark spec).
         // Selected only via the Appearance toggle, never via legacy theme names.
         val DARK = AppTheme(
-            name = ThemeNames.MAVO,
+            name = "MAVO",
             // One shade step lighter than pure-black obsidian (canvas reads
             // as deep charcoal, not a black hole); whites dimmed one step
             // so text sits with the background instead of shouting.
@@ -90,24 +90,11 @@ data class AppTheme(
             isDark = true
         )
 
-        val ZERO = MAVO
-        val SAFFRON = MAVO
-        val SLATE = MAVO
-        val LEDGER = MAVO
-        val NIGHT = MAVO
-
-        fun fromName(themeName: String): AppTheme = MAVO
-
         fun forMode(dark: Boolean): AppTheme = if (dark) DARK else MAVO
     }
 }
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.MAVO }
-val LocalMavoSpacing = staticCompositionLocalOf { SpacingTokens }
-val LocalMavoShapes = staticCompositionLocalOf { ShapeTokens }
-val LocalMavoIcons = staticCompositionLocalOf { IconTokens }
-val LocalMavoDimensions = staticCompositionLocalOf { DimensionTokens }
-val LocalMavoTextSizes = staticCompositionLocalOf { TextSizeTokens }
 
 object ThemeRuntime {
     val currentTheme = mutableStateOf(AppTheme.MAVO)
@@ -134,19 +121,6 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
             // toggle runs under the content.
             _currentTheme.value = AppTheme.forMode(dark)
         }
-    }
-
-    fun setTheme(theme: AppTheme) {
-        viewModelScope.launch {
-            prefs.edit().putString("selected_theme", AppTheme.MAVO.name).apply()
-            val modeTheme = AppTheme.forMode(prefs.getBoolean("dark_mode", false))
-            ThemeRuntime.currentTheme.value = modeTheme
-            _currentTheme.value = modeTheme
-        }
-    }
-
-    fun setTheme(themeName: String) {
-        setTheme(AppTheme.MAVO)
     }
 }
 
@@ -246,12 +220,7 @@ fun MavoTheme(
     )
 
     CompositionLocalProvider(
-        LocalAppTheme provides appTheme,
-        LocalMavoSpacing provides SpacingTokens,
-        LocalMavoShapes provides ShapeTokens,
-        LocalMavoIcons provides IconTokens,
-        LocalMavoDimensions provides DimensionTokens,
-        LocalMavoTextSizes provides TextSizeTokens
+        LocalAppTheme provides appTheme
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -316,23 +285,6 @@ object LayoutTokens {
     val rowGap: Dp = 8.dp
     val sectionGap: Dp = 24.dp
     val dialogPadding: Dp = 24.dp
-}
-
-object SpacingTokens {
-    val zero: Dp = 0.dp
-    val micro: Dp = LayoutTokens.micro
-    val small: Dp = LayoutTokens.small
-    val medium: Dp = LayoutTokens.medium
-    val large: Dp = LayoutTokens.large
-    val xl: Dp = LayoutTokens.xl
-    val xxl: Dp = LayoutTokens.xxl
-    val xxxl: Dp = LayoutTokens.xxxl
-
-    val screenPadding: Dp = LayoutTokens.screenPadding
-    val cardPadding: Dp = LayoutTokens.cardPadding
-    val cardGap: Dp = LayoutTokens.cardGap
-    val itemGap: Dp = LayoutTokens.itemGap
-    val iconGap: Dp = LayoutTokens.iconGap
 }
 
 /**
@@ -506,30 +458,30 @@ object BrandColors {
 // Foregrounds are the spec primaries; badge text uses the darker paired shade
 // from the same tint families because the bright primaries fail 4.5:1 on their tints.
 object Semantic {
-    // Foregrounds stay identical in both modes (developer instruction, DESIGN_SYSTEM.md);
-    // only the background tints go theme-aware so banners/pills stay readable on obsidian.
-    val success = Color(0xFF198754)
+    // Foregrounds lighten in dark mode so text on the dark tints clears
+    // the 4.5:1 contrast floor (the light primaries fail it on obsidian).
+    val success get() = if (isDarkMode()) Color(0xFF63D69B) else Color(0xFF198754)
     val successBg get() = if (isDarkMode()) Color(0xFF0F2B1E) else Color(0xFFD1E7DD)
-    val error = Color(0xFFDC3545)
+    val error get() = if (isDarkMode()) Color(0xFFFF8A94) else Color(0xFFDC3545)
     val errorBg get() = if (isDarkMode()) Color(0xFF33161B) else Color(0xFFF8D7DA)
-    val warning = Color(0xFF8A6100)
-    val warningBg get() = if (isDarkMode()) Color(0xFF2E230E) else Color(0xFFFFF3CD)
-    val info = Color(0xFF0D6EFD)
+    val warning get() = if (isDarkMode()) Color(0xFFFFC94D) else Color(0xFF8A6100)
+    val warningBg get() = if (isDarkMode()) Color(0xFF4D3D12) else Color(0xFFFFF3CD)
+    val info get() = if (isDarkMode()) Color(0xFF6EA8FE) else Color(0xFF0D6EFD)
     val infoBg get() = if (isDarkMode()) Color(0xFF152A4A) else Color(0xFFCFE2FF)
 
-    val debit = Color(0xFFDC3545)
+    val debit get() = error
     val debitBg get() = errorBg
-    val credit = Color(0xFF198754)
+    val credit get() = success
     val creditBg get() = successBg
 
-    val balancePositive = Color(0xFF198754)
-    val balanceNegative = Color(0xFFDC3545)
-    val balanceNeutral = Color(0xFF1A1D20)
+    val balancePositive get() = success
+    val balanceNegative get() = error
+    val balanceNeutral get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
 
-    val chartIncome = Color(0xFF198754)
-    val chartExpense = Color(0xFFDC3545)
-    val chartPending = Color(0xFF8A6100)
-    val chartNeutral = Color(0xFF495057)
+    val chartIncome get() = success
+    val chartExpense get() = error
+    val chartPending get() = warning
+    val chartNeutral get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF495057)
 }
 
 object Surface {
@@ -572,10 +524,10 @@ object TextColors {
     // 30% Structural hierarchy, theme-aware getters.
     val primary get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
     val secondary get() = if (isDarkMode()) Color(0xFF868E99) else Color(0xFF495057)
-    val tertiary get() = if (isDarkMode()) Color(0xFF5D646E) else Color(0xFF6C757D)
+    val tertiary get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF6C757D)
     val onPrimary get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFF121212)
     val onDark get() = if (isDarkMode()) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
-    val disabled get() = if (isDarkMode()) Color(0xFF5D646E) else Color(0xFFADB5BD)
+    val disabled get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFFADB5BD)
     val label get() = if (isDarkMode()) Color(0xFFB9C0C8) else Color(0xFF2B3035)
 }
 
@@ -616,15 +568,6 @@ object Badge {
     val partialText = Color(0xFF664D03)
     val paidBg = Color(0xFFD1E7DD)
     val paidText = Color(0xFF146C43)
-}
-
-object ThemeNames {
-    const val MAVO = "MAVO"
-    const val ZERO = "MAVO"
-    const val SAFFRON = "MAVO"
-    const val SLATE = "MAVO"
-    const val LEDGER = "MAVO"
-    const val NIGHT = "MAVO"
 }
 
 object AppColors {
@@ -757,6 +700,7 @@ object AppIcons {
     val Money: ImageVector get() = Lucide.Banknote
     val Description: ImageVector get() = Lucide.FileText
     val Card: ImageVector get() = Lucide.CreditCard
+    val Lock: ImageVector get() = Lucide.Lock
     val Store: ImageVector get() = Lucide.Store
     val Download: ImageVector get() = Lucide.Download
     val Calendar: ImageVector get() = Lucide.Calendar

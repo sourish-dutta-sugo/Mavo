@@ -6,6 +6,11 @@ plugins {
 
 val releaseKeystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
 val hasReleaseKeystore = file(releaseKeystorePath).exists()
+val derivedVersionCode = providers.environmentVariable("VERSION_CODE").orNull?.toIntOrNull()
+    ?: providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { it.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1 }.getOrElse(1)
 // ABI splits are a release-size optimisation only; debug builds stay a
 // single universal APK that installs on any emulator or device.
 val releaseRequested = gradle.startParameter.taskNames.any {
@@ -14,13 +19,13 @@ val releaseRequested = gradle.startParameter.taskNames.any {
 
 android {
   namespace = "com.mavo.app"
-  compileSdk = 36
+    compileSdk = 37
 
   defaultConfig {
     applicationId = "com.mavo.app"
     minSdk = 24
     targetSdk = 35
-    versionCode = 1
+      versionCode = derivedVersionCode
     versionName = "0.0.01"
     vectorDrawables.useSupportLibrary = true
 
@@ -67,6 +72,9 @@ android {
     compose = true
     buildConfig = true
   }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
   packaging {
     jniLibs {
       useLegacyPackaging = false
@@ -99,10 +107,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.camera.camera2)
-  implementation(libs.androidx.camera.core)
-  implementation(libs.androidx.camera.lifecycle)
-  implementation(libs.androidx.camera.view)
   implementation(libs.composables.icons.lucide)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material3.windowsizeclass)
@@ -121,9 +125,10 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.play.services.mlkit.text.recognition)
-  implementation(libs.play.services.mlkit.barcode.scanning)
   implementation(libs.play.services.location)
   testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.uiautomator)
   debugImplementation(libs.androidx.compose.ui.tooling)

@@ -165,35 +165,103 @@ fun BusinessProfileSettingsSection(
         signaturePath = null
     )
 
-    var isEditing by remember { mutableStateOf(false) }
+    val profileKey = profile?.id ?: "empty"
+    var isEditing by remember(profileKey) { mutableStateOf(false) }
+    var isSaving by remember(profileKey) { mutableStateOf(false) }
 
-    var businessName by remember { mutableStateOf(resolvedProfile.businessName) }
-    var ownerName by remember { mutableStateOf(resolvedProfile.ownerName) }
-    var phone by remember { mutableStateOf(resolvedProfile.phone) }
-    var altPhone by remember { mutableStateOf(resolvedProfile.altPhone) }
-    var showAltPhone by remember { mutableStateOf(resolvedProfile.altPhone.isNotBlank()) }
-    var email by remember { mutableStateOf(resolvedProfile.email) }
-    var showEmail by remember { mutableStateOf(resolvedProfile.email.isNotBlank()) }
-    var businessType by remember { mutableStateOf(resolvedProfile.businessType) }
-    var sellingType by remember { mutableStateOf(resolvedProfile.sellingType) }
+    var businessName by remember(profileKey) { mutableStateOf(resolvedProfile.businessName) }
+    var ownerName by remember(profileKey) { mutableStateOf(resolvedProfile.ownerName) }
+    var phone by remember(profileKey) { mutableStateOf(resolvedProfile.phone) }
+    var altPhone by remember(profileKey) { mutableStateOf(resolvedProfile.altPhone) }
+    var showAltPhone by remember(profileKey) { mutableStateOf(resolvedProfile.altPhone.isNotBlank()) }
+    var email by remember(profileKey) { mutableStateOf(resolvedProfile.email) }
+    var showEmail by remember(profileKey) { mutableStateOf(resolvedProfile.email.isNotBlank()) }
+    var businessType by remember(profileKey) { mutableStateOf(resolvedProfile.businessType) }
+    var sellingType by remember(profileKey) { mutableStateOf(resolvedProfile.sellingType) }
 
-    var address by remember { mutableStateOf(resolvedProfile.address) }
-    var pinCode by remember { mutableStateOf(resolvedProfile.pin) }
-    var city by remember { mutableStateOf(resolvedProfile.city) }
-    var selectedStateInfo by remember {
+    var address by remember(profileKey) { mutableStateOf(resolvedProfile.address) }
+    var pinCode by remember(profileKey) { mutableStateOf(resolvedProfile.pin) }
+    var city by remember(profileKey) { mutableStateOf(resolvedProfile.city) }
+    var selectedStateInfo by remember(profileKey) {
         mutableStateOf(
-            Utils.INDIAN_STATES.find { it.first == resolvedProfile.state }
-                ?: Utils.INDIAN_STATES[18]
+            resolveIndianStateInfo(resolvedProfile.state)
+                ?: ("" to "")
         )
     }
     var stateDropdownExpanded by remember { mutableStateOf(false) }
-    var logoPath by remember { mutableStateOf(resolvedProfile.logoPath) }
-    var uploadedSignaturePath by remember { mutableStateOf(resolvedProfile.signaturePath) }
-    var termsAndConditions by remember {
+    var stateSuggestionsDismissed by remember(profileKey) { mutableStateOf(false) }
+    var logoPath by remember(profileKey) { mutableStateOf(resolvedProfile.logoPath) }
+    var uploadedSignaturePath by remember(profileKey) { mutableStateOf(resolvedProfile.signaturePath) }
+    var termsAndConditions by remember(profileKey) {
         mutableStateOf(resolvedProfile.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS })
     }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
     var showInvoicePreviewDialog by remember { mutableStateOf(false) }
+
+    fun saveProfile(navigateBackOnSuccess: Boolean) {
+        if (isSaving) return
+        val trimmedName = businessName.trim()
+        val trimmedAddress = address.trim()
+        val trimmedPin = pinCode.trim()
+        val trimmedPhone = phone.trim()
+        val trimmedAltPhone = altPhone.trim()
+        val trimmedEmail = email.trim()
+        val resolvedState = resolveIndianStateInfo(selectedStateInfo.first)
+        val errMsg = when {
+            trimmedName.isBlank() -> "Business Name is required"
+            trimmedAddress.isBlank() -> "Address is required"
+            !Utils.isValidPin(trimmedPin) -> "Enter a valid 6-digit PIN Code"
+            trimmedPhone.isNotBlank() && !Utils.isValidPhone(trimmedPhone) -> "Enter a valid Phone Number"
+            trimmedAltPhone.isNotBlank() && !Utils.isValidPhone(trimmedAltPhone) -> "Enter a valid Alternate Phone Number"
+            trimmedEmail.isNotBlank() && !Utils.isValidEmail(trimmedEmail) -> "Enter a valid Email Address"
+            resolvedState == null -> "Select a valid Indian State"
+            else -> null
+        }
+        if (errMsg != null) {
+            Toast.makeText(context, errMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val statePair = resolvedState!!
+        isSaving = true
+        val nextProfile = resolvedProfile.copy(
+            businessName = trimmedName,
+            ownerName = ownerName.trim(),
+            address = trimmedAddress,
+            city = city.trim(),
+            pin = trimmedPin,
+            state = statePair.first,
+            stateCode = statePair.second,
+            phone = trimmedPhone,
+            altPhone = trimmedAltPhone,
+            email = trimmedEmail,
+            businessType = businessType,
+            sellingType = sellingType,
+            logoPath = logoPath,
+            signaturePath = uploadedSignaturePath,
+            termsAndConditions = termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
+        )
+        viewModel.updateProfile(
+            profile = nextProfile,
+            onSuccess = {
+                isSaving = false
+                isEditing = false
+                Toast.makeText(
+                    context,
+                    if (navigateBackOnSuccess) "Business Profile successfully saved" else "Business Profile successfully updated",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (navigateBackOnSuccess) onBackToMenu()
+            },
+            onError = { err ->
+                isSaving = false
+                Toast.makeText(
+                    context,
+                    err.message ?: "Failed to save Business Profile",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
 
     if (showInvoicePreviewDialog) {
         InvoicePreviewScreen(
@@ -238,49 +306,14 @@ fun BusinessProfileSettingsSection(
             },
             confirmButton = {
                 Button(
+                    enabled = !isSaving,
                     onClick = {
                         showUnsavedChangesDialog = false
-                        if (businessName.isBlank()) {
-                            Toast.makeText(context, "Business Name is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else if (address.isBlank()) {
-                            Toast.makeText(context, "Address is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else if (pinCode.isBlank()) {
-                            Toast.makeText(context, "PIN Code is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else {
-                            val nextProfile = resolvedProfile.copy(
-                                businessName = businessName,
-                                ownerName = ownerName,
-                                address = address,
-                                city = city,
-                                pin = pinCode,
-                                state = selectedStateInfo.first,
-                                stateCode = selectedStateInfo.second,
-                                phone = phone,
-                                altPhone = altPhone,
-                                email = email,
-                                businessType = businessType,
-                                sellingType = sellingType,
-                                logoPath = logoPath,
-                                signaturePath = uploadedSignaturePath,
-                                termsAndConditions = termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
-                            )
-                            viewModel.updateProfile(nextProfile) {
-                                isEditing = false
-                                Toast.makeText(
-                                    context,
-                                    "Business Profile successfully saved",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                onBackToMenu()
-                            }
-                        }
+                        saveProfile(navigateBackOnSuccess = true)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                 ) {
-                    Text("Save")
+                    Text(if (isSaving) "Saving..." else "Save")
                 }
             },
             dismissButton = {
@@ -301,6 +334,7 @@ fun BusinessProfileSettingsSection(
 
     PinAutoFillEffect(
         pin = if (isEditing) pinCode else "",
+        viewModel = viewModel,
         onInvalid = {},
         onStart = {},
         onResolved = { result ->
@@ -694,17 +728,18 @@ fun BusinessProfileSettingsSection(
                                 )
                             }
 
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 ZbField(
                                     value = selectedStateInfo.first,
                                     onValueChange = { input ->
                                         if (isEditing) {
+                                            stateSuggestionsDismissed = false
                                             val matched = resolveIndianStateInfo(input)
-                                            selectedStateInfo = input to (matched?.second
-                                                ?: selectedStateInfo.second)
+                                            selectedStateInfo = input to (matched?.second ?: "")
                                         }
                                     },
-                                    label = "State",
+                                    label = "State *",
+                                    placeholder = "Select state",
                                     readOnly = !isEditing,
                                     singleLine = true,
                                     trailingIcon = {
@@ -719,28 +754,68 @@ fun BusinessProfileSettingsSection(
                                         )
                                     }
                                 )
-                                if (stateSuggestions.isNotEmpty() && isEditing) {
-                                    DropdownMenu(
-                                        expanded = true,
-                                        onDismissRequest = {},
-                                        properties = androidx.compose.ui.window.PopupProperties(
-                                            focusable = false
-                                        ),
-                                        modifier = Modifier.fillMaxWidth(0.92f)
+                                if (!stateSuggestionsDismissed && stateSuggestions.isNotEmpty() && isEditing) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = AppColors.cardBg,
+                                        border = BorderStroke(1.dp, AppColors.border),
+                                        shadowElevation = 4.dp
                                     ) {
-                                        stateSuggestions.forEach { suggestion ->
-                                            DropdownMenuItem(
-                                                text = {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "State suggestions",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = AppColors.textSecondary
+                                                )
+                                                Text(
+                                                    "Dismiss",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = AppColors.primaryText,
+                                                    modifier = Modifier.clickable {
+                                                        stateSuggestionsDismissed = true
+                                                    }
+                                                )
+                                            }
+                                            HorizontalDivider(color = AppColors.divider)
+                                            stateSuggestions.forEach { suggestion ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            selectedStateInfo = suggestion
+                                                            stateSuggestionsDismissed = true
+                                                            focusManager.clearFocus()
+                                                        }
+                                                        .padding(
+                                                            horizontal = 12.dp,
+                                                            vertical = 10.dp
+                                                        ),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
                                                     Text(
                                                         suggestion.first,
+                                                        fontSize = 13.sp,
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
-                                                },
-                                                onClick = {
-                                                    selectedStateInfo = suggestion
-                                                    focusManager.clearFocus()
+                                                    Text(
+                                                        suggestion.second,
+                                                        fontSize = 12.sp,
+                                                        color = AppColors.textSecondary
+                                                    )
                                                 }
-                                            )
+                                            }
                                         }
                                     }
                                 }
@@ -750,6 +825,7 @@ fun BusinessProfileSettingsSection(
                                     onStateSelected = { pair ->
                                         if (isEditing) {
                                             selectedStateInfo = pair
+                                            stateSuggestionsDismissed = true
                                             stateDropdownExpanded = false
                                             focusManager.clearFocus()
                                         }
@@ -1118,44 +1194,7 @@ fun BusinessProfileSettingsSection(
             if (isEditing) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
-                    onClick = {
-                        if (businessName.isBlank()) {
-                            Toast.makeText(context, "Business Name is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else if (address.isBlank()) {
-                            Toast.makeText(context, "Address is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else if (pinCode.isBlank()) {
-                            Toast.makeText(context, "PIN Code is required", Toast.LENGTH_SHORT)
-                                .show()
-                        } else {
-                            val nextProfile = resolvedProfile.copy(
-                                businessName = businessName,
-                                ownerName = ownerName,
-                                address = address,
-                                city = city,
-                                pin = pinCode,
-                                state = selectedStateInfo.first,
-                                stateCode = selectedStateInfo.second,
-                                phone = phone,
-                                altPhone = altPhone,
-                                email = email,
-                                businessType = businessType,
-                                sellingType = sellingType,
-                                logoPath = logoPath,
-                                signaturePath = uploadedSignaturePath,
-                                termsAndConditions = termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
-                            )
-                            viewModel.updateProfile(nextProfile) {
-                                isEditing = false
-                                Toast.makeText(
-                                    context,
-                                    "Business Profile successfully updated",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                    },
+                    onClick = { if (!isSaving) saveProfile(navigateBackOnSuccess = false) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("save_profile_button"),
@@ -1170,7 +1209,7 @@ fun BusinessProfileSettingsSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Save",
+                            text = if (isSaving) "Saving..." else "Save",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textOnPrimary
@@ -1197,6 +1236,7 @@ private fun ImageCropDialog(
     onCropComplete: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val cropScope = rememberCoroutineScope()
     var selectedShape by remember { mutableStateOf(if (isLogo) CropShape.CIRCLE else CropShape.RECTANGLE) }
     var bitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var isProcessing by remember { mutableStateOf(true) }
@@ -1214,8 +1254,54 @@ private fun ImageCropDialog(
     LaunchedEffect(uri) {
         withContext(Dispatchers.IO) {
             try {
+                val boundsOpts =
+                    android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { stream ->
-                    bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+                    android.graphics.BitmapFactory.decodeStream(stream, null, boundsOpts)
+                }
+                val maxDim = 1600
+                var sampleSize = 1
+                while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
+                    sampleSize *= 2
+                }
+                val decodeOpts =
+                    android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(stream, null, decodeOpts)
+                }
+                val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    android.media.ExifInterface(stream).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION,
+                        android.media.ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+                bitmap = decoded?.let { bmp ->
+                    val matrix = android.graphics.Matrix()
+                    when (orientation) {
+                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(
+                            -1f,
+                            1f
+                        )
+
+                        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(
+                            1f,
+                            -1f
+                        )
+                    }
+                    if (!matrix.isIdentity) {
+                        android.graphics.Bitmap.createBitmap(
+                            bmp,
+                            0,
+                            0,
+                            bmp.width,
+                            bmp.height,
+                            matrix,
+                            true
+                        )
+                    } else bmp
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -1371,33 +1457,33 @@ private fun ImageCropDialog(
                                 val original = bitmap
                                 if (original != null && containerSize.width > 0f && containerSize.height > 0f) {
                                     isProcessing = true
-                                    val targetScope =
-                                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
-                                    targetScope.launch {
-                                        val cropped = cropBitmapWithShape(
-                                            src = original,
-                                            shape = selectedShape,
-                                            scale = scale,
-                                            offset = offset,
-                                            containerW = containerSize.width,
-                                            containerH = containerSize.height
-                                        )
-                                        val prefix =
-                                            if (isLogo) "business_logo_" else "business_signature_"
-                                        val fileName = "${prefix}${System.currentTimeMillis()}.png"
-                                        val dir = java.io.File(context.filesDir, "Mavo")
-                                        dir.mkdirs()
-                                        val destFile = java.io.File(dir, fileName)
-                                        java.io.FileOutputStream(destFile).use { out ->
-                                            cropped.compress(
-                                                android.graphics.Bitmap.CompressFormat.PNG,
-                                                100,
-                                                out
+                                    cropScope.launch {
+                                        val destPath = withContext(Dispatchers.IO) {
+                                            val cropped = cropBitmapWithShape(
+                                                src = original,
+                                                shape = selectedShape,
+                                                scale = scale,
+                                                offset = offset,
+                                                containerW = containerSize.width,
+                                                containerH = containerSize.height
                                             )
+                                            val prefix =
+                                                if (isLogo) "business_logo_" else "business_signature_"
+                                            val fileName =
+                                                "${prefix}${System.currentTimeMillis()}.png"
+                                            val dir = java.io.File(context.filesDir, "Mavo")
+                                            dir.mkdirs()
+                                            val destFile = java.io.File(dir, fileName)
+                                            java.io.FileOutputStream(destFile).use { out ->
+                                                cropped.compress(
+                                                    android.graphics.Bitmap.CompressFormat.PNG,
+                                                    100,
+                                                    out
+                                                )
+                                            }
+                                            destFile.absolutePath
                                         }
-                                        withContext(Dispatchers.Main) {
-                                            onCropComplete(destFile.absolutePath)
-                                        }
+                                        onCropComplete(destPath)
                                     }
                                 } else {
                                     onDismiss()
@@ -1699,14 +1785,122 @@ fun BankAndTaxSettingsSection(
         ifsc = ""
     )
 
-    var bankName by remember(resolvedProfile.bankName) { mutableStateOf(resolvedProfile.bankName) }
-    var accountNo by remember(resolvedProfile.accountNo) { mutableStateOf(resolvedProfile.accountNo) }
-    var ifsc by remember(resolvedProfile.ifsc) { mutableStateOf(resolvedProfile.ifsc) }
-    var branchName by remember(resolvedProfile.branchName) { mutableStateOf(resolvedProfile.branchName) }
-    var upiId by remember(resolvedProfile.upiId) { mutableStateOf(resolvedProfile.upiId) }
-    var gstin by remember(resolvedProfile.gstin) { mutableStateOf(resolvedProfile.gstin) }
-    var pan by remember(resolvedProfile.pan) { mutableStateOf(resolvedProfile.pan) }
+    val bankKey = profile?.id ?: "empty"
+    var bankName by remember(
+        bankKey,
+        resolvedProfile.bankName
+    ) { mutableStateOf(resolvedProfile.bankName) }
+    var accountNo by remember(
+        bankKey,
+        resolvedProfile.accountNo
+    ) { mutableStateOf(resolvedProfile.accountNo) }
+    var ifsc by remember(bankKey, resolvedProfile.ifsc) { mutableStateOf(resolvedProfile.ifsc) }
+    var branchName by remember(
+        bankKey,
+        resolvedProfile.branchName
+    ) { mutableStateOf(resolvedProfile.branchName) }
+    var upiId by remember(bankKey, resolvedProfile.upiId) { mutableStateOf(resolvedProfile.upiId) }
+    var gstin by remember(bankKey, resolvedProfile.gstin) { mutableStateOf(resolvedProfile.gstin) }
+    var pan by remember(bankKey, resolvedProfile.pan) { mutableStateOf(resolvedProfile.pan) }
     var isEditing by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var showUnsavedBankDialog by remember { mutableStateOf(false) }
+
+    val hasDirtyBankChanges = isEditing && (
+            bankName != resolvedProfile.bankName ||
+                    accountNo != resolvedProfile.accountNo ||
+                    ifsc != resolvedProfile.ifsc ||
+                    branchName != resolvedProfile.branchName ||
+                    upiId != resolvedProfile.upiId ||
+                    gstin != resolvedProfile.gstin ||
+                    pan != resolvedProfile.pan
+            )
+
+    fun saveBankTax(navigateBackOnSuccess: Boolean) {
+        if (isSaving) return
+        val cleanIfsc = ifsc.trim().uppercase()
+        val cleanGstin = gstin.trim().uppercase()
+        val cleanPan = pan.trim().uppercase()
+        val errMsg = when {
+            cleanIfsc.isNotBlank() && !Utils.isValidIfsc(cleanIfsc) -> "Enter a valid 11-character IFSC code"
+            cleanGstin.isNotBlank() && !Utils.isValidGstin(cleanGstin) -> "Enter a valid 15-character GSTIN"
+            cleanPan.isNotBlank() && !Utils.isValidPan(cleanPan) -> "Enter a valid 10-character PAN"
+            else -> null
+        }
+        if (errMsg != null) {
+            Toast.makeText(context, errMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+        isSaving = true
+        val updated = resolvedProfile.copy(
+            bankName = bankName.trim(),
+            accountNo = accountNo.trim(),
+            ifsc = cleanIfsc,
+            branchName = branchName.trim(),
+            upiId = upiId.trim(),
+            gstin = cleanGstin,
+            pan = cleanPan
+        )
+        viewModel.updateProfile(
+            profile = updated,
+            onSuccess = {
+                isSaving = false
+                isEditing = false
+                Toast.makeText(context, "Bank & Tax details updated", Toast.LENGTH_SHORT).show()
+                if (navigateBackOnSuccess) onBackToMenu()
+            },
+            onError = { err ->
+                isSaving = false
+                Toast.makeText(
+                    context,
+                    err.message ?: "Failed to update Bank & Tax details",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
+
+    BackHandler(enabled = hasDirtyBankChanges) {
+        showUnsavedBankDialog = true
+    }
+
+    if (showUnsavedBankDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedBankDialog = false },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = AppColors.cardBg,
+            title = {
+                Text(
+                    "Unsaved Changes",
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    "You have unsaved Bank & Tax edits. Save or discard?",
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isSaving,
+                    onClick = {
+                        showUnsavedBankDialog = false
+                        saveBankTax(navigateBackOnSuccess = true)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                ) { Text(if (isSaving) "Saving..." else "Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showUnsavedBankDialog = false
+                    isEditing = false
+                    onBackToMenu()
+                }) { Text("Discard", color = AppColors.error) }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1723,7 +1917,9 @@ fun BankAndTaxSettingsSection(
                 CircleIconButton(
                     icon = AppIcons.Back,
                     contentDescription = "Back",
-                    onClick = onBackToMenu
+                    onClick = {
+                        if (hasDirtyBankChanges) showUnsavedBankDialog = true else onBackToMenu()
+                    }
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -1735,9 +1931,12 @@ fun BankAndTaxSettingsSection(
             )
             Spacer(modifier = Modifier.weight(1f))
             CircleIconButton(
-                icon = AppIcons.Edit,
-                contentDescription = "Edit",
-                onClick = { isEditing = !isEditing }
+                icon = if (isEditing) AppIcons.Close else AppIcons.Edit,
+                contentDescription = if (isEditing) "Cancel" else "Edit",
+                onClick = {
+                    if (isEditing && hasDirtyBankChanges) showUnsavedBankDialog = true
+                    else isEditing = !isEditing
+                }
             )
         }
 
@@ -1812,31 +2011,14 @@ fun BankAndTaxSettingsSection(
 
             if (isEditing) {
                 Button(
-                    onClick = {
-                        val updated = resolvedProfile.copy(
-                            bankName = bankName,
-                            accountNo = accountNo,
-                            ifsc = ifsc,
-                            branchName = branchName,
-                            upiId = upiId,
-                            gstin = gstin,
-                            pan = pan
-                        )
-                        viewModel.updateProfile(updated) {
-                            isEditing = false
-                            Toast.makeText(
-                                context,
-                                "Bank & Tax details updated",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
+                    enabled = !isSaving,
+                    onClick = { saveBankTax(navigateBackOnSuccess = false) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                 ) {
-                    Text("Save Changes")
+                    Text(if (isSaving) "Saving..." else "Save Changes")
                 }
             }
         }

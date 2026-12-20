@@ -17,21 +17,27 @@ internal fun migrateLegacyDbFiles(databasesDir: File) {
     val newDb = File(databasesDir, "Mavo.db")
     val oldDb = File(databasesDir, "ZeroBook.db")
     if (newDb.exists() || !oldDb.exists()) return
+    val tmpDb = File(databasesDir, "Mavo.db.tmp")
     try {
-        oldDb.copyTo(newDb, overwrite = false)
-        listOf("shm", "wal").forEach { s ->
+        tmpDb.delete()
+        listOf("wal", "shm").forEach { s ->
+            val targetSidecar = File(databasesDir, "Mavo.db-$s")
+            if (targetSidecar.isFile) targetSidecar.delete()
             File(databasesDir, "ZeroBook.db-$s").takeIf { it.exists() }
-                ?.copyTo(File(databasesDir, "Mavo.db-$s"), overwrite = false)
+                ?.copyTo(targetSidecar, overwrite = false)
+        }
+        oldDb.copyTo(tmpDb, overwrite = true)
+        if (!tmpDb.renameTo(newDb)) {
+            throw java.io.IOException("Failed to finalize Mavo.db rename")
         }
         listOf("ZeroBook.db", "ZeroBook.db-shm", "ZeroBook.db-wal").forEach {
-            File(
-                databasesDir,
-                it
-            ).delete()
+            File(databasesDir, it).delete()
         }
     } catch (_: Exception) {
         // partial copy must never reach Room; legacy files stay put so the next launch retries
-        listOf("Mavo.db", "Mavo.db-shm", "Mavo.db-wal").forEach { File(databasesDir, it).delete() }
+        listOf("Mavo.db.tmp", "Mavo.db", "Mavo.db-shm", "Mavo.db-wal").forEach {
+            File(databasesDir, it).delete()
+        }
     }
 }
 
@@ -59,7 +65,7 @@ internal fun migrateLegacyDbFiles(databasesDir: File) {
         EmailAutomationRule::class,
         EmailHistory::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -105,6 +111,8 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(
                         MIGRATION_1_16,
+                        MIGRATION_2_16,
+                        MIGRATION_3_16,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
@@ -116,37 +124,20 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
-                        MIGRATION_15_16
+                        MIGRATION_15_16,
+                        MIGRATION_16_17
                     )
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
                             ensureVoucherNoUniqueIndex(db)
                             ensureVoucherExtensionColumns(db)
-                            ensureBusinessProfileExtensionColumns(db)
-                            ensurePartyExtensionColumns(db)
-                            ensureProductExtensionColumns(db)
-                            ensureBankCashSourceVoucherColumn(db)
-                            ensureLedgerEntryPartyIdColumn(db)
-                            ensureFinancialYearColumnsAndIndexes(db)
                             ensureReminderScheduleTable(db)
-                            ensureExpenseTable(db)
-                            ensureEmailAutomationTables(db)
                         }
 
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
-                            ensureVoucherNoUniqueIndex(db)
-                            ensureVoucherExtensionColumns(db)
-                            ensureBusinessProfileExtensionColumns(db)
-                            ensurePartyExtensionColumns(db)
-                            ensureProductExtensionColumns(db)
-                            ensureBankCashSourceVoucherColumn(db)
-                            ensureLedgerEntryPartyIdColumn(db)
-                            ensureFinancialYearColumnsAndIndexes(db)
-                            ensureReminderScheduleTable(db)
-                            ensureExpenseTable(db)
-                            ensureEmailAutomationTables(db)
+                            ensureExtensionColumnsIfMissing(db)
                         }
                     })
                     .build()
@@ -210,6 +201,9 @@ interface PartyDao {
     @Query("SELECT * FROM parties WHERE id = :id LIMIT 1")
     suspend fun getPartyById(id: String): Party?
 
+    @Query("SELECT * FROM parties WHERE id IN (:ids)")
+    suspend fun getPartiesByIdsSync(ids: List<String>): List<Party>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertParty(party: Party)
 
@@ -233,6 +227,9 @@ interface PartyFinancialYearBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertBalances(balances: List<PartyFinancialYearBalance>)
+
+    @Query("DELETE FROM party_financial_year_balances WHERE partyId = :partyId")
+    suspend fun deleteBalancesForParty(partyId: String)
 }
 
 @Dao
@@ -245,6 +242,9 @@ interface ProductDao {
 
     @Query("SELECT * FROM products WHERE id = :id LIMIT 1")
     suspend fun getProductById(id: String): Product?
+
+    @Query("SELECT * FROM products WHERE id IN (:ids)")
+    suspend fun getProductsByIdsSync(ids: List<String>): List<Product>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProduct(product: Product)
@@ -261,6 +261,12 @@ interface ProductFinancialYearBalanceDao {
     @Query("SELECT * FROM product_financial_year_balances WHERE financialYearCode = :financialYearCode")
     suspend fun getBalancesForYearSync(financialYearCode: String): List<ProductFinancialYearBalance>
 
+    @Query("SELECT * FROM product_financial_year_balances WHERE financialYearCode = :financialYearCode AND productId IN (:productIds)")
+    suspend fun getBalancesForProductsSync(
+        financialYearCode: String,
+        productIds: List<String>
+    ): List<ProductFinancialYearBalance>
+
     @Query("SELECT * FROM product_financial_year_balances WHERE productId = :productId AND financialYearCode = :financialYearCode LIMIT 1")
     suspend fun getBalance(
         productId: String,
@@ -272,6 +278,9 @@ interface ProductFinancialYearBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertBalances(balances: List<ProductFinancialYearBalance>)
+
+    @Query("DELETE FROM product_financial_year_balances WHERE productId = :productId")
+    suspend fun deleteBalancesForProduct(productId: String)
 }
 
 @Dao
@@ -288,12 +297,15 @@ interface VoucherDao {
     @Query("SELECT * FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     fun getVouchersByType(type: String, financialYearCode: String): Flow<List<Voucher>>
 
-    @Query("SELECT voucherNo FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo LIKE :pattern ORDER BY LENGTH(voucherNo) DESC, voucherNo DESC LIMIT 1")
-    suspend fun getLatestVoucherNo(
+    @Query("SELECT voucherNo FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo LIKE :pattern")
+    suspend fun getVoucherNumbersByPattern(
         type: String,
         financialYearCode: String,
         pattern: String
-    ): String?
+    ): List<String>
+
+    @Query("UPDATE vouchers SET outstandingAmount = :outstandingAmount WHERE id = :id")
+    suspend fun updateOutstandingAmount(id: String, outstandingAmount: Double)
 
     @Query("SELECT COUNT(*) FROM vouchers WHERE type = :type AND financialYearCode = :financialYearCode AND voucherNo = :voucherNo")
     suspend fun countDuplicateVoucherNo(
@@ -301,6 +313,9 @@ interface VoucherDao {
         financialYearCode: String,
         voucherNo: String
     ): Int
+
+    @Query("SELECT COUNT(*) FROM vouchers WHERE partyId = :partyId")
+    suspend fun countByPartyId(partyId: String): Int
 
     @Query("SELECT * FROM vouchers WHERE id IN (:ids)")
     suspend fun getVouchersByIdsSync(ids: List<String>): List<Voucher>
@@ -359,11 +374,17 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE voucherId = :voucherId")
     suspend fun getLedgerEntriesByVoucherId(voucherId: String): List<LedgerEntry>
 
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE partyId = :partyId")
+    suspend fun countByPartyId(partyId: String): Int
+
     @Query("SELECT * FROM ledger_entries WHERE partyId IS NULL AND accountHead LIKE 'Party: %'")
     suspend fun getEntriesWithNullPartyIdAndPartyPrefix(): List<LedgerEntry>
 
     @Query("UPDATE ledger_entries SET partyId = :partyId WHERE id = :entryId")
     suspend fun updatePartyId(entryId: String, partyId: String)
+
+    @Query("UPDATE ledger_entries SET partyId = :partyId WHERE id IN (:entryIds)")
+    suspend fun updatePartyIdBulk(entryIds: List<String>, partyId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLedgerEntries(entries: List<LedgerEntry>)
@@ -397,6 +418,9 @@ interface BankCashDao {
 
     @Query("SELECT * FROM bank_cash_transactions WHERE financialYearCode = :financialYearCode AND mode != 'CASH' ORDER BY date DESC, createdAt DESC")
     fun getBankTransactions(financialYearCode: String): Flow<List<BankCashTransaction>>
+
+    @Query("SELECT * FROM bank_cash_transactions WHERE id = :id LIMIT 1")
+    suspend fun getTransactionById(id: String): BankCashTransaction?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: BankCashTransaction)
@@ -484,6 +508,9 @@ interface LedgerAccountFinancialYearBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertBalances(balances: List<LedgerAccountFinancialYearBalance>)
+
+    @Query("DELETE FROM ledger_account_financial_year_balances WHERE accountId = :accountId")
+    suspend fun deleteBalancesForAccount(accountId: String)
 }
 
 @Dao
@@ -496,6 +523,9 @@ interface BillReceivableDao {
 
     @Query("SELECT * FROM bills_receivable WHERE voucherId = :voucherId LIMIT 1")
     suspend fun getBillByVoucherId(voucherId: String): BillReceivable?
+
+    @Query("SELECT COUNT(*) FROM bills_receivable WHERE partyId = :partyId")
+    suspend fun countByPartyId(partyId: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBill(bill: BillReceivable)
@@ -528,6 +558,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE fyLabel = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getExpensesSync(financialYearCode: String): List<Expense>
 
+    @Query("SELECT * FROM expenses WHERE id = :id LIMIT 1")
+    suspend fun getExpenseById(id: String): Expense?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: Expense)
 
@@ -542,6 +575,9 @@ interface IncomeDao {
 
     @Query("SELECT * FROM incomes WHERE fyLabel = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getIncomesSync(financialYearCode: String): List<Income>
+
+    @Query("SELECT * FROM incomes WHERE id = :id LIMIT 1")
+    suspend fun getIncomeById(id: String): Income?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertIncome(income: Income)

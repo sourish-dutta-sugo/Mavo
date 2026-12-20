@@ -10,7 +10,7 @@ app/src/main/java/com/mavo/app/
 ├── data/
 │   ├── AccountingRepository.kt  # Single central repository (all business logic)
 │   ├── AppPrefs.kt              # Jetpack DataStore wrapper & asset changelog loader
-│   ├── Database.kt              # Room database (version 16, 21 entities) & all DAOs
+│   ├── Database.kt              # Room database (version 17, 21 entities) & all DAOs
 │   ├── Formatters.kt            # Currency/date/qty formatters, FY utils, file picker
 │   ├── HsnCatalog.kt            # Built-in Indian HSN/SAC code lookup & input filters
 │   ├── Migrations.kt            # Defensive migration & schema validation helpers
@@ -55,7 +55,7 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                       Compose UI                            │
-│  (MainActivity, AdaptiveAppShell, Router & Screen Composables)│
+│  (MainActivity shell, Router & Screen Composables)        │
 └──────────────────────────────┬──────────────────────────────┘
                                │ Collects StateFlow / Triggers events
                                ▼
@@ -67,13 +67,13 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                       Repository Layer                      │
-│                  (AppRepository.kt)                         │
+│                  (AccountingRepository.kt)                │
 └──────────────────────────────┬──────────────────────────────┘
                                │ Executes atomic DAO operations
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                        Data Layer                           │
-│        (AppDatabase.kt, Room DAOs, SharedPreferences)       │
+│        (Database.kt, Room DAOs, SharedPreferences)          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -81,8 +81,11 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 
 1. **UI Layer (`ui/`):** Declarative Jetpack Compose screens in `ui/screens/` and shared UI infrastructure in `ui/`. Screens collect `StateFlow` values emitted by `AppViewModel` and adapt phone vs. tablet layouts via `isTablet` (`LocalUseTabletScreens`).
 2. **ViewModel Layer (`AppViewModel`, `DashboardViewModel`):** Manages UI state, handles user interactions, runs background coroutines on `Dispatchers.IO`, and updates process-local read caches (`UiDataCache`).
-3. **Repository Layer (`AppRepository`):** Central source of truth for all business operations (posting vouchers, double-entry ledger creation, stock calculations, financial year closes, database backups).
-4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 16, 21 entities), DAOs, DataStore preferences, and registered migrations plus defensive column checks on open.
+3. **Repository Layer (`AccountingRepository.kt` / `AppRepository`):** Central source of truth for
+   all business operations (posting vouchers, double-entry ledger creation, stock calculations,
+   financial year closes, database backups).
+4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 17, 21 entities), DAOs,
+   DataStore preferences, and registered migrations plus defensive column checks on open.
 
 ---
 
@@ -97,7 +100,10 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 ## Navigation Architecture
 
 - **Single NavHost:** Configured in `MainActivity.kt`.
-- **Adaptive Shell (`AdaptiveAppShell`):** navigation and phone-vs-tablet screen choice follow the device class (`LocalUseTabletScreens`: `smallestScreenWidthDp >= 600` and a non-compact window — see DECISIONS D11), not window width alone, so a phone in landscape keeps the phone shell. Within a tablet device, navigation is orientation-aware:
+- **Adaptive Shell (in `MainActivity.kt` + `ui/Navigation.kt`):** navigation and phone-vs-tablet
+  screen choice follow the device class (`LocalUseTabletScreens`: `smallestScreenWidthDp >= 600` and
+  a non-compact window — see DECISIONS D11), not window width alone, so a phone in landscape keeps
+  the phone shell. Within a tablet device, navigation is orientation-aware:
   - **Phone (any orientation) and portrait tablet windows:** pill bottom navigation bar with Home, Vouchers, Parties, More, plus the separate search button.
   - **Landscape tablet windows:** floating pill navigation rail (88dp width) with Home, Vouchers, Parties, More, plus the separate search circle below it.
 - **Top-Level Destinations:** `dashboard` (Home), `vouchers` (Vouchers), `parties` (Parties), `settings` (More).

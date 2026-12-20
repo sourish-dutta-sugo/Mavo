@@ -74,9 +74,9 @@ fun InvoiceScreenContent(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var renderBundle by remember { mutableStateOf<InvoiceGenerator.InvoiceRenderBundle?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var isWorking by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var lastGeneratedPdf by remember { mutableStateOf<java.io.File?>(null) }
     var pendingSaveAsFile by remember { mutableStateOf<java.io.File?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val savePdfLauncher = rememberLauncherForActivityResult(
@@ -110,7 +110,17 @@ fun InvoiceScreenContent(
     fun refreshBundle() {
         scope.launch {
             isWorking = true
-            renderBundle = viewModel.getInvoiceRenderBundle(voucherId)
+            loadError = null
+            runCatching {
+                viewModel.getInvoiceRenderBundle(voucherId)
+            }.onSuccess { bundle ->
+                renderBundle = bundle
+                if (bundle == null) {
+                    loadError = "Voucher or business profile not found."
+                }
+            }.onFailure { error ->
+                loadError = error.message ?: "Failed to render invoice."
+            }
             isWorking = false
         }
     }
@@ -119,20 +129,11 @@ fun InvoiceScreenContent(
         refreshBundle()
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.apply {
-                stopLoading()
-                destroy()
-            }
-            webViewRef = null
-        }
-    }
-
     fun runPdfAction(action: suspend (InvoiceGenerator.InvoiceRenderBundle, java.io.File) -> Unit) {
         scope.launch {
             isWorking = true
-            val freshBundle = viewModel.getInvoiceRenderBundle(voucherId)
+            val freshBundle =
+                runCatching { viewModel.getInvoiceRenderBundle(voucherId) }.getOrNull()
             if (freshBundle == null) {
                 isWorking = false
                 Toast.makeText(context, "Failed to load latest invoice data", Toast.LENGTH_SHORT)
@@ -142,7 +143,6 @@ fun InvoiceScreenContent(
             renderBundle = freshBundle
             runCatching {
                 val pdfFile = InvoiceGenerator.renderBundleToPdf(context, freshBundle)
-                lastGeneratedPdf = pdfFile
                 action(freshBundle, pdfFile)
             }.onFailure {
                 Toast.makeText(context, it.message ?: "Invoice action failed", Toast.LENGTH_LONG)
@@ -208,10 +208,27 @@ fun InvoiceScreenContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = AppColors.primaryText)
+                if (isWorking) {
+                    CircularProgressIndicator(color = AppColors.primaryText)
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = loadError ?: "Unable to load invoice.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(onClick = { refreshBundle() }) {
+                            Text("Retry")
+                        }
+                    }
+                }
             }
         } else {
             Column(
@@ -241,13 +258,21 @@ fun InvoiceScreenContent(
                         },
                         update = { webView ->
                             webViewRef = webView
-                            webView.loadDataWithBaseURL(
-                                "file:///",
-                                bundle.html,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
+                            if (webView.tag != bundle.html) {
+                                webView.tag = bundle.html
+                                webView.loadDataWithBaseURL(
+                                    "file:///",
+                                    bundle.html,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.stopLoading()
+                            webView.destroy()
+                            if (webViewRef === webView) webViewRef = null
                         }
                     )
                 }

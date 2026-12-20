@@ -25,12 +25,51 @@
 - Removed dead `PartySheets.kt`, `DashboardHelpers.kt`, `WebViewPdfWriter.java`, unused motion/token/search aliases, and duplicate local helpers (`BUSINESS_TYPES`, `SELLING_TYPES`, `voucherSortOptions`, `incomeCategories`/`expenseCategories`, `qtyLabel`).
 - Removed unused `BarcodeScannerDialog.kt` and its unused imports from the product screens.
 ### Fixed
+
+- Review fixes (2026-12-20): search overlay no longer leaks taps to the screen beneath; selected
+  checkboxes, dark-mode tertiary/semantic text and transport fields now meet contrast rules;
+  selection bar gained a working Select-all; Parties and Vouchers gained working search fields;
+  additional charges classify into the P&L; Payables now lists supplier balances (incl. GRNs) and
+  bill-wise receivables shows unbilled party dues; Trial Balance GST groups show one-sided balances;
+  reports menu charts bucket posted vouchers in one pass; Home month KPIs exclude future-dated
+  vouchers and the taxable-difference card is labelled Gross margin; cheque/credit returns and
+  credit purchases post correctly; walk-in receipts/payments and parties without a state save
+  correctly; editing a voucher no longer silently rewrites its stored GST split; manual bank/cash
+  entries can be deleted and backdated; receipt attachments are cleaned up on replace/delete; unused
+  CAMERA/POST_NOTIFICATIONS/ACCESS_NETWORK_STATE permissions and CameraX/barcode dependencies
+  removed; App Lock PIN now needs confirmation to set and the current PIN to remove; DB backups can
+  be password-encrypted (.zip.enc) and restore prompts for the password. DB migration: yes — schema
+  17 (unchanged from above)
+- Audit fixes (2026-12-19): upgrading from schema 16 no longer fails Room validation (the voucher
+  extension columns and unique voucher-number index are now declared on the entity and the table is
+  recreated in the 16→17 migration); editing a receipt/payment keeps its invoice allocations (they
+  are written in the same transaction against fresh dues); return vouchers can be edited again
+  (source invoice, reason and quantities are restored, and fully returned zero-qty lines no longer
+  block saving); Round Off is no longer double-counted in net profit and sale/purchase returns now
+  reach the trading account; party openings no longer distort Balance Sheet capital, other ledgers
+  and opening stock are shown so the sheet ties out; Home Cash/Bank cards include opening balances;
+  cheque/NEFT/RTGS/IMPS sales post to Bank instead of the party; backdated vouchers are saved into
+  the financial year of their date; switching year forward carries balances instead of starting at
+  zero and locked years cannot be opened; parties/products cannot be edited or deleted in locked
+  years and a party with voucher/ledger history cannot be deleted; product current stock entered by
+  the user is kept on create; Chart of Accounts balances match by party, renames keep their history,
+  and a failed income/expense save no longer dead-ends the form; App Lock re-locks when the app is
+  backgrounded, uses a salted PBKDF2 PIN hash with attempt backoff, and online PIN/IFSC/GSTIN
+  lookups now ask for permission first (Privacy Policy updated to match); full backups are now a
+  .zip archive of a VACUUM INTO snapshot plus attachments, and restores are integrity-checked before
+  the live database is replaced. DB migration: yes — schema 17
 - Reliability pass (2026-12-18): database schema is now version 16 with all migrations registered and the destructive fallback removed, so an upgrade can no longer wipe the books; core library desugaring keeps the app working on Android 7 (API 24) where `java.time` previously crashed startup; counter (Quick Sale) bills now scale GST with quantity and split IGST correctly for out-of-state parties; sold-out products no longer display opening stock; a failed restore keeps the previous database; the April financial-year rollover now asks before closing and carrying balances instead of switching silently; CSV/Excel import skips rows with unparseable amounts or dates (with a reason) instead of posting zeros or today's date, Excel formula cells import their cached values, and invoice due dates are HTML-escaped. Phone/tablet Ledger, Invoice, and Bank & Cash screens now share one implementation each. DB migration: yes
 - Imported vouchers generate PDFs again (2026-12-17, phone + tablet): the invoice preview no longer refuses a document because an imported voucher has no line items or header totals that differ from its item sums. Voucher-level imports get one summary line, and the strict taxable/net validation that blocked rendering is gone.
 - Import summary now explains skips (2026-12-17): each skipped row is listed with its sheet, row number, voucher/account and the reason (duplicate number, missing name, locked financial year, already-posted ledger row, save error, …), capped at 30 lines. A note appears when imported vouchers are dated before this month, because the Sales/Purchase/Profit cards intentionally show the current month only.
 - Flattened line-item registers import correctly (2026-12-17): rows sharing a voucher number and type are summed into one voucher instead of keeping only the first line's amount, so Sales/Purchase/Profit and GST reflect the whole voucher. Voucher items from every line still attach.
 - Danger zone polish (2026-12-17): Continue is red with white text, Backup my data first is a dark button with white text centred in the dialog, Cancel text is black, the armed label reads "Press and hold for four seconds to delete data", and the button returns to its normal "Delete app data" state after 4 seconds without interaction.
 - Data Management follow-up (2026-12-18, phone + tablet): on tablet two-pane Settings, import / export / backup / restore / delete popups now open inside the right detail pane instead of covering the whole window; the delete warning and "nothing to delete" messages are real popups again (they were rendering inline under the Danger zone card on tablet); and tapping Delete app data when nothing is left shows "There is no data to clear." instead of the warning/continue flow.
+- Dark-mode ticket + stock-attention card (2026-12-19): the voucher ticket (detail screen and
+  create/edit Review step) no longer stays white paper with black ink in dark mode — it now inverts
+  through the theme surfaces (dark ticket body, light header strip, readable grey borders/text),
+  while light mode is unchanged. The Products "need stock attention" banner and the Low & Out of
+  Stock header now use a lighter dark warning tint with a visible border (and readable warning
+  icons) instead of blending into the dark canvas. DB migration: no.
 ### Changed
 - Data Management (2026-12-17, phone + tablet): the four rows now sit in two separate cards instead of one list — Backup now / Restore from backup in one, Export as CSV / Excel / Import from CSV / Excel in the other, with the same spacing, dividers, icons and text.
 - Rebuilt the visual system on the Cross-Platform 60:30:10 Electric Lime palette (Soft Off-White canvas, Deep Charcoal structure, Lime-400 hero / Lime-500 flow actions with Jet text) with Samsung One UI polish: flat canvas, 20dp focus-block cards with hairline borders and soft shadows, pill buttons/chips/search at 56dp, tonal utility actions, and one lime focal point per screen.

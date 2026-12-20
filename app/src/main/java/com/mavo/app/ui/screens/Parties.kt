@@ -189,25 +189,33 @@ fun PartiesScreenContent(
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeReceivablesPayablesScreen by remember { mutableStateOf<String?>(null) }
 
-    // Computes dynamic balances per party (party entries keyed by current party name via partyId)
-    val ledgerBalancesByAccountHead by remember(parties, ledgerEntries) {
+    // Computes dynamic balances keyed strictly by party.id (avoids same-name collisions)
+    val partyBalances by remember(parties, ledgerEntries) {
         derivedStateOf {
-            val partyNameById = parties.associate { it.id to it.name }
-            ledgerEntries
-                .groupBy { entry ->
-                    entry.partyId?.let { partyNameById[it] }?.let { "Party: $it" }
-                        ?: entry.accountHead
+            val validPartyIds = parties.map { it.id }.toSet()
+            val unambiguousLegacyHeadToId = parties
+                .groupBy { "Party: ${it.name}" }
+                .filterValues { it.size == 1 }
+                .mapValues { (_, list) -> list.first().id }
+            val movementsById = mutableMapOf<String, Double>()
+            ledgerEntries.forEach { entry ->
+                val resolvedId = when {
+                    entry.partyId != null && entry.partyId in validPartyIds -> entry.partyId
+                    // Legacy name fallback only for entries with no party id:
+                    // a deleted party's entries must not re-attach to a new
+                    // party that happens to share the name.
+                    entry.partyId == null -> unambiguousLegacyHeadToId[entry.accountHead]
+                    else -> null
                 }
-                .mapValues { (_, entries) -> entries.sumOf { it.debit - it.credit } }
-        }
-    }
-
-    val partyBalances by remember(parties, ledgerBalancesByAccountHead) {
-        derivedStateOf {
+                if (resolvedId != null) {
+                    movementsById[resolvedId] =
+                        (movementsById[resolvedId] ?: 0.0) + (entry.debit - entry.credit)
+                }
+            }
             parties.associate { party ->
                 val openingBalance =
                     if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
-                val ledgerBalance = ledgerBalancesByAccountHead["Party: ${party.name}"] ?: 0.0
+                val ledgerBalance = movementsById[party.id] ?: 0.0
                 party.id to (openingBalance + ledgerBalance)
             }
         }
@@ -304,11 +312,7 @@ fun PartiesScreenContent(
                                 isTablet = isTablet,
                                 selectedPartyId = selectedPartyId,
                                 onPartySelected = { pId ->
-                                    if (isDesktop) {
-                                        selectedPartyId = pId
-                                    } else {
-                                        onPartySelected(pId)
-                                    }
+                                    onPartySelected(pId)
                                 }
                             )
                         }
@@ -400,6 +404,12 @@ fun PartiesScreenContent(
                                     .fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                SearchField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = "Search parties…",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 // Filter Segmented Tabs (compact: list pane is ~350dp wide)
                                 SegmentedTabs(
                                     options = listOf("All", "Customer", "Supplier", "Overdue"),
@@ -669,6 +679,12 @@ fun PartiesScreenContent(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        SearchField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = "Search parties…",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         // Filter Buttons Row
                         SegmentedTabs(
                             options = listOf("All", "Customer", "Supplier", "Overdue"),
@@ -745,11 +761,11 @@ fun PartiesScreenContent(
                                 ) {
                                     UniversalSelectionIndicator(
                                         isSelected = selectionController.isAllSelected(
-                                            filteredParties.size
+                                            filteredParties.map { it.id }
                                         )
                                     )
                                     Text(
-                                        text = if (selectionController.isAllSelected(filteredParties.size)) "Deselect all" else "Select all",
+                                        text = if (selectionController.isAllSelected(filteredParties.map { it.id })) "Deselect all" else "Select all",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
@@ -791,11 +807,29 @@ fun PartiesScreenContent(
                         deleteNames.any { entry.accountHead == "Party: $it" }
             },
             onConfirm = {
-                deleteConfirmPartyIds.forEach { id -> viewModel.deleteParty(id) }
+                val idsToDelete = deleteConfirmPartyIds
                 selectionController.exitSelection()
                 deleteConfirmPartyIds = emptyList()
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar(if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted.")
+                    var failures = 0
+                    var firstError: String? = null
+                    idsToDelete.forEach { id ->
+                        viewModel.deletePartyAndAwait(id).onFailure { error ->
+                            failures++
+                            if (firstError == null) firstError = error.message
+                        }
+                    }
+                    if (failures == 0) {
+                        snackbarHostState.showSnackbar(
+                            if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted."
+                        )
+                    } else {
+                        snackbarHostState.showSnackbar(
+                            "Could not delete $failures party/parties" +
+                                    (firstError?.let { ": $it" } ?: ""),
+                            duration = SnackbarDuration.Long
+                        )
+                    }
                 }
             },
             onDismiss = { deleteConfirmPartyIds = emptyList() }
@@ -884,11 +918,12 @@ private fun GroupedPartySurface(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val visibleGroupIds = partiesGroup.map { it.id }
                 UniversalSelectionIndicator(
-                    isSelected = selectionController.isAllSelected(partiesGroup.size)
+                    isSelected = selectionController.isAllSelected(visibleGroupIds)
                 )
                 Text(
-                    text = if (selectionController.isAllSelected(partiesGroup.size)) "Deselect all" else "Select all",
+                    text = if (selectionController.isAllSelected(visibleGroupIds)) "Deselect all" else "Select all",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.textPrimary
@@ -1134,680 +1169,14 @@ fun AddPartyFormContent(
     onDismiss: () -> Unit,
     embedded: Boolean = false
 ) {
-    if (embedded) {
-        AddPartyFormBody(viewModel, modifier, isTablet, onDismiss)
-    } else {
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            AddPartyFormBody(viewModel, modifier, isTablet, onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun AddPartyFormBody(
-    viewModel: AppViewModel,
-    modifier: Modifier = Modifier,
-    isTablet: Boolean = false,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf("CUSTOMER") } // "CUSTOMER", "SUPPLIER", "BOTH"
-    var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf("") }
-    var stateInput by remember { mutableStateOf("") }
-    var stateCode by remember { mutableStateOf("") }
-    var gstin by remember { mutableStateOf("") }
-    var gstinValid by remember { mutableStateOf<Boolean?>(null) }
-    var pan by remember { mutableStateOf("") }
-    var openingBalStr by remember { mutableStateOf("0") }
-    var balanceType by remember { mutableStateOf("DR") } // "DR", "CR"
-    var creditLimitStr by remember { mutableStateOf("0") }
-    var creditDaysStr by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-
-    var isBasicInfoExpanded by remember { mutableStateOf(true) }
-    var isBusinessDetailsExpanded by remember { mutableStateOf(false) }
-    var isFinancialDetailsExpanded by remember { mutableStateOf(false) }
-    var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
-    var isAdvancedOptionsExpanded by remember { mutableStateOf(false) }
-
-    var dropdownExpanded by remember { mutableStateOf(false) }
-    var showError by remember { mutableStateOf(false) }
-    var pinLookupMessage by remember { mutableStateOf("") }
-    var pinLookupSuccess by remember { mutableStateOf(false) }
-
-    val scrollState = rememberScrollState()
-
-    PinAutoFillEffect(
-        pin = pin,
-        onInvalid = {
-            pinLookupMessage = ""
-            pinLookupSuccess = false
-        },
-        onResolved = { result ->
-            city = result.city
-            val matched = resolveIndianStateInfo(result.state)
-            stateInput = matched?.first ?: result.state
-            stateCode = matched?.second ?: ""
-            pinLookupMessage = "Auto-filled city and state from PIN"
-            pinLookupSuccess = true
-        },
-        onFailed = {
-            pinLookupMessage = "PIN lookup failed. You can enter city and state manually."
-            pinLookupSuccess = false
-        }
+    PartyFormContent(
+        viewModel = viewModel,
+        existingParty = null,
+        modifier = modifier,
+        isTablet = isTablet,
+        onDismiss = onDismiss,
+        embedded = embedded
     )
-
-    val saveAction = {
-        if (name.isBlank()) {
-            showError = true
-            Toast.makeText(context, "Party name is required", Toast.LENGTH_SHORT).show()
-            isBasicInfoExpanded = true
-        } else {
-            val partyObj = Party(
-                id = UUID.randomUUID().toString(),
-                name = name,
-                type = type,
-                phone = phone,
-                email = email,
-                address = address,
-                city = city,
-                state = stateInput,
-                stateCode = stateCode,
-                pin = pin,
-                gstin = if (gstin.isBlank()) null else gstin,
-                pan = if (pan.isBlank()) null else pan,
-                openingBalance = openingBalStr.toDoubleOrNull() ?: 0.0,
-                balanceType = balanceType,
-                creditLimit = creditLimitStr.toDoubleOrNull() ?: 0.0,
-                creditDays = creditDaysStr.toIntOrNull() ?: 0,
-                notes = notes
-            )
-            viewModel.saveParty(partyObj) {
-                onDismiss()
-            }
-        }
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = AppColors.screenBg,
-        topBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(AppColors.screenBg)
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircleIconButton(
-                        icon = AppIcons.Back,
-                        contentDescription = "Back",
-                        onClick = onDismiss
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(
-                        text = "Add New Party",
-                        fontSize = if (isTablet) 24.sp else 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
-                    )
-                }
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppColors.screenBg)
-                .padding(innerPadding)
-                .imePadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Type Selection Row
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Type:",
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    val typeOptions =
-                        listOf("CUSTOMER" to "Customer", "SUPPLIER" to "Supplier", "BOTH" to "Both")
-                    typeOptions.forEach { (code, label) ->
-                        val isSelected = type == code
-                        Card(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .clickable { type = code },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) AppColors.textPrimary else AppColors.cardBg
-                            ),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) AppColors.primary else AppColors.border
-                            )
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else AppColors.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 1. Basic Information (Expanded by default)
-                CollapsibleSectionCard(
-                    title = "Basic Information",
-                    subtitle = "Name and contact details",
-                    icon = AppIcons.User,
-                    isExpanded = isBasicInfoExpanded,
-                    onToggle = { isBasicInfoExpanded = !isBasicInfoExpanded }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it; if (it.isNotBlank()) showError = false },
-                            label = { Text("Party Name *") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.User,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("party_name_input"),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = { phone = it },
-                            label = { Text("Phone Number") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Phone,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Phone,
-                                imeAction = ImeAction.Next
-                            ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = { Text("Email Address") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Email,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Email,
-                                imeAction = ImeAction.Next
-                            ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-
-                        val focusManager = LocalFocusManager.current
-                        val stateSuggestions = remember(stateInput) {
-                            if (stateInput.isBlank() || Utils.INDIAN_STATES.any {
-                                    it.first.equals(
-                                        stateInput,
-                                        ignoreCase = true
-                                    )
-                                }) {
-                                emptyList()
-                            } else {
-                                Utils.INDIAN_STATES.filter {
-                                    it.first.contains(
-                                        stateInput,
-                                        ignoreCase = true
-                                    )
-                                }.take(5)
-                            }
-                        }
-
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = stateInput,
-                                onValueChange = { input ->
-                                    val matched = resolveIndianStateInfo(input)
-                                    stateInput = input
-                                    stateCode = matched?.second ?: ""
-                                },
-                                label = { Text("State") },
-                                leadingIcon = {
-                                    Icon(
-                                        AppIcons.Map,
-                                        contentDescription = null,
-                                        tint = AppColors.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors(),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.ChevronDown,
-                                        contentDescription = "Browse States",
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clickable { dropdownExpanded = true }
-                                    )
-                                }
-                            )
-                            if (stateSuggestions.isNotEmpty()) {
-                                DropdownMenu(
-                                    expanded = true,
-                                    onDismissRequest = {},
-                                    properties = androidx.compose.ui.window.PopupProperties(
-                                        focusable = false
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(0.92f)
-                                ) {
-                                    stateSuggestions.forEach { suggestion ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    suggestion.first,
-                                                    color = AppColors.textPrimary
-                                                )
-                                            },
-                                            onClick = {
-                                                stateInput = suggestion.first
-                                                stateCode = suggestion.second
-                                                focusManager.clearFocus()
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            StateDropdownMenu(
-                                expanded = dropdownExpanded,
-                                onDismissRequest = { dropdownExpanded = false },
-                                onStateSelected = { pair ->
-                                    stateInput = pair.first
-                                    stateCode = pair.second
-                                    dropdownExpanded = false
-                                    focusManager.clearFocus()
-                                }
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = address,
-                            onValueChange = { address = it },
-                            label = { Text("Address") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Location,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                    }
-                }
-
-                // 2. Business Details (Collapsed by default)
-                CollapsibleSectionCard(
-                    title = "Business Details",
-                    subtitle = "Business related information",
-                    icon = AppIcons.Business,
-                    isExpanded = isBusinessDetailsExpanded,
-                    onToggle = { isBusinessDetailsExpanded = !isBusinessDetailsExpanded }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = gstin,
-                            onValueChange = { value ->
-                                val result = parseGstinInput(value, pan, stateInput, stateCode)
-                                gstin = result.gstin
-                                gstinValid = result.valid
-                                if (result.valid == true) {
-                                    pan = result.pan
-                                    result.stateName?.let { n ->
-                                        val matched = resolveIndianStateInfo(n)
-                                        if (matched != null) {
-                                            stateInput = matched.first
-                                            stateCode = matched.second
-                                        }
-                                    }
-                                }
-                            },
-                            label = { Text("GSTIN (Optional)") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Receipt,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            placeholder = {
-                                Text(
-                                    "15-digit GSTIN",
-                                    color = AppColors.inputPlaceholder
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                        GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
-
-                        OutlinedTextField(
-                            value = pan,
-                            onValueChange = { pan = it.uppercase() },
-                            label = { Text("PAN Number (Optional)") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Card,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                    }
-                }
-
-                // 3. Financial Details (Collapsed by default)
-                CollapsibleSectionCard(
-                    title = "Financial Details",
-                    subtitle = "Accounts and billing info",
-                    icon = AppIcons.Calculator,
-                    isExpanded = isFinancialDetailsExpanded,
-                    onToggle = { isFinancialDetailsExpanded = !isFinancialDetailsExpanded }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = creditLimitStr,
-                            onValueChange = { creditLimitStr = filterDecimalInput(it) },
-                            label = { Text("Credit Limit (Optional)") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.CurrencyRupee,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-
-                        OutlinedTextField(
-                            value = creditDaysStr,
-                            onValueChange = { creditDaysStr = it.filter(Char::isDigit) },
-                            label = { Text("Payment Terms / Credit Days") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Clock,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = openingBalStr,
-                                onValueChange = { openingBalStr = filterDecimalInput(it) },
-                                label = { Text("Opening Balance") },
-                                leadingIcon = {
-                                    Icon(
-                                        AppIcons.Wallet,
-                                        contentDescription = null,
-                                        tint = AppColors.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1.2f)
-                                    .onFocusChanged { focusState ->
-                                        if (focusState.isFocused && (openingBalStr == "0" || openingBalStr == "0.0" || openingBalStr == "0.00")) {
-                                            openingBalStr = ""
-                                        } else if (!focusState.isFocused && openingBalStr.isBlank()) {
-                                            openingBalStr = "0"
-                                        }
-                                    },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .weight(0.8f)
-                                    .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                listOf("DR", "CR").forEach { bType ->
-                                    FilterChip(
-                                        selected = balanceType == bType,
-                                        onClick = { balanceType = bType },
-                                        label = { Text(bType) },
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Advanced Options (Collapsed by default)
-                CollapsibleSectionCard(
-                    title = "Advanced Options",
-                    subtitle = "Taxes, ledger and more",
-                    icon = AppIcons.Settings,
-                    isExpanded = isAdvancedOptionsExpanded,
-                    onToggle = { isAdvancedOptionsExpanded = !isAdvancedOptionsExpanded }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = pin,
-                            onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-                            label = { Text("PIN Code") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Hash,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next
-                            ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                        if (pinLookupMessage.isNotBlank()) {
-                            Text(
-                                text = pinLookupMessage,
-                                color = if (pinLookupSuccess) AppColors.success else AppColors.error,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = city,
-                            onValueChange = { newCity ->
-                                city = newCity
-                                val matched = resolveIndianStateInfo(newCity)
-                                if (matched != null) {
-                                    stateInput = matched.first
-                                    stateCode = matched.second
-                                }
-                            },
-                            label = { Text("City") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Store,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                    }
-                }
-
-                // 5. Additional Details (Collapsed by default)
-                CollapsibleSectionCard(
-                    title = "Additional Details",
-                    subtitle = "Extra information",
-                    icon = AppIcons.Description,
-                    isExpanded = isAdditionalDetailsExpanded,
-                    onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = notes,
-                            onValueChange = { notes = it },
-                            label = { Text("Notes (Optional)") },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Description,
-                                    contentDescription = null,
-                                    tint = AppColors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
-                        )
-                    }
-                }
-
-                if (showError) {
-                    Text(
-                        "Please fill in all mandatory (*) fields correctly.",
-                        color = Color.Red,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            // Fixed bottom CTA container pinned above soft keyboard
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = AppColors.screenBg,
-                shadowElevation = 8.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Button(
-                        onClick = saveAction,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("save_party_button"),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandColors.mangoPunch)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "Create Party",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = BrandColors.aubergineInk
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = AppIcons.ArrowRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = BrandColors.aubergineInk
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1826,8 +1195,27 @@ fun EditPartyFormContent(
         }
         return
     }
+    PartyFormContent(
+        viewModel = viewModel,
+        existingParty = party,
+        modifier = modifier,
+        isTablet = isTablet,
+        onDismiss = onDismiss,
+        embedded = embedded
+    )
+}
+
+@Composable
+private fun PartyFormContent(
+    viewModel: AppViewModel,
+    existingParty: Party?,
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false,
+    onDismiss: () -> Unit,
+    embedded: Boolean = false
+) {
     if (embedded) {
-        EditPartyFormBody(viewModel, party, modifier, isTablet, onDismiss)
+        PartyFormBody(viewModel, existingParty, modifier, isTablet, onDismiss)
     } else {
         Dialog(
             onDismissRequest = onDismiss,
@@ -1836,45 +1224,51 @@ fun EditPartyFormContent(
                 decorFitsSystemWindows = false
             )
         ) {
-            EditPartyFormBody(viewModel, party, modifier, isTablet, onDismiss)
+            PartyFormBody(viewModel, existingParty, modifier, isTablet, onDismiss)
         }
     }
 }
 
 @Composable
-private fun EditPartyFormBody(
+private fun PartyFormBody(
     viewModel: AppViewModel,
-    party: Party?,
+    existingParty: Party?,
     modifier: Modifier = Modifier,
     isTablet: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    if (party == null) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Party not found", color = AppColors.textSecondary)
-        }
-        return
+    val isEdit = existingParty != null
+    val stateKey = existingParty?.id ?: "ADD"
+    val existingParties by viewModel.parties.collectAsState()
+
+    var name by remember(stateKey) { mutableStateOf(existingParty?.name.orEmpty()) }
+    var type by remember(stateKey) { mutableStateOf(existingParty?.type ?: "CUSTOMER") }
+    var phone by remember(stateKey) { mutableStateOf(existingParty?.phone.orEmpty()) }
+    var email by remember(stateKey) { mutableStateOf(existingParty?.email.orEmpty()) }
+    var address by remember(stateKey) { mutableStateOf(existingParty?.address.orEmpty()) }
+    var pin by remember(stateKey) { mutableStateOf(existingParty?.pin.orEmpty()) }
+    var city by remember(stateKey) { mutableStateOf(existingParty?.city.orEmpty()) }
+    var stateInput by remember(stateKey) { mutableStateOf(existingParty?.state.orEmpty()) }
+    var stateCode by remember(stateKey) { mutableStateOf(existingParty?.stateCode.orEmpty()) }
+    var gstin by remember(stateKey) { mutableStateOf(existingParty?.gstin.orEmpty()) }
+    var gstinValid by remember(stateKey) {
+        mutableStateOf(
+            existingParty?.gstin?.takeIf { it.length == 15 }?.let { Utils.isValidGstin(it) }
+        )
     }
-    var name by remember(party.id) { mutableStateOf(party.name) }
-    var type by remember(party.id) { mutableStateOf(party.type) }
-    var phone by remember(party.id) { mutableStateOf(party.phone) }
-    var email by remember(party.id) { mutableStateOf(party.email) }
-    var address by remember(party.id) { mutableStateOf(party.address) }
-    var pin by remember(party.id) { mutableStateOf(party.pin) }
-    var city by remember(party.id) { mutableStateOf(party.city) }
-    var stateInput by remember(party.id) { mutableStateOf(party.state) }
-    var stateCode by remember(party.id) { mutableStateOf(party.stateCode) }
-    var gstin by remember(party.id) { mutableStateOf(party.gstin.orEmpty()) }
-    var gstinValid by remember { mutableStateOf<Boolean?>(null) }
-    var pan by remember(party.id) { mutableStateOf(party.pan.orEmpty()) }
-    var openingBalStr by remember(party.id) { mutableStateOf(party.openingBalance.toString()) }
-    var balanceType by remember(party.id) { mutableStateOf(party.balanceType) }
-    var creditLimitStr by remember(party.id) { mutableStateOf(party.creditLimit.toString()) }
-    var creditDaysStr by remember(party.id) {
-        mutableStateOf(party.creditDays.takeIf { it > 0 }?.toString().orEmpty())
+    var pan by remember(stateKey) { mutableStateOf(existingParty?.pan.orEmpty()) }
+    var openingBalStr by remember(stateKey) {
+        mutableStateOf(existingParty?.openingBalance?.toString() ?: "0")
     }
-    var notes by remember(party.id) { mutableStateOf(party.notes) }
+    var balanceType by remember(stateKey) { mutableStateOf(existingParty?.balanceType ?: "DR") }
+    var creditLimitStr by remember(stateKey) {
+        mutableStateOf(existingParty?.creditLimit?.toString() ?: "0")
+    }
+    var creditDaysStr by remember(stateKey) {
+        mutableStateOf(existingParty?.creditDays?.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var notes by remember(stateKey) { mutableStateOf(existingParty?.notes.orEmpty()) }
 
     var isBasicInfoExpanded by remember { mutableStateOf(true) }
     var isBusinessDetailsExpanded by remember { mutableStateOf(false) }
@@ -1883,14 +1277,24 @@ private fun EditPartyFormBody(
     var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
 
     var dropdownExpanded by remember { mutableStateOf(false) }
+    var suggestionsDismissed by remember(stateKey) { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
-    var pinLookupMessage by remember(party.id) { mutableStateOf("") }
-    var pinLookupSuccess by remember(party.id) { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var showDuplicateConfirm by remember { mutableStateOf(false) }
+    var pinLookupMessage by remember(stateKey) { mutableStateOf("") }
+    var pinLookupSuccess by remember(stateKey) { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val trimmedName = name.trim()
+    val duplicateNameMatch = remember(trimmedName, existingParties, existingParty?.id) {
+        trimmedName.isNotEmpty() && existingParties.any {
+            it.id != existingParty?.id && it.name.trim().equals(trimmedName, ignoreCase = true)
+        }
+    }
 
     PinAutoFillEffect(
         pin = pin,
+        viewModel = viewModel,
         onInvalid = {
             pinLookupMessage = ""
             pinLookupSuccess = false
@@ -1909,35 +1313,88 @@ private fun EditPartyFormBody(
         }
     )
 
+    val performSave = {
+        if (!isSaving) {
+            isSaving = true
+            val resolvedState = resolveIndianStateInfo(stateInput.trim())
+            val finalState = resolvedState?.first ?: stateInput.trim()
+            val finalStateCode = resolvedState?.second ?: stateCode.trim()
+            val partyObj = (existingParty ?: Party(
+                id = UUID.randomUUID().toString(),
+                name = trimmedName,
+                type = type,
+                phone = "",
+                email = "",
+                address = "",
+                city = "",
+                state = "",
+                stateCode = "",
+                gstin = null,
+                pan = null,
+                openingBalance = 0.0,
+                balanceType = "DR"
+            )).copy(
+                name = trimmedName,
+                type = type,
+                phone = phone.trim(),
+                email = email.trim(),
+                address = address.trim(),
+                pin = pin.trim(),
+                city = city.trim(),
+                state = finalState,
+                stateCode = finalStateCode,
+                gstin = gstin.trim().ifBlank { null },
+                pan = pan.trim().ifBlank { null },
+                openingBalance = openingBalStr.toDoubleOrNull() ?: 0.0,
+                balanceType = balanceType,
+                creditLimit = creditLimitStr.toDoubleOrNull() ?: 0.0,
+                creditDays = creditDaysStr.toIntOrNull() ?: 0,
+                notes = notes.trim()
+            )
+            val onDone = {
+                isSaving = false
+                onDismiss()
+            }
+            val onErr: (Throwable) -> Unit = { err ->
+                isSaving = false
+                Toast.makeText(context, err.message ?: "Failed to save party", Toast.LENGTH_LONG)
+                    .show()
+            }
+            if (isEdit) {
+                viewModel.updateParty(partyObj, onSuccess = onDone, onError = onErr)
+            } else {
+                viewModel.saveParty(partyObj, onSuccess = onDone, onError = onErr)
+            }
+        }
+    }
+
     val saveAction = {
-        if (name.isBlank()) {
+        if (trimmedName.isBlank()) {
             showError = true
             Toast.makeText(context, "Party name is required", Toast.LENGTH_SHORT).show()
             isBasicInfoExpanded = true
+        } else if (duplicateNameMatch && !showDuplicateConfirm) {
+            showDuplicateConfirm = true
         } else {
-            viewModel.updateParty(
-                party.copy(
-                    name = name.trim(),
-                    type = type,
-                    phone = phone.trim(),
-                    email = email.trim(),
-                    address = address.trim(),
-                    pin = pin.trim(),
-                    city = city.trim(),
-                    state = stateInput,
-                    stateCode = stateCode,
-                    gstin = gstin.trim().ifBlank { null },
-                    pan = pan.trim().ifBlank { null },
-                    openingBalance = openingBalStr.toDoubleOrNull() ?: 0.0,
-                    balanceType = balanceType,
-                    creditLimit = creditLimitStr.toDoubleOrNull() ?: 0.0,
-                    creditDays = creditDaysStr.toIntOrNull() ?: 0,
-                    notes = notes.trim()
-                )
-            ) {
-                onDismiss()
-            }
+            performSave()
         }
+    }
+
+    if (showDuplicateConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDuplicateConfirm = false },
+            title = { Text("Similar party name") },
+            text = { Text("A party named \"$trimmedName\" already exists. Save anyway?") },
+            confirmButton = {
+                Button(onClick = {
+                    showDuplicateConfirm = false
+                    performSave()
+                }) { Text("Save anyway") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDuplicateConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 
     Scaffold(
@@ -1964,7 +1421,7 @@ private fun EditPartyFormBody(
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
-                        text = "Edit Party",
+                        text = if (isEdit) "Edit Party" else "Add New Party",
                         fontSize = if (isTablet) 24.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
@@ -1988,7 +1445,6 @@ private fun EditPartyFormBody(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Type Selection Row
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Type:",
@@ -2029,7 +1485,6 @@ private fun EditPartyFormBody(
                     }
                 }
 
-                // 1. Basic Information (Expanded by default)
                 CollapsibleSectionCard(
                     title = "Basic Information",
                     subtitle = "Name and contact details",
@@ -2103,29 +1558,24 @@ private fun EditPartyFormBody(
                         val focusManager = LocalFocusManager.current
                         val stateSuggestions = remember(stateInput) {
                             if (stateInput.isBlank() || Utils.INDIAN_STATES.any {
-                                    it.first.equals(
-                                        stateInput,
-                                        ignoreCase = true
-                                    )
+                                    it.first.equals(stateInput, ignoreCase = true)
                                 }) {
                                 emptyList()
                             } else {
                                 Utils.INDIAN_STATES.filter {
-                                    it.first.contains(
-                                        stateInput,
-                                        ignoreCase = true
-                                    )
+                                    it.first.contains(stateInput, ignoreCase = true)
                                 }.take(5)
                             }
                         }
 
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
                                 value = stateInput,
                                 onValueChange = { input ->
                                     val matched = resolveIndianStateInfo(input)
                                     stateInput = input
                                     stateCode = matched?.second ?: ""
+                                    suggestionsDismissed = false
                                 },
                                 label = { Text("State") },
                                 leadingIcon = {
@@ -2136,7 +1586,11 @@ private fun EditPartyFormBody(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged {
+                                        if (!it.isFocused) suggestionsDismissed = true
+                                    },
                                 shape = RoundedCornerShape(12.dp), colors = mavoInputColors(),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                 trailingIcon = {
@@ -2149,29 +1603,66 @@ private fun EditPartyFormBody(
                                     )
                                 }
                             )
-                            if (stateSuggestions.isNotEmpty()) {
-                                DropdownMenu(
-                                    expanded = true,
-                                    onDismissRequest = {},
-                                    properties = androidx.compose.ui.window.PopupProperties(
-                                        focusable = false
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(0.92f)
+                            if (!suggestionsDismissed && stateSuggestions.isNotEmpty()) {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = AppColors.cardBg,
+                                    border = BorderStroke(1.dp, AppColors.border),
+                                    shadowElevation = 4.dp
                                 ) {
-                                    stateSuggestions.forEach { suggestion ->
-                                        DropdownMenuItem(
-                                            text = {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Suggestions",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = AppColors.textSecondary
+                                            )
+                                            Text(
+                                                "Dismiss",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = AppColors.primaryText,
+                                                modifier = Modifier.clickable {
+                                                    suggestionsDismissed = true
+                                                }
+                                            )
+                                        }
+                                        HorizontalDivider(color = AppColors.divider)
+                                        stateSuggestions.forEach { suggestion ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        stateInput = suggestion.first
+                                                        stateCode = suggestion.second
+                                                        suggestionsDismissed = true
+                                                        focusManager.clearFocus()
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
                                                 Text(
                                                     suggestion.first,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.textPrimary
                                                 )
-                                            },
-                                            onClick = {
-                                                stateInput = suggestion.first
-                                                stateCode = suggestion.second
-                                                focusManager.clearFocus()
+                                                Text(
+                                                    suggestion.second,
+                                                    fontSize = 12.sp,
+                                                    color = AppColors.textSecondary
+                                                )
                                             }
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -2181,6 +1672,7 @@ private fun EditPartyFormBody(
                                 onStateSelected = { pair ->
                                     stateInput = pair.first
                                     stateCode = pair.second
+                                    suggestionsDismissed = true
                                     dropdownExpanded = false
                                     focusManager.clearFocus()
                                 }
@@ -2206,7 +1698,6 @@ private fun EditPartyFormBody(
                     }
                 }
 
-                // 2. Business Details (Collapsed by default)
                 CollapsibleSectionCard(
                     title = "Business Details",
                     subtitle = "Business related information",
@@ -2272,7 +1763,6 @@ private fun EditPartyFormBody(
                     }
                 }
 
-                // 3. Financial Details (Collapsed by default)
                 CollapsibleSectionCard(
                     title = "Financial Details",
                     subtitle = "Accounts and billing info",
@@ -2364,7 +1854,6 @@ private fun EditPartyFormBody(
                     }
                 }
 
-                // 4. Advanced Options (Collapsed by default)
                 CollapsibleSectionCard(
                     title = "Advanced Options",
                     subtitle = "Taxes, ledger and more",
@@ -2429,7 +1918,6 @@ private fun EditPartyFormBody(
                     }
                 }
 
-                // 5. Additional Details (Collapsed by default)
                 CollapsibleSectionCard(
                     title = "Additional Details",
                     subtitle = "Extra information",
@@ -2466,19 +1954,27 @@ private fun EditPartyFormBody(
                 }
             }
 
-            // Fixed bottom CTA container pinned above soft keyboard
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = AppColors.screenBg,
                 shadowElevation = 8.dp
             ) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
+                    if (duplicateNameMatch) {
+                        Text(
+                            text = "A party named \"$trimmedName\" already exists.",
+                            fontSize = 12.sp,
+                            color = AppColors.warning,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
                     Button(
                         onClick = saveAction,
+                        enabled = !isSaving,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -2491,7 +1987,11 @@ private fun EditPartyFormBody(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "Update Party",
+                                text = when {
+                                    isSaving -> "Saving..."
+                                    isEdit -> "Update Party"
+                                    else -> "Create Party"
+                                },
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = BrandColors.aubergineInk
@@ -2564,7 +2064,8 @@ fun PartyDetailScreenContent(
     embedded: Boolean = false
 ) {
     val context = LocalContext.current
-    val parties by viewModel.parties.collectAsState()
+    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val parties = partiesReadState.valueOrEmpty()
     val profile by viewModel.profile.collectAsState()
     val ledgerEntries by viewModel.ledgerEntries.collectAsState()
     val party = remember(parties, partyId) {
@@ -2602,8 +2103,31 @@ fun PartyDetailScreenContent(
             }
         }
     ) { innerPadding ->
-        if (party == null) {
+        if (party == null && partiesReadState.blocksContent()) {
             PartyDetailSkeleton(innerPadding = innerPadding, isTablet = isTablet)
+        } else if (party == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Party not found or deleted",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.textPrimary
+                    )
+                    Button(onClick = onNavigateBack) {
+                        Text("Back to Parties")
+                    }
+                }
+            }
         } else {
             val p = party!!
             val pName = p.name
@@ -2613,9 +2137,14 @@ fun PartyDetailScreenContent(
 
             // Computes dynamic ledger flow statements (match by partyId so renamed
             // parties keep history; fall back to the legacy "Party: <name>" head)
-            val matchedEntries = remember(ledgerEntries, p.id, pName) {
-                ledgerEntries.filter { it.partyId == p.id || it.accountHead == "Party: $pName" }
-                    .sortedBy { it.date }
+            val detailScope = rememberCoroutineScope()
+            val matchedEntries = remember(ledgerEntries, p.id, pName, parties) {
+                val nameIsUnambiguous = parties.count { it.name == pName } == 1
+                ledgerEntries.filter { entry ->
+                    entry.partyId == p.id ||
+                            (entry.partyId == null && nameIsUnambiguous &&
+                                    entry.accountHead == "Party: $pName")
+                }.sortedBy { it.date }
             }
             var showEditParty by remember { mutableStateOf(false) }
             var showDeleteParty by remember { mutableStateOf(false) }
@@ -2822,59 +2351,61 @@ fun PartyDetailScreenContent(
                         isTablet = isTablet,
                         modifier = Modifier.weight(1f)
                     )
-                    PartyActionButton(
-                        icon = AppIcons.Email,
-                        label = "Email",
-                        onClick = {
-                            val emailSubject =
-                                Uri.encode("Payment Reminder - Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
-                            val emailBody = Uri.encode(
-                                """
-                                Dear $pName,
+                    if (p.email.isNotBlank() && finalOutstanding > 0.005) {
+                        PartyActionButton(
+                            icon = AppIcons.Email,
+                            label = "Email",
+                            onClick = {
+                                val emailSubject =
+                                    Uri.encode("Payment Reminder - Outstanding Balance from ${profile?.businessName ?: "Mavo"}")
+                                val emailBody = Uri.encode(
+                                    """
+                                    Dear $pName,
 
-                                This is a friendly reminder that you have an outstanding balance of ${
-                                    Utils.formatIndianCurrency(
-                                        finalOutstanding
-                                    )
-                                } payable to ${profile?.businessName ?: "us"}.
+                                    This is a friendly reminder that you have an outstanding balance of ${
+                                        Utils.formatIndianCurrency(
+                                            kotlin.math.abs(finalOutstanding)
+                                        )
+                                    } payable to ${profile?.businessName ?: "us"}.
 
-                                Please arrange a clearance transfer of the outstanding amount.
+                                    Please arrange a clearance transfer of the outstanding amount.
 
-                                Bank account details for your transfer:
-                                Bank Name: ${profile?.bankName?.takeIf { it.isNotBlank() } ?: "N/A"}
-                                Account No: ${profile?.accountNo?.takeIf { it.isNotBlank() } ?: "N/A"}
-                                IFSC: ${profile?.ifsc?.takeIf { it.isNotBlank() } ?: "N/A"}
+                                    Bank account details for your transfer:
+                                    Bank Name: ${profile?.bankName?.takeIf { it.isNotBlank() } ?: "N/A"}
+                                    Account No: ${profile?.accountNo?.takeIf { it.isNotBlank() } ?: "N/A"}
+                                    IFSC: ${profile?.ifsc?.takeIf { it.isNotBlank() } ?: "N/A"}
 
-                                Thank you for your continued partnership.
-                                
-                                Best Regards,
-                                ${profile?.businessName ?: "Mavo Dealer"}
-                                ${profile?.phone ?: ""}
-                                """.trimIndent()
-                            )
-                            val mailtoUri =
-                                "mailto:${p.email}?subject=$emailSubject&body=$emailBody"
-                            val mailToIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse(mailtoUri)
-                            }
-                            try {
-                                context.startActivity(
-                                    Intent.createChooser(
-                                        mailToIntent,
-                                        "Send Reminder Email"
-                                    )
+                                    Thank you for your continued partnership.
+                                    
+                                    Best Regards,
+                                    ${profile?.businessName ?: "Mavo Dealer"}
+                                    ${profile?.phone ?: ""}
+                                    """.trimIndent()
                                 )
-                            } catch (e: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    "No email client configured on device.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        },
-                        isTablet = isTablet,
-                        modifier = Modifier.weight(1f)
-                    )
+                                val mailtoUri =
+                                    "mailto:${p.email}?subject=$emailSubject&body=$emailBody"
+                                val mailToIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse(mailtoUri)
+                                }
+                                try {
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            mailToIntent,
+                                            "Send Reminder Email"
+                                        )
+                                    )
+                                } catch (e: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        "No email client configured on device.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            isTablet = isTablet,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     PartyActionButton(
                         icon = AppIcons.Delete,
                         label = "Delete",
@@ -2901,8 +2432,18 @@ fun PartyDetailScreenContent(
                     ledgerEntryCount = matchedEntries.size,
                     onConfirm = {
                         showDeleteParty = false
-                        viewModel.deleteParty(p.id)
-                        onNavigateBack()
+                        detailScope.launch {
+                            viewModel.deletePartyAndAwait(p.id).fold(
+                                onSuccess = { onNavigateBack() },
+                                onFailure = { error ->
+                                    Toast.makeText(
+                                        context,
+                                        error.message ?: "Could not delete party",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
+                        }
                     },
                     onDismiss = { showDeleteParty = false }
                 )

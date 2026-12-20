@@ -62,11 +62,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -91,6 +94,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.mavo.app.data.LedgerEntry
+import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
@@ -127,6 +131,110 @@ data class DashboardBalanceSnapshot(
     val outstandingReceivable: Double = 0.0,
     val outstandingPayable: Double = 0.0
 )
+
+internal fun computeDashboardVoucherSummary(
+    vouchers: List<Voucher>,
+    firstDayOfMonth: Long,
+    firstDayOfNextMonth: Long = Long.MAX_VALUE
+): DashboardVoucherSummary {
+    var thisMonthSales = 0.0
+    var thisMonthPurchases = 0.0
+    var monthlyTaxableSales = 0.0
+    var monthlyTaxablePurchases = 0.0
+    var netMonthlyGst = 0.0
+
+    vouchers.forEach { voucher ->
+        if (voucher.status != "POSTED" || voucher.date < firstDayOfMonth ||
+            voucher.date >= firstDayOfNextMonth
+        ) return@forEach
+        val taxTotal = voucher.cgst + voucher.sgst + voucher.igst
+        when (voucher.type) {
+            "SALE" -> {
+                thisMonthSales += voucher.netAmount
+                monthlyTaxableSales += voucher.taxableAmount
+                netMonthlyGst += taxTotal
+            }
+
+            "SALE_RETURN" -> {
+                thisMonthSales -= voucher.netAmount
+                monthlyTaxableSales -= voucher.taxableAmount
+                netMonthlyGst -= taxTotal
+            }
+
+            "PURCHASE" -> {
+                thisMonthPurchases += voucher.netAmount
+                monthlyTaxablePurchases += voucher.taxableAmount
+                netMonthlyGst -= taxTotal
+            }
+
+            "PURCHASE_RETURN" -> {
+                thisMonthPurchases -= voucher.netAmount
+                monthlyTaxablePurchases -= voucher.taxableAmount
+                netMonthlyGst += taxTotal
+            }
+        }
+    }
+    return DashboardVoucherSummary(
+        thisMonthSales = thisMonthSales,
+        thisMonthPurchases = thisMonthPurchases,
+        netProfit = monthlyTaxableSales - monthlyTaxablePurchases,
+        gstValue = netMonthlyGst
+    )
+}
+
+internal fun computeDashboardBalanceSnapshot(
+    ledgerEntries: List<LedgerEntry>,
+    parties: List<Party>,
+    ledgerAccounts: List<com.mavo.app.data.LedgerAccount> = emptyList()
+): DashboardBalanceSnapshot {
+    var cash = 0.0
+    var bank = 0.0
+    ledgerAccounts.forEach { account ->
+        val signedOpening =
+            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
+        when (account.name) {
+            "Cash" -> cash += signedOpening
+            "Bank" -> bank += signedOpening
+        }
+    }
+    val validPartyIds = parties.map { it.id }.toSet()
+    val unambiguousLegacyHeadToId = parties
+        .groupBy { "Party: ${it.name}" }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, list) -> list.first().id }
+    val partyBalances = mutableMapOf<String, Double>()
+    parties.forEach { party ->
+        val opening =
+            if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+        partyBalances[party.id] = opening
+    }
+    ledgerEntries.forEach { entry ->
+        val change = entry.debit - entry.credit
+        when {
+            entry.accountHead == "Cash" -> cash += change
+            entry.accountHead == "Bank" -> bank += change
+            entry.partyId != null -> {
+                if (entry.partyId in validPartyIds) {
+                    partyBalances[entry.partyId] = (partyBalances[entry.partyId] ?: 0.0) + change
+                }
+            }
+
+            entry.accountHead.startsWith("Party:") -> {
+                val resolvedId = unambiguousLegacyHeadToId[entry.accountHead]
+                if (resolvedId != null && resolvedId in validPartyIds) {
+                    partyBalances[resolvedId] = (partyBalances[resolvedId] ?: 0.0) + change
+                }
+            }
+        }
+    }
+    var rec = 0.0
+    var pay = 0.0
+    partyBalances.values.forEach { netBalance ->
+        if (netBalance > 0.0) rec += netBalance
+        else if (netBalance < 0.0) pay += abs(netBalance)
+    }
+    return DashboardBalanceSnapshot(cash, bank, rec, pay)
+}
 
 @Immutable
 data class KpiDetails(
@@ -232,6 +340,7 @@ fun DashboardScreenContent(
         UiLoadState.Loading -> null
     }
     val parties by viewModel.parties.collectAsState(initial = emptyList())
+    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState(initial = emptyList())
     val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
     val readStates = listOf(
         vouchersReadState,
@@ -270,81 +379,27 @@ fun DashboardScreenContent(
     calendar.set(Calendar.MINUTE, 0)
     calendar.set(Calendar.SECOND, 0)
     calendar.set(Calendar.MILLISECOND, 0)
-    val todayStart = calendar.timeInMillis
-
     calendar.set(Calendar.DAY_OF_MONTH, 1)
     val firstDayOfMonth = calendar.timeInMillis
+    val firstDayOfNextMonth = Calendar.getInstance().apply {
+        timeInMillis = firstDayOfMonth
+        add(Calendar.MONTH, 1)
+    }.timeInMillis
 
-    val voucherSummary by remember(vouchers, todayStart, firstDayOfMonth) {
+    val voucherSummary by remember(vouchers, firstDayOfMonth, firstDayOfNextMonth) {
         derivedStateOf {
-            var thisMonthSales = 0.0
-            var thisMonthPurchases = 0.0
-            var monthlyTaxableSales = 0.0
-            var monthlyTaxablePurchases = 0.0
-            var gstValue = 0.0
-
-            vouchers.forEach { voucher ->
-                gstValue += voucher.cgst + voucher.sgst + voucher.igst
-                when (voucher.type) {
-                    "SALE" -> {
-                        if (voucher.date >= firstDayOfMonth) {
-                            thisMonthSales += voucher.netAmount
-                            monthlyTaxableSales += voucher.taxableAmount
-                        }
-                    }
-
-                    "PURCHASE" -> {
-                        if (voucher.date >= firstDayOfMonth) {
-                            thisMonthPurchases += voucher.netAmount
-                            monthlyTaxablePurchases += voucher.taxableAmount
-                        }
-                    }
-                }
-            }
-            DashboardVoucherSummary(
-                thisMonthSales = thisMonthSales,
-                thisMonthPurchases = thisMonthPurchases,
-                netProfit = monthlyTaxableSales - monthlyTaxablePurchases,
-                gstValue = gstValue
-            )
+            computeDashboardVoucherSummary(vouchers, firstDayOfMonth, firstDayOfNextMonth)
         }
     }
 
-    val balanceSnapshot by remember(ledgerEntries, parties) {
+    val balanceSnapshot by remember(ledgerEntries, parties, ledgerAccounts) {
         derivedStateOf {
-            var cash = 0.0
-            var bank = 0.0
-            val partyBalances = mutableMapOf<String, Double>()
-            parties.forEach { party ->
-                val opening =
-                    if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
-                partyBalances["Party: ${party.name}"] = opening
-            }
-            val nameById = parties.associate { it.id to it.name }
-            ledgerEntries.forEach { entry ->
-                val change = entry.debit - entry.credit
-                val partyHead =
-                    entry.partyId?.let { nameById[it] }?.let { "Party: $it" } ?: entry.accountHead
-                when {
-                    entry.accountHead == "Cash" -> cash += change
-                    entry.accountHead == "Bank" -> bank += change
-                    partyHead.startsWith("Party:") -> {
-                        partyBalances[partyHead] = (partyBalances[partyHead] ?: 0.0) + change
-                    }
-                }
-            }
-            var rec = 0.0
-            var pay = 0.0
-            partyBalances.values.forEach { netBalance ->
-                if (netBalance > 0) rec += netBalance
-                else if (netBalance < 0) pay += abs(netBalance)
-            }
-            DashboardBalanceSnapshot(cash, bank, rec, pay)
+            computeDashboardBalanceSnapshot(ledgerEntries, parties, ledgerAccounts)
         }
     }
 
     val lowStockProducts = remember(products) {
-        products.filter { it.currentStock <= it.lowStockThreshold }
+        products.filter { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
     }
     var showNotifications by remember { mutableStateOf(false) }
 
@@ -382,7 +437,12 @@ fun DashboardScreenContent(
             }
         }
     }
-    var readNotificationKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var readNotificationKeys by rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(emptySet<String>()) }
     val unreadNotificationCount = notifications.count { it.key !in readNotificationKeys }
 
     val recentTransactions by remember(vouchers) {
@@ -635,7 +695,7 @@ fun DashboardScreenContent(
                     )
                     add(
                         KpiDetails(
-                            "Profit",
+                            "Gross margin",
                             Utils.formatIndianCurrency(voucherSummary.netProfit),
                             if (voucherSummary.netProfit >= 0) AppColors.kpiPositive else AppColors.kpiNegative
                         )
@@ -785,7 +845,7 @@ fun DashboardScreenContent(
 }
 
 @Immutable
-private data class DashboardVoucherSummary(
+internal data class DashboardVoucherSummary(
     val thisMonthSales: Double = 0.0,
     val thisMonthPurchases: Double = 0.0,
     val netProfit: Double = 0.0,
@@ -1044,15 +1104,12 @@ private fun DashboardRecentTransactionsSection(
                     }
 
                     if (!isTablet) {
-                        val maxValue = recentScrollState.maxValue.toFloat()
-                        val value = recentScrollState.value.toFloat()
-                        if (maxValue > 0f) {
-                            val scrollFraction = (value / maxValue).coerceIn(0f, 1f)
-                            val viewportHeight = recentScrollState.viewportSize.toFloat()
-                            val contentHeight = viewportHeight + maxValue
-                            val thumbHeightFraction =
-                                (viewportHeight / contentHeight).coerceIn(0.15f, 0.8f)
-
+                        val hasScrollableRecent by remember {
+                            derivedStateOf { recentScrollState.maxValue > 0 }
+                        }
+                        if (hasScrollableRecent) {
+                            val trackColor = AppColors.border.copy(alpha = 0.18f)
+                            val thumbColor = AppColors.textTertiary.copy(alpha = 0.4f)
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
@@ -1060,25 +1117,31 @@ private fun DashboardRecentTransactionsSection(
                                     .fillMaxHeight()
                                     .width(3.dp)
                                     .clip(CircleShape)
-                                    .background(AppColors.border.copy(alpha = 0.18f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .fillMaxHeight(thumbHeightFraction)
-                                        .align(
-                                            BiasAlignment(
-                                                horizontalBias = 0f,
-                                                verticalBias = (scrollFraction * 2f - 1f).coerceIn(
-                                                    -1f,
+                                    .drawBehind {
+                                        drawRect(color = trackColor)
+                                        val maxVal = recentScrollState.maxValue.toFloat()
+                                        if (maxVal > 0f) {
+                                            val frac =
+                                                (recentScrollState.value.toFloat() / maxVal).coerceIn(
+                                                    0f,
                                                     1f
                                                 )
+                                            val viewportH = recentScrollState.viewportSize.toFloat()
+                                            val thumbFrac =
+                                                (viewportH / (viewportH + maxVal)).coerceIn(
+                                                    0.15f,
+                                                    0.8f
+                                                )
+                                            val thumbH = size.height * thumbFrac
+                                            val topY = (size.height - thumbH) * frac
+                                            drawRect(
+                                                color = thumbColor,
+                                                topLeft = Offset(0f, topY),
+                                                size = Size(size.width, thumbH)
                                             )
-                                        )
-                                        .clip(CircleShape)
-                                        .background(AppColors.textTertiary.copy(alpha = 0.4f))
-                                )
-                            }
+                                        }
+                                    }
+                            )
                         }
                     }
                 }
@@ -1148,17 +1211,22 @@ private fun DashboardReadStateCard(
 private fun dashboardTypeLabel(type: String): String = when (type) {
     "SALE" -> "Sale"
     "PURCHASE" -> "Purchase"
+    "SALE_RETURN" -> "Sale return"
+    "PURCHASE_RETURN" -> "Purchase return"
+    "CREDIT_NOTE" -> "Credit note"
+    "DEBIT_NOTE" -> "Debit note"
     "RECEIPT" -> "Receipt"
     "PAYMENT" -> "Payment"
     "JOURNAL" -> "Journal"
     "INCOME" -> "Income"
     "EXPENSE" -> "Expense"
-    else -> type.lowercase().replaceFirstChar { it.uppercase() }
+    else -> type.lowercase(java.util.Locale.ROOT).replace('_', ' ')
+        .replaceFirstChar { it.uppercase(java.util.Locale.ROOT) }
 }
 
 private fun dashboardAmountSign(type: String): String = when (type) {
-    "SALE", "RECEIPT", "INCOME" -> "+ "
-    "PURCHASE", "PAYMENT", "EXPENSE" -> "\u2212 "
+    "SALE", "RECEIPT", "INCOME", "PURCHASE_RETURN", "DEBIT_NOTE" -> "+ "
+    "PURCHASE", "PAYMENT", "EXPENSE", "SALE_RETURN", "CREDIT_NOTE" -> "\u2212 "
     else -> ""
 }
 
@@ -1372,7 +1440,7 @@ private fun CompactKpiCard(
                     fontSize = 40.sp
                 )
                 val chartColor = when (details.title) {
-                    "Profit" -> if (details.amount.startsWith("-")) AppColors.error else AppColors.success
+                    "Profit", "Gross margin" -> if (details.amount.startsWith("-")) AppColors.error else AppColors.success
                     "Sales" -> Color(0xFF8CC084)
                     "Receivables" -> Color(0xFF5FA85F)
                     "Purchase" -> Color(0xFFE57373)
@@ -1506,7 +1574,7 @@ private fun KpiAnalyticsPopup(
     }
     val analyticsSeries = analyticsPoints.map { it.value }
 
-    val currentValue = analyticsSeries.sum()
+    val summaryDisplayValue = card.amount
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -1718,7 +1786,7 @@ private fun KpiAnalyticsPopup(
                         }
 
                         Text(
-                            text = Utils.formatIndianCurrency(currentValue),
+                            text = summaryDisplayValue,
                             fontSize = 42.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
@@ -1850,7 +1918,7 @@ private fun KpiAnalyticsPopup(
                     }
 
                     Text(
-                        Utils.formatIndianCurrency(currentValue),
+                        summaryDisplayValue,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary

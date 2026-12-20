@@ -2,14 +2,14 @@
 
 > Last updated: 2026-11-04  
 > DB file: `Mavo.db` (SQLite via Room)  
-> Current schema version: **16** (in `AppDatabase.kt`)
+> Current schema version: **17** (in `AppDatabase.kt`)
 
 ## Version Tracking & Migration Helper
 
-| Concept | Where Defined | Current Value |
-|---------|---------------|---------------|
-| App version | `app/build.gradle.kts` → `versionName` | `0.0.01` |
-| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `16` |
+| Concept           | Where Defined                               | Current Value |
+|-------------------|---------------------------------------------|---------------|
+| App version       | `app/build.gradle.kts` → `versionName`      | `0.0.01`      |
+| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `17`          |
 
 **Legacy DB File Migration:** `migrateLegacyDbFiles()` checks `context.databasesDir` on launch. If `ZeroBook.db` (pre-rebrand file) exists and `Mavo.db` does not, it safely copies `ZeroBook.db` (and `-shm`, `-wal` files) to `Mavo.db` before Room opens the database.
 
@@ -17,7 +17,8 @@
 
 ## Database Entities (21 Tables)
 
-All entities are defined in `com.mavo.app.data.Entities.kt` and registered in `@Database` in `AppDatabase.kt`.
+All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Database` in
+`Database.kt` (`AppDatabase`).
 
 ### 1. `financial_years` (`FinancialYear`)
 - **PK:** `code` (TEXT, e.g., "2025-2026")
@@ -25,7 +26,12 @@ All entities are defined in `com.mavo.app.data.Entities.kt` and registered in `@
 
 ### 2. `business_profile` (`BusinessProfile`)
 - **PK:** `id` (INTEGER, singleton row = 1)
-- **Columns:** `businessName`, `ownerName`, `address`, `city`, `state`, `pin`, `phone`, `alt_phone`, `email`, `business_type` (Manufacturer/Wholesaler/Retailer), `selling_type` (Products/Services), `gstin`, `pan`, `stateCode`, `bankName`, `accountNo`, `ifsc`, `bank_branch`, `upiId`, `upiPhone`, `logoPath` (nullable), `signaturePath` (nullable), `invoiceTitleDefault` ("TAX INVOICE"), `invoiceFooterText`, `show*` (8 boolean display toggles), `fyLabel`, `termsAndConditions`, `smtp_email`, `smtp_password`, `smtp_host`, `smtp_port`, `createdAt`
+- **Columns:** `businessName`, `ownerName`, `address`, `city`, `state`, `pin`, `phone`, `alt_phone`,
+  `email`, `business_type` (Manufacturer/Wholesaler/Retailer), `selling_type` (Products/Services),
+  `gstin`, `pan`, `stateCode`, `bankName`, `accountNo`, `ifsc`, `bank_branch`, `upiId`, `upiPhone`,
+  `logoPath` (nullable), `signaturePath` (nullable), `invoiceTitleDefault` ("TAX INVOICE"),
+  `invoiceFooterText`, `show*` (8 boolean display toggles), `fyLabel`, `termsAndConditions`,
+  `smtp_email`, `smtp_host`, `smtp_port`, `createdAt` (`smtp_password` was dropped in schema 17)
 
 ### 3. `parties` (`Party`)
 - **PK:** `id` (TEXT UUID)

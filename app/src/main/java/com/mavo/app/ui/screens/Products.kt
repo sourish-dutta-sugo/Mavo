@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -143,14 +144,18 @@ fun ProductsScreen(
     viewModel: AppViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateToLowStock: () -> Unit
+    onNavigateToLowStock: () -> Unit,
+    initialProductId: String? = null,
+    onInitialProductConsumed: () -> Unit = {}
 ) {
     ProductsScreenContent(
         viewModel = viewModel,
         onNavigateBack = onNavigateBack,
         modifier = modifier,
         onNavigateToLowStock = onNavigateToLowStock,
-        isTablet = LocalUseTabletScreens.current
+        isTablet = LocalUseTabletScreens.current,
+        initialProductId = initialProductId,
+        onInitialProductConsumed = onInitialProductConsumed
     )
 }
 
@@ -193,20 +198,27 @@ private data class ProductEditorState(
     val serialEnabled: Boolean = false
 )
 
+private val KNOWN_GST_SLABS =
+    setOf(0.0, 0.1, 0.25, 1.0, 1.5, 3.0, 5.0, 6.0, 7.5, 12.0, 14.0, 18.0, 28.0)
+
+private fun formatEditableNumber(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString()
+    else java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
 private fun Product.toEditorState() = ProductEditorState(
     id = id,
     name = name,
     hsnCode = hsnCode,
     unit = unit,
-    saleRate = saleRate.toString(),
-    purchaseRate = purchaseRate.toString(),
-    gstRate = gstRate.toInt().toString(),
-    openingStock = openingStock.toString(),
-    currentStock = currentStock.toString(),
-    lowStockThreshold = lowStockThreshold.toString(),
+    saleRate = formatEditableNumber(saleRate),
+    purchaseRate = formatEditableNumber(purchaseRate),
+    gstRate = formatEditableNumber(gstRate),
+    openingStock = formatEditableNumber(openingStock),
+    currentStock = formatEditableNumber(currentStock),
+    lowStockThreshold = formatEditableNumber(lowStockThreshold),
     enableStockAlert = enableStockAlert,
     secondaryUnit = secondaryUnit,
-    conversionFactor = conversionFactor.toString(),
+    conversionFactor = formatEditableNumber(conversionFactor),
     batchEnabled = batchEnabled,
     batchNumber = batchNumber,
     expiryEnabled = expiryEnabled,
@@ -228,7 +240,9 @@ fun ProductsScreenContent(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToLowStock: () -> Unit,
-    isTablet: Boolean = false
+    isTablet: Boolean = false,
+    initialProductId: String? = null,
+    onInitialProductConsumed: () -> Unit = {}
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     val productsConfig = LocalConfiguration.current
@@ -254,7 +268,12 @@ fun ProductsScreenContent(
         }
     }
     var selectedProduct by remember { mutableStateOf<Product?>(null) }
-    var actionProduct by remember { mutableStateOf<Product?>(null) }
+    LaunchedEffect(initialProductId, products) {
+        val targetId = initialProductId ?: return@LaunchedEffect
+        val match = products.find { it.id == targetId } ?: return@LaunchedEffect
+        selectedProduct = match
+        onInitialProductConsumed()
+    }
     val selectionController = remember { UniversalSelectionController() }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -285,8 +304,8 @@ fun ProductsScreenContent(
         }
     }
 
-    val lowStockCount = remember(filteredProducts) {
-        filteredProducts.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
+    val lowStockCount = remember(products) {
+        products.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
     }
 
     BackHandler(enabled = sheetMode != null) {
@@ -368,11 +387,13 @@ fun ProductsScreenContent(
             // Same lime squircle create button as Vouchers/Parties (shell
             // FAB metrics); landscape uses the header-line button instead.
             if (!isLandscapeWindow) {
+                val fabInteractionSource =
+                    remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(if (isTablet) 76.dp else 56.dp)
                         .premiumFabEntrance()
-                        .pressScale()
+                        .pressScale(interactionSource = fabInteractionSource)
                         .clip(RoundedCornerShape(20.dp))
                         .background(BrandColors.mangoPunch)
                         .border(
@@ -380,7 +401,7 @@ fun ProductsScreenContent(
                             BrandColors.aubergineInk.copy(alpha = 0.12f),
                             RoundedCornerShape(20.dp)
                         )
-                        .clickable {
+                        .clickable(interactionSource = fabInteractionSource, indication = null) {
                             editingProductId = null
                             sheetMode = ProductSheetMode.ADD
                         }
@@ -473,16 +494,10 @@ fun ProductsScreenContent(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (isTablet) {
-                                    Modifier.border(
-                                        1.dp,
-                                        AppColors.warning.copy(alpha = 0.35f),
-                                        RoundedCornerShape(16.dp)
-                                    )
-                                } else {
-                                    Modifier
-                                }
+                            .border(
+                                1.dp,
+                                AppColors.warning.copy(alpha = 0.5f),
+                                RoundedCornerShape(16.dp)
                             )
                             .clickable { onNavigateToLowStock() },
                         shape = RoundedCornerShape(16.dp),
@@ -517,11 +532,12 @@ fun ProductsScreenContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            val visibleProductIds = filteredProducts.map { it.id }
                             UniversalSelectionIndicator(
-                                isSelected = selectionController.isAllSelected(filteredProducts.size)
+                                isSelected = selectionController.isAllSelected(visibleProductIds)
                             )
                             Text(
-                                text = if (selectionController.isAllSelected(filteredProducts.size)) "Deselect all" else "Select all",
+                                text = if (selectionController.isAllSelected(visibleProductIds)) "Deselect all" else "Select all",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.textPrimary
@@ -641,18 +657,21 @@ fun ProductsScreenContent(
                     }
                 },
                 confirmButton = {
+                    val editInteractionSource =
+                        remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Button(
                         onClick = {
                             selectedProduct = null
                             editingProductId = product.id
                             sheetMode = ProductSheetMode.EDIT
                         },
+                        interactionSource = editInteractionSource,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ThemeColors.deleteBg,
                             contentColor = Color.White
                         ),
                         shape = ShapeTokens.pillShape,
-                        modifier = Modifier.pressScale()
+                        modifier = Modifier.pressScale(interactionSource = editInteractionSource)
                     ) {
                         Text("Edit")
                     }
@@ -670,7 +689,7 @@ fun ProductsScreenContent(
 
         if (deleteConfirmProductIds.isNotEmpty()) {
             val deleteCount = deleteConfirmProductIds.size
-            val selectedProducts = filteredProducts.filter { it.id in deleteConfirmProductIds }
+            val selectedProducts = products.filter { it.id in deleteConfirmProductIds }
             ProductDeleteSheet(
                 visible = true,
                 count = deleteCount,
@@ -685,41 +704,6 @@ fun ProductsScreenContent(
                     }
                 },
                 onDismiss = { deleteConfirmProductIds = emptyList() }
-            )
-        }
-
-        actionProduct?.let { product ->
-            AlertDialog(
-                onDismissRequest = { actionProduct = null },
-                title = { Text(product.name) },
-                text = { Text("Choose an action for this product.") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            actionProduct = null
-                            editingProductId = product.id
-                            sheetMode = ProductSheetMode.EDIT
-                        },
-                        modifier = Modifier.pressScale()
-                    ) {
-                        Text("Edit")
-                    }
-                },
-                dismissButton = {
-                    Row {
-                        TextButton(
-                            onClick = {
-                                viewModel.deleteProduct(product.id)
-                                actionProduct = null
-                            }
-                        ) {
-                            Text("Delete", color = AppColors.error)
-                        }
-                        TextButton(onClick = { actionProduct = null }) {
-                            Text("Cancel")
-                        }
-                    }
-                }
             )
         }
     }
@@ -870,6 +854,8 @@ fun ProductEditorScreenContent(
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
     var showError by remember { mutableStateOf(false) }
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
     var unitDropdownExpanded by remember { mutableStateOf(false) }
     var gstExpanded by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
@@ -897,7 +883,7 @@ fun ProductEditorScreenContent(
         "PAIR",
         "CARTON"
     )
-    val gstRates = listOf("0", "5", "12", "18", "28")
+    val gstRates = KNOWN_GST_SLABS.sorted().map { formatEditableNumber(it) }
     val scrollState = rememberScrollState()
 
     if (showHsnDialog) {
@@ -911,51 +897,126 @@ fun ProductEditorScreenContent(
         )
     }
 
-    val onSave: () -> Unit = {
-        val saleRate = editorState.saleRate.toDoubleOrNull()
-        val purchaseRate = editorState.purchaseRate.toDoubleOrNull()
-        val gstRate = editorState.gstRate.toDoubleOrNull() ?: 18.0
-        val openingStock = editorState.openingStock.toDoubleOrNull() ?: 0.0
-        val currentStock = editorState.currentStock.toDoubleOrNull() ?: 0.0
-        val lowStockThreshold = editorState.lowStockThreshold.toDoubleOrNull() ?: 5.0
-        val conversionFactor =
-            editorState.conversionFactor.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    val onSave: () -> Unit = save@{
+        if (isSaving) return@save
+        val saleRate = editorState.saleRate.trim().toDoubleOrNull()
+        val purchaseRate = editorState.purchaseRate.trim().toDoubleOrNull()
+        val gstRateParsed = editorState.gstRate.trim().toDoubleOrNull()
+        val openingStockParsed =
+            if (editorState.openingStock.isBlank()) 0.0 else editorState.openingStock.trim()
+                .toDoubleOrNull()
+        val currentStockParsed =
+            if (editorState.currentStock.isBlank()) 0.0 else editorState.currentStock.trim()
+                .toDoubleOrNull()
+        val lowStockParsed =
+            if (editorState.lowStockThreshold.isBlank()) 5.0 else editorState.lowStockThreshold.trim()
+                .toDoubleOrNull()
+        val conversionParsed =
+            if (editorState.conversionFactor.isBlank()) 1.0 else editorState.conversionFactor.trim()
+                .toDoubleOrNull()
+        val expiryMillis = if (editorState.expiryEnabled) {
+            val rawExpiry = editorState.expiryDate.trim()
+            if (rawExpiry.isBlank()) null else Utils.parseShorthandDate(rawExpiry)
+        } else 0L
 
-        if (editorState.name.isBlank() || saleRate == null || purchaseRate == null) {
+        val errorMsg = when {
+            editorState.name.isBlank() || saleRate == null || purchaseRate == null ->
+                "Product name, sale price and purchase price are required."
+
+            saleRate < 0.0 || purchaseRate < 0.0 ->
+                "Prices cannot be negative."
+
+            gstRateParsed == null || gstRateParsed !in KNOWN_GST_SLABS ->
+                "Enter a valid GST slab (${
+                    KNOWN_GST_SLABS.sorted().joinToString(", ") { formatEditableNumber(it) }
+                }%)."
+
+            openingStockParsed == null || openingStockParsed < 0.0 ->
+                "Opening stock must be a valid non-negative number."
+
+            currentStockParsed == null || currentStockParsed < 0.0 ->
+                "Current stock must be a valid non-negative number."
+
+            lowStockParsed == null || lowStockParsed < 0.0 ->
+                "Low stock threshold must be a valid non-negative number."
+
+            conversionParsed == null || conversionParsed < 1.0 ->
+                "Conversion factor must be at least 1."
+
+            editorState.expiryEnabled && editorState.expiryDate.isBlank() ->
+                "Enter an expiry date, or turn expiry off."
+
+            editorState.expiryEnabled && editorState.expiryDate.isNotBlank() && expiryMillis == null ->
+                "Enter a valid expiry date (DD-MM-YYYY or DD/MM/YYYY)."
+
+            else -> null
+        }
+
+        if (errorMsg != null) {
             showError = true
-            Toast.makeText(
-                context,
-                "Product name, sale price and purchase price are required",
-                Toast.LENGTH_SHORT
-            ).show()
+            validationMessage = errorMsg
+            Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
             isCoreDetailsExpanded = true
+            isAdditionalDetailsExpanded = true
         } else {
+            val unitText = editorState.unit.trim().ifBlank { "PCS" }
+            val resolvedOpening = openingStockParsed!!
+            val resolvedCurrent =
+                if (mode == ProductSheetMode.ADD && editorState.currentStock.trim() == "0" && resolvedOpening > 0.0) {
+                    resolvedOpening
+                } else {
+                    currentStockParsed!!
+                }
+            val formattedExpiry =
+                if (editorState.expiryEnabled && editorState.expiryDate.isNotBlank() && expiryMillis != null) {
+                    Utils.formatDate(expiryMillis)
+                } else {
+                    ""
+                }
+            val baseProduct = existingProduct ?: Product(
+                id = editorState.id ?: UUID.randomUUID().toString(),
+                name = editorState.name.trim(),
+                hsnCode = editorState.hsnCode,
+                unit = unitText,
+                saleRate = saleRate!!,
+                purchaseRate = purchaseRate!!,
+                gstRate = 0.0,
+                openingStock = 0.0
+            )
+            isSaving = true
+            validationMessage = null
             viewModel.saveProduct(
-                Product(
-                    id = editorState.id ?: UUID.randomUUID().toString(),
+                product = baseProduct.copy(
                     name = editorState.name.trim(),
-                    hsnCode = editorState.hsnCode,
-                    unit = editorState.unit.trim().ifBlank { "PCS" },
-                    saleRate = saleRate,
-                    purchaseRate = purchaseRate,
-                    gstRate = gstRate,
-                    openingStock = openingStock,
-                    currentStock = currentStock,
+                    hsnCode = editorState.hsnCode.trim(),
+                    unit = unitText,
+                    saleRate = saleRate!!,
+                    purchaseRate = purchaseRate!!,
+                    gstRate = gstRateParsed!!,
+                    openingStock = resolvedOpening,
+                    currentStock = resolvedCurrent,
                     enableStockAlert = editorState.enableStockAlert,
-                    lowStockThreshold = lowStockThreshold,
-                    stockUnit = editorState.unit.trim().ifBlank { "PCS" },
-                    barcodeValue = "",
-                    secondaryUnit = editorState.secondaryUnit,
-                    conversionFactor = conversionFactor,
+                    lowStockThreshold = lowStockParsed!!,
+                    stockUnit = unitText,
+                    secondaryUnit = editorState.secondaryUnit.trim(),
+                    conversionFactor = conversionParsed!!,
                     batchEnabled = editorState.batchEnabled,
                     batchNumber = if (editorState.batchEnabled) editorState.batchNumber.trim() else "",
                     expiryEnabled = editorState.expiryEnabled,
-                    expiryDate = if (editorState.expiryEnabled) editorState.expiryDate.trim() else "",
+                    expiryDate = formattedExpiry,
                     serialEnabled = editorState.serialEnabled
-                )
-            ) {
-                onDismiss()
-            }
+                ),
+                onSuccess = {
+                    isSaving = false
+                    onDismiss()
+                },
+                onError = { err ->
+                    isSaving = false
+                    val msg = err.message ?: "Failed to save product"
+                    validationMessage = msg
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+            )
         }
     }
 
@@ -1252,9 +1313,10 @@ fun ProductEditorScreenContent(
                 }
             }
 
-            if (showError) {
+            if (showError || validationMessage != null) {
                 Text(
-                    "Please fill required product name, sale price and purchase price before saving.",
+                    validationMessage
+                        ?: "Please fill required product name, sale price and purchase price before saving.",
                     color = AppColors.error,
                     fontSize = 12.sp
                 )
@@ -1275,8 +1337,13 @@ fun ProductEditorScreenContent(
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 PrimaryButton(
-                    label = if (mode == ProductSheetMode.EDIT) "Update Product" else "Save Product",
+                    label = when {
+                        isSaving -> "Saving..."
+                        mode == ProductSheetMode.EDIT -> "Update Product"
+                        else -> "Save Product"
+                    },
                     onClick = onSave,
+                    enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("save_product_button")
@@ -1454,7 +1521,7 @@ fun ProductOptionalFields(
         )
         Spacer(Modifier.height(8.dp))
         Row(
-            modifier = if (showHsn) Modifier.fillMaxWidth() else modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
             OutlinedButton(onClick = onFindHsn) {
@@ -1713,110 +1780,117 @@ fun LowStockScreen(
             onBack = onBack
         )
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppColors.warningBg)
-                    .border(1.dp, AppColors.warning.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = AppIcons.Warning,
-                    contentDescription = null,
-                    tint = AppColors.warning,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${items.size} items need attention",
-                    fontSize = 15.sp,
-                    color = AppColors.textPrimary
-                )
+            item(key = "low_stock_header") {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AppColors.warningBg)
+                            .border(
+                                1.dp,
+                                AppColors.warning.copy(alpha = 0.3f),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Warning,
+                            contentDescription = null,
+                            tint = AppColors.kpiWarning,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${items.size} items need attention",
+                            fontSize = 15.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    WizardTitle(
+                        text = "Low & Out of Stock",
+                        subtitle = "Reorder before your next dispatch cycle."
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = ScreenBorder)
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            WizardTitle(
-                text = "Low & Out of Stock",
-                subtitle = "Reorder before your next dispatch cycle."
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = ScreenBorder)
-            Spacer(modifier = Modifier.height(16.dp))
 
             if (items.isEmpty()) {
-                EmptyState(
-                    icon = AppIcons.Items,
-                    title = "Stock looks healthy",
-                    message = "No products are low or out of stock right now."
-                )
-            }
-
-            items.forEach { product ->
-                ZbCard(contentPadding = 14) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (product.currentStock <= 0.0) AppColors.errorBg else AppColors.warningBg
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Items,
-                                contentDescription = null,
-                                tint = if (product.currentStock <= 0.0) AppColors.error else AppColors.warning
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = product.name,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppColors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Stock ${Utils.formatQtyCompact(product.currentStock)} · Reorder at ${
-                                    Utils.formatQtyCompact(
-                                        product.lowStockThreshold
-                                    )
-                                }",
-                                fontSize = 13.sp,
-                                color = AppColors.textSecondary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(AppColors.primaryLight)
-                                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                                .clickable(onClick = onReorder)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "Reorder",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppColors.primaryText
-                            )
+                item(key = "low_stock_empty") {
+                    EmptyState(
+                        icon = AppIcons.Items,
+                        title = "Stock looks healthy",
+                        message = "No products are low or out of stock right now."
+                    )
+                }
+            } else {
+                items(items, key = { it.id }) { product ->
+                    ZbCard(contentPadding = 14) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (product.currentStock <= 0.0) AppColors.errorBg else AppColors.warningBg
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Items,
+                                    contentDescription = null,
+                                    tint = if (product.currentStock <= 0.0) AppColors.error else AppColors.kpiWarning
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = product.name,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Stock ${Utils.formatQtyCompact(product.currentStock)} · Reorder at ${
+                                        Utils.formatQtyCompact(
+                                            product.lowStockThreshold
+                                        )
+                                    }",
+                                    fontSize = 13.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(AppColors.primaryLight)
+                                    .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                                    .clickable(onClick = onReorder)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Reorder",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.primaryText
+                                )
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
 
         Column(modifier = Modifier

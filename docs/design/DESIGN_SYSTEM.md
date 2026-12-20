@@ -75,7 +75,14 @@ Rules: semantic status colours (success/error/warning/info, debit/credit, badges
 
 ## Colors - Semantic & Accounting Status
 
-Defined in `DesignTokens.kt` → `Semantic` and `Badge` objects. Foregrounds are theme-independent spec primaries (identical in both modes by developer instruction); the background tints (`successBg`/`errorBg`/`warningBg`/`infoBg`, and `debitBg`/`creditBg` via them) are theme-aware getters with deep dark variants (`#0F2B1E`/`#33161B`/`#2E230E`/`#152A4A`) so banners and total rows stay readable on the obsidian canvas — added 2026-12-14 after the device QA found cream/pink tints with light text in dark mode. Badge text uses the darker paired shade from the same tint families because the bright primaries fail 4.5:1 on their own tints.
+Defined in `DesignTokens.kt` → `Semantic` and `Badge` objects. Foregrounds are theme-independent
+spec primaries (identical in both modes by developer instruction); the background tints
+(`successBg`/`errorBg`/`warningBg`/`infoBg`, and `debitBg`/`creditBg` via them) are theme-aware
+getters with deep dark variants (`#0F2B1E`/`#33161B`/`#4D3D12`/`#152A4A`; warning lifted 2026-12-19
+after device QA found the stock-attention card nearly invisible on the dark canvas) so banners and
+total rows stay readable on the obsidian canvas — added 2026-12-14 after the device QA found
+cream/pink tints with light text in dark mode. Badge text uses the darker paired shade from the same
+tint families because the bright primaries fail 4.5:1 on their own tints.
 
 | Token | Color Hex | Usage |
 |-------|-----------|-------|

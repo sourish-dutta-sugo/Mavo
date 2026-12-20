@@ -390,7 +390,14 @@ fun VouchersScreenContent(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         fontSize = if (isLandscapeWindow) 13.sp else 16.sp
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Search vouchers…",
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
                     VoucherFilterSortRow(
                         appliedFilterOption = appliedFilterOption,
                         appliedSortOption = appliedSortOption,
@@ -409,9 +416,10 @@ fun VouchersScreenContent(
                     )
                     if (selectionController.isSelectionActive) {
                         Spacer(modifier = Modifier.height(12.dp))
+                        val visibleVoucherIds = displayedVouchers.map { it.id }
                         VoucherSelectionToggleRow(
-                            isAllSelected = selectionController.isAllSelected(displayedVouchers.size),
-                            onToggle = { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) },
+                            isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
+                            onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
@@ -522,6 +530,16 @@ fun VouchersScreenContent(
                         )
                     }
 
+                    item(key = "voucher_search") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SearchField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = "Search vouchers…",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     item(key = "filter_sort_row") {
                         Spacer(modifier = Modifier.height(16.dp))
                         VoucherFilterSortRow(
@@ -543,9 +561,10 @@ fun VouchersScreenContent(
                     if (selectionController.isSelectionActive) {
                         item(key = "selection_toggle_row") {
                             Spacer(modifier = Modifier.height(12.dp))
+                            val visibleVoucherIds = displayedVouchers.map { it.id }
                             VoucherSelectionToggleRow(
-                                isAllSelected = selectionController.isAllSelected(displayedVouchers.size),
-                                onToggle = { selectionController.toggleSelectAll(displayedVouchers.map { it.id }) },
+                                isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
+                                onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
@@ -715,11 +734,18 @@ fun VouchersScreenContent(
         onConfirm = {
             val ids = deleteConfirmVoucherIds
             val deleteCount = ids.size
-            ids.forEach { id -> viewModel.deleteVoucher(id) }
-            selectionController.exitSelection()
             deleteConfirmVoucherIds = emptyList()
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(if (deleteCount == 1) "Voucher deleted." else "$deleteCount vouchers deleted.")
+            viewModel.deleteVouchersBatch(ids) { deletedCountDone, failures ->
+                selectionController.exitSelection()
+                coroutineScope.launch {
+                    val message = when {
+                        failures.isNotEmpty() && deletedCountDone == 0 -> failures.first()
+                        failures.isNotEmpty() -> "Deleted $deletedCountDone; ${failures.size} failed: ${failures.first()}"
+                        deleteCount == 1 -> "Voucher deleted."
+                        else -> "$deleteCount vouchers deleted."
+                    }
+                    snackbarHostState.showSnackbar(message)
+                }
             }
         },
         onDismiss = { deleteConfirmVoucherIds = emptyList() }
@@ -1114,21 +1140,18 @@ private fun VoucherTypePickerPane(
 }
 
 private fun formatChronologicalHeader(timestamp: Long): String {
-    val nowCal = Calendar.getInstance()
-    val dateCal = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    val date = java.time.Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+    return when {
+        date == today -> "Today"
+        date == today.minusDays(1) -> "Yesterday"
+        date.year == today.year -> SimpleDateFormat(
+            "d MMMM",
+            Locale.ENGLISH
+        ).format(Date(timestamp))
 
-    val isSameYear = nowCal.get(Calendar.YEAR) == dateCal.get(Calendar.YEAR)
-    val dayOfYearNow = nowCal.get(Calendar.DAY_OF_YEAR)
-    val dayOfYearDate = dateCal.get(Calendar.DAY_OF_YEAR)
-
-    return if (isSameYear && dayOfYearNow == dayOfYearDate) {
-        "Today"
-    } else if (isSameYear && dayOfYearNow - dayOfYearDate == 1) {
-        "Yesterday"
-    } else if (isSameYear) {
-        SimpleDateFormat("d MMMM", Locale.ENGLISH).format(Date(timestamp))
-    } else {
-        SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(timestamp))
+        else -> SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(timestamp))
     }
 }
 
@@ -1278,10 +1301,9 @@ fun VoucherDetailScreen(
     val parties by viewModel.parties.collectAsState()
     val profile by viewModel.profile.collectAsState()
     val ledgerEntries by viewModel.ledgerEntries.collectAsState()
-    val items by viewModel.getItemsForVoucher(voucherId).collectAsState(initial = emptyList())
+    val itemsFlow = remember(voucherId) { viewModel.getItemsForVoucher(voucherId) }
+    val items by itemsFlow.collectAsState(initial = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
-    var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.MotionSettings.immersive) }
-    LaunchedEffect(Unit) { headerVisible = true }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -1448,8 +1470,19 @@ fun VoucherDetailScreen(
         totalValue = voucher.netAmount,
         ledgerEntryCount = ledgerEntries.count { it.voucherId == voucher.id },
         onConfirm = {
-            viewModel.deleteVoucher(voucher.id)
-            onBack()
+            showDeleteSheet = false
+            scope.launch {
+                viewModel.deleteVoucherAndAwait(voucher.id).fold(
+                    onSuccess = { onBack() },
+                    onFailure = { error ->
+                        Toast.makeText(
+                            context,
+                            error.message ?: "Could not delete voucher",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                )
+            }
         },
         onDismiss = { showDeleteSheet = false }
     )
@@ -1483,25 +1516,6 @@ private fun DetailHeader(
             color = AppColors.textPrimary,
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.Center)
-        )
-    }
-}
-
-@Composable
-private fun StatusPill(status: String) {
-    val isDraft = status == "DRAFT"
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (isDraft) Badge.partialBg else Badge.paidBg)
-            .border(1.dp, Surface.cardBorder, RoundedCornerShape(999.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = if (isDraft) "Draft" else "Posted",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isDraft) Badge.partialText else Badge.paidText
         )
     }
 }
@@ -1542,27 +1556,6 @@ private fun DetailAction(
         )
     }
 }
-
-@Composable
-private fun DetailTotalRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, fontSize = 14.sp, color = AppColors.textSecondary)
-        Text(
-            text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.textPrimary
-        )
-    }
-}
-
-private fun fullDate(timestamp: Long): String =
-    SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(Date(timestamp))
 
 val defaultIncomeCategories = listOf(
     "Sales Commission", "Interest Received", "Rental Income", "Freelance Services",

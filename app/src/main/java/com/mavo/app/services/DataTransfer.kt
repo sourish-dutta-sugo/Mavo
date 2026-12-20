@@ -14,17 +14,23 @@ import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Product
+import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.VoucherSaveExtras
+import androidx.room.withTransaction
+import java.io.BufferedInputStream
 import java.io.BufferedWriter
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.Charset
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.time.LocalDate
@@ -34,6 +40,7 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import javax.xml.XMLConstants
 import javax.xml.parsers.SAXParserFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -168,13 +175,12 @@ object TransferParsing {
         if (raw.trim().uppercase(Locale.ENGLISH).contains("DRAFT")) "DRAFT" else "POSTED"
 
     fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
-    fun qty(value: Double): String = String.format(Locale.US, "%s", stripZeros(value))
-    private fun stripZeros(v: Double): String =
-        if (v == v.toLong().toDouble()) v.toLong().toString() else String.format(
-            Locale.US,
-            "%.2f",
-            v
-        )
+    fun qty(value: Double): String = stripZeros(value)
+    private fun stripZeros(v: Double): String {
+        if (v == v.toLong().toDouble()) return v.toLong().toString()
+        val formatted = String.format(Locale.US, "%.3f", v)
+        return formatted.trimEnd('0').trimEnd('.')
+    }
 
     /**
      * CSV only: Excel/LibreOffice execute cells starting with = + - @ as formulas
@@ -228,7 +234,11 @@ object CsvTransferManager {
         return row.getOrNull(idx)?.trim().orEmpty()
     }
 
-    internal fun amountsOfRow(row: List<String>, fieldIndex: Map<String, Int>): VoucherAmounts {
+    internal fun amountsOfRow(
+        row: List<String>,
+        fieldIndex: Map<String, Int>,
+        isInterstate: Boolean = false
+    ): VoucherAmounts {
         val paid = TransferParsing.parseAmount(field(row, fieldIndex, "paidAmount"))
         val due = TransferParsing.parseAmount(field(row, fieldIndex, "dueAmount"))
         var net = TransferParsing.parseAmount(field(row, fieldIndex, "netAmount"))
@@ -239,7 +249,12 @@ object CsvTransferManager {
         if (cgst == 0.0 && sgst == 0.0 && igst == 0.0) {
             val taxAmt = TransferParsing.parseAmount(field(row, fieldIndex, "taxAmount"))
             if (taxAmt != 0.0) {
-                cgst = taxAmt / 2; sgst = taxAmt / 2
+                if (isInterstate) {
+                    igst = taxAmt
+                } else {
+                    cgst = taxAmt / 2
+                    sgst = taxAmt / 2
+                }
             }
         }
         val taxableRaw = field(row, fieldIndex, "taxableAmount")
@@ -258,7 +273,10 @@ object CsvTransferManager {
         taxable = if (taxable == null && other.taxable == null) null else (taxable
             ?: 0.0) + (other.taxable ?: 0.0),
         cgst = cgst + other.cgst, sgst = sgst + other.sgst, igst = igst + other.igst,
-        roundOff = roundOff + other.roundOff, paid = paid + other.paid, due = due + other.due
+        // Header-level fields repeat across line items: take first non-zero instead of summing.
+        roundOff = if (roundOff != 0.0) roundOff else other.roundOff,
+        paid = if (paid != 0.0) paid else other.paid,
+        due = if (due != 0.0) due else other.due
     )
 
     /**
@@ -291,7 +309,8 @@ object CsvTransferManager {
         ledgerEntries: List<LedgerEntry>,
         ledgerAccounts: List<LedgerAccount>,
         partyLookup: Map<String, String>,
-        voucherItems: List<VoucherItem> = emptyList()
+        voucherItems: List<VoucherItem> = emptyList(),
+        voucherExtrasById: Map<String, VoucherSaveExtras> = emptyMap()
     ): List<TableSpec> {
         val voucherNoById = vouchers.associate { it.id to it.voucherNo }
         val balances = partyBalances(parties, ledgerEntries)
@@ -313,9 +332,25 @@ object CsvTransferManager {
                         "sgst",
                         "igst",
                         "roundOff",
-                        "referenceNo"
+                        "referenceNo",
+                        "dueDate",
+                        "paidAmount",
+                        "dueAmount",
+                        "isAdvance"
                     ),
                     vouchers.map { v ->
+                        val extras = voucherExtrasById[v.id]
+                        val paidAmount = when {
+                            extras != null && v.paymentMode == "PART PAYMENT" -> extras.partialAmountPaid
+                            v.paymentMode == "CREDIT" -> (v.netAmount - v.outstandingAmount).coerceAtLeast(
+                                0.0
+                            )
+
+                            else -> v.netAmount
+                        }
+                        val dueAmount =
+                            extras?.remainingCreditAmount?.takeIf { v.paymentMode == "PART PAYMENT" }
+                                ?: v.outstandingAmount
                         listOf(
                             v.voucherNo,
                             v.type,
@@ -330,7 +365,11 @@ object CsvTransferManager {
                             TransferParsing.money(v.sgst),
                             TransferParsing.money(v.igst),
                             TransferParsing.money(v.roundOff),
-                            v.referenceNo
+                            v.referenceNo,
+                            extras?.creditDueDate.orEmpty(),
+                            TransferParsing.money(paidAmount),
+                            TransferParsing.money(dueAmount),
+                            if (extras?.isAdvance == true) "YES" else "NO"
                         )
                     }
                 )
@@ -594,6 +633,7 @@ object CsvTransferManager {
         ledgerAccounts: List<LedgerAccount> = emptyList(),
         voucherItems: List<VoucherItem> = emptyList(),
         format: TransferFormat = TransferFormat.CSV,
+        voucherExtrasById: Map<String, VoucherSaveExtras> = emptyMap(),
         onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
     ): List<ExportStorageManager.ExportResult> {
         val stamp = financialYearLabel.replace("/", "-")
@@ -604,7 +644,8 @@ object CsvTransferManager {
             ledgerEntries,
             ledgerAccounts,
             partyLookup,
-            voucherItems
+            voucherItems,
+            voucherExtrasById
         )
         val total = tables.sumOf { it.rows.size }
         return when (format) {
@@ -705,51 +746,83 @@ object CsvTransferManager {
     suspend fun importCsv(context: Context, uri: Uri, financialYearCode: String): ImportSummary =
         importFile(context, uri, financialYearCode)
 
+    // CSV text is decoded fully in memory; cap keeps a low-end device safe.
+    private const val MAX_IMPORT_FILE_BYTES = 25L * 1024L * 1024L
+
     suspend fun importFile(
         context: Context,
         uri: Uri,
         financialYearCode: String,
         onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
     ): ImportSummary = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalArgumentException("Could not read the selected file.")
-        val (_, tables) = readTables(bytes)
-        val importer = Importer(AppDatabase.getDatabase(context), financialYearCode, onProgress)
+        val (_, tables, csvWarnings) = context.contentResolver.openInputStream(uri)
+            ?.use { rawStream ->
+                readTablesStream(BufferedInputStream(rawStream))
+            } ?: throw IllegalArgumentException("Could not read the selected file.")
+        val importer =
+            Importer(AppDatabase.getDatabase(context), financialYearCode, onProgress, csvWarnings)
         importer.importAll(tables)
     }
 
-    private fun readTables(bytes: ByteArray): Pair<String, List<XlsxSupport.SheetData>> {
+    private fun readTablesStream(input: BufferedInputStream): Triple<String, List<XlsxSupport.SheetData>, List<String>> {
+        input.mark(8192)
+        val header = ByteArray(4096)
+        val headerLen = input.read(header).coerceAtLeast(0)
+        input.reset()
+        val headBytes = header.copyOf(headerLen)
         val isZip =
-            bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-        val isOle = bytes.size >= 4 && bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte()
-        val utf16Bom = bytes.size >= 2 && (
-                (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xFE ||
-                        (bytes[0].toInt() and 0xFF) == 0xFE && (bytes[1].toInt() and 0xFF) == 0xFF
+            headBytes.size >= 4 && headBytes[0] == 'P'.code.toByte() && headBytes[1] == 'K'.code.toByte()
+        val isOle =
+            headBytes.size >= 4 && headBytes[0] == 0xD0.toByte() && headBytes[1] == 0xCF.toByte()
+        val utf16Bom = headBytes.size >= 2 && (
+                (headBytes[0].toInt() and 0xFF) == 0xFF && (headBytes[1].toInt() and 0xFF) == 0xFE ||
+                        (headBytes[0].toInt() and 0xFF) == 0xFE && (headBytes[1].toInt() and 0xFF) == 0xFF
                 )
-        val head = bytes.take(8).toByteArray().toString(Charsets.ISO_8859_1)
+        val head = headBytes.take(8).toByteArray().toString(Charsets.ISO_8859_1)
         return when {
             isOle -> throw IllegalArgumentException("Old .xls format is not supported. Save the file as .xlsx and import again.")
             isZip -> {
-                val sheets = runCatching { XlsxSupport.readWorkbook(ByteArrayInputStream(bytes)) }
+                val sheets = runCatching { XlsxSupport.readWorkbook(input) }
                     .getOrElse { throw IllegalArgumentException("This Excel file looks corrupted and could not be read: ${it.message}") }
-                "Excel workbook (${sheets.size} sheet(s))" to sheets
+                Triple("Excel workbook (${sheets.size} sheet(s))", sheets, emptyList())
             }
 
             head.startsWith("%PDF") || head.startsWith("{\\rtf") ||
-                    (!utf16Bom && bytes.take(4096).any { it == 0.toByte() }) ->
+                    (!utf16Bom && headBytes.any { it == 0.toByte() }) ->
                 throw IllegalArgumentException("Unsupported file type. Choose a CSV or Excel (.xlsx) file.")
 
             else -> {
+                val bytes = readBoundedBytes(input, MAX_IMPORT_FILE_BYTES)
                 val text = decodeText(bytes)
-                "CSV file" to listOf(XlsxSupport.SheetData("CSV", parseCsvText(text)))
+                val parseResult = parseCsvTextDetailed(text)
+                Triple(
+                    "CSV file",
+                    listOf(XlsxSupport.SheetData("CSV", parseResult.rows)),
+                    parseResult.warnings
+                )
             }
         }
+    }
+
+    private fun readBoundedBytes(input: InputStream, maxBytes: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            require(total <= maxBytes) { "Import file exceeds maximum supported size (${maxBytes / (1024 * 1024)} MB)." }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
     }
 
     private class Importer(
         private val db: AppDatabase,
         private val fyCode: String,
-        private val onProgress: (Int, Int, String) -> Unit
+        private val onProgress: (Int, Int, String) -> Unit,
+        private val preWarnings: List<String> = emptyList()
     ) {
         private val repo = AppRepository(db)
         private var processed = 0
@@ -769,14 +842,18 @@ object CsvTransferManager {
         private val ledgerAccountsByName = mutableMapOf<String, LedgerAccount>()
         private val voucherKeys = mutableSetOf<String>()
         private val ledgerKeys = mutableSetOf<String>()
-        private val vouchersByNo = mutableMapOf<String, Voucher>()
-        private val voucherIdByNo = mutableMapOf<String, String>()
+        private val vouchersByNoAndType = mutableMapOf<String, Voucher>()
+        private val vouchersByNoOnly = mutableMapOf<String, Voucher>()
+        private val voucherIdByNoAndType = mutableMapOf<String, String>()
+        private val voucherIdByNoOnly = mutableMapOf<String, String>()
         private val ledgerEntriesByVoucherId = mutableMapOf<String, List<LedgerEntry>>()
+        private val pendingLedgerEntries = mutableListOf<LedgerEntry>()
         private val importedVoucherIds = mutableSetOf<String>()
         private val itemKeys = mutableSetOf<String>()
         private val importedItemProductIds = mutableSetOf<String>()
         private val importedVoucherDates = mutableListOf<Long>()
         private var itemsImported = false
+        private var businessStateCode: String = ""
 
         suspend fun importAll(rawTables: List<XlsxSupport.SheetData>): ImportSummary {
             // "Report ..." sheets are export-only analytics; never import them as data.
@@ -789,49 +866,68 @@ object CsvTransferManager {
                 works.sumOf { it.first.dataRows.size } + parsed.filter { it.kind == TableKind.UNKNOWN }
                     .sumOf { it.dataRows.size }
             onProgress(0, totalRows, "Preparing")
+            detailLines += preWarnings
 
-            db.partyDao().getAllPartiesSync().forEach { registerParty(it) }
-            db.productDao().getAllProductsSync().forEach { registerProduct(it) }
-            db.ledgerAccountDao().getAllLedgerAccountsSync().forEach {
-                ledgerAccountsByName[TransferParsing.normalizeName(it.name)] = it
-            }
-            db.voucherDao().getAllVouchersForYearSync(fyCode).forEach { registerVoucher(it) }
-            db.voucherItemDao().getAllItemsForYearSync(fyCode).forEach {
-                itemKeys += itemKey(it.voucherId, it.productName, it.qty, it.rate, it.taxableAmount)
-            }
-            val allLedgerEntries = db.ledgerDao().getAllLedgerEntriesForYearSync(fyCode)
-            allLedgerEntries.forEach {
-                ledgerKeys += ledgerKey(it.accountHead, it.date, it.debit, it.credit, it.voucherId)
-            }
-            ledgerEntriesByVoucherId.putAll(allLedgerEntries.groupBy { it.voucherId })
-
-            // Masters first, so vouchers/ledger can link to parties & products created in the same file.
-            val ordered = works.sortedBy { it.second.importOrder }
             val countersByKey = linkedMapOf<String, Counters>()
-            for ((table, kind) in ordered) {
-                val kindTable = table.copy(
-                    kind = kind,
-                    fieldIndex = table.indexesByKind[kind] ?: table.fieldIndex
-                )
-                val counters = when (kind) {
-                    TableKind.PARTY -> importParties(kindTable)
-                    TableKind.PRODUCT -> importProducts(kindTable)
-                    TableKind.LEDGER_ACCOUNT -> importLedgerAccounts(kindTable)
-                    TableKind.VOUCHER -> importVouchers(kindTable)
-                    TableKind.VOUCHER_ITEM -> importVoucherItems(kindTable)
-                    TableKind.LEDGER_ENTRY -> importLedgerEntries(kindTable)
-                    TableKind.UNKNOWN -> Counters()
+            db.withTransaction {
+                businessStateCode = db.businessProfileDao().getProfileSync()?.let { p ->
+                    Utils.resolveIndianStateInfo(p.stateCode.ifBlank { p.state })?.second
+                        ?: p.stateCode
+                }.orEmpty()
+                db.partyDao().getAllPartiesSync().forEach { registerParty(it) }
+                db.productDao().getAllProductsSync().forEach { registerProduct(it) }
+                db.ledgerAccountDao().getAllLedgerAccountsSync().forEach {
+                    ledgerAccountsByName[TransferParsing.normalizeName(it.name)] = it
                 }
-                val key = "${kind.label}|${table.sheetName}"
-                val aggregate = countersByKey.getOrPut(key) { Counters() }
-                aggregate.imported += counters.imported; aggregate.merged += counters.merged; aggregate.skipped += counters.skipped
-                importedTotal += counters.imported; skippedTotal += counters.skipped; mergedTotal += counters.merged
-            }
-            if (itemsImported) {
-                // Items can arrive after their voucher was posted (separate sheet), so
-                // stock movements for the touched products are rebuilt once at the end.
-                repo.refreshDerivedData(fyCode, productIds = importedItemProductIds)
-                detailLines += "Stock recalculated from the imported items"
+                db.voucherDao().getAllVouchersForYearSync(fyCode).forEach { registerVoucher(it) }
+                db.voucherItemDao().getAllItemsForYearSync(fyCode).forEach {
+                    itemKeys += itemKey(it.voucherId, it.productName, it.qty, it.rate)
+                }
+                val allLedgerEntries = db.ledgerDao().getAllLedgerEntriesForYearSync(fyCode)
+                allLedgerEntries.forEach {
+                    ledgerKeys += ledgerKey(
+                        it.accountHead,
+                        it.date,
+                        it.debit,
+                        it.credit,
+                        it.voucherId
+                    )
+                }
+                ledgerEntriesByVoucherId.putAll(allLedgerEntries.groupBy { it.voucherId })
+
+                // Masters first, so vouchers/ledger can link to parties & products created in the same file.
+                val ordered = works.sortedBy { it.second.importOrder }
+                for ((table, kind) in ordered) {
+                    val kindTable = table.copy(
+                        kind = kind,
+                        fieldIndex = table.indexesByKind[kind] ?: table.fieldIndex
+                    )
+                    val counters = when (kind) {
+                        TableKind.PARTY -> importParties(kindTable)
+                        TableKind.PRODUCT -> importProducts(kindTable)
+                        TableKind.LEDGER_ACCOUNT -> importLedgerAccounts(kindTable)
+                        TableKind.VOUCHER -> importVouchers(kindTable)
+                        TableKind.VOUCHER_ITEM -> importVoucherItems(kindTable)
+                        TableKind.LEDGER_ENTRY -> importLedgerEntries(kindTable)
+                        TableKind.UNKNOWN -> Counters()
+                    }
+                    val key = "${kind.label}|${table.sheetName}"
+                    val aggregate = countersByKey.getOrPut(key) { Counters() }
+                    aggregate.imported += counters.imported; aggregate.merged += counters.merged; aggregate.skipped += counters.skipped
+                    importedTotal += counters.imported; skippedTotal += counters.skipped; mergedTotal += counters.merged
+                }
+                if (pendingLedgerEntries.isNotEmpty()) {
+                    pendingLedgerEntries.chunked(500).forEach { chunk ->
+                        db.ledgerDao().insertLedgerEntries(chunk)
+                    }
+                    pendingLedgerEntries.clear()
+                }
+                if (itemsImported) {
+                    // Items can arrive after their voucher was posted (separate sheet), so
+                    // stock movements for the touched products are rebuilt once at the end.
+                    repo.refreshDerivedData(fyCode, productIds = importedItemProductIds)
+                    detailLines += "Stock recalculated from the imported items"
+                }
             }
             countersByKey.forEach { (key, counters) ->
                 val (kindLabel, sheet) = key.split("|", limit = 2)
@@ -917,9 +1013,12 @@ object CsvTransferManager {
         }
 
         private fun registerVoucher(voucher: Voucher) {
-            val key = voucherKey(voucher.voucherNo)
-            vouchersByNo.putIfAbsent(key, voucher)
-            voucherIdByNo.putIfAbsent(key, voucher.id)
+            val noKey = voucher.voucherNo.trim().lowercase(Locale.ENGLISH)
+            val key = voucherKey(voucher.voucherNo, voucher.type)
+            vouchersByNoAndType.putIfAbsent(key, voucher)
+            vouchersByNoOnly.putIfAbsent(noKey, voucher)
+            voucherIdByNoAndType.putIfAbsent(key, voucher.id)
+            voucherIdByNoOnly.putIfAbsent(noKey, voucher.id)
             voucherKeys += key
         }
 
@@ -927,15 +1026,8 @@ object CsvTransferManager {
             voucherId: String,
             productName: String,
             qty: Double,
-            rate: Double,
-            taxable: Double
-        ) =
-            "$voucherId|${TransferParsing.normalizeName(productName)}|$qty|$rate|${
-                "%.2f".format(
-                    Locale.US,
-                    taxable
-                )
-            }"
+            rate: Double
+        ) = "$voucherId|${TransferParsing.normalizeName(productName)}|$qty|$rate"
 
         private fun findParty(name: String, gstin: String, phone: String): Party? =
             gstin.trim().uppercase(Locale.ENGLISH).takeIf { it.isNotBlank() }
@@ -1035,6 +1127,8 @@ object CsvTransferManager {
                                 .insertParty(mergedParty); registerParty(mergedParty); c.merged++
                         } else c.skipped++
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(table, rowIndex, "", e.message ?: "could not save party")
@@ -1092,13 +1186,11 @@ object CsvTransferManager {
                                     "openingStock"
                                 )
                             ),
-                            currentStock = TransferParsing.parseAmount(
-                                value(
-                                    row,
-                                    table,
-                                    "currentStock"
-                                )
-                            ),
+                            // No current-stock column in the file: start at opening stock.
+                            currentStock = value(row, table, "currentStock")
+                                .takeIf { it.isNotBlank() }
+                                ?.let { TransferParsing.parseAmount(it) }
+                                ?: TransferParsing.parseAmount(value(row, table, "openingStock")),
                             stockUnit = value(row, table, "unit").ifBlank { "PCS" },
                             barcodeValue = value(row, table, "barcode")
                         )
@@ -1132,6 +1224,8 @@ object CsvTransferManager {
                                 .insertProduct(mergedP); registerProduct(mergedP); c.merged++
                         } else c.skipped++
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(table, rowIndex, "", e.message ?: "could not save product")
@@ -1200,6 +1294,8 @@ object CsvTransferManager {
                                 mergedA; c.merged++
                         } else c.skipped++
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(table, rowIndex, "", e.message ?: "could not save ledger account")
@@ -1245,17 +1341,18 @@ object CsvTransferManager {
                         ); continue
                     }
                     val dateRaw = value(row, table, "date")
-                    if (dateRaw.isNotBlank() && TransferParsing.parseDateMillisOrNull(dateRaw) == null) {
+                    val parsedDate = TransferParsing.parseDateMillisOrNull(dateRaw)
+                    if (parsedDate == null) {
                         c.skipped++; problem(
                             table,
                             rowIndex,
                             voucherNo,
-                            "date '$dateRaw' is not recognised"
+                            if (dateRaw.isBlank()) "date is empty" else "date '$dateRaw' is not recognised"
                         ); continue
                     }
                     val type = TransferParsing.normalizeVoucherType(value(row, table, "type"))
                         .ifBlank { "SALE" }
-                    val key = voucherKey(voucherNo)
+                    val key = voucherKey(voucherNo, type)
                     if (key in voucherKeys) {
                         c.skipped++; problem(
                             table,
@@ -1286,7 +1383,19 @@ object CsvTransferManager {
                         repo.insertParty(party, fyCode); registerParty(party); partiesCreated++
                     }
 
-                    val amounts = aggregates["$key|$type"] ?: amountsOfRow(row, table.fieldIndex)
+                    val partyStateCode = party?.let {
+                        Utils.resolveIndianStateInfo(it.stateCode.ifBlank { it.state })?.second
+                            ?: it.stateCode
+                    }.orEmpty()
+                    val rowInterstate = businessStateCode.isNotBlank() &&
+                            partyStateCode.isNotBlank() &&
+                            businessStateCode != partyStateCode
+                    val aggregateKey = "${voucherNo.trim().lowercase(Locale.ENGLISH)}|$type"
+                    val amounts = aggregates[aggregateKey] ?: amountsOfRow(
+                        row,
+                        table.fieldIndex,
+                        rowInterstate
+                    )
                     val net = amounts.net
                     val cgst = amounts.cgst
                     val sgst = amounts.sgst
@@ -1294,9 +1403,12 @@ object CsvTransferManager {
                     val taxable = amounts.taxable?.takeIf { it != 0.0 }
                         ?: (net - cgst - sgst - igst - amounts.roundOff)
                     val voucherId = UUID.randomUUID().toString()
-                    val date = TransferParsing.parseDateMillis(value(row, table, "date"))
+                    val date = parsedDate
                     var paymentMode =
                         TransferParsing.normalizePaymentMode(value(row, table, "paymentMode"))
+                    // A sale with no recorded mode is a credit sale, otherwise
+                    // it debits the party without creating a receivable bill.
+                    if (paymentMode.isBlank() && type == "SALE") paymentMode = "CREDIT"
                     // Receipt/payment rows almost always move cash or bank; a blank mode
                     // would otherwise be booked to Bank by the ledger rules.
                     if (paymentMode.isBlank() && type in setOf(
@@ -1333,57 +1445,71 @@ object CsvTransferManager {
                         voucher = voucher.copy(referenceNo = "General")
                     }
 
-                    // Optional flattened line item columns (product/qty/rate) from accountant files.
-                    // Service rows often fill Item_Name while Product_Name stays blank.
+                    // If the same sheet also imports as VOUCHER_ITEM, let importVoucherItems create all items once.
                     val items = mutableListOf<VoucherItem>()
-                    val productName =
-                        value(row, table, "productName").ifBlank { value(row, table, "itemName") }
-                    val qty = TransferParsing.parseAmount(value(row, table, "qty"))
-                    val rate = TransferParsing.parseAmount(value(row, table, "rate"))
-                    if (productName.isNotBlank() && qty != 0.0) {
-                        var product = productsByName[TransferParsing.normalizeName(productName)]
-                        if (product == null) {
-                            product = Product(
+                    if (!table.kinds.contains(TableKind.VOUCHER_ITEM)) {
+                        val productName =
+                            value(row, table, "productName").ifBlank {
+                                value(
+                                    row,
+                                    table,
+                                    "itemName"
+                                )
+                            }
+                        val qty = TransferParsing.parseAmount(value(row, table, "qty"))
+                        val rate = TransferParsing.parseAmount(value(row, table, "rate"))
+                        if (productName.isNotBlank() && qty != 0.0) {
+                            var product = productsByName[TransferParsing.normalizeName(productName)]
+                            val rowGstRate =
+                                TransferParsing.parseAmountOrNull(value(row, table, "gstRate"))
+                            if (product == null) {
+                                product = Product(
+                                    id = UUID.randomUUID().toString(),
+                                    name = productName,
+                                    hsnCode = "",
+                                    unit = value(row, table, "productUnit").ifBlank { "PCS" },
+                                    saleRate = rate,
+                                    purchaseRate = 0.0,
+                                    gstRate = rowGstRate ?: 0.0,
+                                    openingStock = 0.0
+                                )
+                                repo.insertProduct(product, fyCode); registerProduct(product)
+                            }
+                            val lineTaxable = qty * rate
+                            val gstRate = rowGstRate ?: product.gstRate
+                            val gstAmt = lineTaxable * gstRate / 100.0
+                            items += VoucherItem(
                                 id = UUID.randomUUID().toString(),
-                                name = productName,
-                                hsnCode = "",
-                                unit = value(row, table, "productUnit").ifBlank { "PCS" },
-                                saleRate = rate,
-                                purchaseRate = 0.0,
-                                gstRate = 0.0,
-                                openingStock = 0.0
+                                voucherId = voucherId,
+                                productId = product.id,
+                                productName = product.name,
+                                hsnCode = product.hsnCode,
+                                qty = qty,
+                                unit = product.unit,
+                                rate = rate,
+                                discount = 0.0,
+                                discountType = "PERCENT",
+                                taxableAmount = lineTaxable,
+                                gstRate = gstRate,
+                                cgstAmount = if (voucher.isIgst) 0.0 else gstAmt / 2,
+                                sgstAmount = if (voucher.isIgst) 0.0 else gstAmt / 2,
+                                igstAmount = if (voucher.isIgst) gstAmt else 0.0,
+                                totalAmount = lineTaxable + gstAmt,
+                                financialYearCode = fyCode
                             )
-                            repo.insertProduct(product, fyCode); registerProduct(product)
                         }
-                        val lineTaxable = qty * rate
-                        val gstRate = product.gstRate
-                        val gstAmt = lineTaxable * gstRate / 100.0
-                        items += VoucherItem(
-                            id = UUID.randomUUID().toString(),
-                            voucherId = voucherId,
-                            productId = product.id,
-                            productName = product.name,
-                            hsnCode = product.hsnCode,
-                            qty = qty,
-                            unit = product.unit,
-                            rate = rate,
-                            discount = 0.0,
-                            discountType = "PERCENT",
-                            taxableAmount = lineTaxable,
-                            gstRate = gstRate,
-                            cgstAmount = gstAmt / 2,
-                            sgstAmount = gstAmt / 2,
-                            igstAmount = 0.0,
-                            totalAmount = lineTaxable + gstAmt,
-                            financialYearCode = fyCode
-                        )
                     }
 
+                    val isAdvanceFlag =
+                        value(row, table, "isAdvance").equals("YES", ignoreCase = true) ||
+                                value(row, table, "isAdvance").equals("TRUE", ignoreCase = true) ||
+                                value(row, table, "isAdvance") == "1"
                     val extras = VoucherSaveExtras(
                         partialAmountPaid = if (paymentMode == "PART PAYMENT") amounts.paid else 0.0,
                         partialPaymentSubmode = if (paymentMode == "PART PAYMENT") "CASH" else "",
                         creditDueDate = value(row, table, "dueDate"),
                         remainingCreditAmount = if (paymentMode == "PART PAYMENT") amounts.due else 0.0,
+                        isAdvance = isAdvanceFlag,
                         referenceNo = voucher.referenceNo
                     )
                     // Same posting path as a voucher typed in the app: ledger entries,
@@ -1397,12 +1523,13 @@ object CsvTransferManager {
                             voucherId,
                             it.productName,
                             it.qty,
-                            it.rate,
-                            it.taxableAmount
+                            it.rate
                         )
                     }
                     importedValue += net
                     c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(
@@ -1430,7 +1557,10 @@ object CsvTransferManager {
                 tick(table.kind.label)
                 try {
                     val voucherNo = value(row, table, "voucherNo")
-                    val voucher = vouchersByNo[voucherKey(voucherNo)]
+                    val rowType = TransferParsing.normalizeVoucherType(value(row, table, "type"))
+                    val voucher = rowType.takeIf { it.isNotBlank() }
+                        ?.let { vouchersByNoAndType[voucherKey(voucherNo, it)] }
+                        ?: vouchersByNoOnly[voucherNo.trim().lowercase(Locale.ENGLISH)]
                     if (voucher == null) {
                         c.skipped++; problem(
                             table,
@@ -1464,7 +1594,7 @@ object CsvTransferManager {
                     val rate = TransferParsing.parseAmount(value(row, table, "rate"))
                     val taxableRaw = TransferParsing.parseAmount(value(row, table, "taxableAmount"))
                     val taxable = if (taxableRaw != 0.0) taxableRaw else qty * rate
-                    val key = itemKey(voucher.id, productName, qty, rate, taxable)
+                    val key = itemKey(voucher.id, productName, qty, rate)
                     if (key in itemKeys) {
                         c.skipped++; problem(
                             table,
@@ -1477,17 +1607,19 @@ object CsvTransferManager {
                     val hsn = value(row, table, "hsnCode")
                     var product = productsByKey[productKey(productName, hsn)]
                         ?: productsByName[TransferParsing.normalizeName(productName)]
+                    val rowGstRate = value(row, table, "gstRate").takeIf { it.isNotBlank() }
+                        ?.let { TransferParsing.parseAmount(it) }
                     if (product == null) {
                         product = Product(
                             id = UUID.randomUUID().toString(), name = productName, hsnCode = hsn,
                             unit = value(row, table, "unit").ifBlank { "PCS" },
                             saleRate = rate, purchaseRate = 0.0,
-                            gstRate = TransferParsing.parseAmount(value(row, table, "gstRate")),
+                            gstRate = rowGstRate ?: 0.0,
                             openingStock = 0.0
                         )
                         repo.insertProduct(product, fyCode); registerProduct(product)
                     }
-                    val gstRate = TransferParsing.parseAmount(value(row, table, "gstRate"))
+                    val gstRate = rowGstRate ?: product.gstRate
                     db.voucherItemDao().insertItems(
                         listOf(
                             VoucherItem(
@@ -1548,6 +1680,8 @@ object CsvTransferManager {
                     importedItemProductIds += product.id
                     itemsImported = true
                     c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(
@@ -1581,18 +1715,16 @@ object CsvTransferManager {
                         ); continue
                     }
                     val ledgerDateRaw = value(row, table, "date")
-                    if (ledgerDateRaw.isNotBlank() && TransferParsing.parseDateMillisOrNull(
-                            ledgerDateRaw
-                        ) == null
-                    ) {
+                    val parsedLedgerDate = TransferParsing.parseDateMillisOrNull(ledgerDateRaw)
+                    if (parsedLedgerDate == null) {
                         c.skipped++; problem(
                             table,
                             rowIndex,
                             accountHead,
-                            "date '$ledgerDateRaw' is not recognised"
+                            if (ledgerDateRaw.isBlank()) "date is empty" else "date '$ledgerDateRaw' is not recognised"
                         ); continue
                     }
-                    val date = TransferParsing.parseDateMillis(ledgerDateRaw)
+                    val date = parsedLedgerDate
                     var debit = TransferParsing.parseAmount(value(row, table, "debit"))
                     var credit = TransferParsing.parseAmount(value(row, table, "credit"))
                     if (debit == 0.0 && credit == 0.0) {
@@ -1646,21 +1778,20 @@ object CsvTransferManager {
                             "duplicate ledger row"
                         ); continue
                     }
-                    db.ledgerDao().insertLedgerEntries(
-                        listOf(
-                            LedgerEntry(
-                                id = UUID.randomUUID().toString(),
-                                accountHead = accountHead,
-                                partyId = partiesByName[TransferParsing.normalizeName(accountHead)]?.id,
-                                voucherId = voucherIdByNo[voucherKey(voucherRef)] ?: voucherRef,
-                                date = date, debit = debit, credit = credit,
-                                narration = value(row, table, "narration"),
-                                financialYearCode = fyCode
-                            )
-                        )
+                    pendingLedgerEntries += LedgerEntry(
+                        id = UUID.randomUUID().toString(),
+                        accountHead = accountHead,
+                        partyId = partiesByName[TransferParsing.normalizeName(accountHead)]?.id,
+                        voucherId = voucherIdByNoOnly[voucherRef.trim().lowercase(Locale.ENGLISH)]
+                            ?: voucherRef,
+                        date = date, debit = debit, credit = credit,
+                        narration = value(row, table, "narration"),
+                        financialYearCode = fyCode
                     )
                     ledgerKeys += key
                     c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     c.skipped++
                     problem(
@@ -1682,7 +1813,8 @@ object CsvTransferManager {
             credit: Double
         ): Boolean {
             if (voucherRef.isBlank()) return false
-            val voucherId = voucherIdByNo[voucherKey(voucherRef)] ?: voucherRef
+            val voucherId =
+                voucherIdByNoOnly[voucherRef.trim().lowercase(Locale.ENGLISH)] ?: voucherRef
             val posted = ledgerEntriesByVoucherId[voucherId]
                 ?: db.ledgerDao().getLedgerEntriesByVoucherId(voucherId)
                     .also { ledgerEntriesByVoucherId[voucherId] = it }
@@ -1725,11 +1857,8 @@ object CsvTransferManager {
         private fun productKey(name: String, hsn: String) =
             "${TransferParsing.normalizeName(name)}|${hsn.trim().uppercase(Locale.ENGLISH)}"
 
-        // Voucher numbers are unique in practice (type is in the prefix); auto-linked
-        // payment/receipt rows reuse an invoice number under a different type string,
-        // so dedupe must be by number alone or those rows duplicate the invoice.
-        private fun voucherKey(no: String) =
-            no.trim().lowercase(Locale.ENGLISH)
+        private fun voucherKey(no: String, type: String) =
+            "${no.trim().lowercase(Locale.ENGLISH)}|${type.trim().uppercase(Locale.ENGLISH)}"
 
         private fun ledgerKey(
             account: String,
@@ -1863,7 +1992,8 @@ object CsvTransferManager {
                 "invoiceno",
                 "category"
             ),
-            "dueDate" to listOf("duedate", "creditduedate", "paymentduedate")
+            "dueDate" to listOf("duedate", "creditduedate", "paymentduedate"),
+            "isAdvance" to listOf("isadvance", "advance")
         ),
         TableKind.VOUCHER_ITEM to mapOf(
             "voucherNo" to listOf(
@@ -2207,22 +2337,30 @@ object CsvTransferManager {
         ) "\"$escaped\"" else escaped
     }
 
+    private data class CsvParseResult(val rows: List<List<String>>, val warnings: List<String>)
+
     /** Reads a CSV file: text decoding (BOM/UTF-16/legacy fallback) + delimiter sniffing. */
     internal fun parseCsvText(content: String): List<List<String>> =
-        parseCsv(content, detectDelimiter(content))
+        parseCsvTextDetailed(content).rows
+
+    private fun parseCsvTextDetailed(content: String): CsvParseResult =
+        parseCsvDetailed(content, detectDelimiter(content))
 
     /**
-     * Picks comma, semicolon, tab or pipe from the first non-blank line, counting
+     * Picks comma, semicolon, tab or pipe from the first ~5 non-blank lines, counting
      * only separators outside quotes. Excel exports from some locales use ';'.
      */
     internal fun detectDelimiter(content: String): Char {
-        val firstLine = content.lineSequence().firstOrNull { it.isNotBlank() } ?: return ','
+        val sampleLines = content.lineSequence().filter { it.isNotBlank() }.take(5).toList()
+        if (sampleLines.isEmpty()) return ','
         val counts = linkedMapOf(',' to 0, ';' to 0, '\t' to 0, '|' to 0)
-        var inQuotes = false
-        for (char in firstLine) {
-            when (char) {
-                '"' -> inQuotes = !inQuotes
-                in counts.keys -> if (!inQuotes) counts[char] = counts.getValue(char) + 1
+        for (line in sampleLines) {
+            var inQuotes = false
+            for (char in line) {
+                when (char) {
+                    '"' -> inQuotes = !inQuotes
+                    in counts.keys -> if (!inQuotes) counts[char] = counts.getValue(char) + 1
+                }
             }
         }
         return counts.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key ?: ','
@@ -2243,9 +2381,10 @@ object CsvTransferManager {
         return String(bytes, legacy).trimStart('\uFEFF')
     }
 
-    private fun parseCsv(content: String, delimiter: Char = ','): List<List<String>> {
-        if (content.isBlank()) return emptyList()
+    private fun parseCsvDetailed(content: String, delimiter: Char = ','): CsvParseResult {
+        if (content.isBlank()) return CsvParseResult(emptyList(), emptyList())
         val rows = mutableListOf<List<String>>()
+        val warnings = mutableListOf<String>()
         var currentField = StringBuilder()
         var currentRow = mutableListOf<String>()
         var inQuotes = false
@@ -2276,15 +2415,18 @@ object CsvTransferManager {
             }
             index++
         }
+        if (inQuotes) {
+            warnings += "Warning: CSV file has an unterminated quote near the end; trailing rows may be merged."
+        }
         if (currentField.isNotEmpty() || currentRow.isNotEmpty()) {
             currentRow += currentField.toString()
             if (currentRow.any { it.isNotBlank() }) rows += currentRow.toList()
         }
-        return rows
+        return CsvParseResult(rows, warnings)
     }
 
     private fun millisToDate(timestamp: Long): String =
-        LocalDate.ofInstant(java.time.Instant.ofEpochMilli(timestamp), ZoneId.systemDefault())
+        Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
             .format(exportDateFormatter)
 }
 
@@ -2388,15 +2530,39 @@ object XlsxSupport {
 
     private fun isNumericCell(value: String): Boolean {
         if (value.length > 1 && value.startsWith("0") && value[1].isDigit()) return false // keep IDs/phones intact
-        return value.matches(Regex("-?\\d+(\\.\\d+)?"))
+        if (value.length > 12) return false // keep long barcodes/account numbers as inline strings
+        return value.matches(Regex("-?\\d{1,11}(\\.\\d{1,4})?"))
     }
+
+    private const val MAX_ZIP_ENTRIES = 256
+    private const val MAX_ZIP_ENTRY_BYTES = 20L * 1024L * 1024L
+    private const val MAX_ZIP_TOTAL_BYTES = 50L * 1024L * 1024L
 
     fun readWorkbook(input: java.io.InputStream): List<SheetData> {
         val entries = mutableMapOf<String, ByteArray>()
+        var totalBytes = 0L
+        var entryCount = 0
+        val buffer = ByteArray(16 * 1024)
         ZipInputStream(input).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                entryCount++
+                require(entryCount <= MAX_ZIP_ENTRIES) { "Excel archive has too many entries." }
+                if (!entry.isDirectory) {
+                    val out = ByteArrayOutputStream()
+                    var entryBytes = 0L
+                    while (true) {
+                        val read = zip.read(buffer)
+                        if (read <= 0) break
+                        entryBytes += read
+                        totalBytes += read
+                        require(entryBytes <= MAX_ZIP_ENTRY_BYTES && totalBytes <= MAX_ZIP_TOTAL_BYTES) {
+                            "Excel workbook exceeds safe uncompressed size limit."
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                    entries[entry.name] = out.toByteArray()
+                }
                 entry = zip.nextEntry
             }
         }
@@ -2556,8 +2722,30 @@ object XlsxSupport {
     }
 
     private fun parseXml(bytes: ByteArray, handler: DefaultHandler) {
-        val factory = SAXParserFactory.newInstance()
-        factory.isNamespaceAware = false
+        val factory = SAXParserFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching {
+                setFeature(
+                    "http://xml.org/sax/features/external-general-entities",
+                    false
+                )
+            }
+            runCatching {
+                setFeature(
+                    "http://xml.org/sax/features/external-parameter-entities",
+                    false
+                )
+            }
+            runCatching {
+                setFeature(
+                    "http://apache.org/xml/features/nonvalidating/load-external-dtd",
+                    false
+                )
+            }
+            runCatching { isXIncludeAware = false }
+        }
         factory.newSAXParser().parse(ByteArrayInputStream(bytes), handler)
     }
 
@@ -2666,7 +2854,18 @@ object ExportStorageManager {
             )
             if (!exportDir.exists()) exportDir.mkdirs()
             val exportedFile = File(exportDir, displayName)
-            exportedFile.outputStream().use { out -> writer(out) }
+            val tmpFile = File(exportDir, "$displayName.tmp")
+            try {
+                tmpFile.outputStream().use { out -> writer(out) }
+                if (exportedFile.exists()) exportedFile.delete()
+                if (!tmpFile.renameTo(exportedFile)) {
+                    tmpFile.copyTo(exportedFile, overwrite = true)
+                    tmpFile.delete()
+                }
+            } catch (e: Exception) {
+                tmpFile.delete()
+                throw e
+            }
             ExportResult(
                 fileName = displayName,
                 locationLabel = exportedFile.absolutePath,
@@ -2686,8 +2885,8 @@ object ExportStorageManager {
         displayName: String,
         mimeType: String,
         target: ExportTarget
-    ): ExportResult = FileInputStream(sourceFile).use {
-        exportBytes(context, it.readBytes(), displayName, mimeType, target)
+    ): ExportResult = exportStream(context, displayName, mimeType, target) { out ->
+        FileInputStream(sourceFile).use { input -> input.copyTo(out) }
     }
 
     fun writeFileToUri(

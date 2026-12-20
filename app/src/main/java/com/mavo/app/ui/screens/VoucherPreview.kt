@@ -250,16 +250,6 @@ internal fun JournalLinesEditor(
     }
 }
 
-@Composable
-private fun transportFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = AppColors.textPrimary,
-    unfocusedTextColor = AppColors.textPrimary,
-    focusedContainerColor = Color(0xFFFFFFFF),
-    unfocusedContainerColor = Color(0xFFFFFFFF),
-    focusedBorderColor = AppColors.primary,
-    unfocusedBorderColor = AppColors.inputBorder
-)
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TransportDetailField(
@@ -294,7 +284,7 @@ private fun TransportDetailField(
             },
         singleLine = true,
         keyboardOptions = keyboardOptions,
-        colors = transportFieldColors()
+        colors = mavoInputColors()
     )
 }
 
@@ -459,6 +449,10 @@ private fun TableRowLayout(
     col5: @Composable () -> Unit,
     backgroundColor: Color = Color.Transparent
 ) {
+    val ticketDivider =
+        if (LocalAppTheme.current.isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f) else Color.Black.copy(
+            alpha = 0.3f
+        )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -476,7 +470,7 @@ private fun TableRowLayout(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.3f))
+                .background(ticketDivider)
         )
         Box(
             modifier = Modifier
@@ -488,7 +482,7 @@ private fun TableRowLayout(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.3f))
+                .background(ticketDivider)
         )
         Box(
             modifier = Modifier
@@ -500,7 +494,7 @@ private fun TableRowLayout(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.3f))
+                .background(ticketDivider)
         )
         Box(
             modifier = Modifier
@@ -512,7 +506,7 @@ private fun TableRowLayout(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.3f))
+                .background(ticketDivider)
         )
         Box(
             modifier = Modifier
@@ -552,7 +546,10 @@ class TicketShape(
         val sideR = sideCutoutRadiusPx
         val cornerR = cornerRadiusPx.coerceIn(0f, minOf(width, height) / 2f)
         val targetCutoutY =
-            if (sideCutoutY > 0f) sideCutoutY.coerceIn(50f, height - 50f) else height * 0.75f
+            if (sideCutoutY > 0f) sideCutoutY.coerceIn(
+                50f,
+                (height - 50f).coerceAtLeast(50f)
+            ) else height * 0.75f
 
         // Perforation teeth along an edge: short concave dips (bullet
         // notches) separated by flat peaks, like the ticket in the
@@ -678,10 +675,18 @@ fun VoucherTicketPreview(
 
     val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH)
     val dateStr = dateFormat.format(java.util.Date(voucherDate))
+    // Ticket inverts in dark mode: inverseSurface flips the black header strip
+    // to light, surface/onSurface turn the white paper + black ink dark.
+    val ticketScheme = MaterialTheme.colorScheme
+    val ticketIsDark = LocalAppTheme.current.isDark
+    val ticketBg = ticketScheme.surface
+    val ticketText = if (ticketIsDark) ticketScheme.onSurface else Color.Black
+    val ticketMuted = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color(0xFF666666)
+    val ticketBorder = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color.Black
+    val ticketDivider = ticketText.copy(alpha = 0.3f)
 
     val totalDiscount = lineItems.sumOf { item ->
-        val gross = item.rate * item.qty
-        if (item.discountType == "PERCENT") gross * (item.discount / 100.0) else item.discount
+        (item.rate * item.qty - item.taxableAmount).coerceAtLeast(0.0)
     }
 
     val subtotal = taxableAmount + totalDiscount
@@ -737,12 +742,12 @@ fun VoucherTicketPreview(
                 ticketCoordinates = coords
                 updateCutoutY()
             }
-            .border(1.dp, Color.Black, ticketShape)
+            .border(1.dp, ticketBorder, ticketShape)
             .graphicsLayer {
                 shape = ticketShape
                 clip = true
             }
-            .background(Color.White)
+            .background(ticketBg)
     ) {
         Column(
             modifier = Modifier
@@ -754,7 +759,7 @@ fun VoucherTicketPreview(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black, RoundedCornerShape(8.dp))
+                    .background(ticketScheme.inverseSurface, RoundedCornerShape(8.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -772,7 +777,7 @@ fun VoucherTicketPreview(
                     )
                     Text(
                         text = voucherTitle.uppercase(java.util.Locale.ENGLISH),
-                        color = Color.White,
+                        color = ticketScheme.inverseOnSurface,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
@@ -785,11 +790,11 @@ fun VoucherTicketPreview(
                         modifier = Modifier
                             .width(1.dp)
                             .height(20.dp)
-                            .background(Color.White.copy(alpha = 0.5f))
+                            .background(ticketScheme.inverseOnSurface.copy(alpha = 0.5f))
                     )
                     Text(
-                        text = if (voucherNo.isNotBlank()) "#$voucherNo" else "#PI-2026-0012",
-                        color = Color.White,
+                        text = if (voucherNo.isNotBlank()) "#$voucherNo" else "#DRAFT",
+                        color = ticketScheme.inverseOnSurface,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     )
@@ -799,8 +804,8 @@ fun VoucherTicketPreview(
             // 2. Customer and Date Grid (Strict alignment)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color.Black),
+                colors = CardDefaults.cardColors(containerColor = ticketBg),
+                border = BorderStroke(1.dp, ticketBorder),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Row(
@@ -820,14 +825,14 @@ fun VoucherTicketPreview(
                             text = "Customer",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF666666)
+                            color = ticketMuted
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = party?.name ?: "Cash / Walk-in Customer",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     }
 
@@ -835,7 +840,7 @@ fun VoucherTicketPreview(
                         modifier = Modifier
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(Color.Black.copy(alpha = 0.3f))
+                            .background(ticketDivider)
                     )
 
                     Spacer(modifier = Modifier.width(14.dp))
@@ -850,14 +855,14 @@ fun VoucherTicketPreview(
                             text = "Date",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF666666)
+                            color = ticketMuted
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = dateStr,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black,
+                            color = ticketText,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -869,9 +874,9 @@ fun VoucherTicketPreview(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .border(1.dp, ticketBorder, RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White)
+                    .background(ticketBg)
             ) {
                 TableRowLayout(
                     col1 = {
@@ -879,7 +884,7 @@ fun VoucherTicketPreview(
                             "#",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     },
                     col2 = {
@@ -887,7 +892,7 @@ fun VoucherTicketPreview(
                             "Item",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     },
                     col3 = {
@@ -895,7 +900,7 @@ fun VoucherTicketPreview(
                             "Qty",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     },
                     col4 = {
@@ -903,7 +908,7 @@ fun VoucherTicketPreview(
                             "Unit Price",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     },
                     col5 = {
@@ -911,12 +916,12 @@ fun VoucherTicketPreview(
                             "Total",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     },
-                    backgroundColor = Color(0xFFF0F0F0)
+                    backgroundColor = ticketScheme.surfaceVariant
                 )
-                HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                HorizontalDivider(color = ticketDivider, thickness = 1.dp)
 
                 if (lineItems.isEmpty()) {
                     Box(
@@ -925,27 +930,33 @@ fun VoucherTicketPreview(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No items added yet", fontSize = 12.sp, color = Color.Gray)
+                        Text("No items added yet", fontSize = 12.sp, color = ticketMuted)
                     }
                 } else {
                     lineItems.forEachIndexed { index, item ->
                         val lineTotal =
                             item.taxableAmount + item.cgstAmount + item.sgstAmount + item.igstAmount
                         TableRowLayout(
-                            col1 = { Text("${index + 1}", fontSize = 13.sp, color = Color.Black) },
+                            col1 = { Text("${index + 1}", fontSize = 13.sp, color = ticketText) },
                             col2 = {
                                 Text(
                                     item.productName.ifBlank { "Product" },
                                     fontSize = 13.sp,
-                                    color = Color.Black
+                                    color = ticketText
                                 )
                             },
-                            col3 = { Text("${item.qty}", fontSize = 13.sp, color = Color.Black) },
+                            col3 = {
+                                Text(
+                                    Utils.formatQtyCompact(item.qty),
+                                    fontSize = 13.sp,
+                                    color = ticketText
+                                )
+                            },
                             col4 = {
                                 Text(
                                     Utils.formatIndianCurrency(item.rate),
                                     fontSize = 13.sp,
-                                    color = Color.Black
+                                    color = ticketText
                                 )
                             },
                             col5 = {
@@ -953,13 +964,13 @@ fun VoucherTicketPreview(
                                     Utils.formatIndianCurrency(lineTotal),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.Black
+                                    color = ticketText
                                 )
                             }
                         )
                         if (index < lineItems.size - 1) {
                             HorizontalDivider(
-                                color = Color.Black.copy(alpha = 0.3f),
+                                color = ticketDivider,
                                 thickness = 1.dp
                             )
                         }
@@ -971,9 +982,9 @@ fun VoucherTicketPreview(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                    .border(1.dp, ticketBorder, RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White)
+                    .background(ticketBg)
             ) {
                 Row(
                     modifier = Modifier
@@ -991,14 +1002,14 @@ fun VoucherTicketPreview(
                             "Sub Total",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = ticketText
                         )
                     }
                     Box(
                         modifier = Modifier
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(Color.Black.copy(alpha = 0.3f))
+                            .background(ticketDivider)
                     )
                     Box(
                         modifier = Modifier
@@ -1010,13 +1021,13 @@ fun VoucherTicketPreview(
                             Utils.formatIndianCurrency(subtotal),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.Black
+                            color = ticketText
                         )
                     }
                 }
 
                 if (totalDiscount > 0.0) {
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    HorizontalDivider(color = ticketDivider, thickness = 1.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1033,14 +1044,14 @@ fun VoucherTicketPreview(
                                 "Discount",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black.copy(alpha = 0.3f))
+                                .background(ticketDivider)
                         )
                         Box(
                             modifier = Modifier
@@ -1052,14 +1063,14 @@ fun VoucherTicketPreview(
                                 "−" + Utils.formatIndianCurrency(totalDiscount),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                     }
                 }
 
                 if (cgst > 0.0) {
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    HorizontalDivider(color = ticketDivider, thickness = 1.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1076,14 +1087,14 @@ fun VoucherTicketPreview(
                                 "CGST",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black.copy(alpha = 0.3f))
+                                .background(ticketDivider)
                         )
                         Box(
                             modifier = Modifier
@@ -1095,14 +1106,14 @@ fun VoucherTicketPreview(
                                 Utils.formatIndianCurrency(cgst),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                     }
                 }
 
                 if (sgst > 0.0) {
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    HorizontalDivider(color = ticketDivider, thickness = 1.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1119,14 +1130,14 @@ fun VoucherTicketPreview(
                                 "SGST",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black.copy(alpha = 0.3f))
+                                .background(ticketDivider)
                         )
                         Box(
                             modifier = Modifier
@@ -1138,14 +1149,14 @@ fun VoucherTicketPreview(
                                 Utils.formatIndianCurrency(sgst),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                     }
                 }
 
                 if (igst > 0.0) {
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                    HorizontalDivider(color = ticketDivider, thickness = 1.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1162,14 +1173,14 @@ fun VoucherTicketPreview(
                                 "IGST",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black.copy(alpha = 0.3f))
+                                .background(ticketDivider)
                         )
                         Box(
                             modifier = Modifier
@@ -1181,7 +1192,7 @@ fun VoucherTicketPreview(
                                 Utils.formatIndianCurrency(igst),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.Black
+                                color = ticketText
                             )
                         }
                     }
@@ -1189,7 +1200,7 @@ fun VoucherTicketPreview(
 
                 additionalCharges.forEach { charge ->
                     if (charge.amount > 0.0) {
-                        HorizontalDivider(color = Color.Black.copy(alpha = 0.3f), thickness = 1.dp)
+                        HorizontalDivider(color = ticketDivider, thickness = 1.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1206,14 +1217,14 @@ fun VoucherTicketPreview(
                                     charge.label.ifBlank { "Other Charge" },
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.Black
+                                    color = ticketText
                                 )
                             }
                             Box(
                                 modifier = Modifier
                                     .width(1.dp)
                                     .fillMaxHeight()
-                                    .background(Color.Black.copy(alpha = 0.3f))
+                                    .background(ticketDivider)
                             )
                             Box(
                                 modifier = Modifier
@@ -1225,14 +1236,62 @@ fun VoucherTicketPreview(
                                     Utils.formatIndianCurrency(charge.amount),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.Black
+                                    color = ticketText
                                 )
                             }
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                val rawSum =
+                    taxableAmount + cgst + sgst + igst + additionalCharges.sumOf { it.amount }
+                val roundOff = netAmount - rawSum
+                if (kotlin.math.abs(roundOff) >= 0.005) {
+                    HorizontalDivider(color = ticketDivider, thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                "Round Off",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ticketText
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(ticketDivider)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(110.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                (if (roundOff > 0) "+" else "") + Utils.formatIndianCurrency(
+                                    roundOff
+                                ),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ticketText
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = ticketBorder, thickness = 1.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1273,7 +1332,7 @@ fun VoucherTicketPreview(
                         .height(1.dp)
                 ) {
                     drawLine(
-                        color = Color.Black.copy(alpha = 0.5f),
+                        color = ticketText.copy(alpha = 0.5f),
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
@@ -1287,14 +1346,14 @@ fun VoucherTicketPreview(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                        .border(1.dp, ticketBorder, RoundedCornerShape(8.dp))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White)
+                        .background(ticketBg)
                         .padding(horizontal = 14.dp, vertical = 4.dp)
                 ) {
                     extraDetails.forEachIndexed { index, (label, value) ->
                         if (index > 0) {
-                            HorizontalDivider(color = Color.Black.copy(alpha = 0.15f))
+                            HorizontalDivider(color = ticketText.copy(alpha = 0.15f))
                         }
                         Row(
                             modifier = Modifier
@@ -1306,14 +1365,14 @@ fun VoucherTicketPreview(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF666666)
+                                color = ticketMuted
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = value,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.Black,
+                                color = ticketText,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1328,8 +1387,8 @@ fun VoucherTicketPreview(
             // falls back to the thank-you line when no narration given)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color.Black),
+                colors = CardDefaults.cardColors(containerColor = ticketBg),
+                border = BorderStroke(1.dp, ticketBorder),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Column(
@@ -1341,14 +1400,14 @@ fun VoucherTicketPreview(
                     Text(
                         "Description",
                         fontSize = 12.sp,
-                        color = Color(0xFF666666),
+                        color = ticketMuted,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = narration.ifBlank { "Thank you for your business!" },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black
+                        color = ticketText
                     )
                 }
             }
@@ -1375,26 +1434,36 @@ internal suspend fun extractBillText(file: File): String {
     val lowerName = file.name.lowercase(Locale.ENGLISH)
     return if (lowerName.endsWith(".pdf")) {
         val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        val renderer = PdfRenderer(pfd)
         try {
-            buildString {
-                val totalPages = minOf(renderer.pageCount, 3)
-                repeat(totalPages) { index ->
-                    val page = renderer.openPage(index)
-                    val scale = 2
-                    val bitmap = Bitmap.createBitmap(
-                        page.width * scale,
-                        page.height * scale,
-                        Bitmap.Config.ARGB_8888
-                    )
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    append(recognizeTextFromBitmap(bitmap))
-                    append('\n')
-                    page.close()
+            val renderer = PdfRenderer(pfd)
+            try {
+                buildString {
+                    val totalPages = minOf(renderer.pageCount, 3)
+                    repeat(totalPages) { index ->
+                        renderer.openPage(index).use { page ->
+                            val scale = 2
+                            val bitmap = Bitmap.createBitmap(
+                                page.width * scale,
+                                page.height * scale,
+                                Bitmap.Config.ARGB_8888
+                            )
+                            try {
+                                page.render(
+                                    bitmap, null, null,
+                                    PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
+                                )
+                                append(recognizeTextFromBitmap(bitmap))
+                                append('\n')
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                    }
                 }
+            } finally {
+                renderer.close()
             }
         } finally {
-            renderer.close()
             pfd.close()
         }
     } else {
@@ -1417,19 +1486,45 @@ internal fun parseBillItemsFromText(text: String): List<ParsedBillItemDraft> {
             val lowercase = normalized.lowercase(Locale.ENGLISH)
             if (ignored.any { lowercase.contains(it) }) return@mapNotNull null
 
-            val qty = numberMatches.firstOrNull()?.takeIf { it.toDoubleOrNull() != null }
-                ?: return@mapNotNull null
-            val rate = numberMatches.drop(1).lastOrNull()?.takeIf { it.toDoubleOrNull() != null }
-                ?: return@mapNotNull null
-            val hsn = Regex("""\b\d{4,8}\b""").find(normalized)?.value.orEmpty()
+            // Find a qty x rate = total triple among consecutive numbers
+            // (pack sizes etc. before it are not quantity).
+            val numbers = numberMatches.mapNotNull { it.toDoubleOrNull() }
+            var qty: String? = null
+            var rate: String? = null
+            var totalToken: String? = null
+            for (i in 0 until numberMatches.size - 2) {
+                val a = numbers.getOrNull(i)
+                val b = numbers.getOrNull(i + 1)
+                val c = numbers.getOrNull(i + 2)
+                if (a != null && b != null && c != null &&
+                    kotlin.math.abs(a * b - c) <= maxOf(0.5, kotlin.math.abs(c) * 0.02)
+                ) {
+                    qty = numberMatches[i]
+                    rate = numberMatches[i + 1]
+                    totalToken = numberMatches[i + 2]
+                    break
+                }
+            }
+            if (qty == null || rate == null) {
+                qty = numberMatches.firstOrNull()?.takeIf { it.toDoubleOrNull() != null }
+                    ?: return@mapNotNull null
+                rate = numberMatches.lastOrNull()?.takeIf { it.toDoubleOrNull() != null }
+                    ?: return@mapNotNull null
+                if (rate == qty && numberMatches.size > 1) return@mapNotNull null
+            }
+            val hsn = Regex("""\b\d{4,8}\b""").findAll(normalized)
+                .map { it.value }
+                .firstOrNull { candidate -> candidate != qty && candidate != rate && candidate != totalToken }
+                .orEmpty()
             val unit =
                 units.firstOrNull { normalized.uppercase(Locale.ENGLISH).contains(it) } ?: "PCS"
+            val removedTokens = setOfNotNull(qty, rate, totalToken, hsn.ifBlank { null })
             val cleanedName = normalized
-                .replace(hsn, "")
-                .replace(qty, "")
-                .replace(rate, "")
-                .replace(unit, "", ignoreCase = true)
-                .replace(Regex("""\s+"""), " ")
+                .split(Regex("""\s+"""))
+                .filter { token ->
+                    token !in removedTokens && !token.equals(unit, ignoreCase = true)
+                }
+                .joinToString(" ")
                 .trim('-', ':', ' ')
             if (cleanedName.length < 3) return@mapNotNull null
             ParsedBillItemDraft(
@@ -1470,7 +1565,7 @@ internal fun ParsedBillItemsDialog(
                 )
                 items.forEach { item ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                         border = BorderStroke(1.dp, AppColors.border)
                     ) {
                         Column(
@@ -1583,7 +1678,8 @@ fun StickyBottomBar(
     selectedType: String,
     saveButtonLabel: String,
     onSaveClick: (shouldPrint: Boolean) -> Unit,
-    onSaveDraft: (() -> Unit)? = null
+    onSaveDraft: (() -> Unit)? = null,
+    isSaving: Boolean = false
 ) {
     Surface(
         color = AppColors.cardBg,
@@ -1596,6 +1692,7 @@ fun StickyBottomBar(
             if (onSaveDraft != null) {
                 TextButton(
                     onClick = onSaveDraft,
+                    enabled = !isSaving,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text("Save Draft", color = AppColors.primaryText)
@@ -1610,28 +1707,28 @@ fun StickyBottomBar(
                 val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
                 if (isSaleOrReturn) {
                     PrimaryButton(
-                        label = saveButtonLabel,
+                        label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
+                        enabled = !isSaving,
                         modifier = Modifier
                             .weight(2f)
-                            .pressScale()
                             .testTag("save_and_exit_button")
                     )
                     SecondaryButton(
                         label = "Print",
                         onClick = { onSaveClick(true) },
+                        enabled = !isSaving,
                         modifier = Modifier
                             .weight(1f)
-                            .pressScale()
                             .testTag("save_and_print_button")
                     )
                 } else {
                     PrimaryButton(
-                        label = saveButtonLabel,
+                        label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
+                        enabled = !isSaving,
                         modifier = Modifier
                             .weight(1f)
-                            .pressScale()
                             .testTag("save_voucher_button")
                     )
                 }
@@ -1731,7 +1828,7 @@ fun VoucherItemEntrySheet(
         mutableStateOf(existingItem?.let { if (it.discount == 0.0) "" else it.discount.toString() }
             ?: "")
     }
-    val discountType = "PERCENT"
+    var discountType by remember { mutableStateOf(existingItem?.discountType ?: "PERCENT") }
     var gstRate by remember {
         mutableStateOf(
             when {
@@ -1760,7 +1857,7 @@ fun VoucherItemEntrySheet(
     val rate = rateText.toDoubleOrNull() ?: 0.0
     val discount = discountText.toDoubleOrNull() ?: 0.0
     val subtotal = qty * rate
-    val discAmount = subtotal * discount / 100.0
+    val discAmount = if (discountType == "AMOUNT") discount else subtotal * discount / 100.0
     val taxable = (subtotal - discAmount).coerceAtLeast(0.0)
     val gstAmount = if (hasGst) taxable * gstRate / 100.0 else 0.0
     val itemTotal = taxable + gstAmount
@@ -2025,23 +2122,48 @@ fun VoucherItemEntrySheet(
                     )
                 }
 
-                // Discount (%)
+                // Discount (% or ₹)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        "Discount (%)",
-                        color = TextDark,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
+                            color = TextDark,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (discountType == "AMOUNT") "Switch to %" else "Switch to ₹",
+                            color = AppColors.primaryText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable {
+                                discountType = if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
+                            }
+                        )
+                    }
                     DecimalInputField(
                         value = discountText,
                         onValueChange = { discountText = it },
                         label = "",
-                        placeholder = { Text("%", color = TextHint) },
-                        suffix = { Text("%", color = TextDark) },
+                        placeholder = {
+                            Text(
+                                if (discountType == "AMOUNT") "₹" else "%",
+                                color = TextHint
+                            )
+                        },
+                        suffix = {
+                            Text(
+                                if (discountType == "AMOUNT") "₹" else "%",
+                                color = TextDark
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -2184,9 +2306,15 @@ fun DecimalInputField(
 ) {
     var displayValue by remember { mutableStateOf(value) }
     var hadFocus by remember { mutableStateOf(false) }
+    var lastEmitted by remember { mutableStateOf(value) }
 
     LaunchedEffect(value) {
-        if (!hadFocus) displayValue = value
+        // External changes (e.g. picking a product) update the field even
+        // while focused; our own edits echo back unchanged and are ignored.
+        if (value != lastEmitted) {
+            lastEmitted = value
+            displayValue = value
+        }
     }
 
     OutlinedTextField(
@@ -2194,6 +2322,7 @@ fun DecimalInputField(
         onValueChange = { newVal ->
             val filtered = filterDecimalInput(newVal)
             displayValue = filtered
+            lastEmitted = filtered
             onValueChange(filtered)
         },
         label = if (label.isNotBlank()) ({
@@ -2209,12 +2338,14 @@ fun DecimalInputField(
                 hadFocus = true
                 if (displayValue == "0" || displayValue == "0.0" || displayValue == "0.00") {
                     displayValue = ""
+                    lastEmitted = ""
                     onValueChange("")
                 }
             } else {
                 hadFocus = false
                 if (displayValue.isBlank()) {
                     displayValue = "0"
+                    lastEmitted = "0"
                     onValueChange("0")
                 }
             }

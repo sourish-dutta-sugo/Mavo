@@ -15,7 +15,7 @@
 - **File:** `MainActivity.kt` (root `Box` modifiers — no separate background component)
 - **Purpose:** Flat 60% Soft Off-White canvas (`#F9F9F6`) behind all routes and system bars. No texture/grid overlay (One UI flat-canvas rule); definition comes from bordered Elev-1 cards.
 
-### AdaptiveAppShell
+### Adaptive Navigation Shell
 
 - **File:** `ui/Navigation.kt`
 - **Purpose:** Material 3 adaptive layout shell that switches between a compact floating pill bottom navigation bar (Elev-1 bar with soft shadow, Lime-100 selection pill, Lime-900 selected labels; Home, Vouchers, Parties, More, New Sale) and a medium/expanded navigation rail with a Lime-400 New Sale FAB (20dp radius, Jet icon).

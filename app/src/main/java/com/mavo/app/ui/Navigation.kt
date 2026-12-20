@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -36,10 +35,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -100,8 +97,13 @@ fun rememberDividerWidth(
     val prefs = remember(context) {
         context.getSharedPreferences(DIVIDER_PREFS, android.content.Context.MODE_PRIVATE)
     }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
     return remember(key, prefs) {
-        androidx.compose.runtime.mutableFloatStateOf(prefs.getFloat(key, initialDp))
+        val stored = prefs.getFloat(key, initialDp)
+        // A width saved on a wider window must not exceed this window.
+        val maxDp = (config.screenWidthDp - 280).coerceAtLeast(320).toFloat()
+        val clamped = if (stored.isFinite()) stored.coerceIn(200f, maxDp) else initialDp
+        androidx.compose.runtime.mutableFloatStateOf(clamped)
     }
 }
 
@@ -124,7 +126,6 @@ fun AdaptiveNavigationBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onNewSale: () -> Unit = {},
     usePadding: Boolean = true,
     // Tablet portrait: taller bar with bigger icons/labels (phone default off).
     large: Boolean = false

@@ -13,7 +13,8 @@
 
 ## D2: Single AppRepository (Central Repository Pattern)
 
-**Chose:** One central `AppRepository.kt` handling business logic across all domains.  
+**Chose:** One central repository (`AccountingRepository.kt`, class `AppRepository`) handling
+business logic across all domains.  
 **Over:** Multiple feature-isolated repositories.  
 **Why:** Retail accounting operations are tightly coupled (posting a single voucher updates parties, ledgers, stock, bank/cash, and receivables in a single database transaction). A central repository avoids circular dependency overhead and guarantees atomic transactional integrity across Room DAOs.
 

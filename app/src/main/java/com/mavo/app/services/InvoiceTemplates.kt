@@ -1,6 +1,7 @@
 package com.mavo.app.services
 
 import com.mavo.app.data.BusinessProfile
+import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
 import com.mavo.app.data.Party
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
@@ -453,24 +454,32 @@ class CreditNoteGenerator : DocumentGenerator {
                 && java.io.File(business.signaturePath!!).exists()
 
         // Calculate totals
-        val totalTaxableAmount = items.sumOf { it.taxableAmount }
-        val totalCgst = items.sumOf { it.cgstAmount }
-        val totalSgst = items.sumOf { it.sgstAmount }
-        val totalIgst = items.sumOf { it.igstAmount }
-        val totalCredit = totalTaxableAmount + totalCgst + totalSgst + totalIgst
+        val totalTaxableAmount =
+            items.sumOf { it.taxableAmount }.takeIf { it != 0.0 } ?: voucher.taxableAmount
+        val totalCgst = items.sumOf { it.cgstAmount }.takeIf { it != 0.0 } ?: voucher.cgst
+        val totalSgst = items.sumOf { it.sgstAmount }.takeIf { it != 0.0 } ?: voucher.sgst
+        val totalIgst = items.sumOf { it.igstAmount }.takeIf { it != 0.0 } ?: voucher.igst
+        val isInterstate = voucher.isIgst || totalIgst > 0.0
+        val totalCredit = voucher.netAmount
 
         // Build item rows
-        val itemRows = items.mapIndexed { index, item ->
+        val itemRows = items.mapIndexed { _, item ->
+            val taxColumns = if (isInterstate) {
+                "<td class='right'>${formatMoney(item.igstAmount)}</td>"
+            } else {
+                "<td class='right'>${formatMoney(item.cgstAmount)}</td><td class='right'>${
+                    formatMoney(
+                        item.sgstAmount
+                    )
+                }</td>"
+            }
             """
             <tbody class='no-break-inside'>
             <tr>
               <td>${escapeHtml(voucher.narration.ifBlank { "Sales Return" })}</td>
               <td>${escapeHtml(item.productName)}</td>
               <td class='right'>${formatMoney(item.taxableAmount)}</td>
-              <td class='right'>${formatMoney(item.taxableAmount)}</td>
-              <td class='right'>0.00</td>
-              <td class='right'>${formatMoney(item.cgstAmount)}</td>
-              <td class='right'>${formatMoney(item.sgstAmount)}</td>
+              $taxColumns
             </tr>
             </tbody>
             """.trimIndent()
@@ -488,7 +497,71 @@ class CreditNoteGenerator : DocumentGenerator {
 
         // Get original invoice reference from extras
         val originalInvoiceRef =
-            extras.referenceNo.ifBlank { extras.otherReferences.ifBlank { "-" } }
+            extras.referenceNo.ifBlank { extras.otherReferences.ifBlank { "" } }
+        val originalInvoiceBlock = if (originalInvoiceRef.isNotBlank()) {
+            """
+            <table style='width:100%;border-collapse:collapse;margin:8px 0;'>
+              <tr>
+                <td style='border:none;padding:2px 0;'><strong>Original Tax Invoice No.:</strong> ${
+                escapeHtml(
+                    originalInvoiceRef
+                )
+            }</td>
+              </tr>
+            </table>
+            """.trimIndent()
+        } else ""
+
+        val itemTaxHeaders = if (isInterstate) {
+            "<th style='width:18%;'>IGST</th>"
+        } else {
+            "<th style='width:12%;'>CGST</th><th style='width:12%;'>SGST</th>"
+        }
+        val itemTotalTaxCells = if (isInterstate) {
+            "<td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
+                formatMoney(
+                    totalIgst
+                )
+            }</td>"
+        } else {
+            "<td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
+                formatMoney(
+                    totalCgst
+                )
+            }</td>" +
+                    "<td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
+                        formatMoney(
+                            totalSgst
+                        )
+                    }</td>"
+        }
+        val summaryTaxRows = if (isInterstate) {
+            """
+              <tr>
+                <td style='border:none;padding:4px 8px;text-align:right;'><strong>IGST</strong></td>
+                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(totalIgst)}</td>
+              </tr>
+            """.trimIndent()
+        } else {
+            """
+              <tr>
+                <td style='border:none;padding:4px 8px;text-align:right;'><strong>CGST</strong></td>
+                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(totalCgst)}</td>
+              </tr>
+              <tr>
+                <td style='border:none;padding:4px 8px;text-align:right;'><strong>SGST</strong></td>
+                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(totalSgst)}</td>
+              </tr>
+            """.trimIndent()
+        }
+        val roundOffRow = if (voucher.roundOff != 0.0) {
+            """
+              <tr>
+                <td style='border:none;padding:4px 8px;text-align:right;'><strong>Round Off</strong></td>
+                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(voucher.roundOff)}</td>
+              </tr>
+            """.trimIndent()
+        } else ""
 
         return """
         <!DOCTYPE html>
@@ -533,30 +606,14 @@ class CreditNoteGenerator : DocumentGenerator {
               </tr>
             </table>
             
-            <table style='width:100%;border-collapse:collapse;margin:8px 0;'>
-              <tr>
-                <td style='width:50%;border:none;padding:2px 0;'><strong>Original Tax Invoice No.:</strong> ${
-            escapeHtml(
-                originalInvoiceRef
-            )
-        }</td>
-                <td style='width:50%;border:none;padding:2px 0;'><strong>Date:</strong> ${
-            escapeHtml(
-                dateStr
-            )
-        }</td>
-              </tr>
-            </table>
+            $originalInvoiceBlock
             
             <table style='width:100%;border-collapse:collapse;margin:12px 0;'>
               <tr class='items-header'>
-                <th style='width:18%;'>Reason for issuance</th>
-                <th style='width:24%; text-align:left;'>Description of Goods/Services</th>
-                <th style='width:14%;'>Original Taxable Value</th>
-                <th style='width:14%;'>Revised Taxable Value</th>
-                <th style='width:10%;'>Difference</th>
-                <th style='width:10%;'>CGST</th>
-                <th style='width:10%;'>SGST</th>
+                <th style='width:24%;'>Reason for issuance</th>
+                <th style='width:34%; text-align:left;'>Description of Goods/Services</th>
+                <th style='width:18%;'>Taxable Value</th>
+                $itemTaxHeaders
               </tr>
               $itemRows
             </table>
@@ -569,34 +626,21 @@ class CreditNoteGenerator : DocumentGenerator {
                 totalTaxableAmount
             )
         }</td>
-                <td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
-            formatMoney(
-                totalTaxableAmount
-            )
-        }</td>
-                <td style='border:1px solid #000;padding:4px 8px;text-align:right;'>0.00</td>
-                <td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
-            formatMoney(
-                totalCgst
-            )
-        }</td>
-                <td style='border:1px solid #000;padding:4px 8px;text-align:right;'>${
-            formatMoney(
-                totalSgst
-            )
-        }</td>
+                $itemTotalTaxCells
               </tr>
             </table>
             
             <table class='totals-table' style='margin:12px 0;'>
               <tr>
-                <td style='border:none;padding:4px 8px;text-align:right;'><strong>CGST</strong></td>
-                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(totalCgst)}</td>
+                <td style='border:none;padding:4px 8px;text-align:right;'><strong>Taxable Value</strong></td>
+                <td style='border:none;padding:4px 8px;text-align:right;'>${
+            formatMoney(
+                totalTaxableAmount
+            )
+        }</td>
               </tr>
-              <tr>
-                <td style='border:none;padding:4px 8px;text-align:right;'><strong>SGST</strong></td>
-                <td style='border:none;padding:4px 8px;text-align:right;'>${formatMoney(totalSgst)}</td>
-              </tr>
+              $summaryTaxRows
+              $roundOffRow
               <tr>
                 <td style='border:1px solid #000;padding:4px 8px;text-align:right;font-weight:bold;'><strong>Total Credit</strong></td>
                 <td style='border:1px solid #000;padding:4px 8px;text-align:right;font-weight:bold;'>${
@@ -727,7 +771,10 @@ class DeliveryChallanGenerator : DocumentGenerator {
                     </tr>
                     <tr>
                       <td style='border:none;padding:2px 0;'><strong>GSTIN :</strong></td>
-                      <td style='border:none;padding:2px 0;'>${escapeHtml(party?.gstin ?: business.gstin)}</td>
+                      <td style='border:none;padding:2px 0;'>${
+            escapeHtml(
+                party?.gstin.orEmpty().ifBlank { "-" })
+        }</td>
                     </tr>
                   </table>
                 </td>
@@ -1008,7 +1055,7 @@ internal fun quotationFamilyHtml(
         if (totalSgst > 0) """
           <tr>
             <td style='border:none;'></td>
-            <td style='width:20%;border:1px solid #000;padding:4px 8px;text-align:right;'>SGST</td>
+            <td style='width:20%;border:1px solid #000;padding:4px 8px;text-align:right;'>${taxLabelPrefix}SGST</td>
             <td style='width:20%;border:1px solid #000;padding:4px 8px;text-align:right;'>${
             formatMoney(
                 totalSgst
@@ -1085,7 +1132,6 @@ class SalesOrderGenerator : DocumentGenerator {
                 && java.io.File(business.logoPath!!).exists()
 
         // Calculate totals
-        val totalQuantity = items.sumOf { it.qty }
         val grandTotal = items.sumOf { it.totalAmount }
 
         // Build item rows
@@ -1165,7 +1211,7 @@ class SalesOrderGenerator : DocumentGenerator {
                 <th style='width:6%;'>No.</th>
                 <th style='width:40%; text-align:left;'>Item Description</th>
                 <th style='width:14%;'>Qty</th>
-                <th style='width:18%;'>Ordered</th>
+                <th style='width:18%;'>Rate</th>
                 <th style='width:22%;'>Total</th>
               </tr>
               $itemRows
@@ -1235,7 +1281,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras
     ): String {
         val title = getDocumentTitle(voucher, business)
-        val isIntrastate = !voucher.isIgst && party?.stateCode == business.stateCode
+        val isIntrastate = !voucher.isIgst
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath!!).exists()
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
@@ -1311,7 +1357,9 @@ class TaxInvoiceGenerator : DocumentGenerator {
         val transportHtml = buildTransportDetails(voucher, business)
 
         // Build declaration/terms
-        val declarationHtml = DocumentHtmlComponents.buildTermsLines(business.termsAndConditions)
+        val declarationHtml = DocumentHtmlComponents.buildTermsLines(
+            business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
+        )
 
         // Signature html
         val signatureHtml = if (showSignature) {
@@ -1381,7 +1429,8 @@ class TaxInvoiceGenerator : DocumentGenerator {
         }</div></td>
                       <td><div class='small-label'>Due Date</div><div class='meta-value'>${
             escapeHtml(
-                extras.creditDueDate.ifBlank { "-" })
+                formatDueDateText(extras.creditDueDate).ifBlank { "-" }
+            )
         }</div></td>
                     </tr>
                     <tr>
@@ -1677,30 +1726,19 @@ class TaxInvoiceGenerator : DocumentGenerator {
                 voucher.taxableAmount
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'>${
-            rateLabel(
-                taxSummaries.firstOrNull()
-                    ?.let { if (!voucher.isIgst) it.gstRate / 2.0 else 0.0 } ?: 0.0)
-        }</td>
+            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000;padding:3px 4px;'>${
             formatMoney(
                 voucher.cgst
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'>${
-            rateLabel(
-                taxSummaries.firstOrNull()
-                    ?.let { if (!voucher.isIgst) it.gstRate / 2.0 else 0.0 } ?: 0.0)
-        }</td>
+            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000;padding:3px 4px;'>${
             formatMoney(
                 voucher.sgst
             )
         }</td>
-            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'>${
-            rateLabel(
-                taxSummaries.firstOrNull()?.let { if (voucher.isIgst) it.gstRate else 0.0 } ?: 0.0)
-        }</td>
+            <td class='center bold num' style='border:1px solid #000;padding:3px 4px;'></td>
             <td class='right bold num' style='border:1px solid #000;padding:3px 4px;'>${
             formatMoney(
                 voucher.igst
@@ -1728,7 +1766,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
               <tr><td colspan='2' style='border:1px solid #000;padding:3px 5px;font-weight:bold;background:#f8f9fa;'>Balance Snapshot</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Previous Due</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${
                 formatMoney(
-                    0.0
+                    extras.previousDue
                 )
             }</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Current Invoice</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${
@@ -1758,7 +1796,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
             <table style='width:100%;border-collapse:collapse;table-layout:fixed;'>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Previous Due</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${
                 formatMoney(
-                    0.0
+                    extras.previousDue
                 )
             }</td></tr>
               <tr><td style='border:1px solid #000;padding:3px 5px;'>Current Invoice</td><td style='border:1px solid #000;padding:3px 5px;text-align:right;' class='num'>${

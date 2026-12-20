@@ -52,6 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -88,19 +89,24 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mavo.app.BuildConfig
 import com.mavo.app.data.AppDatabase
+import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.data.FinancialYearUtils
 import com.mavo.app.R
+import com.mavo.app.services.CrashLogger
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
+import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.MotionSettings
 import com.mavo.app.ui.rememberPremiumMotionPrefs
 import com.mavo.app.ui.screenSwapTransition
 import com.mavo.app.ui.ThemeRevealState
 import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.isEncryptedBackupFile
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.DeleteAllDataCard
 import com.mavo.app.ui.DeleteAllDataDialogs
@@ -137,6 +143,8 @@ fun SettingsScreen(
     viewModel: AppViewModel,
     themeViewModel: ThemeViewModel,
     isDesktop: Boolean = false,
+    initialActionKey: String? = null,
+    onInitialActionConsumed: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val isTablet = LocalUseTabletScreens.current || isDesktop
@@ -146,6 +154,8 @@ fun SettingsScreen(
         themeViewModel = themeViewModel,
         isDesktop = isDesktop,
         isTablet = isTablet,
+        initialActionKey = initialActionKey,
+        onInitialActionConsumed = onInitialActionConsumed,
         onNavigateBack = onNavigateBack
     )
 }
@@ -161,16 +171,32 @@ fun SettingsScreenContent(
     themeViewModel: ThemeViewModel,
     isDesktop: Boolean = false,
     isTablet: Boolean = false,
+    initialActionKey: String? = null,
+    onInitialActionConsumed: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
     val origProfile by viewModel.profile.collectAsState()
     val currentTheme by themeViewModel.currentTheme.collectAsState()
-    val vouchersForExport by viewModel.vouchers.collectAsState(initial = emptyList())
-    val partiesForExport by viewModel.parties.collectAsState(initial = emptyList())
-    val productsForExport by viewModel.products.collectAsState(initial = emptyList())
-    val ledgerForExport by viewModel.ledgerEntries.collectAsState(initial = emptyList())
-    val ledgerAccountsForExport by viewModel.ledgerAccounts.collectAsState(initial = emptyList())
+    val vouchersState by viewModel.vouchersUiState.collectAsState()
+    val partiesState by viewModel.partiesUiState.collectAsState()
+    val productsState by viewModel.productsUiState.collectAsState()
+    val ledgerState by viewModel.ledgerEntriesUiState.collectAsState()
+    val ledgerAccountsState by viewModel.ledgerAccountsUiState.collectAsState()
+
+    val vouchersForExport = vouchersState.valueOrEmpty()
+    val partiesForExport = partiesState.valueOrEmpty()
+    val productsForExport = productsState.valueOrEmpty()
+    val ledgerForExport = ledgerState.valueOrEmpty()
+    val ledgerAccountsForExport = ledgerAccountsState.valueOrEmpty()
+
+    val exportSourcesReady = listOf(
+        vouchersState,
+        partiesState,
+        productsState,
+        ledgerState,
+        ledgerAccountsState
+    ).all { it is UiLoadState.Content<*> || it is UiLoadState.Empty<*> }
     val settingsScope = rememberCoroutineScope()
     var transferProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
     var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
@@ -215,49 +241,69 @@ fun SettingsScreenContent(
     var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
     var showChangelogDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(initialActionKey) {
+        val action = initialActionKey ?: return@LaunchedEffect
+        when (action) {
+            "business_profile" -> activeSubMode = "BUSINESS"
+            "bank_tax" -> activeSubMode = "BANK_TAX"
+            "financial_year" -> activeSubMode = "FY"
+            "export_csv", "import_csv" -> activeSubMode = "DATA"
+            "changelog" -> {
+                activeSubMode = "ABOUT"
+                if (!isDesktop) showChangelogDialog = true
+            }
+        }
+        onInitialActionConsumed()
+    }
+
     LaunchedEffect(context) {
         changelogData = ChangelogLoader.load(context)
     }
 
     val exportWithFormat: (TransferFormat) -> Unit = { format ->
-        settingsScope.launch {
-            transferProgress = Triple("Preparing ${format.label} export", 0, 0)
-            try {
-                val snapshotVouchers = vouchersForExport
-                val snapshotParties = partiesForExport
-                val snapshotProducts = productsForExport
-                val snapshotLedger = ledgerForExport
-                val snapshotAccounts = ledgerAccountsForExport
-                val results = withContext(Dispatchers.IO) {
-                    val snapshotItems = AppDatabase.getDatabase(context).voucherItemDao()
-                        .getAllItemsForYearSync(viewModel.financialYear.value)
-                    CsvTransferManager.exportAll(
-                        context = context,
-                        vouchers = snapshotVouchers,
-                        parties = snapshotParties,
-                        products = snapshotProducts,
-                        ledgerEntries = snapshotLedger,
-                        partyLookup = snapshotParties.associate { it.id to it.name },
-                        financialYearLabel = viewModel.financialYear.value,
-                        ledgerAccounts = snapshotAccounts,
-                        voucherItems = snapshotItems,
-                        format = format
-                    ) { processed, total, label ->
-                        settingsScope.launch(Dispatchers.Main) {
-                            if (transferProgress != null) transferProgress =
-                                Triple(label, processed, total)
+        if (!exportSourcesReady) {
+            transferError =
+                "Data is still loading or had a read error. Wait or retry before exporting."
+        } else {
+            settingsScope.launch {
+                transferProgress = Triple("Preparing ${format.label} export", 0, 0)
+                try {
+                    val snapshotVouchers = vouchersForExport
+                    val snapshotParties = partiesForExport
+                    val snapshotProducts = productsForExport
+                    val snapshotLedger = ledgerForExport
+                    val snapshotAccounts = ledgerAccountsForExport
+                    val results = withContext(Dispatchers.IO) {
+                        val snapshotItems = AppDatabase.getDatabase(context).voucherItemDao()
+                            .getAllItemsForYearSync(viewModel.financialYear.value)
+                        CsvTransferManager.exportAll(
+                            context = context,
+                            vouchers = snapshotVouchers,
+                            parties = snapshotParties,
+                            products = snapshotProducts,
+                            ledgerEntries = snapshotLedger,
+                            partyLookup = snapshotParties.associate { it.id to it.name },
+                            financialYearLabel = viewModel.financialYear.value,
+                            ledgerAccounts = snapshotAccounts,
+                            voucherItems = snapshotItems,
+                            format = format
+                        ) { processed, total, label ->
+                            settingsScope.launch(Dispatchers.Main) {
+                                if (transferProgress != null) transferProgress =
+                                    Triple(label, processed, total)
+                            }
                         }
                     }
+                    transferProgress = null
+                    Toast.makeText(
+                        context,
+                        "Exported ${results.size} file(s) to ${results.firstOrNull()?.locationLabel ?: "Downloads/Mavo/"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    transferProgress = null
+                    transferError = e.message ?: "Export failed"
                 }
-                transferProgress = null
-                Toast.makeText(
-                    context,
-                    "Exported ${results.size} file(s) to ${results.firstOrNull()?.locationLabel ?: "Downloads/Mavo/"}",
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (e: Exception) {
-                transferProgress = null
-                transferError = e.message ?: "Export failed"
             }
         }
     }
@@ -290,6 +336,7 @@ fun SettingsScreenContent(
                 DataManagementContent(
                     viewModel = viewModel,
                     onExportFormat = exportWithFormat,
+                    exportEnabled = exportSourcesReady,
                     importCsv = importFile,
                     onDeleteAllData = { viewModel.deleteAllBusinessData() },
                     recordCount = vouchersForExport.size + partiesForExport.size +
@@ -313,7 +360,6 @@ fun SettingsScreenContent(
             "FY" -> {
                 FinancialYearSettingsSection(
                     viewModel = viewModel,
-                    origProfile = origProfile,
                     onBackToMenu = { activeSubMode = "MENU" }
                 )
             }
@@ -718,29 +764,11 @@ private fun AboutSettingsSection(
 @Composable
 private fun FinancialYearSettingsSection(
     viewModel: AppViewModel,
-    origProfile: BusinessProfile?,
     onBackToMenu: () -> Unit
 ) {
     val context = LocalContext.current
-    val profile = origProfile ?: BusinessProfile(
-        businessName = "",
-        ownerName = "",
-        address = "",
-        city = "",
-        state = "West Bengal",
-        stateCode = "19",
-        pin = "",
-        phone = "",
-        email = "",
-        gstin = "",
-        pan = "",
-        bankName = "",
-        accountNo = "",
-        ifsc = "",
-        logoPath = null,
-        signaturePath = null
-    )
     val currentFyLabel = viewModel.financialYear.collectAsState().value
+    val fyRecords by viewModel.financialYearRecords.collectAsState()
     var showSwitchPopup by remember { mutableStateOf(false) }
     var selectedFyToSwitch by remember { mutableStateOf(currentFyLabel) }
     var showAllHistory by remember { mutableStateOf(false) }
@@ -761,20 +789,10 @@ private fun FinancialYearSettingsSection(
         } else ""
     }
 
-    val previousFyLabel = remember(currentFyLabel) {
-        val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
-        val prevStart = startYear - 1
-        String.format(Locale.ENGLISH, "%04d-%02d", prevStart, (prevStart + 1) % 100)
-    }
-    val prevFyRangeText = remember(previousFyLabel) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching {
-                val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
-                val s = FinancialYearUtils.startDateFor(previousFyLabel)
-                val e = FinancialYearUtils.endDateFor(previousFyLabel)
-                "${s.format(fmt)} – ${e.format(fmt)}"
-            }.getOrDefault("")
-        } else ""
+    val historyYears = remember(fyRecords, currentFyLabel) {
+        fyRecords
+            .filter { it.isLocked || it.code != currentFyLabel }
+            .sortedByDescending { it.code }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -902,70 +920,51 @@ private fun FinancialYearSettingsSection(
                                 color = AppColors.textPrimary
                             )
                         }
-                        Text(
-                            text = if (showAllHistory) "View Less" else "View All >",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.primaryText,
-                            modifier = Modifier.clickable { showAllHistory = !showAllHistory }
-                        )
-                    }
-
-                    HorizontalDivider(color = AppColors.divider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.primary)
-                        )
-                        Column {
+                        if (historyYears.size > 1) {
                             Text(
-                                text = "Books Closed",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            Text(
-                                text = prevFyRangeText,
-                                fontSize = 12.sp,
-                                color = AppColors.textSecondary
+                                text = if (showAllHistory) "View Less" else "View All >",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.primaryText,
+                                modifier = Modifier.clickable { showAllHistory = !showAllHistory }
                             )
                         }
                     }
 
-                    if (showAllHistory) {
-                        val startYear = currentFyLabel.substringBefore("-").toIntOrNull() ?: 2026
-                        (2..5).forEach { offset ->
-                            val yr = startYear - offset
-                            val label =
-                                String.format(Locale.ENGLISH, "%04d-%02d", yr, (yr + 1) % 100)
+                    HorizontalDivider(color = AppColors.divider)
+
+                    if (historyYears.isEmpty()) {
+                        Text(
+                            text = "No past or closed financial years recorded yet.",
+                            fontSize = 13.sp,
+                            color = AppColors.textSecondary
+                        )
+                    } else {
+                        val visibleHistory =
+                            if (showAllHistory) historyYears else historyYears.take(1)
+                        visibleHistory.forEach { fy ->
                             val rangeText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                 runCatching {
                                     val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
                                     "${
-                                        FinancialYearUtils.startDateFor(label).format(fmt)
-                                    } – ${FinancialYearUtils.endDateFor(label).format(fmt)}"
-                                }.getOrDefault(label)
-                            } else label
+                                        FinancialYearUtils.startDateFor(fy.code).format(fmt)
+                                    } – ${FinancialYearUtils.endDateFor(fy.code).format(fmt)}"
+                                }.getOrDefault(fy.code)
+                            } else fy.code
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(10.dp)
                                         .clip(CircleShape)
-                                        .background(AppColors.textTertiary)
+                                        .background(if (fy.isLocked) AppColors.primary else AppColors.textTertiary)
                                 )
                                 Column {
                                     Text(
-                                        text = "Books Closed",
+                                        text = if (fy.isLocked) "Books Closed (${fy.code})" else "Open (${fy.code})",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AppColors.textPrimary
@@ -1031,7 +1030,6 @@ private fun FinancialYearSettingsSection(
                     onClick = {
                         showSwitchPopup = false
                         viewModel.switchFinancialYear(selectedFyToSwitch) {
-                            viewModel.updateProfile(profile.copy(fyLabel = selectedFyToSwitch)) {}
                             Toast.makeText(
                                 context,
                                 "Active financial year switched to $selectedFyToSwitch",
@@ -1350,6 +1348,157 @@ fun SettingsMenuSection(
                             )
                         )
                     }
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
+                    )
+                    var appLockEnabled by remember { mutableStateOf(false) }
+                    var showSetPinDialog by remember { mutableStateOf(false) }
+                    var pinDialogIsDisable by remember { mutableStateOf(false) }
+                    var pinInput by remember { mutableStateOf("") }
+                    var pinConfirmInput by remember { mutableStateOf("") }
+                    var pinError by remember { mutableStateOf<String?>(null) }
+                    val appLockScope = rememberCoroutineScope()
+                    LaunchedEffect(context) {
+                        appLockEnabled = AppPreferences.getAppLockPinHash(context) != null
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = rowHPad, vertical = rowVPad),
+                        horizontalArrangement = Arrangement.spacedBy(rowIconGap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Lock,
+                            contentDescription = null,
+                            tint = AppColors.textSecondary,
+                            modifier = Modifier.size(rowIconSize)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "App Lock PIN",
+                                fontSize = rowTitleSize,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
+                            )
+                            Text(
+                                text = if (appLockEnabled) "PIN required on launch" else "Off — anyone with phone sees books",
+                                fontSize = rowSubtitleSize,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = appLockEnabled,
+                            onCheckedChange = { enable ->
+                                pinInput = ""
+                                pinConfirmInput = ""
+                                pinError = null
+                                pinDialogIsDisable = !enable
+                                showSetPinDialog = true
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = AppColors.primary,
+                                checkedThumbColor = Color.White,
+                                uncheckedTrackColor = Surface.sectionHeaderBg,
+                                uncheckedThumbColor = AppColors.textPrimary,
+                                uncheckedBorderColor = Surface.cardBorder
+                            )
+                        )
+                    }
+                    if (showSetPinDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showSetPinDialog = false },
+                            title = { Text(if (pinDialogIsDisable) "Disable App Lock" else "Set App Lock PIN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        if (pinDialogIsDisable) {
+                                            "Enter your current PIN to turn App Lock off."
+                                        } else {
+                                            "Enter a 4 to 8 digit PIN to lock Mavo on startup."
+                                        },
+                                        fontSize = 13.sp,
+                                        color = AppColors.textSecondary
+                                    )
+                                    OutlinedTextField(
+                                        value = pinInput,
+                                        onValueChange = {
+                                            pinInput = it.filter(Char::isDigit).take(8)
+                                            pinError = null
+                                        },
+                                        label = { Text("PIN") },
+                                        singleLine = true,
+                                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                                        ),
+                                        isError = pinError != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (!pinDialogIsDisable) {
+                                        OutlinedTextField(
+                                            value = pinConfirmInput,
+                                            onValueChange = {
+                                                pinConfirmInput = it.filter(Char::isDigit).take(8)
+                                                pinError = null
+                                            },
+                                            label = { Text("Confirm PIN") },
+                                            singleLine = true,
+                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                                keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                                            ),
+                                            isError = pinError != null,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    if (pinError != null) {
+                                        Text(pinError!!, color = AppColors.error, fontSize = 12.sp)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    if (pinDialogIsDisable) {
+                                        appLockScope.launch {
+                                            if (AppPreferences.verifyAppLockPin(
+                                                    context,
+                                                    pinInput
+                                                )
+                                            ) {
+                                                AppPreferences.setAppLockPinHash(context, null)
+                                                appLockEnabled = false
+                                                showSetPinDialog = false
+                                            } else {
+                                                pinError = "Incorrect PIN"
+                                            }
+                                        }
+                                    } else if (pinInput.length < 4) {
+                                        pinError = "PIN must be at least 4 digits"
+                                    } else if (pinConfirmInput != pinInput) {
+                                        pinError = "PINs do not match"
+                                    } else {
+                                        appLockScope.launch {
+                                            AppPreferences.setAppLockPin(context, pinInput)
+                                            appLockEnabled = true
+                                            showSetPinDialog = false
+                                        }
+                                    }
+                                }) {
+                                    Text(if (pinDialogIsDisable) "Disable Lock" else "Enable Lock")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showSetPinDialog = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
                 }
             }
 
@@ -1538,6 +1687,7 @@ private fun AboutSocialButton(
 private fun DataManagementContent(
     viewModel: AppViewModel,
     onExportFormat: (TransferFormat) -> Unit,
+    exportEnabled: Boolean,
     importCsv: () -> Unit,
     onDeleteAllData: suspend () -> Unit,
     recordCount: Int,
@@ -1562,11 +1712,15 @@ private fun DataManagementContent(
     var showBackupFormat by remember { mutableStateOf(false) }
     var backupChoice by remember { mutableStateOf("DB") }
     var backupFormatChoice by remember { mutableStateOf(TransferFormat.EXCEL) }
+    var backupPassword by remember { mutableStateOf("") }
+    var pendingRestorePasswordFile by remember { mutableStateOf<java.io.File?>(null) }
+    var restorePassword by remember { mutableStateOf("") }
     val deleteState = rememberDeleteAllDataState()
 
     fun runDbBackup() {
+        val password = backupPassword.takeIf { it.isNotBlank() }
         scope.launch(Dispatchers.IO) {
-            val result = viewModel.backupDatabase(context)
+            val result = viewModel.backupDatabase(context, password)
             withContext(Dispatchers.Main) {
                 if (result != null) {
                     val now = System.currentTimeMillis()
@@ -1677,7 +1831,7 @@ private fun DataManagementContent(
                     SettingsRow(
                         icon = AppIcons.Download,
                         title = "Backup now",
-                        subtitle = "Database (.db), Excel or CSV copy",
+                        subtitle = "Database backup (.zip), Excel or CSV copy",
                         isTablet = isTablet,
                         onClick = { showBackupFormat = true }
                     )
@@ -1700,9 +1854,23 @@ private fun DataManagementContent(
                     SettingsRow(
                         icon = AppIcons.Description,
                         title = "Export as CSV / Excel",
-                        subtitle = "Vouchers, items, parties, stock, ledgers and reports",
+                        subtitle = if (exportEnabled) {
+                            "Vouchers, items, parties, stock, ledgers and reports"
+                        } else {
+                            "Waiting for database tables to load..."
+                        },
                         isTablet = isTablet,
-                        onClick = { showExportFormat = true }
+                        onClick = {
+                            if (exportEnabled) {
+                                showExportFormat = true
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Please wait until data finishes loading before exporting.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     )
                     HorizontalDivider(
                         color = AppColors.divider,
@@ -1717,6 +1885,28 @@ private fun DataManagementContent(
                     )
                 }
 
+                val crashLogCount = remember(context) { CrashLogger.listLogs(context).size }
+                if (crashLogCount > 0) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ZbCard(contentPadding = 0) {
+                        SettingsRow(
+                            icon = AppIcons.Warning,
+                            title = "Export crash logs",
+                            subtitle = "$crashLogCount local crash log(s) saved",
+                            isTablet = isTablet,
+                            onClick = {
+                                if (!CrashLogger.shareLatestLog(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        "No crash logs available.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 DeleteAllDataCard(
@@ -1727,6 +1917,80 @@ private fun DataManagementContent(
 
                 Spacer(modifier = Modifier.height(20.dp))
             }
+        }
+
+        fun handleRestoreResult(ok: Boolean) {
+            if (ok) {
+                Toast.makeText(
+                    context,
+                    "Backup restored. Restarting Mavo...",
+                    Toast.LENGTH_SHORT
+                ).show()
+                val launchIntent = context.packageManager
+                    .getLaunchIntentForPackage(context.packageName)
+                val component = launchIntent?.component
+                if (component != null) {
+                    context.startActivity(Intent.makeRestartActivityTask(component))
+                    Runtime.getRuntime().exit(0)
+                }
+            } else {
+                Toast.makeText(context, "Restore failed", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        pendingRestorePasswordFile?.let { encryptedFile ->
+            AlertDialog(
+                onDismissRequest = {
+                    encryptedFile.delete()
+                    pendingRestorePasswordFile = null
+                    restorePassword = ""
+                },
+                containerColor = AppColors.cardBg,
+                title = { Text("Encrypted backup", color = AppColors.textPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "This backup is password-protected. Enter its password to restore.",
+                            color = AppColors.textSecondary,
+                            fontSize = 13.sp
+                        )
+                        OutlinedTextField(
+                            value = restorePassword,
+                            onValueChange = { restorePassword = it },
+                            label = { Text("Backup password") },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val fileToRestore = encryptedFile
+                        val password = restorePassword
+                        pendingRestorePasswordFile = null
+                        restorePassword = ""
+                        scope.launch(Dispatchers.IO) {
+                            val ok = try {
+                                viewModel.restoreDatabase(context, fileToRestore, password)
+                            } finally {
+                                fileToRestore.delete()
+                            }
+                            withContext(Dispatchers.Main) { handleRestoreResult(ok) }
+                        }
+                    }) { Text("Restore") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        encryptedFile.delete()
+                        pendingRestorePasswordFile = null
+                        restorePassword = ""
+                    }) { Text("Cancel") }
+                }
+            )
         }
 
         val pendingUri = restoreUri.value
@@ -1744,14 +2008,20 @@ private fun DataManagementContent(
                         val path = copyUriToInternalStorage(
                             context, pendingUri, "restore_${System.currentTimeMillis()}.db"
                         )
-                        val ok = path != null && viewModel.restoreDatabase(context, File(path))
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context,
-                                if (ok) "Backup restored — restart Mavo to load it" else "Restore failed",
-                                Toast.LENGTH_LONG
-                            ).show()
+                        val tmpFile = path?.let { File(it) }
+                        if (tmpFile != null && isEncryptedBackupFile(tmpFile)) {
+                            withContext(Dispatchers.Main) {
+                                pendingRestorePasswordFile = tmpFile
+                                restorePassword = ""
+                            }
+                            return@launch
                         }
+                        val ok = try {
+                            tmpFile != null && viewModel.restoreDatabase(context, tmpFile)
+                        } finally {
+                            tmpFile?.delete()
+                        }
+                        withContext(Dispatchers.Main) { handleRestoreResult(ok) }
                     }
                 }) {
                     Text("Restore")
@@ -1795,9 +2065,15 @@ private fun DataManagementContent(
             val backupBody: @Composable () -> Unit = {
                 Column {
                     Text("Choose backup format")
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Warning: Backups contain unencrypted financial and customer records. Store and share them securely.",
+                        fontSize = 12.sp,
+                        color = AppColors.warning
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     listOf(
-                        "DB" to "Full database (.db) — exact restore",
+                        "DB" to "Full database backup (.zip) — database + attachments",
                         "EXCEL" to "Excel workbook (.xlsx)",
                         "CSV" to "CSV files (.csv)"
                     ).forEach { (key, label) ->
@@ -1812,6 +2088,25 @@ private fun DataManagementContent(
                             )
                             Text(label)
                         }
+                    }
+                    if (backupChoice == "DB") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = backupPassword,
+                            onValueChange = { backupPassword = it },
+                            label = { Text("Backup password (optional)") },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "If set, the backup is encrypted and needs this password to restore.",
+                            fontSize = 12.sp,
+                            color = AppColors.textSecondary
+                        )
                     }
                 }
             }

@@ -68,6 +68,7 @@ fun BankCashScreenContent(
     val windowSizeClass = LocalAppWindowSizeClass.current
     val transactionsReadState by viewModel.transactionsUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
     val transactions = transactionsReadState.valueOrEmpty()
     val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
@@ -75,10 +76,15 @@ fun BankCashScreenContent(
 
     var activeTab by remember { mutableStateOf("CASH") }
     var showAddForm by remember { mutableStateOf(false) }
+    var deleteTargetTx by remember { mutableStateOf<com.mavo.app.data.BankCashTransaction?>(null) }
 
-    val (cashTotal, bankTotal) = remember(ledgerEntries) {
-        var cash = 0.0
-        var bank = 0.0
+    val (cashTotal, bankTotal) = remember(ledgerAccounts, ledgerEntries) {
+        var cash = ledgerAccounts.filter { it.name == "Cash" }.sumOf {
+            if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
+        }
+        var bank = ledgerAccounts.filter { it.name == "Bank" }.sumOf {
+            if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
+        }
         ledgerEntries.forEach { entry ->
             val delta = entry.debit - entry.credit
             if (entry.accountHead == "Cash") {
@@ -94,6 +100,31 @@ fun BankCashScreenContent(
         transactions.filter { tx ->
             if (activeTab == "CASH") tx.mode == "CASH" else tx.mode != "CASH"
         }
+    }
+
+    deleteTargetTx?.let { tx ->
+        AlertDialog(
+            onDismissRequest = { deleteTargetTx = null },
+            containerColor = AppColors.cardBg,
+            title = { Text("Delete this transaction?", color = AppColors.textPrimary) },
+            text = {
+                Text(
+                    "This removes the entry and its ledger posting. This action cannot be undone.",
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteTransaction(tx.id)
+                    deleteTargetTx = null
+                }) { Text("Delete", color = AppColors.error, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargetTx = null }) {
+                    Text("Cancel", color = AppColors.textSecondary)
+                }
+            }
+        )
     }
 
     if (showAddForm) {
@@ -124,14 +155,17 @@ fun BankCashScreenContent(
                 )
             },
             floatingActionButton = {
+                val fabInteractionSource =
+                    remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 FloatingActionButton(
                     onClick = { showAddForm = true },
+                    interactionSource = fabInteractionSource,
                     containerColor = AppColors.primary,
                     contentColor = AppColors.textOnPrimary,
                     modifier = Modifier
                         .testTag("add_manual_tx_fab")
                         .premiumFabEntrance()
-                        .pressScale()
+                        .pressScale(interactionSource = fabInteractionSource)
                 ) {
                     Icon(AppIcons.Add, contentDescription = "Add Transaction")
                 }
@@ -223,6 +257,7 @@ fun BankCashScreenContent(
                     Spacer(modifier = Modifier.height(if (isTablet) 10.dp else 8.dp))
 
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
+                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
                     if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -254,7 +289,9 @@ fun BankCashScreenContent(
                         ) {
                             items(matchedTransactions) { tx ->
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { deleteTargetTx = tx },
                                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                     elevation = CardDefaults.cardElevation(0.dp),
                                     shape = RoundedCornerShape(if (isTablet) 10.dp else 8.dp)
@@ -349,6 +386,7 @@ private fun AddTransactionForm(
     var chequeNo by remember { mutableStateOf("") }
     var bankName by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
+    var dateText by remember { mutableStateOf(com.mavo.app.data.Utils.formatDate(System.currentTimeMillis())) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -461,6 +499,15 @@ private fun AddTransactionForm(
                     shape = RoundedCornerShape(8.dp)
                 )
 
+                OutlinedTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it },
+                    label = { Text("Date (DD/MM/YYYY) *") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(8.dp)
+                )
+
                 UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -538,29 +585,46 @@ private fun AddTransactionForm(
                 }
 
                 Spacer(modifier = Modifier.height(if (isTablet) 14.dp else 12.dp))
+                var isSaving by remember { mutableStateOf(false) }
+                val saveCtx = androidx.compose.ui.platform.LocalContext.current
                 Button(
+                    enabled = !isSaving,
                     onClick = {
                         val amt = amountStr.toDoubleOrNull()
-                        if (amt == null || amt <= 0) {
+                        val resolvedDate = Utils.parseShorthandDate(dateText)
+                        if (amt == null || amt <= 0 || resolvedDate == null) {
                             showError = true
-                        } else {
+                        } else if (!isSaving) {
+                            isSaving = true
                             val transactionObj = BankCashTransaction(
                                 id = UUID.randomUUID().toString(),
                                 type = type,
                                 mode = mode,
                                 amount = amt,
-                                date = System.currentTimeMillis(),
+                                date = resolvedDate,
                                 partyId = selectedParty?.id,
                                 partyName = selectedParty?.name ?: "Generic Account Direct",
                                 sourceVoucherId = null,
                                 narration = narration,
                                 chequeNo = if (mode == "CHEQUE") chequeNo else null,
-                                chequeDate = if (mode == "CHEQUE") System.currentTimeMillis() else null,
+                                chequeDate = if (mode == "CHEQUE") resolvedDate else null,
                                 bankName = if (mode == "CHEQUE") bankName else null
                             )
-                            viewModel.saveTransaction(transactionObj) {
-                                onDismiss()
-                            }
+                            viewModel.saveTransaction(
+                                tx = transactionObj,
+                                onSuccess = {
+                                    isSaving = false
+                                    onDismiss()
+                                },
+                                onError = { err ->
+                                    isSaving = false
+                                    android.widget.Toast.makeText(
+                                        saveCtx,
+                                        err.message ?: "Failed to save transaction",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
                         }
                     },
                     modifier = Modifier

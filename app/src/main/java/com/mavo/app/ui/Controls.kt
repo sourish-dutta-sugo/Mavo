@@ -75,11 +75,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -88,6 +90,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -99,10 +102,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.Utils
 import com.mavo.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
@@ -797,38 +802,34 @@ fun LoadingPlaceholder(
     highlightColor: Color = LoadingDefaults.highlightColor,
     animate: Boolean = true
 ) {
-    val brush = if (animate) {
-        loadingShimmerBrush(color, highlightColor)
-    } else {
-        Brush.verticalGradient(listOf(color, color))
+    if (!animate) {
+        Box(modifier = modifier.background(color = color, shape = shape))
+        return
     }
-
-    Box(
-        modifier = modifier.background(brush = brush, shape = shape)
-    )
-}
-
-@Composable
-private fun loadingShimmerBrush(
-    baseColor: Color,
-    highlightColor: Color
-): Brush {
-    val transition = rememberInfiniteTransition()
-    val progress by transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "loading_shimmer")
+    val progressState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
-        )
+        ),
+        label = "shimmer_progress"
     )
-
-    val startX = -200f + 400f * progress
-    val endX = startX + 250f
-    return Brush.linearGradient(
-        colors = listOf(baseColor, highlightColor, baseColor),
-        start = Offset(startX, 0f),
-        end = Offset(endX, 0f)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .drawBehind {
+                val startX = -200f + 400f * progressState.value
+                val endX = startX + 250f
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(color, highlightColor, color),
+                        start = Offset(startX, 0f),
+                        end = Offset(endX, 0f)
+                    )
+                )
+            }
     )
 }
 
@@ -1106,10 +1107,8 @@ class UniversalSelectionController(initialState: UniversalSelectionSnapshot = Un
 
     fun selectedIdsSnapshot(): Set<String> = selectedIds.keys.toSet()
 
-    fun selectedIdsState(): SnapshotStateMap<String, Boolean> = selectedIds
-
-    fun isAllSelected(visibleCount: Int): Boolean =
-        visibleCount > 0 && selectedIds.size == visibleCount
+    fun isAllSelected(visibleIds: Collection<String>): Boolean =
+        visibleIds.isNotEmpty() && visibleIds.all { selectedIds.containsKey(it) }
 
     fun snapshot(): UniversalSelectionSnapshot = UniversalSelectionSnapshot(
         isActive = isSelectionActive,
@@ -1146,6 +1145,15 @@ fun UniversalSelectionTopAppBar(
             }
         },
         actions = {
+            if (visibleItemCount > 0) {
+                IconButton(onClick = onSelectAll) {
+                    Icon(
+                        AppIcons.CheckCircle,
+                        contentDescription = "Select all",
+                        tint = AppColors.textPrimary
+                    )
+                }
+            }
             if (controller.selectedCount > 0 && onExport != null) {
                 IconButton(onClick = onExport) {
                     Icon(
@@ -1175,7 +1183,8 @@ fun UniversalSelectionIndicator(
     isSelected: Boolean,
     modifier: Modifier = Modifier,
     selectedColor: Color = AppColors.primary,
-    contentColor: Color = Color.White
+    // Ink on lime (white on lime is ~1.6:1 and nearly invisible).
+    contentColor: Color = Ink.jet
 ) {
     val animatedBackground by animateColorAsState(
         targetValue = if (isSelected) selectedColor else Color.Transparent,
@@ -1226,18 +1235,33 @@ fun PinAutoFillEffect(
     onFailed: () -> Unit = {},
     onInvalid: () -> Unit = {},
     onStart: () -> Unit = {},
-    onFinish: () -> Unit = {}
+    onFinish: () -> Unit = {},
+    viewModel: AppViewModel? = null
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(pin) {
         if (pin.length == 6 && pin.all(Char::isDigit)) {
             delay(debounceMs)
-            onStart()
-            val result = try {
-                fetchPinLookup(pin)
-            } finally {
-                onFinish()
+            suspend fun runLookup() {
+                onStart()
+                val result = try {
+                    fetchPinLookup(pin)
+                } finally {
+                    onFinish()
+                }
+                if (result != null) onResolved(result) else onFailed()
             }
-            if (result != null) onResolved(result) else onFailed()
+            if (viewModel != null &&
+                !AppPreferences.getOnlineLookupConsent(context)
+            ) {
+                viewModel.requestOnlineLookupConsent(
+                    retry = { scope.launch { runLookup() } },
+                    onDenied = { onFailed() }
+                )
+            } else {
+                runLookup()
+            }
         } else {
             onInvalid()
         }
@@ -1248,7 +1272,7 @@ fun PinAutoFillEffect(
  * Normalize an IFSC code: uppercase, strip whitespace.
  */
 fun normalizeIfsc(input: String): String =
-    input.uppercase().replace("\\s".toRegex(), "")
+    input.uppercase(java.util.Locale.ROOT).replace("\\s".toRegex(), "")
 
 fun ifscVerifiedMessage(bankName: String, branchName: String): String = buildString {
     append("Bank verified: ")
@@ -1270,10 +1294,13 @@ fun IfscVerifyEffect(
     onStart: () -> Unit = {},
     onFinish: () -> Unit = {}
 ) {
+    val currentIfsc by androidx.compose.runtime.rememberUpdatedState(ifsc)
     LaunchedEffect(ifsc) {
-        if (ifsc.length == 11) {
+        if (Utils.isValidIfsc(ifsc)) {
             onStart()
             viewModel.fetchIfscDetails(ifsc) { bankName, branchName ->
+                // Ignore a response for a value the user has already replaced.
+                if (currentIfsc != ifsc) return@fetchIfscDetails
                 onFinish()
                 if (!bankName.isNullOrBlank()) {
                     val branch = branchName.orEmpty()
@@ -1286,7 +1313,18 @@ fun IfscVerifyEffect(
 
 suspend fun fetchPinLookup(pinCode: String): PinLookupResult? = withContext(Dispatchers.IO) {
     runCatching {
-        val response = java.net.URL("https://api.postalpincode.in/pincode/$pinCode").readText()
+        val url = java.net.URL("https://api.postalpincode.in/pincode/$pinCode")
+        val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5000
+            readTimeout = 5000
+        }
+        val response = try {
+            if (connection.responseCode !in 200..299) return@runCatching null
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
         val root = JSONArray(response).optJSONObject(0) ?: return@runCatching null
         if (!root.optString("Status").equals("Success", ignoreCase = true)) return@runCatching null
         val postOffice =
@@ -1469,10 +1507,6 @@ fun WizardScaffold(
 
 val STATE_CODE_TO_NAME = Utils.STATE_NAME_BY_CODE
 
-private val GSTIN_REGEX = Regex(
-    "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"
-)
-
 data class GstinParseResult(
     val gstin: String,
     val valid: Boolean?,
@@ -1487,17 +1521,18 @@ fun parseGstinInput(
     currentState: String,
     currentStateCode: String
 ): GstinParseResult {
-    val v = value.uppercase().filter { it.isLetterOrDigit() }.take(15)
+    val v = value.uppercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() }.take(15)
     if (v.length != 15) {
         return GstinParseResult(v, null, currentStateCode, currentPan, null)
     }
-    val valid = GSTIN_REGEX.matches(v)
+    val valid = Utils.isValidGstin(v)
     if (!valid) {
         return GstinParseResult(v, false, currentStateCode, currentPan, null)
     }
     val code = v.substring(0, 2)
     val extractedPan = v.substring(2, 12)
     val stateName = STATE_CODE_TO_NAME[code]
+        ?: return GstinParseResult(v, false, currentStateCode, currentPan, null)
     return GstinParseResult(
         gstin = v,
         valid = true,
@@ -1722,10 +1757,10 @@ fun PartyDeleteSheet(
     DeleteConfirmSheet(
         visible = visible,
         title = if (count == 1) "Delete this party?" else "Delete $count parties?",
-        body = "This will permanently remove the selected parties and their ledger history. This action cannot be undone.",
+        body = "This will permanently remove the selected parties. A party with voucher or ledger history cannot be deleted. This action cannot be undone.",
         stats = listOf(
             "Parties" to count.toString(),
-            "Ledger entries removed" to ledgerEntryCount.toString(),
+            "Ledger entries" to ledgerEntryCount.toString(),
             "Total outstanding" to Utils.formatIndianCurrency(kotlin.math.abs(totalOutstanding))
         ),
         onConfirm = onConfirm,

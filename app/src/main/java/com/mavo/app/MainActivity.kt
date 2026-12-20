@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -69,9 +67,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -85,8 +80,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -211,6 +204,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.mavo.app.services.CrashLogger.install(this)
         installSplashScreen()
         super.onCreate(savedInstanceState)
         com.mavo.app.ui.MotionSettings.immersive =
@@ -276,35 +270,40 @@ class MainActivity : ComponentActivity() {
                     revealOutgoingBg =
                         if (turningDark) appliedTheme.backgroundPrimary else currentTheme.backgroundPrimary
                     revealActive = true
-                    if (turningDark) {
-                        // ON: disc spreads behind the still-light cards first
-                        // (prominent in the canvas gaps, mirroring OFF), theme
-                        // flips at ~55% coverage onto the already-dark canvas.
-                        var flipped = false
-                        val steps = 34
-                        for (i in 1..steps) {
-                            val eased = FastOutSlowInEasing.transform(i.toFloat() / steps)
-                            revealRadius.snapTo(maxRadius * eased)
-                            if (!flipped && eased >= 0.55f) {
-                                flipped = true
+                    try {
+                        if (turningDark) {
+                            // ON: disc spreads behind the still-light cards first
+                            // (prominent in the canvas gaps, mirroring OFF), theme
+                            // flips at ~55% coverage onto the already-dark canvas.
+                            var flipped = false
+                            val steps = 34
+                            for (i in 1..steps) {
+                                val eased = FastOutSlowInEasing.transform(i.toFloat() / steps)
+                                revealRadius.snapTo(maxRadius * eased)
+                                if (!flipped && eased >= 0.55f) {
+                                    flipped = true
+                                    ThemeRuntime.currentTheme.value = currentTheme
+                                    appliedTheme = currentTheme
+                                }
+                                kotlinx.coroutines.delay(16)
+                            }
+                            if (!flipped) {
                                 ThemeRuntime.currentTheme.value = currentTheme
                                 appliedTheme = currentTheme
                             }
-                            kotlinx.coroutines.delay(16)
-                        }
-                        if (!flipped) {
+                        } else {
                             ThemeRuntime.currentTheme.value = currentTheme
                             appliedTheme = currentTheme
+                            revealRadius.snapTo(maxRadius)
+                            revealRadius.animateTo(0f, tween(500, easing = FastOutSlowInEasing))
                         }
-                    } else {
+                    } finally {
                         ThemeRuntime.currentTheme.value = currentTheme
                         appliedTheme = currentTheme
-                        revealRadius.snapTo(maxRadius)
-                        revealRadius.animateTo(0f, tween(500, easing = FastOutSlowInEasing))
+                        revealActive = false
+                        pendingRevealBg = null
+                        revealOutgoingBg = null
                     }
-                    revealActive = false
-                    pendingRevealBg = null
-                    revealOutgoingBg = null
                 }
             }
             val windowInsetsController = remember(window) {
@@ -431,13 +430,12 @@ fun MainAppEntry(
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(24.dp))
+                        val retryInteractionSource =
+                            remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Button(
-                            modifier = Modifier.pressScale(),
-                            onClick = {
-                                if (context is android.app.Activity) {
-                                    context.recreate()
-                                }
-                            },
+                            modifier = Modifier.pressScale(interactionSource = retryInteractionSource),
+                            interactionSource = retryInteractionSource,
+                            onClick = { viewModel.retryDbInit() },
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
                             shape = RoundedCornerShape(16.dp)
                         ) {
@@ -506,9 +504,25 @@ private fun AppContent(
         } else {
             var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
             var showChangelog by remember { mutableStateOf(false) }
+            var appLockPinHash by remember { mutableStateOf<String?>(null) }
+            var appLockChecked by remember { mutableStateOf(false) }
+            var appLockUnlocked by remember { mutableStateOf(false) }
             val uiScope = rememberCoroutineScope()
+            // Re-lock whenever the app leaves the foreground.
+            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                        appLockUnlocked = false
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             LaunchedEffect(isSetupCompleted) {
+                appLockPinHash = AppPreferences.getAppLockPinHash(context)
+                appLockChecked = true
                 if (isSetupCompleted) {
                     viewModel.autoAdvanceFinancialYearIfNeeded(context)
                     val loadedChangelog = ChangelogLoader.load(context)
@@ -521,7 +535,7 @@ private fun AppContent(
             }
 
             when {
-                !setupStatusResolved -> {
+                !setupStatusResolved || !appLockChecked -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -560,6 +574,12 @@ private fun AppContent(
                     FirstRunFlow(viewModel = viewModel)
                 }
 
+                appLockPinHash != null && !appLockUnlocked -> {
+                    AppLockGateScreen(
+                        onUnlocked = { appLockUnlocked = true }
+                    )
+                }
+
                 else -> {
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -583,31 +603,7 @@ private fun AppContent(
                         }
                     }
 
-                    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-                    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-                    val productsReadState by viewModel.productsUiState.collectAsState()
-
-                    val vouchers = when (val state = vouchersReadState) {
-                        is UiLoadState.Content -> state.value
-                        is UiLoadState.Empty -> state.value
-                        is UiLoadState.Error -> state.cachedValue.orEmpty()
-                        UiLoadState.Loading -> emptyList()
-                    }
-                    val ledgerEntries = when (val state = ledgerEntriesReadState) {
-                        is UiLoadState.Content -> state.value
-                        is UiLoadState.Empty -> state.value
-                        is UiLoadState.Error -> state.cachedValue.orEmpty()
-                        UiLoadState.Loading -> emptyList()
-                    }
-                    val products = when (val state = productsReadState) {
-                        is UiLoadState.Content -> state.value
-                        is UiLoadState.Empty -> state.value
-                        is UiLoadState.Error -> state.cachedValue.orEmpty()
-                        UiLoadState.Loading -> emptyList()
-                    }
                     val shellSelectionActive by viewModel.shellSelectionActive.collectAsState()
-                    val parties by viewModel.parties.collectAsState(initial = emptyList())
-                    val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
 
                     // Phone landscape: keep every screen clear of the camera
                     // cutout (punch-hole/notch) on the side edge - the inset
@@ -849,20 +845,44 @@ private fun AppContent(
                             }
                         }
 
-                        if (isSearchActive) {
-                            UniversalSearchOverlay(
-                                active = isSearchActive,
-                                large = isTabletWindow,
-                                onClose = { dashboardViewModel.setSearchActive(false) },
-                                query = searchQuery,
-                                onQueryChange = { dashboardViewModel.setSearchQuery(it) },
-                                placeholder = when (searchContext) {
-                                    SearchContext.DASHBOARD -> "Search vouchers, items, contacts, settings..."
-                                    SearchContext.VOUCHERS -> "Search vouchers & types..."
-                                    SearchContext.PARTIES -> "Search customers & suppliers..."
-                                    SearchContext.SETTINGS -> "Search settings & options..."
-                                },
-                                resultsContent = {
+                        UniversalSearchOverlay(
+                            active = isSearchActive,
+                            large = isTabletWindow,
+                            onClose = { dashboardViewModel.setSearchActive(false) },
+                            query = searchQuery,
+                            onQueryChange = { dashboardViewModel.setSearchQuery(it) },
+                            placeholder = when (searchContext) {
+                                SearchContext.DASHBOARD -> "Search vouchers, items, contacts, settings..."
+                                SearchContext.VOUCHERS -> "Search vouchers & types..."
+                                SearchContext.PARTIES -> "Search customers & suppliers..."
+                                SearchContext.SETTINGS -> "Search settings & options..."
+                            },
+                            resultsContent = {
+                                if (isSearchActive) {
+                                    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
+                                    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+                                    val productsReadState by viewModel.productsUiState.collectAsState()
+                                    val parties by viewModel.parties.collectAsState(initial = emptyList())
+                                    val partyNameMap =
+                                        remember(parties) { parties.associate { it.id to it.name } }
+                                    val vouchers = when (val state = vouchersReadState) {
+                                        is UiLoadState.Content -> state.value
+                                        is UiLoadState.Empty -> state.value
+                                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                                        UiLoadState.Loading -> emptyList()
+                                    }
+                                    val ledgerEntries = when (val state = ledgerEntriesReadState) {
+                                        is UiLoadState.Content -> state.value
+                                        is UiLoadState.Empty -> state.value
+                                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                                        UiLoadState.Loading -> emptyList()
+                                    }
+                                    val products = when (val state = productsReadState) {
+                                        is UiLoadState.Content -> state.value
+                                        is UiLoadState.Empty -> state.value
+                                        is UiLoadState.Error -> state.cachedValue.orEmpty()
+                                        UiLoadState.Loading -> emptyList()
+                                    }
                                     UniversalSearchResultsContent(
                                         searchContext = searchContext,
                                         query = searchQuery,
@@ -881,16 +901,18 @@ private fun AppContent(
                                         },
                                         onSelectProduct = { productId ->
                                             dashboardViewModel.setSearchActive(false)
+                                            dashboardViewModel.setPendingProductFocusId(productId)
                                             navController.navigate(Routes.Products)
                                         },
                                         onSelectSettings = { actionKey ->
                                             dashboardViewModel.setSearchActive(false)
+                                            dashboardViewModel.setPendingSettingsAction(actionKey)
                                             navController.navigateToTopLevel(Routes.Settings)
                                         }
                                     )
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
 
                     if (pendingFinancialYear != null) {
@@ -932,29 +954,60 @@ private fun AppContent(
                         )
                     }
 
+                    val onlineLookupConsentRequested by
+                    viewModel.onlineLookupConsentRequested.collectAsState()
+                    if (onlineLookupConsentRequested) {
+                        AlertDialog(
+                            onDismissRequest = { viewModel.denyOnlineLookupConsent() },
+                            title = { Text("Use online lookup?") },
+                            text = {
+                                Text(
+                                    "To fill details automatically, Mavo sends the PIN code, " +
+                                            "IFSC or GSTIN you typed to a public lookup service " +
+                                            "(postalpincode.in, ifsc.razorpay.com or api.copreco.com). " +
+                                            "Your books stay on this device."
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = { viewModel.grantOnlineLookupConsent() }) {
+                                    Text("Allow")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { viewModel.denyOnlineLookupConsent() }) {
+                                    Text("Not now")
+                                }
+                            }
+                        )
+                    }
+
                     if (showChangelog && changelogData != null) {
                         val configuration = LocalConfiguration.current
+                        val dismissChangelog: () -> Unit = {
+                            val version = changelogData?.version.orEmpty()
+                            if (version.isNotBlank()) {
+                                uiScope.launch {
+                                    AppPreferences.setLastSeenChangelogVersion(context, version)
+                                    showChangelog = false
+                                }
+                            } else {
+                                showChangelog = false
+                            }
+                        }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = showChangelog,
                             enter = dialogEnter(),
                             exit = dialogExit()
                         ) {
+                            val gotItInteractionSource =
+                                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                             androidx.compose.material3.AlertDialog(
-                                onDismissRequest = {},
+                                onDismissRequest = dismissChangelog,
                                 confirmButton = {
                                     Button(
-                                        modifier = Modifier.pressScale(),
-                                        onClick = {
-                                            val version = changelogData?.version.orEmpty()
-                                            if (version.isNotBlank()) {
-                                                uiScope.launch {
-                                                    AppPreferences.setLastSeenChangelogVersion(context, version)
-                                                    showChangelog = false
-                                                }
-                                            } else {
-                                                showChangelog = false
-                                            }
-                                        }
+                                        modifier = Modifier.pressScale(interactionSource = gotItInteractionSource),
+                                        interactionSource = gotItInteractionSource,
+                                        onClick = dismissChangelog
                                     ) {
                                         Text("Got it")
                                     }
@@ -1053,10 +1106,13 @@ private fun MavoNavHost(
         }
 
         composable(Routes.Settings) {
+            val pendingSettingsAction by dashboardViewModel.pendingSettingsAction.collectAsState()
             SettingsScreen(
                 viewModel = viewModel,
                 themeViewModel = themeViewModel,
                 isDesktop = useTwoPaneContent,
+                initialActionKey = pendingSettingsAction,
+                onInitialActionConsumed = { dashboardViewModel.setPendingSettingsAction(null) },
                 onNavigateBack = { navController.popBackStack() }
             )
         }
@@ -1073,10 +1129,13 @@ private fun MavoNavHost(
         }
 
         composable(Routes.Products) {
+            val pendingProductFocusId by dashboardViewModel.pendingProductFocusId.collectAsState()
             ProductsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToLowStock = { navController.navigate(Routes.LowStock) }
+                onNavigateToLowStock = { navController.navigate(Routes.LowStock) },
+                initialProductId = pendingProductFocusId,
+                onInitialProductConsumed = { dashboardViewModel.setPendingProductFocusId(null) }
             )
         }
 
@@ -1144,13 +1203,11 @@ private fun MavoNavHost(
                 voucherId = entry.arguments?.getString("voucherId"),
                 initialType = entry.arguments?.getString("type"),
                 openedFromPicker = entry.arguments?.getBoolean("fromPicker") ?: false,
-                isDesktop = false,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToInvoice = { voucherId ->
                     navController.popBackStack()
                     navController.navigate(invoiceRoute(voucherId))
-                },
-                onNavigateToPartyDetail = { id -> navController.navigate(partyDetailRoute(id)) }
+                }
             )
         }
 
@@ -1159,24 +1216,31 @@ private fun MavoNavHost(
             arguments = listOf(navArgument("voucherId") { type = NavType.StringType })
         ) { entry ->
             val voucherId = entry.arguments?.getString("voucherId").orEmpty()
+            val navScope = rememberCoroutineScope()
             InvoiceScreen(
                 viewModel = viewModel,
                 voucherId = voucherId,
                 onNavigateBack = { navController.popBackStack() },
                 onEditVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
                 onCreateSaleFromVoucher = { sourceVoucherId ->
-                    val sourceVoucher = viewModel.getVoucherById(sourceVoucherId)
-                    val targetType = if (sourceVoucher?.type in setOf("PURCHASE_ORDER", "GOODS_RECEIPT_NOTE")) "PURCHASE" else "SALE"
-                    viewModel.setVoucherPrefillRequest(
-                        AppViewModel.VoucherPrefillRequest(
-                            voucherType = targetType,
-                            partyId = sourceVoucher?.partyId,
-                            invoiceId = null,
-                            amount = null,
-                            sourceVoucherId = sourceVoucherId
+                    navScope.launch {
+                        val sourceVoucher = viewModel.getVoucherByIdSync(sourceVoucherId)
+                        val targetType = if (sourceVoucher?.type in setOf(
+                                "PURCHASE_ORDER",
+                                "GOODS_RECEIPT_NOTE"
+                            )
+                        ) "PURCHASE" else "SALE"
+                        viewModel.setVoucherPrefillRequest(
+                            AppViewModel.VoucherPrefillRequest(
+                                voucherType = targetType,
+                                partyId = sourceVoucher?.partyId,
+                                invoiceId = null,
+                                amount = null,
+                                sourceVoucherId = sourceVoucherId
+                            )
                         )
-                    )
-                    navController.navigate(newVoucherRoute())
+                        navController.navigate(newVoucherRoute())
+                    }
                 }
             )
         }
@@ -1222,5 +1286,131 @@ private fun NavHostController.navigateToTopLevel(route: String) {
         }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+@Composable
+private fun AppLockGateScreen(
+    onUnlocked: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var failedAttempts by remember { mutableStateOf(0) }
+    var lockedUntilMs by remember { mutableStateOf(0L) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(lockedUntilMs) {
+        while (System.currentTimeMillis() < lockedUntilMs) {
+            nowMs = System.currentTimeMillis()
+            delay(500)
+        }
+        nowMs = System.currentTimeMillis()
+    }
+    val lockedRemainingSeconds = ((lockedUntilMs - nowMs + 999) / 1000).coerceAtLeast(0)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 400.dp),
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = AppIcons.Lock,
+                    contentDescription = null,
+                    tint = AppColors.primaryText,
+                    modifier = Modifier.size(32.dp)
+                )
+                Text(
+                    text = "Mavo is locked",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Text(
+                    text = "Enter your App Lock PIN to open your books.",
+                    fontSize = 13.sp,
+                    color = AppColors.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it.filter { ch -> ch.isDigit() }.take(8)
+                        errorMessage = null
+                    },
+                    label = { Text("App Lock PIN") },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                    ),
+                    isError = errorMessage != null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage!!,
+                        fontSize = 12.sp,
+                        color = AppColors.error
+                    )
+                }
+                val unlockInteractionSource = remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                }
+                Button(
+                    onClick = {
+                        if (pin.length < 4) {
+                            errorMessage = "Enter your PIN"
+                        } else {
+                            scope.launch {
+                                if (AppPreferences.verifyAppLockPin(context, pin)) {
+                                    onUnlocked()
+                                } else {
+                                    failedAttempts++
+                                    pin = ""
+                                    if (failedAttempts >= 3) {
+                                        val backoffSeconds = minOf(
+                                            5L shl (failedAttempts - 3).coerceAtMost(4),
+                                            60L
+                                        )
+                                        lockedUntilMs =
+                                            System.currentTimeMillis() + backoffSeconds * 1000
+                                        errorMessage =
+                                            "Incorrect PIN. Try again in ${backoffSeconds}s."
+                                    } else {
+                                        errorMessage = "Incorrect PIN"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    enabled = lockedRemainingSeconds == 0L,
+                    interactionSource = unlockInteractionSource,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressScale(interactionSource = unlockInteractionSource),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        if (lockedRemainingSeconds > 0) "Locked (${lockedRemainingSeconds}s)"
+                        else "Unlock"
+                    )
+                }
+            }
+        }
     }
 }

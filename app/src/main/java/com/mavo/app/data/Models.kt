@@ -2,6 +2,7 @@ package com.mavo.app.data
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "financial_years")
@@ -61,8 +62,6 @@ data class BusinessProfile(
     val termsAndConditions: String = DEFAULT_TERMS_AND_CONDITIONS,
     @ColumnInfo(name = "smtp_email")
     val smtpEmail: String = "",
-    @ColumnInfo(name = "smtp_password")
-    val smtpPassword: String = "",
     @ColumnInfo(name = "smtp_host")
     val smtpHost: String = "smtp.gmail.com",
     @ColumnInfo(name = "smtp_port")
@@ -138,7 +137,18 @@ data class Product(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "vouchers")
+@Entity(
+    tableName = "vouchers",
+    indices = [
+        Index(value = ["financialYearCode"]),
+        Index(value = ["partyId"]),
+        Index(
+            name = "index_vouchers_type_fy_no",
+            value = ["type", "financialYearCode", "voucherNo"],
+            unique = true
+        )
+    ]
+)
 data class Voucher(
     @PrimaryKey val id: String, // UUID
     val voucherNo: String,
@@ -186,10 +196,37 @@ data class Voucher(
     val branchName: String? = null,
     val outstandingAmount: Double = 0.0,
     val financialYearCode: String = FinancialYearUtils.currentFinancialYearCode(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    // Raw extension columns historically added by ensureVoucherExtensionColumns.
+    // Declared here so Room's post-migration schema validation matches the real table.
+    @ColumnInfo(name = "payment_mode")
+    val rawPaymentMode: String = "",
+    @ColumnInfo(name = "partial_amount_paid")
+    val partialAmountPaid: Double = 0.0,
+    @ColumnInfo(name = "partial_payment_submode")
+    val partialPaymentSubmode: String = "",
+    @ColumnInfo(name = "credit_due_date")
+    val creditDueDate: String = "",
+    @ColumnInfo(name = "reference_no")
+    val rawReferenceNo: String = "",
+    @ColumnInfo(name = "other_references")
+    val otherReferences: String = "",
+    @ColumnInfo(name = "remaining_credit_amount")
+    val remainingCreditAmount: Double = 0.0,
+    @ColumnInfo(name = "is_advance")
+    val isAdvance: Boolean = false,
+    @ColumnInfo(name = "advance_for")
+    val advanceFor: String = ""
 )
 
-@Entity(tableName = "voucher_items")
+@Entity(
+    tableName = "voucher_items",
+    indices = [
+        Index(value = ["voucherId"]),
+        Index(value = ["productId"]),
+        Index(value = ["financialYearCode"])
+    ]
+)
 data class VoucherItem(
     @PrimaryKey val id: String, // UUID
     val voucherId: String,
@@ -237,7 +274,14 @@ data class JournalDraftLine(
     val credit: Double
 )
 
-@Entity(tableName = "ledger_entries")
+@Entity(
+    tableName = "ledger_entries",
+    indices = [
+        Index(value = ["voucherId"]),
+        Index(value = ["partyId"]),
+        Index(value = ["financialYearCode"])
+    ]
+)
 data class LedgerEntry(
     @PrimaryKey val id: String, // UUID
     val accountHead: String, // e.g. "Sales Account", "Party Name", "CGST Payable", "Round Off Account", "Cash", "Bank"
@@ -274,7 +318,13 @@ data class LedgerEntry(
     )
 }
 
-@Entity(tableName = "bank_cash_transactions")
+@Entity(
+    tableName = "bank_cash_transactions",
+    indices = [
+        Index(value = ["sourceVoucherId"]),
+        Index(value = ["financialYearCode"])
+    ]
+)
 data class BankCashTransaction(
     @PrimaryKey val id: String, // UUID
     val type: String, // "RECEIPT", "PAYMENT"
@@ -293,7 +343,14 @@ data class BankCashTransaction(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "receipt_allocations")
+@Entity(
+    tableName = "receipt_allocations",
+    indices = [
+        Index(value = ["receiptId"]),
+        Index(value = ["invoiceId"]),
+        Index(value = ["financialYearCode"])
+    ]
+)
 data class ReceiptAllocation(
     @PrimaryKey val id: String, // UUID
     val receiptId: String, // Voucher ID of RECEIPT or PAYMENT voucher
@@ -320,7 +377,14 @@ data class LedgerAccount(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "bills_receivable")
+@Entity(
+    tableName = "bills_receivable",
+    indices = [
+        Index(value = ["voucherId"]),
+        Index(value = ["partyId"]),
+        Index(value = ["financialYearCode"])
+    ]
+)
 data class BillReceivable(
     @PrimaryKey val id: String, // UUID
     val voucherId: String,
@@ -341,7 +405,8 @@ data class BillReceivable(
 
 @Entity(
     tableName = "party_financial_year_balances",
-    primaryKeys = ["partyId", "financialYearCode"]
+    primaryKeys = ["partyId", "financialYearCode"],
+    indices = [Index(value = ["financialYearCode"])]
 )
 data class PartyFinancialYearBalance(
     val partyId: String,
@@ -354,7 +419,8 @@ data class PartyFinancialYearBalance(
 
 @Entity(
     tableName = "product_financial_year_balances",
-    primaryKeys = ["productId", "financialYearCode"]
+    primaryKeys = ["productId", "financialYearCode"],
+    indices = [Index(value = ["financialYearCode"])]
 )
 data class ProductFinancialYearBalance(
     val productId: String,
@@ -367,7 +433,8 @@ data class ProductFinancialYearBalance(
 
 @Entity(
     tableName = "ledger_account_financial_year_balances",
-    primaryKeys = ["accountId", "financialYearCode"]
+    primaryKeys = ["accountId", "financialYearCode"],
+    indices = [Index(value = ["financialYearCode"])]
 )
 data class LedgerAccountFinancialYearBalance(
     val accountId: String,

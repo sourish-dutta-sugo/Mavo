@@ -191,6 +191,8 @@ class UniversalSelectionControllerTest {
         controller.selectAll(listOf("a", "b", "c"))
         assertTrue(controller.isSelectionActive)
         assertEquals(3, controller.selectedCount)
+        assertTrue(controller.isAllSelected(listOf("a", "b")))
+        assertFalse(controller.isAllSelected(listOf("a", "b", "d")))
 
         controller.toggleSelectAll(listOf("a", "b", "c"))
         assertFalse(controller.isSelectionActive)
@@ -200,10 +202,13 @@ class UniversalSelectionControllerTest {
 
 class AppThemeTest {
     @Test
-    fun savedNightThemeFallsBackToLightZeroTheme() {
-        val theme = AppTheme.fromName(ThemeNames.NIGHT)
+    fun forModeReturnsMavoLightAndDarkThemes() {
+        val light = AppTheme.forMode(false)
+        val dark = AppTheme.forMode(true)
 
-        assertEquals(AppTheme.ZERO, theme)
-        assertFalse(theme.isDark)
+        assertEquals(AppTheme.MAVO, light)
+        assertFalse(light.isDark)
+        assertEquals(AppTheme.DARK, dark)
+        assertTrue(dark.isDark)
     }
 }
