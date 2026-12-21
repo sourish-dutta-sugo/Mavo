@@ -1,39 +1,32 @@
 package com.mavo.app.ui.screens
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,8 +36,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,31 +43,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,41 +77,37 @@ import com.mavo.app.data.Voucher
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
-import com.mavo.app.ui.premiumCombinedClickable
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.*
-import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
 import com.mavo.app.ui.HeaderCreateButton
-import com.mavo.app.ui.rememberTableExporter
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SegmentedTabs
+import com.mavo.app.ui.Surface
+import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.VoucherDeleteSheet
-import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.rememberDividerWidth
+import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.saveDividerWidth
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
-import com.mavo.app.ui.Badge
-import com.mavo.app.ui.ShapeTokens
-import com.mavo.app.ui.Surface
-import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.valueOrEmpty
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
+import androidx.compose.material3.Surface as MaterialSurface
 
 /**
  * Dispatcher router for VouchersScreen.
@@ -178,7 +162,6 @@ fun VouchersScreenContent(
         derivedStateOf { parties.associate { it.id to it.name } }
     }
 
-    var searchQuery by remember { mutableStateOf("") }
     var showTypePicker by rememberSaveable { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     var appliedSortOption by remember { mutableStateOf("DEFAULT") }
@@ -202,24 +185,12 @@ fun VouchersScreenContent(
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var statusTab by remember { mutableStateOf(0) }
 
-    val filteredVouchers by remember(vouchers, searchQuery, partyNameById, appliedFilterOption) {
+    val filteredVouchers by remember(vouchers, appliedFilterOption) {
         derivedStateOf {
-            val normalizedQuery = searchQuery.trim()
-            val typeFiltered = if (appliedFilterOption == "ALL") {
+            if (appliedFilterOption == "ALL") {
                 vouchers
             } else {
                 vouchers.filter { it.type == appliedFilterOption }
-            }
-            if (normalizedQuery.isBlank()) {
-                typeFiltered
-            } else {
-                typeFiltered.filter { voucher ->
-                    val partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank"
-                    voucher.voucherNo.contains(normalizedQuery, ignoreCase = true) ||
-                            partyName.contains(normalizedQuery, ignoreCase = true) ||
-                            voucher.referenceNo.contains(normalizedQuery, ignoreCase = true) ||
-                            voucher.narration.contains(normalizedQuery, ignoreCase = true)
-                }
             }
         }
     }
@@ -391,13 +362,6 @@ fun VouchersScreenContent(
                         fontSize = if (isLandscapeWindow) 13.sp else 16.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    SearchField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = "Search vouchers…",
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
                     VoucherFilterSortRow(
                         appliedFilterOption = appliedFilterOption,
                         appliedSortOption = appliedSortOption,
@@ -461,9 +425,7 @@ fun VouchersScreenContent(
                             contentAlignment = Alignment.Center
                         ) {
                             VoucherEmptySearchCard(
-                                searchQuery = searchQuery,
-                                withBorder = true,
-                                onClearSearch = { searchQuery = "" }
+                                withBorder = true
                             )
                         }
                     } else {
@@ -527,16 +489,6 @@ fun VouchersScreenContent(
                             onSelect = { statusTab = it },
                             modifier = Modifier.fillMaxWidth(),
                             fontSize = 14.sp
-                        )
-                    }
-
-                    item(key = "voucher_search") {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        SearchField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "Search vouchers…",
-                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -613,9 +565,7 @@ fun VouchersScreenContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 VoucherEmptySearchCard(
-                                    searchQuery = searchQuery,
-                                    withBorder = false,
-                                    onClearSearch = { searchQuery = "" }
+                                    withBorder = false
                                 )
                             }
                         }
@@ -911,9 +861,7 @@ private fun VoucherSelectionToggleRow(
 
 @Composable
 private fun VoucherEmptySearchCard(
-    searchQuery: String,
-    withBorder: Boolean,
-    onClearSearch: () -> Unit
+    withBorder: Boolean
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -939,15 +887,11 @@ private fun VoucherEmptySearchCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Try adjusting your search query.",
+                "Try adjusting your filters.",
                 color = AppColors.textSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
-            if (searchQuery.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                TextButton(onClick = onClearSearch) { Text("Clear Search") }
-            }
         }
     }
 }
@@ -1140,9 +1084,9 @@ private fun VoucherTypePickerPane(
 }
 
 private fun formatChronologicalHeader(timestamp: Long): String {
-    val zone = java.time.ZoneId.systemDefault()
-    val today = java.time.LocalDate.now(zone)
-    val date = java.time.Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
     return when {
         date == today -> "Today"
         date == today.minusDays(1) -> "Yesterday"
@@ -1347,7 +1291,7 @@ fun VoucherDetailScreen(
 
     Scaffold(
         modifier = Modifier,
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = Color.Transparent,
         topBar = {
             DetailHeader(
                 title = voucherTypeLabel(voucher.type),
@@ -1577,13 +1521,13 @@ data class VoucherTypeCardData(
     val key: String,
     val title: String,
     val description: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val accent: Color
 )
 
 data class VoucherTabGroup(
     val name: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val types: List<VoucherTypeCardData>
 )
 

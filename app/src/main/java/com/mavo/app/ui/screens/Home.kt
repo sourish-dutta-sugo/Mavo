@@ -1,21 +1,24 @@
 package com.mavo.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,14 +27,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,15 +50,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,63 +66,62 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import com.mavo.app.R
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
-import com.mavo.app.R
-import com.mavo.app.ui.m3SpringPress
-import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.dashboardMaxWidthDp
-import com.mavo.app.ui.DashboardViewModel
-import com.mavo.app.ui.LocalAppWindowSizeClass
-import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.CircleIconButton
+import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.ZbCard
+import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.m3SpringPress
+import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalListScrollbar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Immutable
 data class DashboardBalanceSnapshot(
@@ -523,14 +522,16 @@ fun DashboardScreenContent(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
+                        // Notifications are disabled for now: the bell icon
+                        // stays, but its popup/badge/logic are disconnected
+                        // (the DropdownMenu below is kept for later use).
                         Box {
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
                                     .background(Surface.sectionHeaderBg)
-                                    .border(1.dp, Surface.borderLight, CircleShape)
-                                    .clickable { showNotifications = true },
+                                    .border(1.dp, Surface.borderLight, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -539,16 +540,6 @@ fun DashboardScreenContent(
                                     tint = AppColors.textPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
-                                if (lowStockProducts.isNotEmpty() || balanceSnapshot.outstandingReceivable > 0.0 || balanceSnapshot.outstandingPayable > 0.0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(top = 10.dp, end = 12.dp)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(AppColors.error)
-                                    )
-                                }
                             }
                             DropdownMenu(
                                 expanded = showNotifications,
@@ -799,9 +790,10 @@ fun DashboardScreenContent(
                             }
                         )
                     }
+                    // Notifications section disconnected for now (see bell
+                    // icon note above); the section composable is kept.
                     if (isPortraitWindow) {
                         recentSection()
-                        notificationsSection()
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -809,7 +801,6 @@ fun DashboardScreenContent(
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(modifier = Modifier.weight(1.15f)) { recentSection() }
-                            Box(modifier = Modifier.weight(1f)) { notificationsSection() }
                         }
                     }
                 } else {
@@ -1042,6 +1033,9 @@ private fun DashboardRecentTransactionsSection(
             }
         } else {
             val recentScrollState = rememberScrollState()
+            val recentScrollable by remember {
+                derivedStateOf { recentScrollState.maxValue > 0 }
+            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1055,6 +1049,7 @@ private fun DashboardRecentTransactionsSection(
                             .fillMaxWidth()
                             .heightIn(max = if (isTablet) 480.dp else 380.dp)
                             .verticalScroll(recentScrollState)
+                            .verticalListScrollbar(recentScrollState)
                     ) {
                         recentTransactions.forEachIndexed { index, voucher ->
                             if (index > 0) {
@@ -1068,8 +1063,12 @@ private fun DashboardRecentTransactionsSection(
                                     .fillMaxWidth()
                                     .premiumClickable { onVoucherClick(voucher.id) }
                                     .padding(
-                                        horizontal = if (isTablet) 28.dp else 16.dp,
-                                        vertical = if (isTablet) 18.dp else 10.dp
+                                        start = if (isTablet) 28.dp else 16.dp,
+                                        // Shift clear of the scrollbar thumb while it shows.
+                                        end = (if (isTablet) 28.dp else 16.dp) +
+                                                if (recentScrollable) 12.dp else 0.dp,
+                                        top = if (isTablet) 18.dp else 10.dp,
+                                        bottom = if (isTablet) 18.dp else 10.dp
                                     ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -1103,47 +1102,6 @@ private fun DashboardRecentTransactionsSection(
                         }
                     }
 
-                    if (!isTablet) {
-                        val hasScrollableRecent by remember {
-                            derivedStateOf { recentScrollState.maxValue > 0 }
-                        }
-                        if (hasScrollableRecent) {
-                            val trackColor = AppColors.border.copy(alpha = 0.18f)
-                            val thumbColor = AppColors.textTertiary.copy(alpha = 0.4f)
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 6.dp, top = 12.dp, bottom = 12.dp)
-                                    .fillMaxHeight()
-                                    .width(3.dp)
-                                    .clip(CircleShape)
-                                    .drawBehind {
-                                        drawRect(color = trackColor)
-                                        val maxVal = recentScrollState.maxValue.toFloat()
-                                        if (maxVal > 0f) {
-                                            val frac =
-                                                (recentScrollState.value.toFloat() / maxVal).coerceIn(
-                                                    0f,
-                                                    1f
-                                                )
-                                            val viewportH = recentScrollState.viewportSize.toFloat()
-                                            val thumbFrac =
-                                                (viewportH / (viewportH + maxVal)).coerceIn(
-                                                    0.15f,
-                                                    0.8f
-                                                )
-                                            val thumbH = size.height * thumbFrac
-                                            val topY = (size.height - thumbH) * frac
-                                            drawRect(
-                                                color = thumbColor,
-                                                topLeft = Offset(0f, topY),
-                                                size = Size(size.width, thumbH)
-                                            )
-                                        }
-                                    }
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -1220,8 +1178,8 @@ private fun dashboardTypeLabel(type: String): String = when (type) {
     "JOURNAL" -> "Journal"
     "INCOME" -> "Income"
     "EXPENSE" -> "Expense"
-    else -> type.lowercase(java.util.Locale.ROOT).replace('_', ' ')
-        .replaceFirstChar { it.uppercase(java.util.Locale.ROOT) }
+    else -> type.lowercase(Locale.ROOT).replace('_', ' ')
+        .replaceFirstChar { it.uppercase(Locale.ROOT) }
 }
 
 private fun dashboardAmountSign(type: String): String = when (type) {

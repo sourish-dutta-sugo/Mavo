@@ -1,75 +1,59 @@
 package com.mavo.app
 
-import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import com.mavo.app.ui.AppIcons
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -79,10 +63,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,32 +93,35 @@ import androidx.navigation.navArgument
 import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
-import com.mavo.app.ui.AppNavigationDestination
-import com.mavo.app.ui.LocalAppWindowSizeClass
-import com.mavo.app.ui.LocalUseTabletScreens
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
-import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.AdaptiveNavigationBar
 import com.mavo.app.ui.AdaptiveNavigationRail
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppNavigationDestination
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.BrandColors
+import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.FloatingSearchButton
+import com.mavo.app.ui.LocalAppTheme
+import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTheme
+import com.mavo.app.ui.SearchContext
+import com.mavo.app.ui.ThemeRuntime
+import com.mavo.app.ui.ThemeViewModel
+import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UniversalSearchOverlay
 import com.mavo.app.ui.UniversalSearchResultsContent
-import com.mavo.app.ui.SearchContext
-import com.mavo.app.ui.usesTwoPaneLayout
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.ScreenBorder
-import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.dialogEnter
-import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.dialogExit
 import com.mavo.app.ui.enterTransition
 import com.mavo.app.ui.exitTransition
+import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.screens.BankCashScreen
+import com.mavo.app.ui.screens.BillingScreen
 import com.mavo.app.ui.screens.DashboardScreen
 import com.mavo.app.ui.screens.ExpensesScreen
+import com.mavo.app.ui.screens.FirstRunFlow
 import com.mavo.app.ui.screens.InvoiceScreen
 import com.mavo.app.ui.screens.LedgerListScreen
 import com.mavo.app.ui.screens.LowStockScreen
@@ -135,19 +129,12 @@ import com.mavo.app.ui.screens.NewVoucherScreen
 import com.mavo.app.ui.screens.PartiesScreen
 import com.mavo.app.ui.screens.PartyDetailScreen
 import com.mavo.app.ui.screens.ProductsScreen
-import com.mavo.app.ui.screens.BillingScreen
 import com.mavo.app.ui.screens.ReportsScreen
 import com.mavo.app.ui.screens.SettingsScreen
-import com.mavo.app.ui.screens.FirstRunFlow
 import com.mavo.app.ui.screens.SplashScreen
 import com.mavo.app.ui.screens.VoucherDetailScreen
 import com.mavo.app.ui.screens.VouchersScreen
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.BrandColors
-import com.mavo.app.ui.LocalAppTheme
-import com.mavo.app.ui.MavoTheme
-import com.mavo.app.ui.ThemeRuntime
-import com.mavo.app.ui.ThemeViewModel
+import com.mavo.app.ui.usesTwoPaneLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -285,7 +272,7 @@ class MainActivity : ComponentActivity() {
                                     ThemeRuntime.currentTheme.value = currentTheme
                                     appliedTheme = currentTheme
                                 }
-                                kotlinx.coroutines.delay(16)
+                                delay(16)
                             }
                             if (!flipped) {
                                 ThemeRuntime.currentTheme.value = currentTheme
@@ -574,7 +561,9 @@ private fun AppContent(
                     FirstRunFlow(viewModel = viewModel)
                 }
 
-                appLockPinHash != null && !appLockUnlocked -> {
+                // App Lock disabled for now (Settings row also hidden);
+                // remove the `false &&` guard to re-enable the gate.
+                false && appLockPinHash != null && !appLockUnlocked -> {
                     AppLockGateScreen(
                         onUnlocked = { appLockUnlocked = true }
                     )
@@ -609,7 +598,7 @@ private fun AppContent(
                     // cutout (punch-hole/notch) on the side edge - the inset
                     // flips sides with the rotation direction, so content
                     // never slides under the camera either way round.
-                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val density = LocalDensity.current
                     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
                     val cutoutInsets = WindowInsets.displayCutout
                     val phoneLandscapeSidePadding =
@@ -622,7 +611,9 @@ private fun AppContent(
                             Modifier
                         }
 
-                    Box(modifier = Modifier.fillMaxSize().then(phoneLandscapeSidePadding)) {
+                    Box(modifier = Modifier
+                        .fillMaxSize()
+                        .then(phoneLandscapeSidePadding)) {
                         Scaffold(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -714,7 +705,9 @@ private fun AppContent(
                                                     dashboardViewModel.setSearchContext(getSearchContext(railRoute))
                                                     dashboardViewModel.setSearchActive(true)
                                                 },
-                                                modifier = Modifier.padding(start = 2.dp).size(84.dp),
+                                                modifier = Modifier
+                                                    .padding(start = 2.dp)
+                                                    .size(84.dp),
                                                 iconSize = 34.dp
                                             )
                                         }
@@ -731,7 +724,9 @@ private fun AppContent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .onGloballyPositioned { contentBoxOrigin = it.positionInWindow() }
+                                        .onGloballyPositioned {
+                                            contentBoxOrigin = it.positionInWindow()
+                                        }
                                 ) {
                                     // Theme reveal disc UNDER the screen content
                                     // (above the scaffold canvas): incoming
@@ -788,12 +783,18 @@ private fun AppContent(
                                                         .size(if (isTabletWindow) 76.dp else 56.dp)
                                                         .clip(RoundedCornerShape(20.dp))
                                                         .background(BrandColors.mangoPunch)
-                                                        .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                                                        .border(
+                                                            1.dp,
+                                                            BrandColors.aubergineInk.copy(alpha = 0.12f),
+                                                            RoundedCornerShape(20.dp)
+                                                        )
                                                         .clickable(onClick = {
                                                             if (isParties) {
                                                                 viewModel.setOpenCreateParty(true)
                                                             } else {
-                                                                navController.navigate(newVoucherRoute())
+                                                                navController.navigate(
+                                                                    newVoucherRoute()
+                                                                )
                                                             }
                                                         })
                                                         .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
@@ -1001,7 +1002,7 @@ private fun AppContent(
                         ) {
                             val gotItInteractionSource =
                                 remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            androidx.compose.material3.AlertDialog(
+                            AlertDialog(
                                 onDismissRequest = dismissChangelog,
                                 confirmButton = {
                                     Button(

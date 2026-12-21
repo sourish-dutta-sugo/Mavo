@@ -2,14 +2,18 @@ package com.mavo.app.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,26 +25,19 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +49,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,72 +65,80 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.HsnLookup
 import com.mavo.app.data.HsnResult
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
-import com.mavo.app.ui.premiumCombinedClickable
-import com.mavo.app.ui.premiumFabEntrance
-import com.mavo.app.ui.pressScale
+import com.mavo.app.data.filterDecimalInput
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
 import com.mavo.app.ui.HeaderCreateButton
+import com.mavo.app.ui.InterFontFamily
+import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.ProductDeleteSheet
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SecondaryButton
+import com.mavo.app.ui.ShapeTokens
+import com.mavo.app.ui.Surface
+import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.WizardTitle
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.ZbField
+import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.dashboardMaxWidthDp
-import com.mavo.app.ui.LocalAppWindowSizeClass
-import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
-import com.mavo.app.ui.BrandColors
-import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.mavoInputColors
-import com.mavo.app.ui.ShapeTokens
-import com.mavo.app.ui.Surface
-import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.premiumCombinedClickable
+import com.mavo.app.ui.premiumFabEntrance
+import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalListScrollbar
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 /**
  * Dispatcher router for ProductsScreen.
@@ -204,6 +210,348 @@ private val KNOWN_GST_SLABS =
 private fun formatEditableNumber(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString()
     else java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
+private data class ProductNameSuggestion(val unit: String, val hsn: String)
+
+// Keyword -> default Unit/HSN for common Indian products, incl. romanised
+// regional names (chal/chawal/rice, atta, cheeni, tel...). Specific items
+// come first; fuzzy tiers below catch misspellings (basmeti, bsmt...).
+// Only Unit + HSN are ever suggested — never prices, tax, or stock.
+private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>> = listOf(
+    listOf("basmati") to ProductNameSuggestion("KG", "1006"),
+    // Rice: EN rice; HI/UR chawal; BN chaal/chal; MR tandul; TA arisi;
+    // TE biyyam; ML ari; KN akki; GU chokha; PA chawal; OR chaula; AS chaul/saul
+    listOf(
+        "rice", "chawal", "chaawal", "chaval", "chaul", "chaal", "chal", "charl", "chala",
+        "arisi", "biyyam", "tandul", "tandula", "akki", "chokha", "chaula", "saul", "ari"
+    ) to ProductNameSuggestion("KG", "1006"),
+    // Wheat/atta: HI gehu/gehun/atta; BN gom; MR gahu/peeth; TA godhumai/maavu;
+    // TE godhuma/pindi; ML godhumpu/maavu; KN godhi/hittu; GU ghaun/lot;
+    // PA kanaka; OR gaham; AS gom
+    listOf(
+        "atta", "aata", "wheat", "gehu", "gehun", "gom", "gahu", "godhumai", "godhuma", "godhumpu",
+        "godhi", "ghaun", "kanaka", "gaham", "maavu", "pindi", "hittu", "peeth", "lot"
+    ) to ProductNameSuggestion("KG", "1101"),
+    listOf("maida", "flour") to ProductNameSuggestion("KG", "1101"),
+    listOf("besan", "senagapindi") to ProductNameSuggestion("KG", "1106"),
+    listOf("suji", "sooji", "rava", "rave", "semolina") to ProductNameSuggestion("KG", "1103"),
+    // Poha: HI/MR poha; TA/ML aval; TE atukulu; KN avalakki; GU pauva;
+    // BN/PA chira; OR chuda; AS sira
+    listOf("poha", "aval", "atukulu", "avalakki", "pauva", "chira", "chuda", "sira") to
+            ProductNameSuggestion("KG", "1104"),
+    // Maize: HI makka/bhutta; TA/ML cholam; TE makkajonna; GU makai; PA makki
+    listOf(
+        "maize",
+        "corn",
+        "makka",
+        "makkai",
+        "bhutta",
+        "cholam",
+        "makkajonna",
+        "makai",
+        "makki"
+    ) to
+            ProductNameSuggestion("KG", "1005"),
+    listOf("ragi", "nachni", "kezhvaragu", "ragulu") to ProductNameSuggestion("KG", "1007"),
+    // Bajra: HI bajra; MR bajri; TA kambu; TE sajjalu; KN sajje; GU bajro/bajri
+    listOf("bajra", "bajri", "bajro", "kambu", "sajjalu", "sajje") to
+            ProductNameSuggestion("KG", "1008"),
+    // Sugar: HI shakkar/cheeni; BN/AS sini/chini; MR sakhar; TA seeni/sarkarai;
+    // TE chakkera; ML panchasara; KN sakkare; GU khand/sakar; PA chini
+    listOf(
+        "sugar", "cheeni", "chini", "sakkar", "shakkar", "sarkarai", "sakhar", "seeni",
+        "chakkera", "panchasara", "sakkare", "khand", "sakar", "sini"
+    ) to ProductNameSuggestion("KG", "1701"),
+    // Jaggery: HI gud; BN/AS gur; MR gul; TA vellam; TE bellam; ML sharkara;
+    // KN bella; GU gol; OR guda
+    listOf(
+        "jaggery",
+        "gur",
+        "gud",
+        "vellam",
+        "gul",
+        "bellam",
+        "sharkara",
+        "bella",
+        "gol",
+        "guda"
+    ) to
+            ProductNameSuggestion("KG", "1701"),
+    // Salt: HI namak/noon; BN lobon; MR meeth; TA/TE/ML/KN uppu;
+    // GU meethu; PA loon; OR luna; AS nimokh
+    listOf(
+        "salt",
+        "namak",
+        "nimak",
+        "uppu",
+        "lun",
+        "noon",
+        "lobon",
+        "meeth",
+        "meethu",
+        "loon",
+        "luna",
+        "nimokh"
+    ) to
+            ProductNameSuggestion("KG", "2501"),
+    // Dal: HI/BN dal; TA paruppu; TE pappu; ML parippu; KN bele; OR dali; AS dail
+    listOf(
+        "dal",
+        "daal",
+        "lentil",
+        "lentils",
+        "pulses",
+        "paruppu",
+        "pappu",
+        "parippu",
+        "bele",
+        "dali",
+        "dail"
+    ) to
+            ProductNameSuggestion("KG", "0713"),
+    // Turmeric: HI haldi; BN holud; MR halad; TA/ML manjal; TE pasupu;
+    // KN arishina; GU haldar; OR haladi; AS halodhi
+    listOf(
+        "turmeric", "haldi", "manjal", "holud", "halad", "pasupu", "arishina", "haldar",
+        "haladi", "halodhi"
+    ) to ProductNameSuggestion("KG", "0910"),
+    // Chilli: HI/MR mirchi; BN lonka; TA milagai/molagai; TE karam;
+    // ML mulaku; KN menasinkai; GU marcha; AS jola
+    listOf(
+        "chilli", "chili", "mirchi", "molagai", "milagai", "lonka", "lanka", "karam",
+        "mulaku", "menasinkai", "marcha", "jola"
+    ) to ProductNameSuggestion("KG", "0904"),
+    // Black pepper: HI kali mirch; BN golmorich; MR mire; TA milagu;
+    // TE miriyalu; ML kurumulaku; KN menasu; GU mari; OR golamoricha; AS jaluk
+    listOf(
+        "pepper", "milagu", "miriyalu", "golmorich", "mire", "kurumulaku", "menasu", "mari",
+        "golamoricha", "jaluk"
+    ) to ProductNameSuggestion("KG", "0904"),
+    // Tea: HI chai; BN cha/chaa; MR/KN chaha; TA teaneer; ML/OR/GU/PA cha; UR chaye
+    listOf("tea", "chai", "chaye", "chaha", "cha", "chaa", "teaneer", "tey") to
+            ProductNameSuggestion("KG", "0902"),
+    // Coffee: TA/TE/ML/KN kaapi; BN kopi
+    listOf("coffee", "kaapi", "kaphi", "kopi") to ProductNameSuggestion("KG", "0901"),
+    // Milk: HI doodh; BN dudh; TA paal; TE/ML paalu; KN haalu; OR khira; AS gakhir
+    listOf("milk", "doodh", "dudh", "paal", "paalu", "dudhu", "haalu", "khira", "gakhir") to
+            ProductNameSuggestion("LTR", "0401"),
+    // Curd: HI/MR/GU/PA/OR dahi; BN/AS doi; TA/ML thayir; TE perugu; KN mosaru
+    listOf("curd", "yogurt", "dahi", "thayir", "mosaru", "doi", "perugu") to
+            ProductNameSuggestion("KG", "0403"),
+    // Ghee: HI ghi; MR tup; TA/ML nei/neyy; TE neyyi; KN tuppa; OR ghia
+    listOf("ghee", "ghi", "nei", "neyy", "neii", "neyyi", "tup", "tuppa", "ghia") to
+            ProductNameSuggestion("LTR", "0405"),
+    listOf("paneer", "panir") to ProductNameSuggestion("KG", "0406"),
+    listOf("sunflower", "surajmukhi") to ProductNameSuggestion("LTR", "1512"),
+    // Mustard: HI sarso; BN sorisha; TA kadugu; TE avalu; ML kaduku;
+    // KN sasive; GU rai; OR soru... (sorisha shared)
+    listOf("mustard", "sorisha", "sarso", "sarson", "kadugu", "avalu", "kaduku", "sasive", "rai") to
+            ProductNameSuggestion("LTR", "1514"),
+    // Oil: HI/BN/MR/GU/PA/AS tel; TA ennai; TE nune; ML enna; KN enne; OR tela
+    listOf("oil", "tel", "ennay", "ennai", "tailam", "nune", "enna", "enne", "tela") to
+            ProductNameSuggestion("LTR", "1512"),
+    // Groundnut: HI moongphali; BN chinabadam; MR shengdana; TA verkadalai;
+    // TE verusenaga/palli; KN kadale; GU magphali/singdana
+    listOf(
+        "groundnut", "peanut", "moongphali", "nelakadalai", "nilakkadalai", "nilakadalai",
+        "chinabadam", "shengdana", "verkadalai", "verusenaga", "palli", "kadale", "magphali",
+        "singdana"
+    ) to ProductNameSuggestion("KG", "1202"),
+    // Cashew: HI/MR kaju; BN kajubadam; TA mundhiri; TE jeedipappu; ML kashuvandi
+    listOf("cashew", "kaju", "kajubadam", "mundhiri", "jeedipappu", "kashuvandi") to
+            ProductNameSuggestion("KG", "0801"),
+    listOf("almond", "badam", "badami") to ProductNameSuggestion("KG", "0802"),
+    // Potato: HI/BN/PA/OR/AS alu/aalu; MR batata; TA urulai; TE bangaladumpa;
+    // ML urulakizhangu; GU bataka
+    listOf(
+        "potato",
+        "aloo",
+        "alu",
+        "aalu",
+        "urulai",
+        "batata",
+        "bataka",
+        "bangaladumpa",
+        "urulakizhangu"
+    ) to ProductNameSuggestion("KG", "0701"),
+    // Onion: HI pyaz; BN peaj/piyaj; MR kanda; TA vengayam; TE ullipaya;
+    // ML savala; KN eerulli; GU dungli; OR piaja
+    listOf(
+        "onion", "pyaz", "peaj", "piyaj", "piaja", "vengayam", "kanda", "ullipaya", "savala",
+        "eerulli", "dungli"
+    ) to ProductNameSuggestion("KG", "0703"),
+    // Tomato: HI/MR/GU tamatar; TA/ML thakkali; TE/OR tamata; BN tometo; AS bilahi
+    listOf("tomato", "tometo", "tamatar", "thakkali", "tamata", "bilahi") to
+            ProductNameSuggestion("KG", "0702"),
+    // Banana: HI/GU/PA kela; BN kola; MR kele; TA vaazhai; TE arati;
+    // ML vaazha/pazham; KN bale; OR kadali
+    listOf(
+        "banana",
+        "kela",
+        "kele",
+        "kola",
+        "vazhai",
+        "vaazhai",
+        "arati",
+        "vaazha",
+        "pazham",
+        "bale",
+        "kadali"
+    ) to
+            ProductNameSuggestion("DOZ", "0803"),
+    // Apple: HI/PA seb; BN/AS apel; GU safarjan
+    listOf("apple", "apel", "seb", "safarjan") to ProductNameSuggestion("KG", "0808"),
+    // Mango: HI/BN/AS aam; MR aamba; TA/ML maampazham/mambazham; TE mamidi;
+    // GU keri; PA/OR amba
+    listOf("mango", "aam", "aamba", "amba", "mamidi", "maampazham", "mambazham", "keri") to
+            ProductNameSuggestion("KG", "0804"),
+    // Egg: HI/PA/OR anda; BN/AS dim/koni; MR ande; TA muttai; TE gudlu;
+    // ML mutta; KN motte; GU inda
+    listOf(
+        "egg",
+        "eggs",
+        "anda",
+        "ande",
+        "muttai",
+        "mutta",
+        "motte",
+        "gudlu",
+        "inda",
+        "dim",
+        "koni"
+    ) to
+            ProductNameSuggestion("PCS", "0407"),
+    // Chicken: HI/BN/GU/PA murgi; MR kombdi; TA/ML kozhi; TE kodi; KN koli;
+    // OR kukuda; AS kukura
+    listOf("chicken", "murgi", "kozhi", "kombdi", "kodi", "koli", "kukuda", "kukura") to
+            ProductNameSuggestion("KG", "0207"),
+    // Fish: BN mach; MR maasa; TA/ML meen; TE chepa; KN meenu; GU maachli;
+    // PA machli; OR macha; AS maas
+    listOf(
+        "fish",
+        "mach",
+        "machh",
+        "machli",
+        "macha",
+        "maasa",
+        "maas",
+        "meen",
+        "meenu",
+        "chepa",
+        "maachli"
+    ) to
+            ProductNameSuggestion("KG", "0302"),
+    // Honey: HI shahad; BN modhu; MR madha; TA/ML then; TE tene; KN jenu
+    listOf("honey", "shahad", "madhu", "madha", "then", "tene", "jenu") to
+            ProductNameSuggestion("KG", "0409"),
+    // Soap: HI/PA/ML sabun; BN/AS saban/sabon; MR saban; TA saippu;
+    // TE/KN sabbu; GU sabu; OR sabuna
+    listOf("soap", "sabun", "saban", "sabon", "sabuna", "sabu", "sabbu", "saippu") to
+            ProductNameSuggestion("PCS", "3401"),
+    listOf("detergent", "surf", "wheel", "tide", "ariel") to ProductNameSuggestion("KG", "3402"),
+    listOf("shampoo") to ProductNameSuggestion("PCS", "3305"),
+    listOf("toothpaste") to ProductNameSuggestion("PCS", "3306"),
+    listOf("biscuit", "biscuits", "biskut", "cookie", "cookies") to ProductNameSuggestion(
+        "PKT",
+        "1905"
+    ),
+    listOf("bread", "bun", "pav") to ProductNameSuggestion("PCS", "1905"),
+    listOf("chocolate", "choco") to ProductNameSuggestion("PCS", "1806"),
+    listOf("cement") to ProductNameSuggestion("BAG", "2523"),
+    // Notebook: BN/AS khata/bahi; MR vahi
+    listOf("notebook", "register", "khata", "bahi", "vahi") to ProductNameSuggestion("PCS", "4802"),
+    // Pen: HI/TE/PA kalam; BN/AS kolom; OR kalama; TA pena
+    listOf("pen", "ballpen", "kalam", "kolom", "kalama", "pena") to ProductNameSuggestion(
+        "PCS",
+        "9608"
+    )
+)
+
+private fun consonantSkeleton(value: String): String =
+    value.filter { it.isLetterOrDigit() && it !in "aeiou" }
+
+private fun isSubsequence(needle: String, haystack: String): Boolean {
+    var index = 0
+    for (ch in haystack) {
+        if (index < needle.length && needle[index] == ch) index++
+    }
+    return index == needle.length
+}
+
+private fun levenshtein(a: String, b: String): Int {
+    if (a.isEmpty()) return b.length
+    if (b.isEmpty()) return a.length
+    var previous = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        val current = IntArray(b.length + 1)
+        current[0] = i
+        for (j in 1..b.length) {
+            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+            current[j] = minOf(
+                previous[j] + 1,
+                current[j - 1] + 1,
+                previous[j - 1] + cost
+            )
+        }
+        previous = current
+    }
+    return previous[b.length]
+}
+
+/** Lower tier = better match; null = no match. Tiers: exact, prefix,
+ *  same consonant skeleton, edit distance 1, keyword skeleton inside token. */
+private fun keywordMatchTier(token: String, keyword: String): Int? {
+    if (token == keyword) return 0
+    if (token.length >= 3 && kotlin.math.abs(token.length - keyword.length) <= 2 &&
+        (token.startsWith(keyword) || keyword.startsWith(token))
+    ) {
+        return 1
+    }
+    val tokenSkeleton = consonantSkeleton(token)
+    val keywordSkeleton = consonantSkeleton(keyword)
+    if (tokenSkeleton.length >= 2 && tokenSkeleton == keywordSkeleton) return 2
+    // Edit-distance 1 on the raw word (short words included, e.g.
+    // char->chal), or on skeletons only when both are long enough that a
+    // 1-edit collision is unlikely (label vs lobon must not match).
+    if ((token.length >= 4 && levenshtein(token, keyword) <= 1) ||
+        (keywordSkeleton.length >= 4 && tokenSkeleton.length >= 4 &&
+                levenshtein(tokenSkeleton, keywordSkeleton) <= 1)
+    ) {
+        return 3
+    }
+    if (keywordSkeleton.length >= 4 && tokenSkeleton.length >= keywordSkeleton.length &&
+        isSubsequence(keywordSkeleton, tokenSkeleton)
+    ) {
+        return 4
+    }
+    return null
+}
+
+private fun suggestProductDefaults(rawName: String): ProductNameSuggestion? {
+    val tokens = rawName.lowercase()
+        .split(Regex("[^a-z0-9]+"))
+        .filter { it.length >= 2 }
+    if (tokens.isEmpty()) return null
+    // Also try the whole name squashed together ("bwas mti" -> "bwasmti").
+    val candidates = tokens + tokens.joinToString("")
+    var bestTier = Int.MAX_VALUE
+    var best: ProductNameSuggestion? = null
+    for ((keywords, suggestion) in PRODUCT_SUGGESTIONS) {
+        var entryTier = Int.MAX_VALUE
+        for (token in candidates) {
+            for (keyword in keywords) {
+                val tier = keywordMatchTier(token, keyword)
+                if (tier != null && tier < entryTier) entryTier = tier
+            }
+        }
+        if (entryTier < bestTier) {
+            bestTier = entryTier
+            best = suggestion
+            if (bestTier == 0) break
+        }
+    }
+    return best
+}
 
 private fun Product.toEditorState() = ProductEditorState(
     id = id,
@@ -853,10 +1201,75 @@ fun ProductEditorScreenContent(
     var editorState by remember(existingProduct?.id) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
+    // Last values we auto-filled from the name; a manually typed/differing
+    // Unit or HSN is never overwritten, and prices/tax/stock are untouched.
+    var lastAutoUnit by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
+    var lastAutoHsn by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
+
+    fun applyNameSuggestions(newName: String) {
+        val suggestion = suggestProductDefaults(newName)
+        val current = editorState
+        if (suggestion == null) {
+            // Name no longer matches anything (e.g. deleted): drop any
+            // values we auto-filled so unit/HSN don't outlive the name.
+            val clearedUnit = if (lastAutoUnit != null && current.unit == lastAutoUnit) {
+                lastAutoUnit = null
+                ""
+            } else {
+                current.unit
+            }
+            val clearedHsn = if (lastAutoHsn != null && current.hsnCode == lastAutoHsn) {
+                lastAutoHsn = null
+                ""
+            } else {
+                current.hsnCode
+            }
+            editorState = current.copy(name = newName, unit = clearedUnit, hsnCode = clearedHsn)
+            return
+        }
+        val newUnit = if (current.unit.isBlank() || current.unit == lastAutoUnit) {
+            suggestion.unit
+        } else {
+            current.unit
+        }
+        val newHsn = if (current.hsnCode.isBlank() || current.hsnCode == lastAutoHsn) {
+            suggestion.hsn
+        } else {
+            current.hsnCode
+        }
+        if (newUnit != current.unit) lastAutoUnit = newUnit
+        if (newHsn != current.hsnCode) lastAutoHsn = newHsn
+        editorState = current.copy(name = newName, unit = newUnit, hsnCode = newHsn)
+    }
     var showError by remember { mutableStateOf(false) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
-    var unitDropdownExpanded by remember { mutableStateOf(false) }
+    var showUnitCard by remember { mutableStateOf(false) }
+    val unitScrollState = rememberScrollState()
+    val unitScrollable by remember {
+        derivedStateOf { unitScrollState.maxValue > 0 }
+    }
+    // Claim scroll the unit list itself cannot use (incl. overscroll at
+    // either end) so the page behind the card never moves while the user
+    // is scrolling inside the card; touches outside still scroll the page.
+    val unitScrollBlocker = remember(unitScrollState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val canConsume = if (available.y > 0f) {
+                    unitScrollState.canScrollBackward
+                } else {
+                    unitScrollState.canScrollForward
+                }
+                return if (canConsume) Offset.Zero else available
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = available
+        }
+    }
     var gstExpanded by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
 
@@ -864,24 +1277,25 @@ fun ProductEditorScreenContent(
     val gstFocusRequester = remember { FocusRequester() }
     var isCoreDetailsExpanded by remember { mutableStateOf(true) }
     var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
-    val units = listOf(
-        "PCS",
-        "KG",
-        "G",
-        "LTR",
-        "ML",
-        "MTR",
-        "BOX",
-        "PKT",
-        "DOZ",
-        "BAG",
-        "SET",
-        "NOS",
-        "BOTTLE",
-        "STRIP",
-        "ROLL",
-        "PAIR",
-        "CARTON"
+    // Code -> full name, shown on the left/right of the unit picker card.
+    val unitOptions = listOf(
+        "PCS" to "Pieces",
+        "KG" to "Kilograms",
+        "G" to "Grams",
+        "LTR" to "Litres",
+        "ML" to "Millilitres",
+        "MTR" to "Metres",
+        "BOX" to "Box",
+        "PKT" to "Packets",
+        "DOZ" to "Dozen",
+        "BAG" to "Bag",
+        "SET" to "Set",
+        "NOS" to "Numbers",
+        "BOTTLE" to "Bottle",
+        "STRIP" to "Strip",
+        "ROLL" to "Roll",
+        "PAIR" to "Pair",
+        "CARTON" to "Carton"
     )
     val gstRates = KNOWN_GST_SLABS.sorted().map { formatEditableNumber(it) }
     val scrollState = rememberScrollState()
@@ -1074,50 +1488,136 @@ fun ProductEditorScreenContent(
                     ZbField(
                         value = editorState.name,
                         onValueChange = {
-                            editorState = editorState.copy(name = it)
+                            applyNameSuggestions(it)
                             if (it.isNotBlank()) showError = false
                         },
-                        label = "Product name *",
+                        label = "Product name",
                         placeholder = "e.g. Basmati Rice 5kg"
                     )
 
-                    ExposedDropdownMenuBox(
-                        expanded = unitDropdownExpanded,
-                        onExpandedChange = { unitDropdownExpanded = it },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         ZbField(
                             value = editorState.unit,
                             onValueChange = {
                                 editorState = editorState.copy(unit = it.uppercase())
-                                unitDropdownExpanded = true
+                                showUnitCard = true
                             },
                             label = "Unit",
                             placeholder = "e.g. PCS",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor()
-                                .focusRequester(unitFocusRequester),
+                            modifier = Modifier.fillMaxWidth(),
+                            fieldModifier = Modifier
+                                .focusRequester(unitFocusRequester)
+                                .onFocusChanged { showUnitCard = it.isFocused },
                             trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitDropdownExpanded)
+                                Icon(
+                                    AppIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = AppColors.textTertiary,
+                                    modifier = Modifier.clickable {
+                                        showUnitCard = !showUnitCard
+                                    }
+                                )
                             }
                         )
-                        val filteredUnits =
-                            units.filter { it.contains(editorState.unit, ignoreCase = true) }
-                        if (filteredUnits.isNotEmpty()) {
-                            ExposedDropdownMenu(
-                                expanded = unitDropdownExpanded,
-                                onDismissRequest = { unitDropdownExpanded = false }
+
+                        // Unit picker below the field (never above it):
+                        // darker grey card, no shadow, permanent header,
+                        // full unit name left / code right.
+                        val filteredUnits = unitOptions.filter { (code, fullName) ->
+                            code.contains(editorState.unit, ignoreCase = true) ||
+                                    fullName.contains(editorState.unit, ignoreCase = true)
+                        }
+                        if (showUnitCard && filteredUnits.isNotEmpty()) {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Surface.sectionHeaderBg
+                                ),
+                                elevation = CardDefaults.cardElevation(0.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AppColors.border)
                             ) {
-                                filteredUnits.forEach { unitOpt ->
-                                    DropdownMenuItem(
-                                        text = { Text(unitOpt) },
-                                        onClick = {
-                                            editorState = editorState.copy(unit = unitOpt)
-                                            unitDropdownExpanded = false
-                                            unitFocusRequester.requestFocus()
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(AppColors.border)
+                                            .padding(
+                                                start = 16.dp,
+                                                end = 16.dp + if (unitScrollable) 12.dp else 0.dp,
+                                                top = 10.dp,
+                                                bottom = 10.dp
+                                            ),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Unit Name",
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                        Text(
+                                            "Code",
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    HorizontalDivider(color = AppColors.divider)
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 180.dp)
+                                            .nestedScroll(unitScrollBlocker)
+                                            .verticalScroll(unitScrollState)
+                                            .verticalListScrollbar(unitScrollState)
+                                            .padding(vertical = 4.dp)
+                                    ) {
+                                        filteredUnits.forEachIndexed { index, (code, fullName) ->
+                                            if (index > 0) {
+                                                HorizontalDivider(
+                                                    color = AppColors.divider,
+                                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        editorState =
+                                                            editorState.copy(unit = code)
+                                                        showUnitCard = false
+                                                    }
+                                                    .padding(
+                                                        start = 16.dp,
+                                                        end = 16.dp +
+                                                                if (unitScrollable) 12.dp else 0.dp,
+                                                        top = 10.dp,
+                                                        bottom = 10.dp
+                                                    ),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    fullName,
+                                                    color = AppColors.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    code,
+                                                    color = AppColors.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -1147,6 +1647,8 @@ fun ProductEditorScreenContent(
                             onExpandedChange = { gstExpanded = it },
                             modifier = Modifier.weight(1f)
                         ) {
+                            val fillMaxWidth = Modifier
+                                .fillMaxWidth()
                             ZbField(
                                 value = editorState.gstRate,
                                 onValueChange = {
@@ -1154,9 +1656,7 @@ fun ProductEditorScreenContent(
                                     gstExpanded = true
                                 },
                                 label = "Tax rate (%)",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor()
+                                modifier = fillMaxWidth.menuAnchor(fillMaxWidth.type, enabled)
                                     .focusRequester(gstFocusRequester),
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
@@ -1195,13 +1695,13 @@ fun ProductEditorScreenContent(
                         DecimalField(
                             value = editorState.saleRate,
                             onValueChange = { editorState = editorState.copy(saleRate = it) },
-                            label = "Sale price *",
+                            label = "Sale price",
                             modifier = Modifier.weight(1f)
                         )
                         DecimalField(
                             value = editorState.purchaseRate,
                             onValueChange = { editorState = editorState.copy(purchaseRate = it) },
-                            label = "Purchase price *",
+                            label = "Purchase price",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1367,17 +1867,25 @@ private fun CollapsibleSectionCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+        elevation = CardDefaults.cardElevation(0.dp),
         border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Header band: deeper grey whether collapsed or expanded, so
+            // it reads as its own section above the normal-colour body.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggle),
+                    .background(
+                        AppColors.border,
+                        if (isExpanded) {
+                            RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                        } else {
+                            RoundedCornerShape(16.dp)
+                        }
+                    )
+                    .clickable(onClick = onToggle)
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1389,7 +1897,7 @@ private fun CollapsibleSectionCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Surface.sectionHeaderBg),
+                            .background(AppColors.cardBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1423,8 +1931,9 @@ private fun CollapsibleSectionCard(
                 )
             }
             if (isExpanded) {
-                Spacer(modifier = Modifier.height(16.dp))
-                content()
+                Column(modifier = Modifier.padding(16.dp)) {
+                    content()
+                }
             }
         }
     }

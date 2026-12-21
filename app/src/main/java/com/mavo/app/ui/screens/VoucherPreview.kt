@@ -2,152 +2,140 @@
 
 package com.mavo.app.ui.screens
 
-import android.app.DatePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import android.view.ContextThemeWrapper
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.text.TextRecognition
-import com.mavo.app.data.*
-import com.mavo.app.data.copyUriToInternalStorage
-import com.mavo.app.data.filterDecimalInput
-import com.mavo.app.data.filterHsnInput
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.VoucherItem
-import com.mavo.app.R
-import com.mavo.app.services.configureInvoiceWebView
-import com.mavo.app.services.ExportStorageManager
-import com.mavo.app.services.ExportTarget
-import com.mavo.app.services.InvoiceGenerator
-import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.premiumCombinedClickable
-import com.mavo.app.ui.premiumFabEntrance
-import com.mavo.app.ui.pressScale
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.*
-import com.mavo.app.ui.blocksContent
-import com.mavo.app.ui.ChipRow
-import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.EmptyState
-import com.mavo.app.ui.LabeledStepProgress
+import com.mavo.app.data.filterDecimalInput
+import com.mavo.app.data.filterHsnInput
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.LoadingCard
 import com.mavo.app.ui.LoadingRoundedPlaceholder
 import com.mavo.app.ui.LoadingText
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.PrimaryButton
+import com.mavo.app.ui.RetailTextField
 import com.mavo.app.ui.ScreenBorder
-import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SecondaryButton
-import com.mavo.app.ui.SegmentedTabs
-import com.mavo.app.ui.StepProgress
-import com.mavo.app.ui.UiLoadStateNotice
-import com.mavo.app.ui.UniversalSelectionController
-import com.mavo.app.ui.UniversalSelectionIndicator
-import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.WizardHeader
-import com.mavo.app.ui.WizardTitle
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
-import com.mavo.app.ui.darkDropdownItemColors
-import com.mavo.app.ui.Ink
-import com.mavo.app.ui.InterFontFamily
-import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.TextDark
 import com.mavo.app.ui.TextGray
 import com.mavo.app.ui.TextHint
 import com.mavo.app.ui.ThemeColors
-import com.mavo.app.ui.UiLoadState
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.*
-import java.util.UUID
-import kotlin.coroutines.resume
+import com.mavo.app.ui.darkDropdownItemColors
+import com.mavo.app.ui.mavoInputColors
+import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlin.coroutines.resume
 
 internal data class JournalUiRow(
     val id: String = UUID.randomUUID().toString(),
@@ -642,7 +630,7 @@ fun VoucherTicketPreview(
     party: com.mavo.app.data.Party?,
     voucherNo: String,
     voucherDate: Long,
-    lineItems: List<com.mavo.app.data.VoucherItem>,
+    lineItems: List<VoucherItem>,
     additionalCharges: List<com.mavo.app.data.AdditionalCharge>,
     taxableAmount: Double,
     cgst: Double,
@@ -673,7 +661,7 @@ fun VoucherTicketPreview(
         else -> if (profile?.gstin?.isNotBlank() == true) "TAX INVOICE" else "INVOICE"
     }
 
-    val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH)
+    val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
     val dateStr = dateFormat.format(java.util.Date(voucherDate))
     // Ticket inverts in dark mode: inverseSurface flips the black header strip
     // to light, surface/onSurface turn the white paper + black ink dark.
@@ -776,7 +764,7 @@ fun VoucherTicketPreview(
                             .background(AppColors.success, RoundedCornerShape(2.dp))
                     )
                     Text(
-                        text = voucherTitle.uppercase(java.util.Locale.ENGLISH),
+                        text = voucherTitle.uppercase(Locale.ENGLISH),
                         color = ticketScheme.inverseOnSurface,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -1795,7 +1783,7 @@ internal fun VoucherPrintPreviewSkeleton() {
 
 private val GST_OPTIONS = listOf(0.0, 5.0, 12.0, 18.0, 28.0)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VoucherItemEntrySheet(
     products: List<Product>,
@@ -1814,7 +1802,10 @@ fun VoucherItemEntrySheet(
     val fieldColors = mavoInputColors()
     val isEditing = existingItem != null
 
-    var productName by remember { mutableStateOf(existingItem?.productName ?: "") }
+    var productNameValue by remember {
+        mutableStateOf(TextFieldValue(existingItem?.productName ?: ""))
+    }
+    val productName = productNameValue.text
     var productId by remember { mutableStateOf(existingItem?.productId ?: "") }
     var hsnCode by remember { mutableStateOf(existingItem?.hsnCode ?: "") }
     var qtyText by remember {
@@ -1841,6 +1832,33 @@ fun VoucherItemEntrySheet(
     }
 
     var showProductDropdown by remember { mutableStateOf(false) }
+    val productDropdownScrollState = rememberScrollState()
+    // Claim scroll the dropdown list itself cannot use, so dragging there
+    // never drags the sheet or the outer sheet column behind it.
+    val dropdownScrollBlocker = remember(productDropdownScrollState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val canConsume = if (available.y > 0f) {
+                    productDropdownScrollState.canScrollBackward
+                } else {
+                    productDropdownScrollState.canScrollForward
+                }
+                return if (canConsume) Offset.Zero else available
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = available
+        }
+    }
+    val dropdownScrollable by remember {
+        derivedStateOf { productDropdownScrollState.maxValue > 0 }
+    }
+    val qtyFocusRequester = remember { FocusRequester() }
+    var focusQty by remember { mutableStateOf(false) }
+    val nameFocusRequester = remember { FocusRequester() }
     var nameError by remember { mutableStateOf(false) }
     var qtyError by remember { mutableStateOf(false) }
     var rateError by remember { mutableStateOf(false) }
@@ -1865,7 +1883,12 @@ fun VoucherItemEntrySheet(
     fun applyProductSelection(prod: Product) {
         Snapshot.withMutableSnapshot {
             productId = prod.id
-            productName = prod.name
+            // Cursor lands after the selected name, not wherever it was.
+            productNameValue = TextFieldValue(
+                text = prod.name,
+                selection = TextRange(prod.name.length)
+            )
+            focusQty = true
             hsnCode = prod.hsnCode
             unit = prod.unit
             rateText = (if (isPurchase) prod.purchaseRate else prod.saleRate).let {
@@ -1886,23 +1909,54 @@ fun VoucherItemEntrySheet(
         }
     }
 
+    LaunchedEffect(focusQty) {
+        if (focusQty) {
+            qtyFocusRequester.requestFocus()
+            focusQty = false
+        }
+    }
+
+    // One tap on Add Item: sheet opens with the name field focused and
+    // the keyboard (and product dropdown) already up.
+    LaunchedEffect(Unit) {
+        if (!isEditing) nameFocusRequester.requestFocus()
+    }
+
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
 
+    val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     ModalBottomSheet(
         sheetState = sheetState,
+        // Default 640dp cap leaves large side gaps on portrait tablets.
+        sheetMaxWidth = if (isTablet) 800.dp else BottomSheetDefaults.SheetMaxWidth,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        // The Add button sits outside the scrolling fields: while the
+        // keyboard is up the sheet takes most of the window and the button
+        // sticks above the keyboard; with it down the sheet wraps content
+        // and the button stays where it always was.
+        val imeVisible = WindowInsets.isImeVisible
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .then(if (imeVisible) Modifier.fillMaxHeight() else Modifier)
+                // No own imePadding(): ModalBottomSheet already lifts the
+                // sheet above the keyboard; adding it again here left a
+                // keyboard-sized gap under the pinned button.
+                .padding(start = 16.dp, end = 16.dp),
+            // Wider spacing on tablets also lifts the sheet top a little.
+            verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (imeVisible) Modifier.weight(1f) else Modifier)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)
+            ) {
             Text(
                 if (isEditing) "Edit Item" else "Add Item",
                 fontSize = 18.sp,
@@ -1940,66 +1994,13 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-            // Dropdown list shown ABOVE the text field when expanded, with dividers
+                // Dropdown list below the name field when expanded (the chevron
+                // points down), with a permanent Item Name / Rate header.
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (showProductDropdown && filteredProducts.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                        elevation = CardDefaults.cardElevation(4.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, AppColors.border)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 200.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 4.dp)
-                        ) {
-                            filteredProducts.forEachIndexed { index, prod ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        color = AppColors.divider,
-                                        modifier = Modifier.padding(horizontal = 12.dp)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            applyProductSelection(prod)
-                                            showProductDropdown = false
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            prod.name,
-                                            color = TextDark,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp
-                                        )
-                                        Text(
-                                            "HSN: ${prod.hsnCode} | Rate: ₹${prod.saleRate}",
-                                            color = TextGray,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 OutlinedTextField(
-                    value = productName,
+                    value = productNameValue,
                     onValueChange = {
-                        productName = it
+                        productNameValue = it
                         productId = ""
                         showProductDropdown = true
                         nameError = false
@@ -2007,8 +2008,10 @@ fun VoucherItemEntrySheet(
                     placeholder = { Text("Search or type product name", color = TextHint) },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(nameFocusRequester)
                         .onFocusChanged { if (it.isFocused) showProductDropdown = true },
                     colors = fieldColors,
+                    shape = ShapeTokens.input,
                     singleLine = true,
                     trailingIcon = {
                         Icon(
@@ -2021,6 +2024,112 @@ fun VoucherItemEntrySheet(
                         )
                     }
                 )
+
+                if (showProductDropdown && filteredProducts.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Surface.sectionHeaderBg
+                        ),
+                        elevation = CardDefaults.cardElevation(0.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, AppColors.border)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(AppColors.border)
+                                    .padding(
+                                        start = 16.dp,
+                                        end = 16.dp + if (dropdownScrollable) 12.dp else 0.dp,
+                                        top = 10.dp,
+                                        bottom = 10.dp
+                                    ),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Item Name",
+                                    color = TextDark,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    "Rate",
+                                    color = TextDark,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            HorizontalDivider(color = AppColors.divider)
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    // Bounded to three rows; scrolls inside
+                                    // the card (under the permanent header)
+                                    // when there are more products.
+                                    .heightIn(max = 188.dp)
+                                    .nestedScroll(dropdownScrollBlocker)
+                                    .verticalScroll(productDropdownScrollState)
+                                    .verticalListScrollbar(productDropdownScrollState)
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                filteredProducts.forEachIndexed { index, prod ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = AppColors.divider,
+                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                applyProductSelection(prod)
+                                                showProductDropdown = false
+                                            }
+                                            .padding(
+                                                start = 16.dp,
+                                                // Shift clear of the scrollbar thumb while it shows.
+                                                end = 16.dp + if (dropdownScrollable) 12.dp else 0.dp,
+                                                top = 10.dp,
+                                                bottom = 10.dp
+                                            ),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                prod.name,
+                                                color = TextDark,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                "HSN: ${prod.hsnCode}",
+                                                color = TextGray,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = Utils.formatIndianCurrency(
+                                                if (isPurchase) prod.purchaseRate else prod.saleRate
+                                            ),
+                                            color = TextDark,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (nameError) Text(
                 "Product name is required",
@@ -2028,14 +2137,28 @@ fun VoucherItemEntrySheet(
                 fontSize = 11.sp
             )
 
+                // While the product list is open every other field is disabled
+                // (only the name field stays editable) until a product is picked.
+                val fieldsDimmed = if (showProductDropdown) 0.45f else 1f
+
             // FIELD 2 — HSN
-            Text("HSN/SAC Code", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "HSN/SAC Code",
+                    color = TextDark,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.alpha(fieldsDimmed)
+                )
             OutlinedTextField(
                 value = hsnCode,
+                enabled = !showProductDropdown,
                 onValueChange = { hsnCode = filterHsnInput(it) },
                 placeholder = { Text("Numbers only", color = TextHint) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(fieldsDimmed),
                 colors = fieldColors,
+                shape = ShapeTokens.input,
                 singleLine = true
             )
 
@@ -2053,14 +2176,19 @@ fun VoucherItemEntrySheet(
                         "Quantity",
                         color = TextDark,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.alpha(fieldsDimmed)
                     )
                     DecimalInputField(
                         value = qtyText,
+                        enabled = !showProductDropdown,
                         onValueChange = { qtyText = it; qtyError = false },
                         label = "",
                         isError = qtyError,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(fieldsDimmed)
+                            .focusRequester(qtyFocusRequester)
                     )
                     if (qtyError) Text(
                         "Qty > 0 required",
@@ -2074,13 +2202,23 @@ fun VoucherItemEntrySheet(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Unit", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Unit",
+                        color = TextDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.alpha(fieldsDimmed)
+                    )
                     OutlinedTextField(
                         value = unit,
+                        enabled = !showProductDropdown,
                         onValueChange = { unit = it },
                         placeholder = { Text("e.g. PCS", color = TextHint) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(fieldsDimmed),
                         colors = fieldColors,
+                        shape = ShapeTokens.input,
                         singleLine = true,
                         textStyle = TextStyle(
                             color = AppColors.textPrimary,
@@ -2105,15 +2243,19 @@ fun VoucherItemEntrySheet(
                         "Rate (₹)",
                         color = TextDark,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.alpha(fieldsDimmed)
                     )
                     DecimalInputField(
                         value = rateText,
+                        enabled = !showProductDropdown,
                         onValueChange = { rateText = it; rateError = false },
                         label = "",
                         isError = rateError,
                         prefix = { Text("₹", color = TextDark) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(fieldsDimmed)
                     )
                     if (rateError) Text(
                         "Rate > 0 required",
@@ -2128,7 +2270,9 @@ fun VoucherItemEntrySheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(fieldsDimmed),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -2143,13 +2287,14 @@ fun VoucherItemEntrySheet(
                             color = AppColors.primaryText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable {
+                            modifier = Modifier.clickable(enabled = !showProductDropdown) {
                                 discountType = if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
                             }
                         )
                     }
                     DecimalInputField(
                         value = discountText,
+                        enabled = !showProductDropdown,
                         onValueChange = { discountText = it },
                         label = "",
                         placeholder = {
@@ -2164,14 +2309,22 @@ fun VoucherItemEntrySheet(
                                 color = TextDark
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(fieldsDimmed)
                     )
                 }
             }
 
             // GST Rate
             if (hasGst) {
-                Text("GST Rate", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "GST Rate",
+                    color = TextDark,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.alpha(fieldsDimmed)
+                )
                 if (globalGstEnabled) {
                     AssistChip(
                         onClick = {},
@@ -2191,13 +2344,16 @@ fun VoucherItemEntrySheet(
                     ) {
                         OutlinedTextField(
                             value = "${gstRate.toInt()}%",
+                            enabled = !showProductDropdown,
                             onValueChange = {},
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded) },
                             modifier = Modifier
                                 .menuAnchor()
-                                .fillMaxWidth(),
-                            colors = fieldColors
+                                .fillMaxWidth()
+                                .alpha(fieldsDimmed),
+                            colors = fieldColors,
+                            shape = ShapeTokens.input
                         )
                         ExposedDropdownMenu(
                             expanded = gstExpanded,
@@ -2222,14 +2378,16 @@ fun VoucherItemEntrySheet(
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 elevation = CardDefaults.cardElevation(0.dp),
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Surface.cardBorder)
+                border = BorderStroke(1.dp, Surface.cardBorder)
             ) {
                 Column(Modifier.padding(16.dp)) {
                     CalcLine("Net Item total", Utils.formatIndianCurrency(itemTotal), bold = true)
                 }
             }
 
-            // Bottom Add button only
+            }
+
+            // Bottom Add button only — pinned, never under the keyboard.
             Button(
                 onClick = {
                     nameError = productName.isBlank()
@@ -2259,7 +2417,11 @@ fun VoucherItemEntrySheet(
                     onSave(item)
                     onDismiss()
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Stick close to the keyboard while it is up; the old
+                    // 32dp bottom padding only applies with it down.
+                    .padding(bottom = if (imeVisible) 12.dp else 32.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
                 Text(
@@ -2300,6 +2462,7 @@ fun DecimalInputField(
     label: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
+    enabled: Boolean = true,
     prefix: @Composable (() -> Unit)? = null,
     suffix: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null
@@ -2319,6 +2482,7 @@ fun DecimalInputField(
 
     OutlinedTextField(
         value = displayValue,
+        enabled = enabled,
         onValueChange = { newVal ->
             val filtered = filterDecimalInput(newVal)
             displayValue = filtered
@@ -2355,6 +2519,7 @@ fun DecimalInputField(
         isError = isError,
         prefix = prefix,
         suffix = suffix,
+        shape = ShapeTokens.input,
         colors = mavoInputColors(),
         textStyle = TextStyle(
             color = AppColors.textPrimary,

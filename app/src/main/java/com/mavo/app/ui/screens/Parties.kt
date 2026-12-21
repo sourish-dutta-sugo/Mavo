@@ -4,42 +4,81 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.*
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -47,46 +86,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.mavo.app.data.*
+import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
-import com.mavo.app.ui.m3SpringPress
-import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.premiumCombinedClickable
-import com.mavo.app.ui.premiumFabEntrance
-import com.mavo.app.ui.pressScale
+import com.mavo.app.data.Utils
+import com.mavo.app.data.filterDecimalInput
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.GstinValidationFeedback
 import com.mavo.app.ui.LoadingCard
 import com.mavo.app.ui.LoadingListItem
 import com.mavo.app.ui.LoadingText
+import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.PartyDeleteSheet
-import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.PinAutoFillEffect
-import com.mavo.app.ui.RetailTextField
-import com.mavo.app.ui.ScreenBorder
-import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SegmentedTabs
+import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.StateDropdownMenu
+import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.*
-import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.mavoInputColors
-import java.util.UUID
-import kotlinx.coroutines.delay
+import com.mavo.app.ui.parseGstinInput
+import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.premiumCombinedClickable
+import com.mavo.app.ui.valueOrEmpty
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * Dispatcher router for PartiesScreen.
@@ -165,8 +203,7 @@ fun PartiesScreenContent(
         derivedStateOf { parties.associateBy { it.id } }
     }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var searchQuery by remember { mutableStateOf("") }
+    val context = LocalContext.current
     var selectedTypeFilter by remember { mutableStateOf("ALL") } // "ALL", "CUSTOMER", "SUPPLIER"
     var showAddPartyForm by remember { mutableStateOf(false) }
     var editingPartyId by remember { mutableStateOf<String?>(null) }
@@ -221,17 +258,12 @@ fun PartiesScreenContent(
         }
     }
 
-    val filteredParties by remember(parties, searchQuery, selectedTypeFilter) {
+    val filteredParties by remember(parties, selectedTypeFilter, partyBalances) {
         derivedStateOf {
             parties.filter { p ->
-                val matchesSearch = p.name.contains(searchQuery, ignoreCase = true) ||
-                        (p.phone.contains(searchQuery)) ||
-                        (p.gstin?.contains(searchQuery, ignoreCase = true) ?: false)
-                val matchesType =
-                    selectedTypeFilter == "ALL" || p.type == selectedTypeFilter || p.type == "BOTH" ||
-                            (selectedTypeFilter == "OVERDUE" && (partyBalances[p.id]
-                                ?: 0.0) > 0.005)
-                matchesSearch && matchesType
+                selectedTypeFilter == "ALL" || p.type == selectedTypeFilter || p.type == "BOTH" ||
+                        (selectedTypeFilter == "OVERDUE" && (partyBalances[p.id]
+                            ?: 0.0) > 0.005)
             }
         }
     }
@@ -399,34 +431,22 @@ fun PartiesScreenContent(
                                 ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                SearchField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    placeholder = "Search parties…",
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                // Filter Segmented Tabs (compact: list pane is ~350dp wide)
-                                SegmentedTabs(
-                                    options = listOf("All", "Customer", "Supplier", "Overdue"),
-                                    selectedIndex = when (selectedTypeFilter) {
-                                        "CUSTOMER" -> 1
-                                        "SUPPLIER" -> 2
-                                        "OVERDUE" -> 3
-                                        else -> 0
-                                    },
-                                    onSelect = { index ->
-                                        selectedTypeFilter =
-                                            listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    fontSize = if (isTablet) 13.sp else 14.sp
-                                )
-                            }
+                            // Filter Segmented Tabs (compact: list pane is ~350dp wide)
+                            SegmentedTabs(
+                                options = listOf("All", "Customer", "Supplier", "Overdue"),
+                                selectedIndex = when (selectedTypeFilter) {
+                                    "CUSTOMER" -> 1
+                                    "SUPPLIER" -> 2
+                                    "OVERDUE" -> 3
+                                    else -> 0
+                                },
+                                onSelect = { index ->
+                                    selectedTypeFilter =
+                                        listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                fontSize = if (isTablet) 13.sp else 14.sp
+                            )
 
                             val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
                             val totalPayables =
@@ -458,7 +478,7 @@ fun PartiesScreenContent(
                                 ) {
                                     Card(
                                         shape = RoundedCornerShape(16.dp),
-                                        border = androidx.compose.foundation.BorderStroke(
+                                        border = BorderStroke(
                                             1.dp,
                                             AppColors.border
                                         ),
@@ -679,12 +699,6 @@ fun PartiesScreenContent(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        SearchField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "Search parties…",
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         // Filter Buttons Row
                         SegmentedTabs(
                             options = listOf("All", "Customer", "Supplier", "Overdue"),
@@ -729,7 +743,7 @@ fun PartiesScreenContent(
                             ) {
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    border = androidx.compose.foundation.BorderStroke(
+                                    border = BorderStroke(
                                         1.dp,
                                         AppColors.border
                                     ),
@@ -905,6 +919,12 @@ private fun GroupedPartySurface(
     onPartySelected: (String) -> Unit,
     onAddPartyClick: () -> Unit = {}
 ) {
+    val partyListState = rememberLazyListState()
+    val partyListScrollable by remember {
+        derivedStateOf {
+            partyListState.canScrollForward || partyListState.canScrollBackward
+        }
+    }
     ZbCard(
         modifier = modifier.fillMaxWidth(),
         contentPadding = 0
@@ -955,10 +975,16 @@ private fun GroupedPartySurface(
         HorizontalDivider(color = AppColors.divider)
 
         LazyColumn(
+            state = partyListState,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = if (isTablet) 504.dp else 440.dp),
-            contentPadding = PaddingValues(bottom = 0.dp)
+                .heightIn(max = if (isTablet) 504.dp else 440.dp)
+                .lazyListScrollbar(partyListState),
+            // Shift clear of the scrollbar thumb while it shows.
+            contentPadding = PaddingValues(
+                end = if (partyListScrollable) 12.dp else 0.dp,
+                bottom = 0.dp
+            )
         ) {
             if (partiesGroup.isEmpty()) {
                 item(key = "__placeholder__") {
@@ -1089,7 +1115,7 @@ private fun PartyListRow(
 private fun CollapsibleSectionCard(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     isExpanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2129,7 +2155,7 @@ fun PartyDetailScreenContent(
                 }
             }
         } else {
-            val p = party!!
+            val p = party
             val pName = p.name
 
             var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.MotionSettings.immersive) }
@@ -2244,7 +2270,7 @@ fun PartyDetailScreenContent(
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
-                                            p.gstin!!,
+                                            p.gstin,
                                             fontSize = 15.sp,
                                             color = AppColors.textPrimary
                                         )

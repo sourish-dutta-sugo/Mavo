@@ -1,143 +1,153 @@
 package com.mavo.app.ui.screens
 
-import com.mavo.app.ui.*
-
-import com.mavo.app.ui.AppIcons
 import android.app.DatePickerDialog
 import android.view.ContextThemeWrapper
-import com.mavo.app.R
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
-
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.BiasAlignment
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import kotlinx.coroutines.launch
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import com.mavo.app.data.*
-import com.mavo.app.services.ExportStorageManager
-import com.mavo.app.services.ExportTarget
+import com.mavo.app.R
+import com.mavo.app.data.AdditionalCharge
+import com.mavo.app.data.BusinessProfile
+import com.mavo.app.data.Party
+import com.mavo.app.data.Product
+import com.mavo.app.data.ReceiptAllocation
+import com.mavo.app.data.Utils
+import com.mavo.app.data.Voucher
+import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.VoucherSaveExtras
+import com.mavo.app.data.copyUriToInternalStorage
+import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.configureInvoiceWebView
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.UiLoadState
-import com.mavo.app.ui.UiLoadStateNotice
-import com.mavo.app.ui.blocksContent
-import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.premiumCombinedClickable
-import com.mavo.app.ui.ChipRow
-import com.mavo.app.ui.EmptyState
-import com.mavo.app.ui.ScreenBorder
-import com.mavo.app.ui.SearchField
-import com.mavo.app.ui.SegmentedTabs
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.LabeledStepProgress
 import com.mavo.app.ui.PrimaryButton
-import com.mavo.app.ui.SecondaryButton
-import com.mavo.app.ui.StepProgress
-import com.mavo.app.ui.WizardHeader
-import com.mavo.app.ui.WizardTitle
-import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.premiumFabEntrance
-import com.mavo.app.ui.pressScale
-import com.mavo.app.ui.UniversalSelectionController
-import com.mavo.app.ui.UniversalSelectionIndicator
-import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.Ink
-import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.RetailTextField
+import com.mavo.app.ui.ScreenBorder
+import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
-import com.mavo.app.ui.LoadingCard
-import com.mavo.app.ui.LoadingRoundedPlaceholder
-import com.mavo.app.ui.LoadingText
+import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.mavoInputColors
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.BackHandler
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.style.TextOverflow
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import com.mavo.app.data.copyUriToInternalStorage
-import kotlinx.coroutines.suspendCancellableCoroutine
-import java.io.File
-import kotlin.coroutines.resume
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
+import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.flow.firstOrNull
-import java.util.*
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
 internal data class ParsedBillItemDraft(
     val id: String = UUID.randomUUID().toString(),
@@ -415,7 +425,7 @@ fun NewVoucherScreen(
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val vouchers by viewModel.vouchers.collectAsState()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsState()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     // Tablet columns only on tablet-class devices; a phone in landscape
     // keeps phone sizing.
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
@@ -578,7 +588,7 @@ fun NewVoucherScreen(
             directAmountText = voucher.netAmount.takeIf { it > 0.0 }?.let {
                 if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
             }.orEmpty()
-            narration = voucher.narration ?: ""
+            narration = voucher.narration
             chequeNo = voucher.chequeNo.orEmpty()
             chequeDate = voucher.chequeDate ?: voucher.date
             bankName = voucher.bankName.orEmpty()
@@ -775,7 +785,6 @@ fun NewVoucherScreen(
 
     // Dialog trigger flags
     var showUpiPaymentDialog by remember { mutableStateOf(false) }
-    var showConfirmSaveDialog by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var saveShouldPrint by remember { mutableStateOf(false) }
     var showPrintReceiptDialog by remember { mutableStateOf(false) }
@@ -797,16 +806,16 @@ fun NewVoucherScreen(
         coroutineScope.launch {
             runCatching {
                 com.mavo.app.services.ExportStorageManager.writeFileToUri(context, sourceFile, uri)
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Invoice saved successfully",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             }.onFailure {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     it.message ?: "Failed to save PDF",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             }
             if (navigateBackAfterPdfSave) {
@@ -1201,12 +1210,26 @@ fun NewVoucherScreen(
         }
     }
 
+    // Assigned below (after validation helpers); declared here so
+    // validateAndSave can post directly without a confirmation dialog.
+    var saveTheVoucher: (Boolean, Boolean) -> Unit = { _, _ -> }
+
+    // Tapping Post posts immediately (UPI print still goes via its dialog).
+    fun postValidatedVoucher() {
+        val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
+        if (saveShouldPrint && paymentMode == "UPI" && isSaleOrReturn) {
+            showUpiPaymentDialog = true
+        } else {
+            saveTheVoucher(saveShouldPrint, false)
+        }
+    }
+
     val validateAndSave: (Boolean) -> Unit = { shouldPrint ->
         if (isCopyingAttachment) {
-            android.widget.Toast.makeText(
+            Toast.makeText(
                 context,
                 "Please wait for the attachment to finish copying",
-                android.widget.Toast.LENGTH_LONG
+                Toast.LENGTH_LONG
             ).show()
         } else if (isSaving) {
             // Ignore double-tap while a save is already in flight.
@@ -1225,115 +1248,115 @@ fun NewVoucherScreen(
                         ((debit > 0.0 || credit > 0.0) && row.accountHead.isBlank())
             }
             if (voucherNo.trim().isBlank()) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Voucher Number is missing",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (hasInvalidRows) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Each journal row needs an account and one amount.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (!hasValidRows) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Add at least two journal rows.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (totalDr <= 0.0 || totalCr <= 0.0 || kotlin.math.abs(totalDr - totalCr) > 0.005) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Total DR must equal total CR.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else {
                 saveShouldPrint = false
-                showConfirmSaveDialog = true
+                postValidatedVoucher()
             }
         } else {
             val isBill = selectedType !in itemlessVoucherTypes
             if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && selectedSourceVoucherId == null) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Select the original invoice first.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && lineItems.none { it.qty > 0.0 }) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Keep at least one return quantity above zero.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (isBill && lineItems.isEmpty()) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Add at least 1 item",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (isBill && selectedType !in setOf("SALE_RETURN", "PURCHASE_RETURN") &&
                 lineItems.any { it.qty <= 0.0 || it.rate <= 0.0 }
             ) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Every item needs quantity and rate above zero",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (netAmount.value <= 0.0) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Total amount must be greater than zero",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (selectedType in setOf("INCOME", "EXPENSE") && financialCategory.isBlank()) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Choose a category before posting.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (selectedType == "SALE" && paymentMode == "PART PAYMENT" && (partialAmountPaidText.toDoubleOrNull()
                     ?: 0.0) <= 0.0
             ) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Enter part payment amount.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (selectedType == "SALE" && paymentMode == "PART PAYMENT" && (partialAmountPaidText.toDoubleOrNull()
                     ?: 0.0) >= netAmount.value
             ) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Part payment must be less than net total.",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (paymentMode == "CHEQUE" && (chequeNo.isBlank() || bankName.isBlank())) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Main Cheque details are missing",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (voucherNo.trim().isBlank()) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Voucher Number is missing",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else if (needsPartyForVoucher && selectedParty == null) {
-                android.widget.Toast.makeText(
+                Toast.makeText(
                     context,
                     "Cannot save: Party is required for this voucher type",
-                    android.widget.Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG
                 ).show()
             } else {
                 saveShouldPrint = shouldPrint
-                showConfirmSaveDialog = true
+                postValidatedVoucher()
             }
         }
     }
 
-    val saveTheVoucher: (Boolean, Boolean) -> Unit = { shouldPrint, saveAsDraft ->
+    saveTheVoucher = { shouldPrint, saveAsDraft ->
         if (isSaving) {
             // In flight
         } else if (selectedType == "JOURNAL") {
@@ -2071,19 +2094,21 @@ fun NewVoucherScreen(
                                     if (formStep == 1) {
                                         PrimaryButton(
                                             label = "Continue",
+                                            containerColor = ThemeColors.utilityBg,
+                                            contentColor = ThemeColors.utilityContent,
                                             onClick = {
                                                 when {
                                                     voucherNo.trim()
-                                                        .isBlank() -> android.widget.Toast.makeText(
+                                                        .isBlank() -> Toast.makeText(
                                                         context,
                                                         "Voucher number is required",
-                                                        android.widget.Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT
                                                     ).show()
 
-                                                    needsPartyForVoucher && selectedParty == null -> android.widget.Toast.makeText(
+                                                    needsPartyForVoucher && selectedParty == null -> Toast.makeText(
                                                         context,
                                                         "Select a party to continue",
-                                                        android.widget.Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT
                                                     ).show()
 
                                                     else -> coroutineScope.launch {
@@ -2154,19 +2179,21 @@ fun NewVoucherScreen(
                                     1 -> {
                                         PrimaryButton(
                                             label = "Continue",
+                                            containerColor = ThemeColors.utilityBg,
+                                            contentColor = ThemeColors.utilityContent,
                                             onClick = {
                                                 when {
                                                     voucherNo.trim()
-                                                        .isBlank() -> android.widget.Toast.makeText(
+                                                        .isBlank() -> Toast.makeText(
                                                         context,
                                                         "Voucher number is required",
-                                                        android.widget.Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT
                                                     ).show()
 
-                                                    needsPartyForVoucher && selectedParty == null -> android.widget.Toast.makeText(
+                                                    needsPartyForVoucher && selectedParty == null -> Toast.makeText(
                                                         context,
                                                         "Select a party to continue",
-                                                        android.widget.Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT
                                                     ).show()
 
                                                     else -> coroutineScope.launch {
@@ -2181,12 +2208,14 @@ fun NewVoucherScreen(
                                     2 -> {
                                         PrimaryButton(
                                             label = "Review",
+                                            containerColor = ThemeColors.utilityBg,
+                                            contentColor = ThemeColors.utilityContent,
                                             onClick = {
                                                 if (selectedType !in itemlessVoucherTypes && lineItems.isEmpty()) {
-                                                    android.widget.Toast.makeText(
+                                                    Toast.makeText(
                                                         context,
                                                         "Add at least one item",
-                                                        android.widget.Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT
                                                     ).show()
                                                 } else {
                                                     coroutineScope.launch {
@@ -3587,7 +3616,7 @@ fun NewVoucherScreen(
                                     }
                                 }
 
-                                if (selectedType in setOf(
+                                if (showDetailsStep && selectedType in setOf(
                                         "SALE",
                                         "PURCHASE",
                                         "RECEIPT",
@@ -3595,7 +3624,9 @@ fun NewVoucherScreen(
                                     )
                                 ) {
                                     Card(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp),
                                         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                         border = BorderStroke(1.dp, AppColors.inputBorder),
                                         shape = RoundedCornerShape(16.dp)
@@ -4894,10 +4925,10 @@ fun NewVoucherScreen(
                             coroutineScope.launch {
                                 val savedVoucherId = printedVoucherId
                                 if (savedVoucherId.isNullOrBlank()) {
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
                                         "Saved invoice not found",
-                                        android.widget.Toast.LENGTH_SHORT
+                                        Toast.LENGTH_SHORT
                                     ).show()
                                     onNavigateBack()
                                     return@launch
@@ -4911,10 +4942,10 @@ fun NewVoucherScreen(
                                     navigateBackAfterPdfSave = true
                                     saveInvoicePdfLauncher.launch(bundle.exportFileName)
                                 }.onFailure {
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
                                         it.message ?: "Failed to save PDF",
-                                        android.widget.Toast.LENGTH_LONG
+                                        Toast.LENGTH_LONG
                                     ).show()
                                     navigateBackAfterPdfSave = false
                                 }
@@ -4936,10 +4967,10 @@ fun NewVoucherScreen(
                             coroutineScope.launch {
                                 val savedVoucherId = printedVoucherId
                                 if (savedVoucherId.isNullOrBlank()) {
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
                                         "Saved invoice not found",
-                                        android.widget.Toast.LENGTH_SHORT
+                                        Toast.LENGTH_SHORT
                                     ).show()
                                     onNavigateBack()
                                     return@launch
@@ -4954,10 +4985,10 @@ fun NewVoucherScreen(
                                         pdfFile
                                     )
                                 }.onFailure {
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
                                         it.message ?: "Failed to share PDF",
-                                        android.widget.Toast.LENGTH_LONG
+                                        Toast.LENGTH_LONG
                                     ).show()
                                 }
                                 onNavigateBack()
@@ -4981,55 +5012,6 @@ fun NewVoucherScreen(
                     onNavigateBack()
                 }) {
                     Text("Close & Exit", color = AppColors.error)
-                }
-            }
-        )
-    }
-
-    if (showConfirmSaveDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfirmSaveDialog = false },
-            containerColor = AppColors.cardBg,
-            titleContentColor = AppColors.textPrimary,
-            textContentColor = AppColors.textSecondary,
-            title = {
-                Text(
-                    if (isEditMode) "Update this voucher?" else "Confirm Save",
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    if (isEditMode) {
-                        "Ledger entries will be recalculated."
-                    } else {
-                        "Are you sure you want to save this transaction?"
-                    },
-                    fontSize = 14.sp,
-                    color = AppColors.textSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showConfirmSaveDialog = false
-                    val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
-                    if (saveShouldPrint && paymentMode == "UPI" && isSaleOrReturn) {
-                        showUpiPaymentDialog = true
-                    } else {
-                        saveTheVoucher(saveShouldPrint, false)
-                    }
-                }) {
-                    Text(
-                        if (isEditMode) "Update" else "Save",
-                        color = AppColors.primaryText,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmSaveDialog = false }) {
-                    Text("Cancel", color = AppColors.textSecondary)
                 }
             }
         )
@@ -5126,6 +5108,8 @@ fun NewVoucherScreen(
         val partySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             sheetState = partySheetState,
+            // Default 640dp cap leaves large side gaps on portrait tablets.
+            sheetMaxWidth = if (isTablet) 800.dp else BottomSheetDefaults.SheetMaxWidth,
             onDismissRequest = { showPartyPickerSheet = false },
             containerColor = AppColors.cardBg
         ) {
@@ -5143,27 +5127,118 @@ fun NewVoucherScreen(
                     color = AppColors.textPrimary
                 )
 
-                OutlinedTextField(
-                    value = partySearchQuery,
-                    onValueChange = { partySearchQuery = it },
-                    placeholder = {
-                        Text(
-                            "Search customer name or phone",
-                            color = AppColors.textTertiary
-                        )
-                    },
+                val partyScrollState = rememberScrollState()
+                val partyScrollable by remember {
+                    derivedStateOf { partyScrollState.maxValue > 0 }
+                }
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    leadingIcon = {
-                        Icon(
-                            AppIcons.Search,
-                            contentDescription = null,
-                            tint = AppColors.textTertiary
-                        )
-                    },
-                    colors = mavoInputColors()
-                )
+                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                    elevation = CardDefaults.cardElevation(0.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, AppColors.border)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Surface.sectionHeaderBg)
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp + if (partyScrollable) 12.dp else 0.dp,
+                                    top = 10.dp,
+                                    bottom = 10.dp
+                                ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Customer",
+                                color = AppColors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = "Balance",
+                                color = AppColors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                        }
+                        HorizontalDivider(color = AppColors.divider)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // Bounded to five rows (row = 24dp padding x2
+                                // + text line + 1dp dividers); wraps smaller
+                                // lists and scrolls internally beyond five.
+                                .heightIn(max = 342.dp)
+                                .verticalScroll(partyScrollState)
+                                .verticalListScrollbar(partyScrollState)
+                        ) {
+                            if (filteredParties.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "No parties found",
+                                        color = AppColors.textTertiary,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            } else {
+                                filteredParties.forEachIndexed { index, party ->
+                                    val partyBalance = partyBalanceMap[party.id].orEmptyBalance()
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = AppColors.divider,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedParty = party
+                                                gstContextTouched = true
+                                                showPartyPickerSheet = false
+                                            }
+                                            .padding(
+                                                start = 16.dp,
+                                                // Shift clear of the scrollbar thumb while it shows.
+                                                end = 16.dp + if (partyScrollable) 12.dp else 0.dp,
+                                                top = 24.dp,
+                                                bottom = 24.dp
+                                            ), // Generous tap target
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = party.name,
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = Utils.formatIndianCurrency(partyBalance),
+                                            color = AppColors.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -5221,102 +5296,27 @@ fun NewVoucherScreen(
                     }
                 }
 
-                val partyScrollState = rememberScrollState()
-                Card(
+                OutlinedTextField(
+                    value = partySearchQuery,
+                    onValueChange = { partySearchQuery = it },
+                    placeholder = {
+                        Text(
+                            "Search customer name or phone",
+                            color = AppColors.textTertiary
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                    elevation = CardDefaults.cardElevation(0.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, AppColors.border)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Customer",
-                                color = AppColors.textSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
-                            )
-                            Text(
-                                text = "Balance",
-                                color = AppColors.textSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
-                            )
-                        }
-                        HorizontalDivider(color = AppColors.divider)
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(320.dp) // Bounded region always scrollable inside
-                                .verticalScroll(partyScrollState)
-                        ) {
-                            if (filteredParties.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(32.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "No parties found",
-                                        color = AppColors.textTertiary,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            } else {
-                                filteredParties.forEachIndexed { index, party ->
-                                    val partyBalance = partyBalanceMap[party.id].orEmptyBalance()
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            color = AppColors.divider,
-                                            modifier = Modifier.padding(horizontal = 16.dp)
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                selectedParty = party
-                                                gstContextTouched = true
-                                                showPartyPickerSheet = false
-                                            }
-                                            .padding(
-                                                horizontal = 16.dp,
-                                                vertical = 24.dp
-                                            ), // Generous tap target
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = party.name,
-                                            color = AppColors.textPrimary,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = Utils.formatIndianCurrency(partyBalance),
-                                            color = AppColors.primaryText,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    leadingIcon = {
+                        Icon(
+                            AppIcons.Search,
+                            contentDescription = null,
+                            tint = AppColors.textTertiary
+                        )
+                    },
+                    colors = mavoInputColors()
+                )
             }
         }
     }

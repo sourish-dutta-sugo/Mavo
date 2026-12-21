@@ -5,35 +5,35 @@ import android.view.ContextThemeWrapper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,65 +42,70 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.runtime.*
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mavo.app.R
 import com.mavo.app.data.Expense
-import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.Income
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.Utils
-import com.mavo.app.R
-import com.mavo.app.services.ExportStorageManager
+import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.services.ExportTarget
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.BrandColors
+import com.mavo.app.ui.CircleIconButton
+import com.mavo.app.ui.HeaderCreateButton
+import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.Surface
+import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.UiLoadStateNotice
+import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.blocksContent
-import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.rememberTableExporter
-import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.dashboardMaxWidthDp
-import com.mavo.app.ui.LocalAppWindowSizeClass
-import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
-import com.mavo.app.ui.Surface
-import com.mavo.app.ui.UiLoadState
 import java.io.File
 import java.util.Calendar
 import java.util.UUID
@@ -219,7 +224,7 @@ private val ExpenseKind = LedgerKind(
 
 private fun deleteAttachmentFile(path: String) {
     if (path.isNotBlank()) {
-        runCatching { java.io.File(path).delete() }
+        runCatching { File(path).delete() }
     }
 }
 
@@ -988,7 +993,7 @@ private fun LedgerEntryScreen(
  * only when that party name is unambiguous.
  */
 internal fun computeLedgerAccountBalances(
-    accounts: List<com.mavo.app.data.LedgerAccount>,
+    accounts: List<LedgerAccount>,
     entries: List<com.mavo.app.data.LedgerEntry>
 ): Map<String, Double> {
     val balances = mutableMapOf<String, Double>()
@@ -1030,7 +1035,7 @@ fun LedgerListScreen(
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
-    val isTabletScale = com.mavo.app.ui.LocalUseTabletScreens.current
+    val isTabletScale = LocalUseTabletScreens.current
     val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
@@ -1045,9 +1050,9 @@ fun LedgerListScreen(
     LaunchedEffect(openCreateLedger) {
         if (openCreateLedger) {
             editingLedger = LedgerAccount(
-                id = java.util.UUID.randomUUID().toString(),
+                id = UUID.randomUUID().toString(),
                 name = "",
-                groupName = "Current Assets",
+                groupName = "",
                 openingBalance = 0.0,
                 balanceType = "DR",
                 isSystem = 0,
@@ -1065,34 +1070,55 @@ fun LedgerListScreen(
         ledgerAccounts.groupBy { it.groupName }.toSortedMap()
     }
     val showEmptyState = remember(ledgerAccounts) { ledgerAccounts.isEmpty() }
+    val isLandscapeWindow =
+        LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    val startCreateLedger = {
+        editingLedger = LedgerAccount(
+            id = UUID.randomUUID().toString(),
+            name = "",
+            groupName = "",
+            openingBalance = 0.0,
+            balanceType = "DR",
+            isSystem = 0,
+            isParty = 0
+        )
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.screenBg,
         floatingActionButton = {
-            val ledgerFabInteractionSource =
-                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            FloatingActionButton(
-                onClick = {
-                    editingLedger = LedgerAccount(
-                        id = java.util.UUID.randomUUID().toString(),
-                        name = "",
-                        groupName = "Current Assets",
-                        openingBalance = 0.0,
-                        balanceType = "DR",
-                        isSystem = 0,
-                        isParty = 0
+            // Same lime squircle create button as Vouchers/Parties/Products;
+            // landscape uses the header-line button instead.
+            if (!isLandscapeWindow) {
+                val ledgerFabInteractionSource =
+                    remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(if (isTabletScale) 76.dp else 56.dp)
+                        .premiumFabEntrance()
+                        .pressScale(interactionSource = ledgerFabInteractionSource)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(BrandColors.mangoPunch)
+                        .border(
+                            1.dp,
+                            BrandColors.aubergineInk.copy(alpha = 0.12f),
+                            RoundedCornerShape(20.dp)
+                        )
+                        .clickable(
+                            interactionSource = ledgerFabInteractionSource,
+                            indication = null
+                        ) { startCreateLedger() }
+                        .testTag("add_ledger_fab"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        AppIcons.Add,
+                        contentDescription = "Add Ledger Account",
+                        tint = BrandColors.aubergineInk,
+                        modifier = Modifier.size(if (isTabletScale) 36.dp else 26.dp)
                     )
-                },
-                interactionSource = ledgerFabInteractionSource,
-                containerColor = AppColors.primary,
-                contentColor = AppColors.textOnPrimary,
-                modifier = Modifier
-                    .premiumFabEntrance()
-                    .pressScale(interactionSource = ledgerFabInteractionSource)
-                    .testTag("add_ledger_fab")
-            ) {
-                Icon(imageVector = AppIcons.Add, contentDescription = "Add Ledger Account")
+                }
             }
         },
         topBar = {
@@ -1116,6 +1142,14 @@ fun LedgerListScreen(
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
+                if (isLandscapeWindow) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    HeaderCreateButton(
+                        onClick = startCreateLedger,
+                        contentDescription = "Add Ledger Account",
+                        testTag = "add_ledger_fab"
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -1411,6 +1445,29 @@ private fun EditLedgerSheet(
 ) {
     var ledgerName by remember(ledger.id) { mutableStateOf(ledger.name) }
     var groupName by remember(ledger.id) { mutableStateOf(ledger.groupName) }
+    var groupDropdownExpanded by remember(ledger.id) { mutableStateOf(false) }
+    // Standard accounting groups, matching the ones used across the books.
+    val ledgerGroups = listOf(
+        "Capital Account",
+        "Current Assets",
+        "Current Liabilities",
+        "Bank Accounts",
+        "Cash-in-Hand",
+        "Fixed Assets",
+        "Investments",
+        "Loans (Liability)",
+        "Loans & Advances (Asset)",
+        "Sundry Debtors",
+        "Sundry Creditors",
+        "Duties & Taxes",
+        "Sales Accounts",
+        "Purchase Accounts",
+        "Direct Expenses",
+        "Indirect Expenses",
+        "Direct Income",
+        "Indirect Income",
+        "Suspense Account"
+    )
     var openingBalance by remember(ledger.id) { mutableStateOf(if (ledger.openingBalance == 0.0) "" else ledger.openingBalance.toString()) }
     var balanceType by remember(ledger.id) { mutableStateOf(ledger.balanceType) }
     var phone by remember(ledger.id) { mutableStateOf(ledger.phone) }
@@ -1436,7 +1493,7 @@ private fun EditLedgerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "Edit Ledger",
+                if (ledger.isSystem == 0 && ledger.name.isBlank()) "New Ledger" else "Edit Ledger",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = AppColors.textPrimary
@@ -1457,20 +1514,58 @@ private fun EditLedgerSheet(
                 )
             )
 
-            OutlinedTextField(
-                value = groupName,
-                onValueChange = { groupName = it },
-                label = { Text("Under Group", color = AppColors.textSecondary) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = ledger.isSystem == 0,
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.inputBg,
-                    unfocusedContainerColor = AppColors.inputBg,
-                    focusedTextColor = AppColors.textPrimary,
-                    unfocusedTextColor = AppColors.textPrimary
+            ExposedDropdownMenuBox(
+                expanded = groupDropdownExpanded,
+                onExpandedChange = {
+                    if (ledger.isSystem == 0) groupDropdownExpanded = it
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val fillMaxWidth = Modifier
+                    .fillMaxWidth()
+                OutlinedTextField(
+                    value = groupName,
+                    onValueChange = {
+                        groupName = it
+                        groupDropdownExpanded = true
+                    },
+                    label = { Text("Under Group", color = AppColors.textSecondary) },
+                    placeholder = { Text("Select group", color = AppColors.textTertiary) },
+                    modifier = fillMaxWidth.menuAnchor(fillMaxWidth.type, enabled),
+                    enabled = ledger.isSystem == 0,
+                    singleLine = true,
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(
+                            expanded = groupDropdownExpanded
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = AppColors.inputBg,
+                        unfocusedContainerColor = AppColors.inputBg,
+                        focusedTextColor = AppColors.textPrimary,
+                        unfocusedTextColor = AppColors.textPrimary
+                    )
                 )
-            )
+                val filteredGroups = ledgerGroups.filter {
+                    it.contains(groupName, ignoreCase = true)
+                }
+                if (filteredGroups.isNotEmpty()) {
+                    ExposedDropdownMenu(
+                        expanded = groupDropdownExpanded,
+                        onDismissRequest = { groupDropdownExpanded = false }
+                    ) {
+                        filteredGroups.forEach { groupOpt ->
+                            DropdownMenuItem(
+                                text = { Text(groupOpt) },
+                                onClick = {
+                                    groupName = groupOpt
+                                    groupDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             if (ledger.isSystem == 1) {
                 Text(
@@ -1493,7 +1588,7 @@ private fun EditLedgerSheet(
                 onValueChange = { openingBalance = it.filter { ch -> ch.isDigit() || ch == '.' } },
                 label = { Text("Opening Balance", color = AppColors.textSecondary) },
                 modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 prefix = { Text("Rs", color = AppColors.textPrimary) },
                 colors = OutlinedTextFieldDefaults.colors(
@@ -1504,12 +1599,17 @@ private fun EditLedgerSheet(
                 )
             )
 
+            Text(
+                "Opening balance type",
+                color = AppColors.textSecondary,
+                fontSize = 12.sp
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("DR", "CR").forEach { type ->
+                listOf("DR" to "Debit (DR)", "CR" to "Credit (CR)").forEach { (type, label) ->
                     FilterChip(
                         selected = balanceType == type,
                         onClick = { balanceType = type },
-                        label = { Text(type, color = AppColors.textPrimary) }
+                        label = { Text(label, color = AppColors.textPrimary) }
                     )
                 }
             }
@@ -1575,6 +1675,10 @@ private fun EditLedgerSheet(
                     }
                     if (duplicateName) {
                         validationError = "A ledger named \"$finalName\" already exists."
+                        return@saveLedger
+                    }
+                    if (ledger.isSystem == 0 && groupName.trim().isBlank()) {
+                        validationError = "Select an under group."
                         return@saveLedger
                     }
                     val parsedOpening = if (openingBalance.isBlank()) {

@@ -1,24 +1,28 @@
 package com.mavo.app.ui
 
-import com.mavo.app.ui.screens.resolveIndianStateInfo
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,15 +30,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,60 +55,59 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.Utils
-import com.mavo.app.R
-import kotlinx.coroutines.delay
+import com.mavo.app.ui.screens.resolveIndianStateInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import androidx.compose.material3.Surface as MaterialSurface
 
 val ScreenBorder: Color = Color.Transparent
 val FieldBorder: Color get() = Surface.inputBorder
@@ -350,9 +348,12 @@ fun PrimaryButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    // Intermediate steps (Continue/Review) pass the dark utility colours;
+    // the final committing action (Post/Save) keeps the default lime.
+    containerColor: Color = Lime.lime500,
+    contentColor: Color = LimeTextOnAccent
 ) {
-    // Flow progression action (Save / Continue): Lime-500 with Jet text, pill, 56dp.
     val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
@@ -364,8 +365,8 @@ fun PrimaryButton(
         enabled = enabled,
         shape = ShapeTokens.button,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Lime.lime500,
-            contentColor = LimeTextOnAccent,
+            containerColor = containerColor,
+            contentColor = contentColor,
             disabledContainerColor = Surface.inputDisabled,
             disabledContentColor = AppColors.textTertiary
         )
@@ -402,6 +403,72 @@ fun SecondaryButton(
         )
     ) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+private fun DrawScope.drawInCardScrollbar(
+    frac: Float,
+    thumbFrac: Float,
+    trackColor: Color,
+    thumbColor: Color
+) {
+    val thumbWidth = 4.dp.toPx()
+    val inset = 4.dp.toPx()
+    val vInset = 8.dp.toPx()
+    val trackHeight = (size.height - vInset * 2).coerceAtLeast(0f)
+    if (trackHeight <= 0f) return
+    val thumbHeight = trackHeight * thumbFrac.coerceIn(0.12f, 0.85f)
+    val thumbY = vInset + (trackHeight - thumbHeight) * frac.coerceIn(0f, 1f)
+    val x = size.width - inset - thumbWidth
+    val radius = CornerRadius(thumbWidth / 2, thumbWidth / 2)
+    drawRoundRect(
+        color = trackColor,
+        topLeft = Offset(x, vInset),
+        size = Size(thumbWidth, trackHeight),
+        cornerRadius = radius
+    )
+    drawRoundRect(
+        color = thumbColor,
+        topLeft = Offset(x, thumbY),
+        size = Size(thumbWidth, thumbHeight),
+        cornerRadius = radius
+    )
+}
+
+/**
+ * In-card scrollbar for a `verticalScroll` list: drawn at the right edge
+ * only while the content actually overflows, so short lists show nothing.
+ * Call sites add matching end padding to rows while scrollable so text
+ * shifts left, clear of the thumb.
+ */
+@Composable
+fun Modifier.verticalListScrollbar(state: ScrollState): Modifier {
+    val trackColor = AppColors.border.copy(alpha = 0.35f)
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f)
+    return drawBehind {
+        if (state.maxValue <= 0) return@drawBehind
+        val viewport = state.viewportSize.toFloat()
+        val thumbFrac = viewport / (viewport + state.maxValue)
+        val frac = state.value.toFloat() / state.maxValue
+        drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
+    }
+}
+
+/** Same in-card scrollbar for a `LazyColumn` list. */
+@Composable
+fun Modifier.lazyListScrollbar(state: LazyListState): Modifier {
+    val trackColor = AppColors.border.copy(alpha = 0.35f)
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f)
+    return drawBehind {
+        if (!state.canScrollForward && !state.canScrollBackward) return@drawBehind
+        val info = state.layoutInfo
+        val total = info.totalItemsCount
+        val visible = info.visibleItemsInfo.size
+        if (total <= 0 || visible <= 0) return@drawBehind
+        val thumbFrac = visible.toFloat() / total
+        val denom = (total - visible).coerceAtLeast(1).toFloat()
+        val frac = state.firstVisibleItemIndex.toFloat() / denom
+        drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
     }
 }
 
@@ -484,7 +551,7 @@ fun ZbField(
             singleLine = singleLine,
             textStyle = TextStyle(
                 color = AppColors.inputText,
-                fontFamily = com.mavo.app.ui.InterFontFamily,
+                fontFamily = InterFontFamily,
                 fontSize = TextSizeTokens.bodyLarge,
                 fontFeatureSettings = "tnum"
             ),
@@ -538,7 +605,7 @@ fun SearchField(
             enabled = onClick == null,
             textStyle = TextStyle(
                 color = AppColors.inputText,
-                fontFamily = com.mavo.app.ui.InterFontFamily,
+                fontFamily = InterFontFamily,
                 fontSize = TextSizeTokens.bodyLarge,
                 fontFeatureSettings = "tnum"
             ),
@@ -770,7 +837,7 @@ fun EmptyState(
             Spacer(modifier = Modifier.height(LayoutTokens.large))
             TextButton(
                 onClick = onAction,
-                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Lime.lime700)
+                colors = ButtonDefaults.textButtonColors(contentColor = Lime.lime700)
             ) {
                 Text(actionLabel)
             }

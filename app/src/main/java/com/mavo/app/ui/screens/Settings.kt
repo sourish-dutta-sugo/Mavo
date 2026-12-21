@@ -15,18 +15,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,9 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -59,15 +59,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -76,7 +77,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -88,50 +88,49 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mavo.app.BuildConfig
+import com.mavo.app.R
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppPreferences
-import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
-import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.R
+import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.services.CrashLogger
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
-import com.mavo.app.ui.UiLoadState
-import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.MotionSettings
-import com.mavo.app.ui.rememberPremiumMotionPrefs
-import com.mavo.app.ui.screenSwapTransition
-import com.mavo.app.ui.ThemeRevealState
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.isEncryptedBackupFile
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.DeleteAllDataCard
 import com.mavo.app.ui.DeleteAllDataDialogs
 import com.mavo.app.ui.ExportFormatDialog
 import com.mavo.app.ui.ImportSummaryDialog
-import com.mavo.app.ui.PaneDialog
-import com.mavo.app.ui.rememberDeleteAllDataState
-import com.mavo.app.ui.ScreenBorder
-import com.mavo.app.ui.TransferProgressDialog
-import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.rememberDividerWidth
-import com.mavo.app.ui.saveDividerWidth
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MotionSettings
+import com.mavo.app.ui.PaneDialog
+import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
+import com.mavo.app.ui.ThemeRevealState
 import com.mavo.app.ui.ThemeViewModel
-import java.io.File
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.mavo.app.ui.TransferProgressDialog
+import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.ZbCard
+import com.mavo.app.ui.isEncryptedBackupFile
+import com.mavo.app.ui.rememberDeleteAllDataState
+import com.mavo.app.ui.rememberDividerWidth
+import com.mavo.app.ui.rememberPremiumMotionPrefs
+import com.mavo.app.ui.saveDividerWidth
+import com.mavo.app.ui.screenSwapTransition
+import com.mavo.app.ui.valueOrEmpty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Dispatcher router for SettingsScreen.
@@ -1348,6 +1347,10 @@ fun SettingsMenuSection(
                             )
                         )
                     }
+                    // App Lock disabled for now: row + PIN dialog hidden,
+                    // code kept intact below for later re-enabling.
+                    val appLockUiEnabled = false
+                    if (appLockUiEnabled) {
                     HorizontalDivider(
                         color = AppColors.divider,
                         modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
@@ -1498,6 +1501,7 @@ fun SettingsMenuSection(
                                 }
                             }
                         )
+                    }
                     }
                 }
             }
@@ -1713,7 +1717,7 @@ private fun DataManagementContent(
     var backupChoice by remember { mutableStateOf("DB") }
     var backupFormatChoice by remember { mutableStateOf(TransferFormat.EXCEL) }
     var backupPassword by remember { mutableStateOf("") }
-    var pendingRestorePasswordFile by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingRestorePasswordFile by remember { mutableStateOf<File?>(null) }
     var restorePassword by remember { mutableStateOf("") }
     val deleteState = rememberDeleteAllDataState()
 
