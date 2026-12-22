@@ -33,8 +33,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
@@ -107,6 +109,7 @@ import com.mavo.app.ui.rememberPremiumMotionPrefs
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.screenSwapTransition
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import java.util.Calendar
 import java.util.Locale
 
@@ -637,11 +640,13 @@ fun ReportsScreenContent(
                                 )
                             }
                         ) { innerPadding ->
+                            val menuScroll = rememberScrollState()
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(AppColors.screenBg)
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(menuScroll)
+                                    .verticalFadeEdges(menuScroll)
                                     .padding(innerPadding)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1036,11 +1041,14 @@ private fun PayablesReportView(
                     )
                 }
             } else {
+                val creditorsListState = rememberLazyListState()
                 LazyColumn(
+                    state = creditorsListState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 4.dp)
+                        .verticalFadeEdges(creditorsListState)
                 ) {
                     items(creditors) { (supplier, balance) ->
                         Card(
@@ -1130,11 +1138,14 @@ fun PayablesBillsListView(
             )
         }
     } else {
+        val purchaseBillsListState = rememberLazyListState()
         LazyColumn(
+            state = purchaseBillsListState,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 4.dp)
+                .verticalFadeEdges(purchaseBillsListState)
         ) {
             items(purchaseBills) { bill ->
                 val party = partyById[bill.partyId]
@@ -1381,6 +1392,7 @@ internal fun TrialBalanceView(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(listState)
+            .verticalFadeEdges(listState)
             .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
             .background(AppColors.cardBg)
     ) {
@@ -1867,7 +1879,8 @@ internal fun TradingAndPLView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(scroll),
+            .verticalScroll(scroll)
+            .verticalFadeEdges(scroll),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Card(
@@ -2198,6 +2211,7 @@ fun BalanceSheetView(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scroll)
+            .verticalFadeEdges(scroll)
     ) {
         Text(
             "Double Entry Statement of Assets, Liabilities, and Owner's Capital",
@@ -2341,10 +2355,12 @@ fun GSTSummaryView(
     netPayable: Double,
     modifier: Modifier = Modifier
 ) {
+    val gstReportScroll = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(gstReportScroll)
+            .verticalFadeEdges(gstReportScroll),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Card(
@@ -2518,9 +2534,13 @@ fun DebtorsRemindersView(
             )
         }
     } else {
+        val debtorsListState = rememberLazyListState()
         LazyColumn(
+            state = debtorsListState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = modifier.fillMaxSize()
+            modifier = modifier
+                .fillMaxSize()
+                .verticalFadeEdges(debtorsListState)
         ) {
             items(debtors) { (party, balance) ->
                 Card(
@@ -2796,11 +2816,14 @@ fun AgedBillsListView(
             )
         }
     } else if (activeBills.isEmpty()) {
+        val unpaidBillsListState = rememberLazyListState()
         LazyColumn(
+            state = unpaidBillsListState,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 4.dp)
+                .verticalFadeEdges(unpaidBillsListState)
         ) {
             item {
                 Text(
@@ -2836,11 +2859,14 @@ fun AgedBillsListView(
             }
         }
     } else {
+        val billsListState = rememberLazyListState()
         LazyColumn(
+            state = billsListState,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 4.dp)
+                .verticalFadeEdges(billsListState)
         ) {
             items(activeBills) { bill ->
                 Card(
@@ -3256,7 +3282,9 @@ private fun MinimalReportsMenuContent(
                 }
             }
         } else {
+            val reportsGridState = rememberLazyGridState()
             LazyVerticalGrid(
+                state = reportsGridState,
                 columns = GridCells.Fixed(columns),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -3264,6 +3292,7 @@ private fun MinimalReportsMenuContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp)
+                    .verticalFadeEdges(reportsGridState)
             ) {
                 items(filteredReports, key = { it.id }) { report ->
                     MinimalReportCard(report = report, isTablet = false)
@@ -3744,10 +3773,13 @@ fun StockReportScreen(products: List<Product>) {
                     )
                 }
             } else {
+                val productPickerListState = rememberLazyListState()
                 LazyColumn(
+                    state = productPickerListState,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalFadeEdges(productPickerListState),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     itemsIndexed(filteredProducts) { index, product ->

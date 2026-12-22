@@ -115,9 +115,11 @@ import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.m3SpringPress
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -480,6 +482,7 @@ fun DashboardScreenContent(
                     }
                 )
                 .verticalScroll(scrollState)
+                .verticalFadeEdges(scrollState, bottomFadeHeight = 120.dp)
         ) {
             // Header
             Column(
@@ -940,6 +943,7 @@ private fun DashboardNotificationsSection(
                         .fillMaxWidth()
                         .heightIn(max = 480.dp)
                         .verticalScroll(scrollState)
+                        .verticalFadeEdges(scrollState, fadeColor = AppColors.cardBg)
                 ) {
                     notifications.forEachIndexed { index, notification ->
                         if (index > 0) {
@@ -1097,13 +1101,48 @@ private fun DashboardRecentTransactionsSection(
                 shape = if (isTablet) RoundedCornerShape(24.dp) else ShapeTokens.card,
                 border = BorderStroke(1.dp, if (isTablet) AppColors.border else Surface.cardBorder)
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Fixed column header (grey), like the Parties list: the
+                    // rows scroll underneath it, never past it.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Surface.sectionHeaderBg)
+                            .padding(
+                                start = if (isTablet) 28.dp else 16.dp,
+                                end = (if (isTablet) 28.dp else 16.dp) +
+                                        if (recentScrollable) 12.dp else 0.dp,
+                                top = 10.dp,
+                                bottom = 10.dp
+                            ),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Name",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textSecondary
+                        )
+                        Text(
+                            text = "Amount",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textSecondary
+                        )
+                    }
+                    HorizontalDivider(color = AppColors.divider)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = if (isTablet) 480.dp else 380.dp)
                             .nestedScroll(recentScrollBlocker)
                             .verticalScroll(recentScrollState)
+                            .verticalFadeEdges(
+                                recentScrollState,
+                                fadeColor = AppColors.cardBg,
+                                bottomFadeHeight = 48.dp
+                            )
                             .verticalListScrollbar(recentScrollState)
                     ) {
                         recentTransactions.forEachIndexed { index, voucher ->
@@ -1375,7 +1414,9 @@ private fun DashboardKpiHorizontalGrid(
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalFadeEdges(listState),
         horizontalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 8.dp),
         contentPadding = PaddingValues(horizontal = 0.dp)
     ) {

@@ -107,6 +107,7 @@ import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.ZbField
+import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -539,6 +540,7 @@ fun BusinessProfileSettingsSection(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(formScroll)
+                .verticalFadeEdges(formScroll)
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -1987,11 +1989,13 @@ fun BankAndTaxSettingsSection(
             )
         }
 
+        val profileFormScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(profileFormScroll)
+                .verticalFadeEdges(profileFormScroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SetupCard {

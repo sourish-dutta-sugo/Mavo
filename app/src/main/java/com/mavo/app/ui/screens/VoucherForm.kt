@@ -137,8 +137,10 @@ import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.WizardHeader
+import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -1723,9 +1725,14 @@ fun NewVoucherScreen(
                 } else {
                     // Tablet: tiles grow in BOTH dimensions (taller + wider
                     // spacing), not just more columns.
+                    val typePickerGridState =
+                        androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     LazyVerticalGrid(
+                        state = typePickerGridState,
                         columns = GridCells.Fixed(if (isTablet) 4 else 3),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalFadeEdges(typePickerGridState),
                         contentPadding = PaddingValues(
                             start = if (isTablet) 28.dp else 20.dp,
                             end = if (isTablet) 28.dp else 20.dp,
@@ -1877,11 +1884,13 @@ fun NewVoucherScreen(
                     )
                 }
             ) { innerPadding ->
+                val journalFormScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(journalFormScroll)
+                        .verticalFadeEdges(journalFormScroll)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -2256,7 +2265,9 @@ fun NewVoucherScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalFadeEdges(listState),
                         state = listState,
                         contentPadding = PaddingValues(
                             top = 8.dp,
@@ -3170,6 +3181,10 @@ fun NewVoucherScreen(
                                                         .fillMaxWidth()
                                                         .heightIn(max = 200.dp)
                                                         .verticalScroll(itemScrollState)
+                                                        .verticalFadeEdges(
+                                                            itemScrollState,
+                                                            fadeColor = AppColors.cardBg
+                                                        )
                                                 ) {
                                                     lineItems.forEachIndexed { index, item ->
                                                         key(item.id) {
@@ -3683,10 +3698,12 @@ fun NewVoucherScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = AppColors.textSecondary
                                         )
+                                        val modeChipScroll = rememberScrollState()
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
+                                                .horizontalScroll(modeChipScroll)
+                                                .horizontalFadeEdges(modeChipScroll),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -4658,6 +4675,7 @@ fun NewVoucherScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                         ) {
+                            val reviewPaneScroll = rememberScrollState()
                             Text(
                                 text = "Review",
                                 fontWeight = FontWeight.Bold,
@@ -4669,12 +4687,12 @@ fun NewVoucherScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(reviewPaneScroll)
+                                    .verticalFadeEdges(reviewPaneScroll)
                                     .padding(16.dp)
                             ) {
                                 VoucherTicketPreview(
-                                    profile = profile,
-                                    party = selectedParty,
+                                    profile = profile, party = selectedParty,
                                     voucherNo = voucherNo.trim(),
                                     voucherDate = voucherDate,
                                     lineItems = lineItems,
@@ -5175,6 +5193,7 @@ fun NewVoucherScreen(
                                 // lists and scrolls internally beyond five.
                                 .heightIn(max = 342.dp)
                                 .verticalScroll(partyScrollState)
+                                .verticalFadeEdges(partyScrollState, fadeColor = AppColors.cardBg)
                                 .verticalListScrollbar(partyScrollState)
                         ) {
                             if (filteredParties.isEmpty()) {
@@ -5358,8 +5377,12 @@ fun NewVoucherScreen(
                         unfocusedTextColor = AppColors.textPrimary
                     )
                 )
+                val returnInvoicesListState = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp),
+                    state = returnInvoicesListState,
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalFadeEdges(returnInvoicesListState),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(returnSourceInvoices, key = { it.id }) { invoice ->

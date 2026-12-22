@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -103,11 +104,13 @@ import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import java.io.File
 import java.util.Calendar
@@ -482,10 +485,15 @@ private fun ExpenseIncomeListScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val filterChipScroll = rememberScrollState()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                                .horizontalScroll(filterChipScroll)
+                                .horizontalFadeEdges(
+                                    filterChipScroll,
+                                    fadeColor = AppColors.cardBg
+                                ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(
@@ -569,8 +577,12 @@ private fun ExpenseIncomeListScreen(
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 } else {
+                    val rowsListState = rememberLazyListState()
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = rowsListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalFadeEdges(rowsListState),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(bottom = 120.dp)
                     ) {
@@ -741,12 +753,14 @@ private fun LedgerEntryScreen(
             }
         }
     ) { innerPadding ->
+        val entryFormScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(AppColors.screenBg)
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(entryFormScroll)
+                .verticalFadeEdges(entryFormScroll)
                 .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1186,10 +1200,13 @@ fun LedgerListScreen(
                         Text("No ledger accounts configured yet.", color = AppColors.textSecondary)
                     }
                 } else {
+                    val ledgerListState = rememberLazyListState()
                     LazyColumn(
+                        state = ledgerListState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .imePadding(),
+                            .imePadding()
+                            .verticalFadeEdges(ledgerListState, bottomFadeHeight = 80.dp),
                         contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 80.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1662,6 +1679,7 @@ private fun EditLedgerSheet(
                                 .nestedScroll(groupScrollBlocker)
                                 .verticalListScrollbar(groupListScroll)
                                 .verticalScroll(groupListScroll)
+                                .verticalFadeEdges(groupListScroll, fadeColor = AppColors.inputBg)
                         ) {
                             filteredGroups.forEach { groupOpt ->
                                 Row(

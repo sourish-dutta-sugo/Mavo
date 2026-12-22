@@ -123,6 +123,7 @@ import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -332,8 +333,12 @@ fun PartiesScreenContent(
                         }
                     }
                 } else {
+                    val targetPartiesListState = rememberLazyListState()
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = targetPartiesListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalFadeEdges(targetPartiesListState),
                         contentPadding = PaddingValues(bottom = 120.dp)
                     ) {
                         item(key = "target_parties_list") {
@@ -676,6 +681,7 @@ fun PartiesScreenContent(
                         .padding(innerPadding)
                         .imePadding()
                 ) {
+                    val partiesMainScroll = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -696,7 +702,8 @@ fun PartiesScreenContent(
                                     )
                                 }
                             )
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(partiesMainScroll)
+                            .verticalFadeEdges(partiesMainScroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         // Filter Buttons Row
@@ -979,6 +986,7 @@ private fun GroupedPartySurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = if (isTablet) 504.dp else 440.dp)
+                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
                 .lazyListScrollbar(partyListState),
             // Shift clear of the scrollbar thumb while it shows.
             contentPadding = PaddingValues(
@@ -1468,6 +1476,7 @@ private fun PartyFormBody(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
+                    .verticalFadeEdges(scrollState, bottomFadeHeight = 48.dp)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -2571,11 +2580,14 @@ fun PartyDetailScreenContent(
                                 )
                             }
                         } else {
+                            val partyLedgerListState = rememberLazyListState()
                             LazyColumn(
+                                state = partyLedgerListState,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .imePadding(),
+                                    .imePadding()
+                                    .verticalFadeEdges(partyLedgerListState),
                                 contentPadding = PaddingValues(
                                     start = 0.dp,
                                     end = 0.dp,

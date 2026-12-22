@@ -128,6 +128,7 @@ import com.mavo.app.ui.TextHint
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.darkDropdownItemColors
 import com.mavo.app.ui.mavoInputColors
+import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1539,11 +1540,13 @@ internal fun ParsedBillItemsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Items found in bill") },
         text = {
+            val parsedItemsScroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(parsedItemsScroll)
+                    .verticalFadeEdges(parsedItemsScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -2075,6 +2078,10 @@ fun VoucherItemEntrySheet(
                                     .heightIn(max = 188.dp)
                                     .nestedScroll(dropdownScrollBlocker)
                                     .verticalScroll(productDropdownScrollState)
+                                    .verticalFadeEdges(
+                                        productDropdownScrollState,
+                                        fadeColor = AppColors.cardBg
+                                    )
                                     .verticalListScrollbar(productDropdownScrollState)
                                     .padding(vertical = 4.dp)
                             ) {

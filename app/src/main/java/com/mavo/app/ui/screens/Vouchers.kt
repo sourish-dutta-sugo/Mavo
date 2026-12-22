@@ -101,6 +101,7 @@ import com.mavo.app.ui.rememberDividerWidth
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.saveDividerWidth
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -441,6 +442,7 @@ fun VouchersScreenContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .verticalFadeEdges(voucherListState)
                         ) {
                             voucherGroupedListItems(
                                 groupedVouchers = groupedVouchers,
@@ -481,6 +483,7 @@ fun VouchersScreenContent(
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
+                        .verticalFadeEdges(voucherListState)
                 ) {
                     item(key = "segmented_tabs") {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1017,9 +1020,13 @@ private fun VoucherTypePickerPane(
                 )
             }
         } else {
+            val typeTilesGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             LazyVerticalGrid(
+                state = typeTilesGridState,
                 columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalFadeEdges(typeTilesGridState),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -1345,11 +1352,13 @@ fun VoucherDetailScreen(
             }
         }
     ) { innerPadding ->
+        val detailScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailScroll)
+                .verticalFadeEdges(detailScroll)
                 .padding(horizontal = 16.dp)
         ) {
             // Ticket preview (same as the create-flow Review ticket) with

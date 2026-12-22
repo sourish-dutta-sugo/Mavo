@@ -125,6 +125,7 @@ import com.mavo.app.ui.rememberPremiumMotionPrefs
 import com.mavo.app.ui.saveDividerWidth
 import com.mavo.app.ui.screenSwapTransition
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -561,12 +562,14 @@ private fun AboutSettingsSection(
             }
         }
     ) { innerPadding ->
+        val aboutScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(AppColors.screenBg)
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(aboutScroll)
+                .verticalFadeEdges(aboutScroll)
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(modifier = Modifier.height(20.dp))
@@ -817,11 +820,13 @@ private fun FinancialYearSettingsSection(
         }
         HorizontalDivider(color = ScreenBorder)
 
+        val detailScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailScroll)
+                .verticalFadeEdges(detailScroll)
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -1080,6 +1085,7 @@ fun SettingsMenuSection(
             .fillMaxSize()
             .background(Color.Transparent)
             .verticalScroll(scrollState)
+            .verticalFadeEdges(scrollState, bottomFadeHeight = 120.dp)
             .imePadding()
             .statusBarsPadding()
             .padding(bottom = 96.dp),
@@ -1768,11 +1774,13 @@ private fun DataManagementContent(
                     color = AppColors.textPrimary
                 )
             }
+            val profileDetailScroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(profileDetailScroll)
+                    .verticalFadeEdges(profileDetailScroll)
                     .padding(horizontal = 20.dp)
             ) {
                 Spacer(modifier = Modifier.height(20.dp))

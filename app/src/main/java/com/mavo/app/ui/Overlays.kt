@@ -5,10 +5,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +25,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,9 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -57,32 +56,32 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.LedgerEntry
@@ -94,9 +93,8 @@ import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.screens.getVoucherDisplayName
-import java.util.Locale
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -116,8 +114,8 @@ fun FloatingSearchButton(
         modifier = modifier
             .size(52.dp)
             .clip(shape)
-            .background(com.mavo.app.ui.Ink.borderDark)
-            .border(DimensionTokens.borderThin, com.mavo.app.ui.Ink.slate, shape)
+            .background(Ink.borderDark)
+            .border(DimensionTokens.borderThin, Ink.slate, shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -209,17 +207,28 @@ fun UniversalSearchOverlay(
                     detectTapGestures { }
                 }
         ) {
-            // Full-Screen Edge-to-Edge Dark Overlay
+            // Full-screen edge-to-edge backdrop follows the active theme:
+            // dark scrim in dark mode, canvas scrim in light mode — never a
+            // mode-flashing opposite-colour sheet over the incoming screen.
+            val overlayDark = LocalAppTheme.current.isDark
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0A0A0E).copy(alpha = 0.88f),
-                                Color(0xFF14141A).copy(alpha = 0.85f),
-                                Color(0xFF0A0A0E).copy(alpha = 0.90f)
-                            )
+                            colors = if (overlayDark) {
+                                listOf(
+                                    Color(0xFF0A0A0E).copy(alpha = 0.88f),
+                                    Color(0xFF14141A).copy(alpha = 0.85f),
+                                    Color(0xFF0A0A0E).copy(alpha = 0.90f)
+                                )
+                            } else {
+                                listOf(
+                                    AppColors.screenBg.copy(alpha = 0.92f),
+                                    AppColors.screenBg.copy(alpha = 0.88f),
+                                    AppColors.screenBg.copy(alpha = 0.94f)
+                                )
+                            }
                         )
                     )
             )
@@ -339,7 +348,7 @@ fun UniversalSearchOverlay(
                                         .fillMaxWidth()
                                         .focusRequester(focusRequester),
                                     textStyle = TextStyle(
-                                        fontFamily = com.mavo.app.ui.InterFontFamily,
+                                        fontFamily = InterFontFamily,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
@@ -513,7 +522,7 @@ fun UniversalSearchResultsContent(
                 it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.phone.contains(q) ||
                         (it.gstin?.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
-                        (it.city?.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
+                        (it.city.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
             }.take(if (searchContext == SearchContext.PARTIES) 10 else 5)
         } else emptyList()
     }
@@ -523,7 +532,7 @@ fun UniversalSearchResultsContent(
             products.filter {
                 it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
-                        (it.hsnCode?.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
+                        (it.hsnCode.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
             }.take(5)
         } else emptyList()
     }
@@ -533,7 +542,7 @@ fun UniversalSearchResultsContent(
             ledgerEntries.filter {
                 it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.accountHead.lowercase(java.util.Locale.ROOT).contains(q) ||
-                        (it.narration?.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
+                        (it.narration.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
                         Utils.formatDate(it.date).lowercase(java.util.Locale.ROOT).contains(q)
             }.take(5)
         } else emptyList()
@@ -737,7 +746,7 @@ fun UniversalSearchResultsContent(
                                     color = AppColors.textPrimary
                                 )
                                 Text(
-                                    text = l.narration ?: "No Narration",
+                                    text = l.narration,
                                     fontSize = 11.sp,
                                     color = AppColors.textTertiary
                                 )

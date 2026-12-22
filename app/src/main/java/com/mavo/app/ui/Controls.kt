@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -411,20 +414,24 @@ private fun DrawScope.drawInCardScrollbar(
     trackColor: Color,
     thumbColor: Color
 ) {
-    val thumbWidth = 4.dp.toPx()
-    val inset = 4.dp.toPx()
+    val thumbWidth = 5.dp.toPx()
+    val inset = 3.dp.toPx()
     val vInset = 8.dp.toPx()
     val trackHeight = (size.height - vInset * 2).coerceAtLeast(0f)
     if (trackHeight <= 0f) return
-    val thumbHeight = trackHeight * thumbFrac.coerceIn(0.12f, 0.85f)
+    // Capped well under full height so the thumb always reads as a moving
+    // pill, never as a full-height bar on short lists.
+    val thumbHeight = trackHeight * thumbFrac.coerceIn(0.10f, 0.55f)
     val thumbY = vInset + (trackHeight - thumbHeight) * frac.coerceIn(0f, 1f)
     val x = size.width - inset - thumbWidth
     val radius = CornerRadius(thumbWidth / 2, thumbWidth / 2)
+    // Hairline track centred under the thumb, barely there.
+    val trackWidth = 1.dp.toPx()
     drawRoundRect(
-        color = trackColor,
-        topLeft = Offset(x, vInset),
-        size = Size(thumbWidth, trackHeight),
-        cornerRadius = radius
+        color = trackColor.copy(alpha = trackColor.alpha * 0.45f),
+        topLeft = Offset(x + thumbWidth / 2 - trackWidth / 2, vInset),
+        size = Size(trackWidth, trackHeight),
+        cornerRadius = CornerRadius(trackWidth / 2, trackWidth / 2)
     )
     drawRoundRect(
         color = thumbColor,
@@ -468,6 +475,281 @@ fun Modifier.lazyListScrollbar(state: LazyListState): Modifier {
         val denom = (total - visible).coerceAtLeast(1).toFloat()
         val frac = state.firstVisibleItemIndex.toFloat() / denom
         drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fades only — no chevron/arrow hints anywhere (removed by design; the
+// fade itself is the indicator). Applied on every screen/tab scroll surface
+// and bounded list/picker; popups/sheets keep only their bounded-list fades.
+// Samsung One UI-style scroll edge polish: instead of a solid bar/strip
+// behind the nav or list edge, content fades into the surface colour under
+// the top/bottom (or start/end) edge — the travelling rows dissolve rather
+// than cut against a hard surface. A small chevron hint bobs gently toward
+// the scroll direction while more content remains that way; it is never
+// drawn when the content fits. Colours read the live theme, so the same
+// modifier behaves in light and dark mode.
+// ponytail: gradient fade, not a real backdrop blur — Compose has no stable
+// backdrop-blur API, and on a solid theme surface the two are visually
+// identical while the gradient costs one drawRect per edge.
+// ---------------------------------------------------------------------------
+
+/** Fading top/bottom edges for a `verticalScroll` column. */
+@Composable
+fun Modifier.verticalFadeEdges(
+    state: ScrollState,
+    fadeColor: Color = AppColors.screenBg,
+    topFadeHeight: Dp = 36.dp,
+    bottomFadeHeight: Dp = 36.dp
+): Modifier {
+    val topAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "fade_edge_top"
+    )
+    val bottomAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollForward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "fade_edge_bottom"
+    )
+    return drawWithContent {
+        drawContent()
+        val topFadeH = topFadeHeight.toPx()
+        val bottomFadeH = bottomFadeHeight.toPx()
+        if (topAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0.92f * topAlpha),
+                        fadeColor.copy(alpha = 0f)
+                    ),
+                    startY = 0f,
+                    endY = topFadeH
+                ),
+                topLeft = Offset.Zero,
+                size = Size(size.width, topFadeH)
+            )
+        }
+        if (bottomAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0f),
+                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
+                    ),
+                    startY = size.height - bottomFadeH,
+                    endY = size.height
+                ),
+                topLeft = Offset(0f, size.height - bottomFadeH),
+                size = Size(size.width, bottomFadeH)
+            )
+        }
+    }
+}
+
+/** Fading top/bottom edges for a `LazyColumn`. */
+@Composable
+fun Modifier.verticalFadeEdges(
+    state: LazyListState,
+    fadeColor: Color = AppColors.screenBg,
+    topFadeHeight: Dp = 36.dp,
+    bottomFadeHeight: Dp = 36.dp
+): Modifier {
+    val topAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "lazy_fade_edge_top"
+    )
+    val bottomAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollForward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "lazy_fade_edge_bottom"
+    )
+    return drawWithContent {
+        drawContent()
+        val topFadeH = topFadeHeight.toPx()
+        val bottomFadeH = bottomFadeHeight.toPx()
+        if (topAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0.92f * topAlpha),
+                        fadeColor.copy(alpha = 0f)
+                    ),
+                    startY = 0f,
+                    endY = topFadeH
+                ),
+                topLeft = Offset.Zero,
+                size = Size(size.width, topFadeH)
+            )
+        }
+        if (bottomAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0f),
+                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
+                    ),
+                    startY = size.height - bottomFadeH,
+                    endY = size.height
+                ),
+                topLeft = Offset(0f, size.height - bottomFadeH),
+                size = Size(size.width, bottomFadeH)
+            )
+        }
+    }
+}
+
+/** Fading top/bottom edges for a `LazyVerticalGrid` (type picker, tablet grids). */
+@Composable
+fun Modifier.verticalFadeEdges(
+    state: LazyGridState,
+    fadeColor: Color = AppColors.screenBg,
+    topFadeHeight: Dp = 36.dp,
+    bottomFadeHeight: Dp = 36.dp
+): Modifier {
+    val topAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "grid_fade_edge_top"
+    )
+    val bottomAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollForward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "grid_fade_edge_bottom"
+    )
+    return drawWithContent {
+        drawContent()
+        val topFadeH = topFadeHeight.toPx()
+        val bottomFadeH = bottomFadeHeight.toPx()
+        if (topAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0.92f * topAlpha),
+                        fadeColor.copy(alpha = 0f)
+                    ),
+                    startY = 0f,
+                    endY = topFadeH
+                ),
+                topLeft = Offset.Zero,
+                size = Size(size.width, topFadeH)
+            )
+        }
+        if (bottomAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0f),
+                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
+                    ),
+                    startY = size.height - bottomFadeH,
+                    endY = size.height
+                ),
+                topLeft = Offset(0f, size.height - bottomFadeH),
+                size = Size(size.width, bottomFadeH)
+            )
+        }
+    }
+}
+
+/** Fading start/end edges for a `LazyRow` (KPI cards). */
+@Composable
+fun Modifier.horizontalFadeEdges(
+    state: LazyListState,
+    fadeColor: Color = AppColors.screenBg
+): Modifier {
+    val startAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "fade_edge_start"
+    )
+    val endAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollForward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "fade_edge_end"
+    )
+    return drawWithContent {
+        drawContent()
+        val fadeW = 32.dp.toPx()
+        if (startAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0.92f * startAlpha),
+                        fadeColor.copy(alpha = 0f)
+                    ),
+                    startX = 0f,
+                    endX = fadeW
+                ),
+                topLeft = Offset.Zero,
+                size = Size(fadeW, size.height)
+            )
+        }
+        if (endAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0f),
+                        fadeColor.copy(alpha = 0.92f * endAlpha)
+                    ),
+                    startX = size.width - fadeW,
+                    endX = size.width
+                ),
+                topLeft = Offset(size.width - fadeW, 0f),
+                size = Size(fadeW, size.height)
+            )
+        }
+    }
+}
+
+/** Fading start/end edges for a `horizontalScroll` row. */
+@Composable
+fun Modifier.horizontalFadeEdges(
+    state: ScrollState,
+    fadeColor: Color = AppColors.screenBg
+): Modifier {
+    val startAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "scroll_fade_edge_start"
+    )
+    val endAlpha by animateFloatAsState(
+        targetValue = if (state.canScrollForward) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "scroll_fade_edge_end"
+    )
+    return drawWithContent {
+        drawContent()
+        val fadeW = 32.dp.toPx()
+        if (startAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0.92f * startAlpha),
+                        fadeColor.copy(alpha = 0f)
+                    ),
+                    startX = 0f,
+                    endX = fadeW
+                ),
+                topLeft = Offset.Zero,
+                size = Size(fadeW, size.height)
+            )
+        }
+        if (endAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        fadeColor.copy(alpha = 0f),
+                        fadeColor.copy(alpha = 0.92f * endAlpha)
+                    ),
+                    startX = size.width - fadeW,
+                    endX = size.width
+                ),
+                topLeft = Offset(size.width - fadeW, 0f),
+                size = Size(fadeW, size.height)
+            )
+        }
     }
 }
 
@@ -760,8 +1042,12 @@ fun ChipRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chipRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.foundation.lazy.LazyRow(
-        modifier = modifier.fillMaxWidth(),
+        state = chipRowState,
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalFadeEdges(chipRowState),
         horizontalArrangement = Arrangement.spacedBy(LayoutTokens.small),
         contentPadding = PaddingValues(horizontal = LayoutTokens.large)
     ) {
@@ -1552,11 +1838,13 @@ fun WizardScaffold(
             }
         }
 
+        val wizardScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(wizardScroll)
+                .verticalFadeEdges(wizardScroll)
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

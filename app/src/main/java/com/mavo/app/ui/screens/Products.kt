@@ -49,6 +49,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -133,6 +134,7 @@ import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -898,7 +900,9 @@ fun ProductsScreenContent(
                             columns = GridCells.Fixed(2),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalFadeEdges(productsGridState),
                             contentPadding = PaddingValues(bottom = 24.dp)
                         ) {
                             gridItemsIndexed(
@@ -940,7 +944,9 @@ fun ProductsScreenContent(
                         LazyColumn(
                             state = productsListState,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalFadeEdges(productsListState),
                             contentPadding = PaddingValues(
                                 bottom = when {
                                     isTablet -> 112.dp
@@ -1475,6 +1481,7 @@ fun ProductEditorScreenContent(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
+                .verticalFadeEdges(scrollState, bottomFadeHeight = 48.dp)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1576,6 +1583,10 @@ fun ProductEditorScreenContent(
                                             .heightIn(max = 180.dp)
                                             .nestedScroll(unitScrollBlocker)
                                             .verticalScroll(unitScrollState)
+                                            .verticalFadeEdges(
+                                                unitScrollState,
+                                                fadeColor = AppColors.cardBg
+                                            )
                                             .verticalListScrollbar(unitScrollState)
                                             .padding(vertical = 4.dp)
                                     ) {
@@ -1660,7 +1671,7 @@ fun ProductEditorScreenContent(
                                 },
                                 label = "Tax rate (%)",
                                 modifier = fillMaxWidth
-                                    .menuAnchor()
+                                    .menuAnchor(fillMaxWidth.type, enabled)
                                     .focusRequester(gstFocusRequester),
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
@@ -2205,11 +2216,13 @@ fun HsnSearchDialog(
                             color = AppColors.textSecondary
                         )
                     } else {
+                        val hsnResultsScroll = rememberScrollState()
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 300.dp)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(hsnResultsScroll)
+                                .verticalFadeEdges(hsnResultsScroll)
                         ) {
                             results.forEachIndexed { index, result ->
                                 Row(
@@ -2294,10 +2307,13 @@ fun LowStockScreen(
             onBack = onBack
         )
 
+        val lowStockListState = rememberLazyListState()
         LazyColumn(
+            state = lowStockListState,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .verticalFadeEdges(lowStockListState),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
