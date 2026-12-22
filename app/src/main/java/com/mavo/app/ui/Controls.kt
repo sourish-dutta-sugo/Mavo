@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -706,6 +707,48 @@ fun ChoiceChipRow(
                     selectedLabelColor = ThemeColors.chipSelectedContent
                 )
             )
+        }
+    }
+}
+
+/**
+ * Filter/sort/chart options as side-by-side wrapping pills (like the
+ * Customer/Supplier/Both picker); selection is shown by the filled pill.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OptionChipFlow(
+    options: List<Pair<String, String>>,
+    selectedValue: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        options.forEach { (value, label) ->
+            val selected = value == selectedValue
+            val shape = RoundedCornerShape(999.dp)
+            val bg = if (selected) ThemeColors.chipSelectedBg else Surface.card
+            val fg = if (selected) ThemeColors.chipSelectedContent else AppColors.textSecondary
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(bg)
+                    .border(1.dp, if (selected) bg else Surface.cardBorder, shape)
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg
+                )
+            }
         }
     }
 }

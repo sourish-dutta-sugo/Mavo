@@ -49,7 +49,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -110,6 +109,7 @@ import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.OptionChipFlow
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
@@ -1601,23 +1601,11 @@ private fun KpiAnalyticsPopup(
             onDismissRequest = { showFilterDialog = false },
             title = { Text("Select Period Filter", fontSize = if (isTablet) 19.sp else 20.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    periods.forEach { (filter, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { tempFilter = filter }
-                                .padding(vertical = if (isTablet) 10.dp else 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = tempFilter == filter,
-                                onClick = { tempFilter = filter })
-                            Spacer(modifier = Modifier.width(if (isTablet) 10.dp else 8.dp))
-                            Text(label, fontSize = if (isTablet) 17.sp else 14.sp)
-                        }
-                    }
-                }
+                OptionChipFlow(
+                    options = periods.map { it.first.name to it.second },
+                    selectedValue = tempFilter.name,
+                    onSelect = { tempFilter = AnalyticsFilter.valueOf(it) }
+                )
             },
             confirmButton = {
                 TextButton(onClick = { onFilterChange(tempFilter); showFilterDialog = false }) {
@@ -1645,23 +1633,11 @@ private fun KpiAnalyticsPopup(
             onDismissRequest = { showChartDialog = false },
             title = { Text("Select Chart Type", fontSize = if (isTablet) 19.sp else 20.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChartType.entries.forEach { type ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { tempChartType = type }
-                                .padding(vertical = if (isTablet) 10.dp else 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = tempChartType == type,
-                                onClick = { tempChartType = type })
-                            Spacer(modifier = Modifier.width(if (isTablet) 10.dp else 8.dp))
-                            Text(type.name, fontSize = if (isTablet) 17.sp else 14.sp)
-                        }
-                    }
-                }
+                OptionChipFlow(
+                    options = ChartType.entries.map { it.name to it.name },
+                    selectedValue = tempChartType.name,
+                    onSelect = { tempChartType = ChartType.valueOf(it) }
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -1910,17 +1886,13 @@ private fun KpiAnalyticsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Phone sheet: no × button — drag/scrim/back dismisses it (tablet keeps ×).
                         Text(
                             card.title,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
                             modifier = Modifier.weight(1f)
-                        )
-                        CircleIconButton(
-                            icon = AppIcons.Close,
-                            contentDescription = "Close",
-                            onClick = onDismiss
                         )
                     }
 

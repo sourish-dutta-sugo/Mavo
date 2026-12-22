@@ -14,9 +14,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -54,7 +54,6 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -89,14 +88,11 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.Badge
-import com.mavo.app.ui.ChoiceChipRow
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.NumericFontFamily
-import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
-import com.mavo.app.ui.SectionLabel
 import com.mavo.app.ui.Semantic
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
@@ -3502,8 +3498,9 @@ fun StockReportScreen(products: List<Product>) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     // Search stays visible, but must not stay "live" (focused) once the keyboard hides.
-    LaunchedEffect(WindowInsets.isImeVisible) {
-        if (!WindowInsets.isImeVisible) focusManager.clearFocus()
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible) focusManager.clearFocus()
     }
     val exportStock = rememberTableExporter(context, com.mavo.app.services.ExportTarget.Reports)
     var searchQuery by remember { mutableStateOf("") }

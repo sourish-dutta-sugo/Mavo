@@ -84,6 +84,7 @@ import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
 import com.mavo.app.ui.HeaderCreateButton
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.OptionChipFlow
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SegmentedTabs
@@ -730,25 +731,11 @@ private fun VoucherOptionDialog(
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                options.forEach { (value, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(value) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(label, color = AppColors.textPrimary)
-                        if (selectedValue == value) {
-                            Icon(
-                                AppIcons.Check,
-                                contentDescription = null,
-                                tint = AppColors.textPrimary
-                            )
-                        }
-                    }
-                }
+                OptionChipFlow(
+                    options = options,
+                    selectedValue = selectedValue,
+                    onSelect = onSelect
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
