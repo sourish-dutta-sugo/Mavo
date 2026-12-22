@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,11 +52,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -453,12 +459,10 @@ private fun ReportDetailHost(
                     AppColors.cardBg,
                     // Black labels (not the theme green) on both options.
                     AppColors.textPrimary,
-                    @Composable { tabPositions ->
-                        if (selectedTabIndex < tabPositions.size) {
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex])
-                            )
-                        }
+                    @Composable {
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(selectedTabIndex)
+                        )
                     },
                     {},
                     {
@@ -983,17 +987,15 @@ private fun PayablesReportView(
         SecondaryTabRow(
             selectedTabIndex,
             Modifier
-                        .fillMaxWidth()
-                        .clip(payablesTabsShape)
-                        .border(1.dp, AppColors.border, payablesTabsShape),
+                .fillMaxWidth()
+                .clip(payablesTabsShape)
+                .border(1.dp, AppColors.border, payablesTabsShape),
             AppColors.cardBg,
             AppColors.textPrimary,
-            @Composable { tabPositions ->
-                if (selectedTabIndex < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex])
-                    )
-                }
+            @Composable {
+                TabRowDefaults.SecondaryIndicator(
+                    Modifier.tabIndicatorOffset(selectedTabIndex)
+                )
             },
             {},
             {
@@ -3494,13 +3496,18 @@ private fun stockValueLabel(value: Double): String =
     if (value >= 100_000) String.format(Locale.ENGLISH, "₹%.2f L", value / 100_000.0)
     else Utils.formatIndianCurrency(value)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StockReportScreen(products: List<Product>) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    // Search stays visible, but must not stay "live" (focused) once the keyboard hides.
+    LaunchedEffect(WindowInsets.isImeVisible) {
+        if (!WindowInsets.isImeVisible) focusManager.clearFocus()
+    }
     val exportStock = rememberTableExporter(context, com.mavo.app.services.ExportTarget.Reports)
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf("ALL") }
-    var searchVisible by remember { mutableStateOf(false) }
 
     val filteredProducts = remember(products, searchQuery, activeFilter) {
         products.filter { product ->
@@ -3519,8 +3526,9 @@ fun StockReportScreen(products: List<Product>) {
     }
 
     val stockValue = remember(products) { products.sumOf { it.currentStock * it.purchaseRate } }
-    val lowOutCount = remember(products) {
-        products.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
+    val outCount = remember(products) { products.count { it.currentStock <= 0.0 } }
+    val lowCount = remember(products) {
+        products.count { it.currentStock > 0.0 && it.isLowStockAlertTriggered() }
     }
 
     Column(
@@ -3528,86 +3536,112 @@ fun StockReportScreen(products: List<Product>) {
             .fillMaxSize()
             .background(AppColors.screenBg)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Stock Summary",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.textPrimary
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            CircleIconButton(
-                icon = AppIcons.Search,
-                contentDescription = "Search",
-                onClick = { searchVisible = !searchVisible }
-            )
-        }
-
-        if (searchVisible) {
-            Spacer(modifier = Modifier.height(12.dp))
-            SearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.padding(horizontal = 16.dp),
-                placeholder = "Search product or HSN"
-            )
-        }
+        // ponytail: no horizontal padding here — callers (Reports scaffold, voucher
+        // sheet) already inset 16dp; adding it again made the list look narrow.
+        SearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = "Search product or HSN"
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = "Stock Summary",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.textPrimary
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StatCard(
-                label = "SKUs",
+                label = "Total Items",
                 value = products.size.toString(),
+                subtitle = "SKUs tracked",
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 label = "Stock Value",
                 value = stockValueLabel(stockValue),
+                subtitle = "stock on hand",
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 label = "Low / Out",
-                value = lowOutCount.toString(),
+                value = (lowCount + outCount).toString(),
+                subtitle = "$lowCount low · $outCount out",
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        HorizontalDivider(color = ScreenBorder)
+        Spacer(modifier = Modifier.height(20.dp))
 
+        // Local pills (not shared ChoiceChipRow) so labels stay centered in this screen.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            ChoiceChipRow(
-                options = listOf("All", "Low Stock", "Out of Stock"),
-                selectedIndex = when (activeFilter) {
-                    "LOW" -> 1
-                    "OUT" -> 2
-                    else -> 0
-                },
-                onSelect = { activeFilter = listOf("ALL", "LOW", "OUT")[it] }
-            )
+            listOf("ALL" to "All", "LOW" to "Low Stock", "OUT" to "Out of Stock")
+                .forEach { (filter, label) ->
+                    val selected = activeFilter == filter
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(pillShape)
+                            .background(if (selected) ThemeColors.chipSelectedBg else Surface.card)
+                            .border(
+                                1.dp,
+                                if (selected) ThemeColors.chipSelectedBg else Surface.cardBorder,
+                                pillShape
+                            )
+                            .clickable { activeFilter = filter }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) {
+                                ThemeColors.chipSelectedContent
+                            } else {
+                                AppColors.textSecondary
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
         }
 
-        SectionLabel(
-            text = "Stock list",
-            modifier = Modifier.padding(horizontal = 16.dp),
-            action = {
-                TextButton(onClick = {
+        Spacer(modifier = Modifier.height(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Stock List",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${filteredProducts.size} of ${products.size} items",
+                    fontSize = 12.sp,
+                    color = AppColors.textSecondary
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Button(
+                onClick = {
                     val rows = filteredProducts.map { product ->
                         val status = when {
                             product.currentStock <= 0.0 -> "Out of Stock"
@@ -3636,56 +3670,146 @@ fun StockReportScreen(products: List<Product>) {
                         ),
                         rows
                     )
-                }) {
-                    Text("Export")
-                }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ThemeColors.chipSelectedBg,
+                    contentColor = ThemeColors.chipSelectedContent
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = AppIcons.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Export",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-        )
+        }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Bounded card: sticky column header stays put; only rows below scroll.
         ZbCard(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.weight(1f),
             contentPadding = 0
         ) {
-            if (filteredProducts.isEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppColors.sectionHeaderBg)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "No products match.",
-                    modifier = Modifier.padding(16.dp),
-                    fontSize = 14.sp,
+                    text = "Item Name",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = AppColors.textSecondary
                 )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Stock",
+                    modifier = Modifier.width(104.dp),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.textSecondary
+                )
+                Text(
+                    text = "Status",
+                    modifier = Modifier.width(88.dp),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.textSecondary,
+                    textAlign = TextAlign.End
+                )
+            }
+            // ScreenBorder is transparent by design elsewhere; this table needs a visible rule.
+            HorizontalDivider(color = AppColors.border)
+
+            if (filteredProducts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No products match.",
+                        fontSize = 14.sp,
+                        color = AppColors.textSecondary
+                    )
+                }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     itemsIndexed(filteredProducts) { index, product ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = product.name,
-                                    fontSize = 16.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.textPrimary
+                                    color = AppColors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
-                                    text = "${Utils.formatQtyCompact(product.currentStock)} ${product.stockUnit.ifBlank { product.unit }} · " +
-                                            Utils.formatIndianCurrency(product.currentStock * product.purchaseRate),
-                                    fontSize = 13.sp,
-                                    color = AppColors.textSecondary
+                                    text = if (product.hsnCode.isNotBlank()) {
+                                        "HSN ${product.hsnCode}"
+                                    } else {
+                                        product.stockUnit.ifBlank { product.unit }
+                                    },
+                                    fontSize = 12.sp,
+                                    color = AppColors.textTertiary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            StockStatusPill(product)
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.width(104.dp)) {
+                                Text(
+                                    text = "${Utils.formatQtyCompact(product.currentStock)} ${product.stockUnit.ifBlank { product.unit }}",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = Utils.formatIndianCurrency(product.currentStock * product.purchaseRate),
+                                    fontSize = 12.sp,
+                                    color = AppColors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Box(
+                                modifier = Modifier.width(88.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                StockStatusPill(product)
+                            }
                         }
                         if (index < filteredProducts.lastIndex) {
-                            HorizontalDivider(color = ScreenBorder)
+                            HorizontalDivider(color = AppColors.border)
                         }
                     }
                 }
@@ -3698,15 +3822,19 @@ fun StockReportScreen(products: List<Product>) {
 private fun StatCard(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
 ) {
     ZbCard(modifier = modifier, contentPadding = 14) {
         Text(
             text = label,
-            fontSize = 13.sp,
-            color = AppColors.textSecondary
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = value,
             fontSize = 17.sp,
@@ -3715,6 +3843,16 @@ private fun StatCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = AppColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

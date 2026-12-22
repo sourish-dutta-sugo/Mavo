@@ -48,9 +48,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -1556,6 +1558,7 @@ private fun CompactKpiCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KpiAnalyticsPopup(
     card: KpiDetails,
@@ -1884,19 +1887,22 @@ private fun KpiAnalyticsPopup(
             }
         }
     } else {
-        AlertDialog(
+        // Phone: sliding bottom sheet (like Add Party/Customer) instead of a popup dialog.
+        // skipPartiallyExpanded keeps it at one stable height; only dragging moves/dismisses it.
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = onDismiss,
-            confirmButton = {},
+            sheetState = sheetState,
             containerColor = AppColors.screenBg,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = modifier.fillMaxWidth(0.92f),
-            text = {
+            modifier = modifier
+        ) {
                 val popupScrollState = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(popupScrollState)
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
@@ -1977,25 +1983,28 @@ private fun KpiAnalyticsPopup(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                            AnalyticsStat(
-                                "Highest",
-                                Utils.formatIndianCurrency(highestValue),
-                                isTablet = false
-                            )
+                    // Highest + Lowest on one line, Average on the next: 3-across overlapped.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                                AnalyticsStat(
+                                    "Highest",
+                                    Utils.formatIndianCurrency(highestValue),
+                                    isTablet = false
+                                )
+                            }
+                            ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                                AnalyticsStat(
+                                    "Lowest",
+                                    Utils.formatIndianCurrency(lowestValue),
+                                    isTablet = false
+                                )
+                            }
                         }
-                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
-                            AnalyticsStat(
-                                "Lowest",
-                                Utils.formatIndianCurrency(lowestValue),
-                                isTablet = false
-                            )
-                        }
-                        ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
+                        ZbCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12) {
                             AnalyticsStat(
                                 "Average",
                                 Utils.formatIndianCurrency(averageValue),
@@ -2003,17 +2012,8 @@ private fun KpiAnalyticsPopup(
                             )
                         }
                     }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding(),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                    }
                 }
-            }
-        )
+        }
     }
 }
 
