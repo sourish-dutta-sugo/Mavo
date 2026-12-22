@@ -1198,6 +1198,9 @@ fun ProductEditorScreenContent(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // Tax rate only applies to GST-registered businesses (GSTIN saved).
+    val productProfile by viewModel.profile.collectAsState()
+    val showGstField = productProfile?.gstin?.isNotBlank() == true
     var editorState by remember(existingProduct?.id) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
@@ -1642,6 +1645,7 @@ fun ProductEditorScreenContent(
                                 }
                             }
                         )
+                        if (showGstField) {
                         ExposedDropdownMenuBox(
                             expanded = gstExpanded,
                             onExpandedChange = { gstExpanded = it },
@@ -1656,7 +1660,8 @@ fun ProductEditorScreenContent(
                                     gstExpanded = true
                                 },
                                 label = "Tax rate (%)",
-                                modifier = fillMaxWidth.menuAnchor(fillMaxWidth.type, enabled)
+                                modifier = fillMaxWidth
+                                    .menuAnchor(fillMaxWidth.type, enabled)
                                     .focusRequester(gstFocusRequester),
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
@@ -1685,6 +1690,7 @@ fun ProductEditorScreenContent(
                                     }
                                 }
                             }
+                        }
                         }
                     }
 

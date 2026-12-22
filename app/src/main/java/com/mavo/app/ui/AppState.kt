@@ -5,7 +5,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.mavo.app.data.AdditionalCharge
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.AppRepository
@@ -29,27 +28,27 @@ import com.mavo.app.data.VoucherSaveExtras
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.InvoiceGenerator
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.time.LocalDate
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -993,14 +992,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .getLogsForYear(financialYearCode)
 
     fun fetchIfscDetails(ifsc: String, onResult: (bankName: String?, branchName: String?) -> Unit) {
+        // No consent popup: online lookups are already disclosed in the
+        // privacy policy accepted during onboarding.
         viewModelScope.launch(Dispatchers.IO) {
-            if (!AppPreferences.getOnlineLookupConsent(getApplication())) {
-                requestOnlineLookupConsent(
-                    retry = { fetchIfscDetails(ifsc, onResult) },
-                    onDenied = { viewModelScope.launch(Dispatchers.Main) { onResult(null, null) } }
-                )
-                return@launch
-            }
             try {
                 val url = java.net.URL("https://ifsc.razorpay.com/$ifsc")
                 val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
@@ -1035,13 +1029,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (tradeName: String?, legalName: String?) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            if (!AppPreferences.getOnlineLookupConsent(getApplication())) {
-                requestOnlineLookupConsent(
-                    retry = { fetchGstinDetails(gstin, onResult) },
-                    onDenied = { viewModelScope.launch(Dispatchers.Main) { onResult(null, null) } }
-                )
-                return@launch
-            }
             try {
                 val url = java.net.URL("https://api.copreco.com/gstin/$gstin")
                 val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
@@ -1247,8 +1234,7 @@ internal fun decryptBackupStream(
 
 /** Standalone backup validation: integrity, expected tables, schema version. */
 internal fun validateBackupDatabase(file: File): Boolean {
-    if (!file.exists() || !isSqliteFile(file)) return false
-    return try {
+    return !(!file.exists() || !isSqliteFile(file)) && try {
         android.database.sqlite.SQLiteDatabase.openDatabase(
             file.absolutePath,
             null,

@@ -42,7 +42,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,6 +74,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -737,9 +739,16 @@ fun DashboardScreenContent(
                     }
                 }
 
-                if (isInitialLoading || hasUncachedError) {
+                if (isInitialLoading) {
+                    // Silent placeholder holding the KPI row's height until books arrive.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isTablet) 204.dp else 88.dp)
+                    )
+                } else if (hasUncachedError) {
                     DashboardReadStateCard(
-                        isLoading = isInitialLoading,
+                        isLoading = false,
                         hasCachedValue = false,
                         isTablet = isTablet,
                         onRetry = viewModel::retryFailedReads
@@ -1036,6 +1045,49 @@ private fun DashboardRecentTransactionsSection(
             val recentScrollable by remember {
                 derivedStateOf { recentScrollState.maxValue > 0 }
             }
+            // Same blocker as the Product unit picker: claim scroll the Recent
+            // list itself cannot use (incl. overscroll at either end) so the
+            // dashboard page behind never moves while scrolling inside Recent;
+            // touches outside this card still scroll the page.
+            val recentScrollBlocker = remember(recentScrollState) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset {
+                        val canConsume = if (available.y > 0f) {
+                            recentScrollState.canScrollBackward
+                        } else {
+                            recentScrollState.canScrollForward
+                        }
+                        return if (canConsume) Offset.Zero else available
+                    }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset = available
+
+                    // Claim leftover fling too, or a fast swipe at either end
+                    // flings the page instead of stopping at this card.
+                    override suspend fun onPreFling(
+                        available: androidx.compose.ui.unit.Velocity
+                    ): androidx.compose.ui.unit.Velocity {
+                        val canConsume = if (available.y > 0f) {
+                            recentScrollState.canScrollBackward
+                        } else {
+                            recentScrollState.canScrollForward
+                        }
+                        return if (canConsume) androidx.compose.ui.unit.Velocity.Zero else available
+                    }
+
+                    override suspend fun onPostFling(
+                        consumed: androidx.compose.ui.unit.Velocity,
+                        available: androidx.compose.ui.unit.Velocity
+                    ): androidx.compose.ui.unit.Velocity = available
+                }
+            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1048,6 +1100,7 @@ private fun DashboardRecentTransactionsSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = if (isTablet) 480.dp else 380.dp)
+                            .nestedScroll(recentScrollBlocker)
                             .verticalScroll(recentScrollState)
                             .verticalListScrollbar(recentScrollState)
                     ) {
@@ -1116,6 +1169,8 @@ private fun DashboardReadStateCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Silent background load: no "Loading your books…" card while data arrives.
+    if (isLoading) return
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1137,20 +1192,13 @@ private fun DashboardReadStateCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp)
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(if (isTablet) 24.dp else 20.dp),
-                    strokeWidth = 2.dp
-                )
-            }
             Text(
                 modifier = Modifier.weight(1f),
                 text = when {
-                    isLoading -> "Loading your books…"
                     hasCachedValue -> "Showing saved data. Some records could not refresh."
                     else -> "Some records are unavailable. Retry to load them."
                 },
-                color = if (isLoading || hasCachedValue) {
+                color = if (hasCachedValue) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onErrorContainer
@@ -1386,11 +1434,6 @@ private fun CompactKpiCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "This month",
-                        fontSize = 12.sp,
-                        color = AppColors.textTertiary
                     )
                 }
                 KpiAmountText(

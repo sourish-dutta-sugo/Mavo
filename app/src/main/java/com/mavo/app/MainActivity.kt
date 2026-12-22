@@ -10,7 +10,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +43,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +71,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -122,6 +119,7 @@ import com.mavo.app.ui.screens.BillingScreen
 import com.mavo.app.ui.screens.DashboardScreen
 import com.mavo.app.ui.screens.ExpensesScreen
 import com.mavo.app.ui.screens.FirstRunFlow
+import com.mavo.app.ui.screens.IncomesScreen
 import com.mavo.app.ui.screens.InvoiceScreen
 import com.mavo.app.ui.screens.LedgerListScreen
 import com.mavo.app.ui.screens.LowStockScreen
@@ -146,6 +144,7 @@ private object Routes {
     const val Reports = "reports"
     const val LedgerBooks = "ledger_books"
     const val Expenses = "expenses"
+    const val Incomes = "incomes"
     const val CounterSale = "counter_sale"
     const val Products = "products"
     const val LowStock = "lowstock"
@@ -523,38 +522,13 @@ private fun AppContent(
 
             when {
                 !setupStatusResolved || !appLockChecked -> {
-                    Column(
+                    // Silent wait: books load in the background (DB init above),
+                    // no loading text/progress flash on phone or tablet.
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(AppColors.screenBg),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_mavo_logo),
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Loading your books...",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.sp,
-                            color = AppColors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        // ponytail: no real init progress % (DB open + status checks) — indeterminate bar.
-                        // upgrade path: surface DAO migration progress via Flow.
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .width(200.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = AppColors.primaryText,
-                            trackColor = AppColors.border
-                        )
-                    }
+                            .background(AppColors.screenBg)
+                    )
                 }
 
                 !isSetupCompleted -> {
@@ -955,33 +929,9 @@ private fun AppContent(
                         )
                     }
 
-                    val onlineLookupConsentRequested by
-                    viewModel.onlineLookupConsentRequested.collectAsState()
-                    if (onlineLookupConsentRequested) {
-                        AlertDialog(
-                            onDismissRequest = { viewModel.denyOnlineLookupConsent() },
-                            title = { Text("Use online lookup?") },
-                            text = {
-                                Text(
-                                    "To fill details automatically, Mavo sends the PIN code, " +
-                                            "IFSC or GSTIN you typed to a public lookup service " +
-                                            "(postalpincode.in, ifsc.razorpay.com or api.copreco.com). " +
-                                            "Your books stay on this device."
-                                )
-                            },
-                            confirmButton = {
-                                Button(onClick = { viewModel.grantOnlineLookupConsent() }) {
-                                    Text("Allow")
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { viewModel.denyOnlineLookupConsent() }) {
-                                    Text("Not now")
-                                }
-                            }
-                        )
-                    }
-
+                    // Changelog only (no welcome screen): shows once when its
+                    // version hasn't been seen yet, then the app opens straight
+                    // to the dashboard. Bounded scroll; Got it stays pinned.
                     if (showChangelog && changelogData != null) {
                         val configuration = LocalConfiguration.current
                         val dismissChangelog: () -> Unit = {
@@ -1124,6 +1074,7 @@ private fun MavoNavHost(
                 isDesktop = useTwoPaneContent,
                 navigateToLedgerBooks = { navController.navigate(Routes.LedgerBooks) },
                 navigateToExpenses = { navController.navigate(Routes.Expenses) },
+                navigateToIncomes = { navController.navigate(Routes.Incomes) },
                 navigateToNewVoucher = { navController.navigate(newVoucherRoute(it)) },
                 onNavigateBack = { navController.popBackStack() }
             )
@@ -1168,6 +1119,13 @@ private fun MavoNavHost(
 
         composable(Routes.Expenses) {
             ExpensesScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.Incomes) {
+            IncomesScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() }
             )

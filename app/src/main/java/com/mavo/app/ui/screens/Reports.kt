@@ -1,105 +1,112 @@
 package com.mavo.app.ui.screens
 
-import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.view.ContextThemeWrapper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mavo.app.data.*
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
-import com.mavo.app.R
-import com.mavo.app.services.ExportStorageManager
-import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.TransferParsing
-import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.pressScale
-import com.mavo.app.ui.rememberPremiumMotionPrefs
-import com.mavo.app.ui.screenSwapTransition
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.Badge
 import com.mavo.app.ui.ChoiceChipRow
 import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.rememberTableExporter
+import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.NumericFontFamily
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SectionLabel
-import com.mavo.app.ui.UiLoadStateNotice
-import com.mavo.app.ui.valueOrEmpty
-import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.LocalUseTabletScreens
-import com.mavo.app.ui.*
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.Semantic
+import com.mavo.app.ui.ShapeTokens
+import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.UiLoadStateNotice
+import com.mavo.app.ui.ZbCard
+import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.rememberPremiumMotionPrefs
+import com.mavo.app.ui.rememberTableExporter
+import com.mavo.app.ui.screenSwapTransition
+import com.mavo.app.ui.valueOrEmpty
 import java.util.Calendar
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /**
  * Dispatcher router for ReportsScreen.
@@ -113,6 +120,7 @@ fun ReportsScreen(
     modifier: Modifier = Modifier,
     navigateToLedgerBooks: () -> Unit,
     navigateToExpenses: () -> Unit = {},
+    navigateToIncomes: () -> Unit = {},
     navigateToNewVoucher: (String?) -> Unit,
     onNavigateBack: () -> Unit
 ) {
@@ -127,6 +135,7 @@ fun ReportsScreen(
         modifier = modifier,
         navigateToLedgerBooks = navigateToLedgerBooks,
         navigateToExpenses = navigateToExpenses,
+        navigateToIncomes = navigateToIncomes,
         navigateToNewVoucher = navigateToNewVoucher,
         onNavigateBack = onNavigateBack
     )
@@ -138,6 +147,16 @@ private data class DesktopReportMenuItem(
     val description: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector
 )
+
+/**
+ * Subheading under a report title. Statement reports show the financial
+ * year; list-style reports (receivables, payables, stock) show only the
+ * heading. No "Mavo •" prefix.
+ */
+private fun reportSubtitle(report: String, financialYear: String): String? = when (report) {
+    "RECEIVABLES", "PAYABLES", "STOCK" -> null
+    else -> "Financial Year $financialYear"
+}
 
 internal data class FinancialReportSnapshot(
     val ledgerBalances: Map<String, Double>,
@@ -375,7 +394,7 @@ private fun ReportDetailHost(
     report: String,
     snapshot: FinancialReportSnapshot,
     profile: BusinessProfile?,
-    context: android.content.Context,
+    context: Context,
     vouchers: List<Voucher>,
     parties: List<Party>,
     products: List<Product>,
@@ -423,34 +442,51 @@ private fun ReportDetailHost(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TabRow(
-                    selectedTabIndex = if (mSelectedTab == "PARTIES") 0 else 1,
-                    containerColor = AppColors.cardBg,
-                    contentColor = AppColors.primary
-                ) {
-                    Tab(
-                        selected = mSelectedTab == "PARTIES",
-                        onClick = { mSelectedTab = "PARTIES" },
-                        text = {
-                            Text(
-                                "By Customers",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                val receivablesTabsShape = RoundedCornerShape(16.dp)
+                val selectedTabIndex = if (mSelectedTab == "PARTIES") 0 else 1
+                SecondaryTabRow(
+                    selectedTabIndex,
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(receivablesTabsShape)
+                        .border(1.dp, AppColors.border, receivablesTabsShape),
+                    AppColors.cardBg,
+                    // Black labels (not the theme green) on both options.
+                    AppColors.textPrimary,
+                    @Composable { tabPositions ->
+                        if (selectedTabIndex < tabPositions.size) {
+                            TabRowDefaults.SecondaryIndicator(
+                                Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex])
                             )
                         }
-                    )
-                    Tab(
-                        selected = mSelectedTab == "BILLS",
-                        onClick = { mSelectedTab = "BILLS" },
-                        text = {
-                            Text(
-                                "Bill-wise Outstanding",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
-                    )
-                }
+                    },
+                    {},
+                    {
+                        Tab(
+                            selected = mSelectedTab == "PARTIES",
+                            onClick = { mSelectedTab = "PARTIES" },
+                            text = {
+                                Text(
+                                    "By Customers",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = AppColors.textPrimary
+                                )
+                            }
+                        )
+                        Tab(
+                            selected = mSelectedTab == "BILLS",
+                            onClick = { mSelectedTab = "BILLS" },
+                            text = {
+                                Text(
+                                    "Bill-wise Outstanding",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = AppColors.textPrimary
+                                )
+                            }
+                        )
+                    })
 
                 if (billsReceivableError?.hasCachedValue == true) {
                     UiLoadStateNotice(billsReceivableReadState, viewModel::retryFailedReads)
@@ -474,7 +510,7 @@ private fun ReportDetailHost(
             }
         }
 
-        "PAYABLES" -> PayablesBillsListView(
+        "PAYABLES" -> PayablesReportView(
             vouchers = vouchers,
             parties = parties,
             creditors = snapshot.creditorsList,
@@ -495,10 +531,13 @@ fun ReportsScreenContent(
     modifier: Modifier = Modifier,
     navigateToLedgerBooks: () -> Unit,
     navigateToExpenses: () -> Unit = {},
+    navigateToIncomes: () -> Unit = {},
     navigateToNewVoucher: (String?) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val profile by viewModel.profile.collectAsState()
+    // GST surfaces only exist for GST-registered businesses (GSTIN saved).
+    val showGstReport = profile?.gstin?.isNotBlank() == true
     val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
@@ -666,7 +705,7 @@ fun ReportsScreenContent(
                                         "Current stock, low stock, and out-of-stock items",
                                         AppIcons.Items
                                     )
-                                )
+                                ).filter { showGstReport || it.type != "GST" }
 
                                 desktopReportsList.chunked(2).forEach { rowItems ->
                                     Row(
@@ -721,11 +760,16 @@ fun ReportsScreenContent(
                                                 color = AppColors.textPrimary,
                                                 fontSize = 16.sp
                                             )
-                                            Text(
-                                                text = "Mavo • Financial Year $financialYear",
-                                                fontSize = 11.sp,
-                                                color = AppColors.textTertiary
-                                            )
+                                            reportSubtitle(
+                                                activeReport,
+                                                financialYear
+                                            )?.let { subtitle ->
+                                                Text(
+                                                    text = subtitle,
+                                                    fontSize = 11.sp,
+                                                    color = AppColors.textTertiary
+                                                )
+                                            }
                                         }
                                     },
                                     colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.cardBg)
@@ -772,9 +816,11 @@ fun ReportsScreenContent(
                     ) { innerPadding ->
                         MinimalReportsMenuContent(
                             isTablet = isTablet,
+                            showGstReport = showGstReport,
                             onSelectReport = { activeReport = it },
                             navigateToLedgerBooks = navigateToLedgerBooks,
                             navigateToExpenses = navigateToExpenses,
+                            navigateToIncomes = navigateToIncomes,
                             onNavigateBack = onNavigateBack,
                             figures = if (isTablet) mapOf(
                                 "TRIAL" to Utils.formatIndianCurrency(ledgerBalances.values.filter { it > 0 }
@@ -786,7 +832,8 @@ fun ReportsScreenContent(
                                 "PAYABLES" to Utils.formatIndianCurrency(totalCreditors),
                                 "STOCK" to Utils.formatIndianCurrency(currentStockValue),
                                 "LEDGER" to "${ledgerBalances.size} accounts",
-                                "EXPENSES" to Utils.formatIndianCurrency(snapshot.indirectExpenses)
+                                "EXPENSES" to Utils.formatIndianCurrency(snapshot.indirectExpenses),
+                                "INCOME" to Utils.formatIndianCurrency(snapshot.indirectIncomes)
                             ) else emptyMap(),
                             vouchers = vouchers,
                             modifier = Modifier.padding(innerPadding)
@@ -816,11 +863,16 @@ fun ReportsScreenContent(
                                                 color = AppColors.textPrimary,
                                                 fontSize = 16.sp
                                             )
-                                            Text(
-                                                text = "Mavo • Financial Year $financialYear",
-                                                fontSize = 11.sp,
-                                                color = AppColors.textTertiary
-                                            )
+                                            reportSubtitle(
+                                                activeReport,
+                                                financialYear
+                                            )?.let { subtitle ->
+                                                Text(
+                                                    text = subtitle,
+                                                    fontSize = 11.sp,
+                                                    color = AppColors.textTertiary
+                                                )
+                                            }
                                         }
                                     },
                                     navigationIcon = {
@@ -855,11 +907,16 @@ fun ReportsScreenContent(
                                             color = AppColors.textPrimary,
                                             fontSize = 20.sp
                                         )
-                                        Text(
-                                            text = "Mavo • Financial Year $financialYear",
-                                            fontSize = 12.sp,
-                                            color = AppColors.textSecondary
-                                        )
+                                        reportSubtitle(
+                                            activeReport,
+                                            financialYear
+                                        )?.let { subtitle ->
+                                            Text(
+                                                text = subtitle,
+                                                fontSize = 12.sp,
+                                                color = AppColors.textSecondary
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -898,6 +955,142 @@ fun ReportsScreenContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Outstanding Payables with the same two options as Receivables:
+ * supplier-wise balances and bill-wise outstanding.
+ */
+@Composable
+private fun PayablesReportView(
+    vouchers: List<Voucher>,
+    parties: List<Party>,
+    creditors: List<Pair<Party, Double>>,
+    viewModel: AppViewModel,
+    modifier: Modifier = Modifier,
+    navigateToNewVoucher: (String?) -> Unit
+) {
+    var selectedTab by remember { mutableStateOf("BILLS") }
+    val payablesTabsShape = RoundedCornerShape(16.dp)
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val selectedTabIndex = if (selectedTab == "SUPPLIERS") 0 else 1
+        SecondaryTabRow(
+            selectedTabIndex,
+            Modifier
+                        .fillMaxWidth()
+                        .clip(payablesTabsShape)
+                        .border(1.dp, AppColors.border, payablesTabsShape),
+            AppColors.cardBg,
+            AppColors.textPrimary,
+            @Composable { tabPositions ->
+                if (selectedTabIndex < tabPositions.size) {
+                    TabRowDefaults.SecondaryIndicator(
+                        Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex])
+                    )
+                }
+            },
+            {},
+            {
+                Tab(
+                    selected = selectedTab == "SUPPLIERS",
+                    onClick = { selectedTab = "SUPPLIERS" },
+                    text = {
+                        Text(
+                            "By Suppliers",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                )
+                Tab(
+                    selected = selectedTab == "BILLS",
+                    onClick = { selectedTab = "BILLS" },
+                    text = {
+                        Text(
+                            "Bill-wise Outstanding",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                )
+            })
+
+        if (selectedTab == "SUPPLIERS") {
+            if (creditors.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No supplier balances yet.",
+                        fontSize = 13.sp,
+                        color = AppColors.textSecondary
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp)
+                ) {
+                    items(creditors) { (supplier, balance) ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                            border = BorderStroke(1.dp, AppColors.border)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        supplier.name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = AppColors.textPrimary
+                                    )
+                                    supplier.phone.takeIf { it.isNotBlank() }?.let {
+                                        Text(
+                                            it,
+                                            fontSize = 11.sp,
+                                            color = AppColors.textTertiary
+                                        )
+                                    }
+                                }
+                                Text(
+                                    Utils.formatIndianCurrency(balance),
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppColors.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            PayablesBillsListView(
+                vouchers = vouchers,
+                parties = parties,
+                creditors = creditors,
+                viewModel = viewModel,
+                navigateToNewVoucher = navigateToNewVoucher,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -2566,12 +2759,12 @@ fun ReportMenuCard(
 @Composable
 fun AgedBillsListView(
     bills: List<com.mavo.app.data.BillReceivable>,
-    parties: List<com.mavo.app.data.Party>,
-    viewModel: com.mavo.app.ui.AppViewModel,
+    parties: List<Party>,
+    viewModel: AppViewModel,
     modifier: Modifier = Modifier,
     navigateToNewVoucher: (String?) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val activeBills = remember(bills) { bills.filter { it.outstandingAmount > 0.0 } }
 
@@ -2722,9 +2915,9 @@ fun AgedBillsListView(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val dateStr = com.mavo.app.data.Utils.formatDate(bill.billDate)
+                            val dateStr = Utils.formatDate(bill.billDate)
                             val dueDateStr =
-                                if (bill.dueDate != null) com.mavo.app.data.Utils.formatDate(bill.dueDate!!) else "N/A"
+                                if (bill.dueDate != null) Utils.formatDate(bill.dueDate) else "N/A"
 
                             Column {
                                 Text(
@@ -2841,9 +3034,11 @@ fun AgedBillsListView(
 @Composable
 private fun MinimalReportsMenuContent(
     isTablet: Boolean,
+    showGstReport: Boolean = true,
     onSelectReport: (String) -> Unit,
     navigateToLedgerBooks: () -> Unit,
     navigateToExpenses: () -> Unit,
+    navigateToIncomes: () -> Unit = {},
     onNavigateBack: () -> Unit,
     figures: Map<String, String> = emptyMap(),
     vouchers: List<Voucher> = emptyList(),
@@ -2885,10 +3080,12 @@ private fun MinimalReportsMenuContent(
             "PAYABLES" to monthly("PURCHASE"),
             "STOCK" to monthly("PURCHASE"),
             "LEDGER" to monthly(null),
-            "EXPENSES" to monthly("EXPENSE")
+            "EXPENSES" to monthly("EXPENSE"),
+            "INCOME" to monthly("INCOME")
         )
     }
-    val reports = remember(onSelectReport, navigateToLedgerBooks, navigateToExpenses) {
+    val reports =
+        remember(onSelectReport, navigateToLedgerBooks, navigateToExpenses, navigateToIncomes) {
         listOf(
         MinimalReportItem(
             "TRIAL",
@@ -2945,8 +3142,15 @@ private fun MinimalReportsMenuContent(
             "Track operating expenses and export the register",
             "Operations",
             navigateToExpenses
+        ),
+            MinimalReportItem(
+                "INCOME",
+                "Income",
+                "Track operating income and export the register",
+                "Operations",
+                navigateToIncomes
         )
-        )
+        ).filter { showGstReport || it.id != "GST" }
     }
 
     val categories = listOf("All Reports", "Financials", "Operations", "Others")

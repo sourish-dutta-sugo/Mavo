@@ -1,9 +1,7 @@
 package com.mavo.app.ui.screens
 
-import com.mavo.app.ui.*
-
-import com.mavo.app.ui.AppIcons
-import android.Manifest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,19 +11,68 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -36,37 +83,30 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.layout.onSizeChanged
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.ui.viewinterop.AndroidView
-import com.mavo.app.services.configureInvoiceWebView
-import com.mavo.app.services.InvoiceGenerator
-import com.mavo.app.data.Voucher
-import com.mavo.app.data.VoucherItem
-import com.mavo.app.data.Party
 import coil.compose.AsyncImage
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
+import com.mavo.app.data.Party
 import com.mavo.app.data.Utils
+import com.mavo.app.data.Voucher
+import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.copyUriToInternalStorage
+import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.configureInvoiceWebView
+import com.mavo.app.ui.AppColors
+import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.ZbField
-import com.mavo.app.ui.AppColors
-import com.mavo.app.ui.Ink
-import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.ShapeTokens
+import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.Surface
-import com.mavo.app.ui.TextDark
-import com.mavo.app.data.copyUriToInternalStorage
+import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.ZbField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -587,10 +627,8 @@ fun BusinessProfileSettingsSection(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            isEditing = true
-                                            showAltPhone = true
-                                        }
+                                        // Only the Edit button enters edit mode; tapping "+" here does not.
+                                        .clickable(enabled = isEditing) { showAltPhone = true }
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -639,10 +677,7 @@ fun BusinessProfileSettingsSection(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            isEditing = true
-                                            showEmail = true
-                                        }
+                                        .clickable(enabled = isEditing) { showEmail = true }
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1805,6 +1840,18 @@ fun BankAndTaxSettingsSection(
     var isEditing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var showUnsavedBankDialog by remember { mutableStateOf(false) }
+    // Bank card starts open, Tax card closed unless GSTIN/PAN already saved.
+    var bankExpanded by remember(bankKey) { mutableStateOf(true) }
+    var taxExpanded by remember(bankKey, resolvedProfile.gstin, resolvedProfile.pan) {
+        mutableStateOf(resolvedProfile.gstin.isNotBlank() || resolvedProfile.pan.isNotBlank())
+    }
+    // Branch/UPI only shown as fields when saved (e.g. onboarding) or added while editing.
+    var showBranch by remember(bankKey, resolvedProfile.branchName) {
+        mutableStateOf(resolvedProfile.branchName.isNotBlank())
+    }
+    var showUpi by remember(bankKey, resolvedProfile.upiId) {
+        mutableStateOf(resolvedProfile.upiId.isNotBlank())
+    }
 
     val hasDirtyBankChanges = isEditing && (
             bankName != resolvedProfile.bankName ||
@@ -1948,65 +1995,142 @@ fun BankAndTaxSettingsSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SetupCard {
-                Text(
-                    "Bank Details",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.textPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                ZbField(
-                    value = bankName,
-                    onValueChange = { if (isEditing) bankName = it },
-                    label = "Bank Name",
-                    readOnly = !isEditing
-                )
-                ZbField(
-                    value = accountNo,
-                    onValueChange = { if (isEditing) accountNo = it },
-                    label = "Account Number",
-                    readOnly = !isEditing
-                )
-                ZbField(
-                    value = ifsc,
-                    onValueChange = { if (isEditing) ifsc = it },
-                    label = "IFSC Code",
-                    readOnly = !isEditing
-                )
-                ZbField(
-                    value = branchName,
-                    onValueChange = { if (isEditing) branchName = it },
-                    label = "Branch Name",
-                    readOnly = !isEditing
-                )
-                ZbField(
-                    value = upiId,
-                    onValueChange = { if (isEditing) upiId = it },
-                    label = "UPI ID",
-                    readOnly = !isEditing
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Bank Details",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { bankExpanded = !bankExpanded }) {
+                        Icon(
+                            imageVector = if (bankExpanded) AppIcons.Remove else AppIcons.Add,
+                            contentDescription = if (bankExpanded) "Collapse Bank Details" else "Expand Bank Details",
+                            tint = AppColors.textPrimary
+                        )
+                    }
+                }
+                if (bankExpanded) {
+                    ZbField(
+                        value = bankName,
+                        onValueChange = { if (isEditing) bankName = it },
+                        label = "Bank Name",
+                        readOnly = !isEditing
+                    )
+                    ZbField(
+                        value = accountNo,
+                        onValueChange = { if (isEditing) accountNo = it },
+                        label = "Account Number",
+                        readOnly = !isEditing
+                    )
+                    ZbField(
+                        value = ifsc,
+                        onValueChange = { if (isEditing) ifsc = it },
+                        label = "IFSC Code",
+                        readOnly = !isEditing
+                    )
+                    if (showBranch || branchName.isNotBlank()) {
+                        ZbField(
+                            value = branchName,
+                            onValueChange = { if (isEditing) branchName = it },
+                            label = "Branch Name",
+                            readOnly = !isEditing
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // Only the Edit button enters edit mode; tapping "+" here does not.
+                                .clickable(enabled = isEditing) { showBranch = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                AppIcons.Add,
+                                contentDescription = null,
+                                tint = AppColors.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                "Add Branch Name",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
+                            )
+                        }
+                    }
+                    if (showUpi || upiId.isNotBlank()) {
+                        ZbField(
+                            value = upiId,
+                            onValueChange = { if (isEditing) upiId = it },
+                            label = "UPI ID",
+                            readOnly = !isEditing
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = isEditing) { showUpi = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                AppIcons.Add,
+                                contentDescription = null,
+                                tint = AppColors.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                "Add UPI ID",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.textPrimary
+                            )
+                        }
+                    }
+                }
             }
 
             SetupCard {
-                Text(
-                    "Tax Details",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.textPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                ZbField(
-                    value = gstin,
-                    onValueChange = { if (isEditing) gstin = it },
-                    label = "GSTIN",
-                    readOnly = !isEditing
-                )
-                ZbField(
-                    value = pan,
-                    onValueChange = { if (isEditing) pan = it },
-                    label = "PAN",
-                    readOnly = !isEditing
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Tax Details",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { taxExpanded = !taxExpanded }) {
+                        Icon(
+                            imageVector = if (taxExpanded) AppIcons.Remove else AppIcons.Add,
+                            contentDescription = if (taxExpanded) "Collapse Tax Details" else "Expand Tax Details",
+                            tint = AppColors.textPrimary
+                        )
+                    }
+                }
+                if (taxExpanded) {
+                    ZbField(
+                        value = gstin,
+                        onValueChange = { if (isEditing) gstin = it },
+                        label = "GSTIN",
+                        readOnly = !isEditing
+                    )
+                    ZbField(
+                        value = pan,
+                        onValueChange = { if (isEditing) pan = it },
+                        label = "PAN",
+                        readOnly = !isEditing
+                    )
+                }
             }
 
             if (isEditing) {

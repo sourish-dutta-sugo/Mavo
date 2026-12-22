@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -42,9 +43,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -70,7 +68,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -96,6 +97,7 @@ import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.HeaderCreateButton
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
@@ -106,6 +108,7 @@ import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.valueOrEmpty
+import com.mavo.app.ui.verticalListScrollbar
 import java.io.File
 import java.util.Calendar
 import java.util.UUID
@@ -233,6 +236,11 @@ private fun Expense.toLedgerRow() = LedgerRow(
     voucherNo = voucherNo, attachmentPath = attachmentPath
 )
 
+private fun Income.toLedgerRow() = LedgerRow(
+    id, date, category, description, amount, paymentMode, referenceNo,
+    voucherNo = voucherNo, attachmentPath = attachmentPath
+)
+
 @Composable
 fun ExpensesScreenContent(
     viewModel: AppViewModel,
@@ -246,6 +254,40 @@ fun ExpensesScreenContent(
         ExpenseKind,
         expenses.map { it.toLedgerRow() },
         expenseReadState,
+        viewModel,
+        onNavigateBack,
+        modifier,
+        isTablet
+    )
+}
+
+@Composable
+fun IncomesScreen(
+    viewModel: AppViewModel,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IncomesScreenContent(
+        viewModel = viewModel,
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        isTablet = LocalUseTabletScreens.current
+    )
+}
+
+@Composable
+fun IncomesScreenContent(
+    viewModel: AppViewModel,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    isTablet: Boolean = false
+) {
+    val incomeReadState by viewModel.incomesUiState.collectAsState()
+    val incomes = incomeReadState.valueOrEmpty()
+    ExpenseIncomeListScreen(
+        IncomeKind,
+        incomes.map { it.toLedgerRow() },
+        incomeReadState,
         viewModel,
         onNavigateBack,
         modifier,
@@ -1087,40 +1129,6 @@ fun LedgerListScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.screenBg,
-        floatingActionButton = {
-            // Same lime squircle create button as Vouchers/Parties/Products;
-            // landscape uses the header-line button instead.
-            if (!isLandscapeWindow) {
-                val ledgerFabInteractionSource =
-                    remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(if (isTabletScale) 76.dp else 56.dp)
-                        .premiumFabEntrance()
-                        .pressScale(interactionSource = ledgerFabInteractionSource)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(BrandColors.mangoPunch)
-                        .border(
-                            1.dp,
-                            BrandColors.aubergineInk.copy(alpha = 0.12f),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .clickable(
-                            interactionSource = ledgerFabInteractionSource,
-                            indication = null
-                        ) { startCreateLedger() }
-                        .testTag("add_ledger_fab"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        AppIcons.Add,
-                        contentDescription = "Add Ledger Account",
-                        tint = BrandColors.aubergineInk,
-                        modifier = Modifier.size(if (isTabletScale) 36.dp else 26.dp)
-                    )
-                }
-            }
-        },
         topBar = {
             Row(
                 modifier = Modifier
@@ -1218,6 +1226,47 @@ fun LedgerListScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+            // Same lime squircle create button and BottomEnd offsets as the
+            // shell FAB on Vouchers/Parties; landscape uses the header button.
+            if (!isLandscapeWindow) {
+                val ledgerFabInteractionSource =
+                    remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = if (isTabletScale) 24.dp else 20.dp,
+                            bottom = if (isTabletScale) 36.dp else 28.dp
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (isTabletScale) 76.dp else 56.dp)
+                            .premiumFabEntrance()
+                            .pressScale(interactionSource = ledgerFabInteractionSource)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(BrandColors.mangoPunch)
+                            .border(
+                                1.dp,
+                                BrandColors.aubergineInk.copy(alpha = 0.12f),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .clickable(
+                                interactionSource = ledgerFabInteractionSource,
+                                indication = null
+                            ) { startCreateLedger() }
+                            .testTag("add_ledger_fab"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            AppIcons.Add,
+                            contentDescription = "Add Ledger Account",
+                            tint = BrandColors.aubergineInk,
+                            modifier = Modifier.size(if (isTabletScale) 36.dp else 26.dp)
+                        )
                     }
                 }
             }
@@ -1503,6 +1552,7 @@ private fun EditLedgerSheet(
                 value = ledgerName,
                 onValueChange = { ledgerName = it },
                 label = { Text("Ledger Name", color = AppColors.textSecondary) },
+                shape = ShapeTokens.input,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = ledger.isSystem == 0,
                 singleLine = true,
@@ -1514,15 +1564,10 @@ private fun EditLedgerSheet(
                 )
             )
 
-            ExposedDropdownMenuBox(
-                expanded = groupDropdownExpanded,
-                onExpandedChange = {
-                    if (ledger.isSystem == 0) groupDropdownExpanded = it
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val fillMaxWidth = Modifier
-                    .fillMaxWidth()
+            // Inline group list (not a popup): keyboard stays visible, light-grey
+            // surface like the item/party pickers, max 5 rows then it scrolls itself
+            // (with scrollbar) without moving the sheet behind it.
+            Column(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = groupName,
                     onValueChange = {
@@ -1531,13 +1576,21 @@ private fun EditLedgerSheet(
                     },
                     label = { Text("Under Group", color = AppColors.textSecondary) },
                     placeholder = { Text("Select group", color = AppColors.textTertiary) },
-                    modifier = fillMaxWidth.menuAnchor(fillMaxWidth.type, enabled),
+                    shape = ShapeTokens.input,
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = ledger.isSystem == 0,
                     singleLine = true,
                     trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(
-                            expanded = groupDropdownExpanded
-                        )
+                        IconButton(
+                            onClick = { groupDropdownExpanded = !groupDropdownExpanded },
+                            enabled = ledger.isSystem == 0
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ChevronDown,
+                                contentDescription = "Select group",
+                                tint = AppColors.textSecondary
+                            )
+                        }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = AppColors.inputBg,
@@ -1549,19 +1602,86 @@ private fun EditLedgerSheet(
                 val filteredGroups = ledgerGroups.filter {
                     it.contains(groupName, ignoreCase = true)
                 }
-                if (filteredGroups.isNotEmpty()) {
-                    ExposedDropdownMenu(
-                        expanded = groupDropdownExpanded,
-                        onDismissRequest = { groupDropdownExpanded = false }
-                    ) {
-                        filteredGroups.forEach { groupOpt ->
-                            DropdownMenuItem(
-                                text = { Text(groupOpt) },
-                                onClick = {
-                                    groupName = groupOpt
-                                    groupDropdownExpanded = false
+                if (groupDropdownExpanded && filteredGroups.isNotEmpty()) {
+                    val groupListScroll = rememberScrollState()
+                    // Same blocker as the Product unit picker: claim scroll the
+                    // group list itself cannot use (incl. overscroll at either
+                    // end) so the sheet/chart behind never moves while the
+                    // user scrolls inside this list.
+                    val groupScrollBlocker = remember(groupListScroll) {
+                        object : NestedScrollConnection {
+                            override fun onPreScroll(
+                                available: Offset,
+                                source: NestedScrollSource
+                            ): Offset {
+                                val canConsume = if (available.y > 0f) {
+                                    groupListScroll.canScrollBackward
+                                } else {
+                                    groupListScroll.canScrollForward
                                 }
-                            )
+                                return if (canConsume) Offset.Zero else available
+                            }
+
+                            override fun onPostScroll(
+                                consumed: Offset,
+                                available: Offset,
+                                source: NestedScrollSource
+                            ): Offset = available
+
+                            // Claim leftover fling too, or a fast swipe at either
+                            // end flings the sheet away instead of stopping here.
+                            override suspend fun onPreFling(
+                                available: androidx.compose.ui.unit.Velocity
+                            ): androidx.compose.ui.unit.Velocity {
+                                val canConsume = if (available.y > 0f) {
+                                    groupListScroll.canScrollBackward
+                                } else {
+                                    groupListScroll.canScrollForward
+                                }
+                                return if (canConsume) androidx.compose.ui.unit.Velocity.Zero else available
+                            }
+
+                            override suspend fun onPostFling(
+                                consumed: androidx.compose.ui.unit.Velocity,
+                                available: androidx.compose.ui.unit.Velocity
+                            ): androidx.compose.ui.unit.Velocity = available
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp) // 5 rows x 48dp; scrolls beyond that
+                            .clip(ShapeTokens.input)
+                            .background(AppColors.inputBg)
+                            .border(1.dp, AppColors.border, ShapeTokens.input)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .nestedScroll(groupScrollBlocker)
+                                .verticalListScrollbar(groupListScroll)
+                                .verticalScroll(groupListScroll)
+                        ) {
+                            filteredGroups.forEach { groupOpt ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .clickable {
+                                            groupName = groupOpt
+                                            groupDropdownExpanded = false
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = groupOpt,
+                                        color = AppColors.textPrimary,
+                                        modifier = Modifier.padding(end = 12.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1587,6 +1707,7 @@ private fun EditLedgerSheet(
                 value = openingBalance,
                 onValueChange = { openingBalance = it.filter { ch -> ch.isDigit() || ch == '.' } },
                 label = { Text("Opening Balance", color = AppColors.textSecondary) },
+                shape = ShapeTokens.input,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -1619,6 +1740,7 @@ private fun EditLedgerSheet(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Phone", color = AppColors.textSecondary) },
+                    shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1632,6 +1754,7 @@ private fun EditLedgerSheet(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("Email", color = AppColors.textSecondary) },
+                    shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1645,6 +1768,7 @@ private fun EditLedgerSheet(
                     value = address,
                     onValueChange = { address = it },
                     label = { Text("Address", color = AppColors.textSecondary) },
+                    shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = AppColors.inputBg,

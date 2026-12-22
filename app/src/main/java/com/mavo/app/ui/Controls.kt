@@ -99,12 +99,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.Utils
 import com.mavo.app.ui.screens.resolveIndianStateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import androidx.compose.material3.Surface as MaterialSurface
@@ -1319,16 +1317,9 @@ fun PinAutoFillEffect(
                 }
                 if (result != null) onResolved(result) else onFailed()
             }
-            if (viewModel != null &&
-                !AppPreferences.getOnlineLookupConsent(context)
-            ) {
-                viewModel.requestOnlineLookupConsent(
-                    retry = { scope.launch { runLookup() } },
-                    onDenied = { onFailed() }
-                )
-            } else {
-                runLookup()
-            }
+            // No consent popup: online lookups are already disclosed in the
+            // privacy policy accepted during onboarding.
+            runLookup()
         } else {
             onInvalid()
         }
