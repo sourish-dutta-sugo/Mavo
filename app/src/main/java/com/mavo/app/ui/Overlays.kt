@@ -203,8 +203,14 @@ fun UniversalSearchOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    // Absorb clicks so underlying UI is non-interactive
-                    detectTapGestures { }
+                    // Absorb clicks so underlying UI is non-interactive.
+                    // A tap anywhere keeps search open: refocus the field
+                    // (even when the query is empty) instead of letting it
+                    // collapse — only the top X (or Back) closes search.
+                    detectTapGestures {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
                 }
         ) {
             // Full-screen edge-to-edge backdrop follows the active theme:
@@ -315,7 +321,9 @@ fun UniversalSearchOverlay(
                             .fillMaxWidth()
                             .height(56.dp)
                             .clip(CircleShape)
-                            .background(Surface.card)
+                            // Grayish input surface: white card blended into
+                            // the light background; gray reads as a field.
+                            .background(Surface.input)
                             .border(DimensionTokens.borderThin, Surface.cardBorder, CircleShape)
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.CenterStart

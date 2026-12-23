@@ -8,7 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -145,6 +150,7 @@ import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.io.File
@@ -510,6 +516,8 @@ fun NewVoucherScreen(
     val additionalCharges = remember { mutableStateListOf<AdditionalCharge>() }
     val chargeRowIds = remember { mutableStateListOf<String>() }
     val chargeAmountTexts = remember { mutableStateMapOf<String, String>() }
+    // Rows playing their exit animation; removed from the lists after it.
+    var removingChargeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun resetDraft() {
         voucherNoTouched = false
@@ -2084,15 +2092,16 @@ fun NewVoucherScreen(
             },
             bottomBar = {
                 if (useLandscapeTwoPane) {
+                    // screenBg (not cardBg) + no divider: the scroll bottom
+                    // fade melts straight into this bar, no hard line/stripe.
                     Surface(
-                        color = AppColors.cardBg,
+                        color = AppColors.screenBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Inset padding inside the surface: the card
-                        // background fills to the physical bottom edge and
+                        // Inset padding inside the surface: the background
+                        // fills to the physical bottom edge and
                         // only the buttons are lifted clear of the nav bar.
                         Column(modifier = Modifier.navigationBarsPadding()) {
-                            HorizontalDivider(color = ScreenBorder)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2175,13 +2184,12 @@ fun NewVoucherScreen(
                     }
                 } else {
                     Surface(
-                        color = AppColors.cardBg,
+                        color = AppColors.screenBg,
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
                     ) {
                         Column {
-                            HorizontalDivider(color = ScreenBorder)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -4065,6 +4073,11 @@ fun NewVoucherScreen(
                                                             mutableStateOf(isTransportCharge && hasTransportDetails)
                                                         }
 
+                                                        AnimatedVisibility(
+                                                            visible = rowId !in removingChargeIds,
+                                                            enter = fadeIn() + expandVertically(),
+                                                            exit = fadeOut() + shrinkVertically()
+                                                        ) {
                                                         Card(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
@@ -4240,17 +4253,32 @@ fun NewVoucherScreen(
                                                                             )
 
                                                                             IconButton(onClick = {
-                                                                                additionalCharges.removeAt(
-                                                                                    index
-                                                                                )
-                                                                                if (index < chargeRowIds.size) {
-                                                                                    val removedId =
-                                                                                        chargeRowIds.removeAt(
-                                                                                            index
+                                                                                // Animate out first, then remove from the lists.
+                                                                                val removedId =
+                                                                                    chargeRowIds.getOrElse(
+                                                                                        index
+                                                                                    ) { "row-$index" }
+                                                                                removingChargeIds =
+                                                                                    removingChargeIds + removedId
+                                                                                coroutineScope.launch {
+                                                                                    delay(230)
+                                                                                    val removeIndex =
+                                                                                        chargeRowIds.indexOf(
+                                                                                            removedId
                                                                                         )
-                                                                                    chargeAmountTexts.remove(
-                                                                                        removedId
-                                                                                    )
+                                                                                    if (removeIndex >= 0) {
+                                                                                        additionalCharges.removeAt(
+                                                                                            removeIndex
+                                                                                        )
+                                                                                        chargeRowIds.removeAt(
+                                                                                            removeIndex
+                                                                                        )
+                                                                                        chargeAmountTexts.remove(
+                                                                                            removedId
+                                                                                        )
+                                                                                    }
+                                                                                    removingChargeIds =
+                                                                                        removingChargeIds - removedId
                                                                                 }
                                                                             }) {
                                                                                 Icon(
@@ -4423,17 +4451,32 @@ fun NewVoucherScreen(
                                                                         )
 
                                                                         IconButton(onClick = {
-                                                                            additionalCharges.removeAt(
-                                                                                index
-                                                                            )
-                                                                            if (index < chargeRowIds.size) {
-                                                                                val removedId =
-                                                                                    chargeRowIds.removeAt(
-                                                                                        index
+                                                                            // Animate out first, then remove from the lists.
+                                                                            val removedId =
+                                                                                chargeRowIds.getOrElse(
+                                                                                    index
+                                                                                ) { "row-$index" }
+                                                                            removingChargeIds =
+                                                                                removingChargeIds + removedId
+                                                                            coroutineScope.launch {
+                                                                                delay(230)
+                                                                                val removeIndex =
+                                                                                    chargeRowIds.indexOf(
+                                                                                        removedId
                                                                                     )
-                                                                                chargeAmountTexts.remove(
-                                                                                    removedId
-                                                                                )
+                                                                                if (removeIndex >= 0) {
+                                                                                    additionalCharges.removeAt(
+                                                                                        removeIndex
+                                                                                    )
+                                                                                    chargeRowIds.removeAt(
+                                                                                        removeIndex
+                                                                                    )
+                                                                                    chargeAmountTexts.remove(
+                                                                                        removedId
+                                                                                    )
+                                                                                }
+                                                                                removingChargeIds =
+                                                                                    removingChargeIds - removedId
                                                                             }
                                                                         }) {
                                                                             Icon(
@@ -4499,6 +4542,7 @@ fun NewVoucherScreen(
                                                                     }
                                                                 }
                                                             }
+                                                        }
                                                         }
                                                     }
                                                 }

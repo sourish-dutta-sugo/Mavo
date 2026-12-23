@@ -116,7 +116,6 @@ import com.mavo.app.ui.LoadingText
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.RetailTextField
-import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SecondaryButton
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
@@ -1671,14 +1670,14 @@ fun StickyBottomBar(
     onSaveDraft: (() -> Unit)? = null,
     isSaving: Boolean = false
 ) {
+    // screenBg + no divider: voucher scroll bottom fade melts into the bar.
     Surface(
-        color = AppColors.cardBg,
+        color = AppColors.screenBg,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
     ) {
         Column {
-            HorizontalDivider(color = ScreenBorder)
             if (onSaveDraft != null) {
                 TextButton(
                     onClick = onSaveDraft,

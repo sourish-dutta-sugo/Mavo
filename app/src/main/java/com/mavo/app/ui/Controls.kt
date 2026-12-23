@@ -957,8 +957,10 @@ fun SearchField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Surface.inputBorderFocus,
                 unfocusedBorderColor = Surface.borderLight,
-                focusedContainerColor = AppColors.cardBg,
-                unfocusedContainerColor = AppColors.cardBg,
+                // Grayish input surface (not white cardBg) so the field
+                // stands out from the light background; dark stays gray.
+                focusedContainerColor = Surface.input,
+                unfocusedContainerColor = Surface.input,
                 disabledContainerColor = Surface.inputDisabled,
                 cursorColor = Lime.lime700
             )
