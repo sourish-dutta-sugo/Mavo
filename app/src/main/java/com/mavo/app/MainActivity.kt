@@ -377,7 +377,7 @@ fun MainAppEntry(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "Initializing Secure Database...",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textPrimary,
                         fontWeight = FontWeight.Medium
                     )
@@ -405,13 +405,13 @@ fun MainAppEntry(
                         Text(
                             text = "Database Connection Failed",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             color = AppColors.error
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = state.message,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary,
                             textAlign = TextAlign.Center
                         )
@@ -603,7 +603,7 @@ private fun AppContent(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 16.dp)
-                                                .padding(bottom = 6.dp)
+                                                .padding(bottom = 8.dp)
                                                 .navigationBarsPadding(),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -680,7 +680,7 @@ private fun AppContent(
                                                     dashboardViewModel.setSearchActive(true)
                                                 },
                                                 modifier = Modifier
-                                                    .padding(start = 2.dp)
+                                                    .padding(start = 8.dp)
                                                     .size(84.dp),
                                                 iconSize = 34.dp
                                             )
@@ -747,20 +747,20 @@ private fun AppContent(
                                                     // top = 12 + 24 - 28 = 8dp centres the 56dp FAB.
                                                     .align(if (isPhoneLandscape) Alignment.TopEnd else Alignment.BottomEnd)
                                                     .padding(
-                                                        end = if (isTabletWindow) 24.dp else 20.dp,
+                                                        end = if (isTabletWindow) 24.dp else 16.dp,
                                                         top = if (isPhoneLandscape) 8.dp else 0.dp,
-                                                        bottom = if (isPhoneLandscape) 0.dp else if (isTabletWindow) 36.dp else 28.dp
+                                                        bottom = if (isPhoneLandscape) 0.dp else if (isTabletWindow) 32.dp else 32.dp
                                                     )
                                             ) {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(if (isTabletWindow) 76.dp else 56.dp)
-                                                        .clip(RoundedCornerShape(20.dp))
+                                                        .clip(RoundedCornerShape(24.dp))
                                                         .background(BrandColors.mangoPunch)
                                                         .border(
                                                             1.dp,
                                                             BrandColors.aubergineInk.copy(alpha = 0.12f),
-                                                            RoundedCornerShape(20.dp)
+                                                            RoundedCornerShape(24.dp)
                                                         )
                                                         .clickable(onClick = {
                                                             if (isParties) {
@@ -796,7 +796,7 @@ private fun AppContent(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .width(80.dp)
-                                            .padding(top = 40.dp, bottom = 12.dp, end = 4.dp),
+                                            .padding(top = 40.dp, bottom = 16.dp, end = 8.dp),
                                         verticalArrangement = Arrangement.SpaceBetween,
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
@@ -972,7 +972,7 @@ private fun AppContent(
                                             .fillMaxWidth()
                                             .heightIn(max = configuration.screenHeightDp.dp * 0.6f)
                                             .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         changelogData?.changes?.forEach { change ->
                                             Text("• $change", color = AppColors.textPrimary)
@@ -1280,11 +1280,11 @@ private fun AppLockGateScreen(
                 .fillMaxWidth()
                 .widthIn(max = 400.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
@@ -1323,7 +1323,7 @@ private fun AppLockGateScreen(
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage!!,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.error
                     )
                 }
@@ -1362,7 +1362,7 @@ private fun AppLockGateScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pressScale(interactionSource = unlockInteractionSource),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
                         if (lockedRemainingSeconds > 0) "Locked (${lockedRemainingSeconds}s)"

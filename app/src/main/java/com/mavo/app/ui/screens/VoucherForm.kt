@@ -97,6 +97,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -138,8 +139,10 @@ import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.horizontalFadeEdges
+import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.flow.firstOrNull
@@ -1671,7 +1674,7 @@ fun NewVoucherScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
@@ -1679,10 +1682,10 @@ fun NewVoucherScreen(
                         contentDescription = "Back",
                         onClick = onNavigateBack
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         "Create new entries",
-                        fontSize = if (isTablet) 27.sp else 22.sp,
+                        fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
@@ -1697,7 +1700,7 @@ fun NewVoucherScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(
-                        horizontal = if (isTablet) 28.dp else 20.dp,
+                        horizontal = if (isTablet) 32.dp else 16.dp,
                         vertical = 8.dp
                     )
                 ) {
@@ -1705,7 +1708,7 @@ fun NewVoucherScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = "Search voucher types...",
-                        shape = RoundedCornerShape(28.dp)
+                        shape = RoundedCornerShape(32.dp)
                     )
                 }
 
@@ -1718,7 +1721,7 @@ fun NewVoucherScreen(
                     ) {
                         Text(
                             text = "No matching voucher types found",
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textTertiary
                         )
                     }
@@ -1734,12 +1737,12 @@ fun NewVoucherScreen(
                             .fillMaxSize()
                             .verticalFadeEdges(typePickerGridState),
                         contentPadding = PaddingValues(
-                            start = if (isTablet) 28.dp else 20.dp,
-                            end = if (isTablet) 28.dp else 20.dp,
+                            start = if (isTablet) 32.dp else 16.dp,
+                            end = if (isTablet) 32.dp else 16.dp,
                             top = 8.dp, bottom = 32.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
                     ) {
                         items(typeTiles.size) { index ->
                             val type = typeTiles[index]
@@ -1763,7 +1766,7 @@ fun NewVoucherScreen(
                                         step = 2
                                     }
                                     .padding(
-                                        vertical = if (isTablet) 20.dp else 12.dp,
+                                        vertical = if (isTablet) 16.dp else 16.dp,
                                         horizontal = 8.dp
                                     ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1775,10 +1778,10 @@ fun NewVoucherScreen(
                                     tint = AppColors.textPrimary,
                                     modifier = Modifier.size(if (isTablet) 38.dp else 24.dp)
                                 )
-                                Spacer(modifier = Modifier.height(if (isTablet) 14.dp else 8.dp))
+                                Spacer(modifier = Modifier.height(if (isTablet) 16.dp else 8.dp))
                                 Text(
                                     type.title,
-                                    fontSize = if (isTablet) 17.sp else 13.sp,
+                                    fontSize = if (isTablet) 16.sp else 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = AppColors.textPrimary,
                                     textAlign = TextAlign.Center,
@@ -1892,11 +1895,11 @@ fun NewVoucherScreen(
                         .verticalScroll(journalFormScroll)
                         .verticalFadeEdges(journalFormScroll)
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
                         text = "Voucher identity",
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textTertiary,
                         letterSpacing = 0.sp
@@ -2066,7 +2069,7 @@ fun NewVoucherScreen(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = 8.dp,
-                                bottom = 28.dp
+                                bottom = 32.dp
                             )
                         ) {
                             LabeledStepProgress(
@@ -2098,7 +2101,7 @@ fun NewVoucherScreen(
                                 Box(
                                     modifier = Modifier
                                         .width(landscapeFormWidthDp.dp)
-                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                        .padding(horizontal = 16.dp, vertical = 16.dp)
                                 ) {
                                     if (formStep == 1) {
                                         PrimaryButton(
@@ -2148,7 +2151,7 @@ fun NewVoucherScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                        .padding(horizontal = 16.dp, vertical = 16.dp)
                                 ) {
                                     if (postHintLandscape != null) {
                                         Text(
@@ -2182,7 +2185,7 @@ fun NewVoucherScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                                    .padding(horizontal = 16.dp, vertical = 16.dp)
                             ) {
                                 when (formStep) {
                                     1 -> {
@@ -2273,14 +2276,14 @@ fun NewVoucherScreen(
                             top = 8.dp,
                             start = 16.dp,
                             end = 16.dp,
-                            bottom = if (showStickyBar) 180.dp else 160.dp
+                            bottom = if (showStickyBar) 176.dp else 160.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         item(key = "voucher_form_content") {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 if (showDetailsStep) {
                                     Row(
@@ -2365,7 +2368,7 @@ fun NewVoucherScreen(
                                                     sourceInvoiceSearchQuery = ""
                                                     showReturnInvoiceSheet = true
                                                 },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             color = MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
                                                 1.dp,
@@ -2374,18 +2377,18 @@ fun NewVoucherScreen(
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Text(
                                                     "Return against which invoice?",
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     fontWeight = FontWeight.Medium
                                                 )
                                                 if (sourceVoucher == null) {
                                                     Text(
                                                         "Tap to search by voucher number or party name",
-                                                        fontSize = 14.sp,
+                                                        fontSize = 13.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 } else {
@@ -2393,7 +2396,7 @@ fun NewVoucherScreen(
                                                         parties.find { it.id == sourceVoucher.partyId }?.name.orEmpty()
                                                     Text(
                                                         sourceVoucher.voucherNo,
-                                                        fontSize = 15.sp,
+                                                        fontSize = 16.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
@@ -2407,7 +2410,7 @@ fun NewVoucherScreen(
                                                                 sourceVoucher.netAmount
                                                             )
                                                         }",
-                                                        fontSize = 12.sp,
+                                                        fontSize = 13.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
@@ -2424,8 +2427,8 @@ fun NewVoucherScreen(
                                                 )
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(12.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    modifier = Modifier.padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     Text(
                                                         "Original Invoice Amount: ${
@@ -2434,7 +2437,7 @@ fun NewVoucherScreen(
                                                             )
                                                         }",
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        fontSize = 12.sp
+                                                        fontSize = 13.sp
                                                     )
                                                     Text(
                                                         "Return Amount: ${
@@ -2449,7 +2452,7 @@ fun NewVoucherScreen(
                                                     Text(
                                                         "Invoice-level additional charges are not copied into return vouchers.",
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        fontSize = 11.sp
+                                                        fontSize = 10.sp
                                                     )
                                                     Row(
                                                         horizontalArrangement = Arrangement.spacedBy(
@@ -2471,7 +2474,7 @@ fun NewVoucherScreen(
                                                         Text(
                                                             "Party locked from source invoice",
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            fontSize = 11.sp
+                                                            fontSize = 10.sp
                                                         )
                                                     }
                                                 }
@@ -2597,7 +2600,7 @@ fun NewVoucherScreen(
                                                 Text(
                                                     "Party/Customer",
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp,
+                                                    fontSize = 16.sp,
                                                     color = com.mavo.app.ui.TextDark
                                                 )
                                             }
@@ -2686,7 +2689,7 @@ fun NewVoucherScreen(
                                                             Text(
                                                                 text = "Tap to add a customer",
                                                                 color = AppColors.textTertiary,
-                                                                fontSize = 12.sp
+                                                                fontSize = 13.sp
                                                             )
                                                         }
                                                     }
@@ -2695,7 +2698,7 @@ fun NewVoucherScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(12.dp),
+                                                        .padding(16.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -2703,7 +2706,7 @@ fun NewVoucherScreen(
                                                         Text(
                                                             selectedParty?.name.orEmpty(),
                                                             fontWeight = FontWeight.Bold,
-                                                            fontSize = 14.sp,
+                                                            fontSize = 13.sp,
                                                             color = com.mavo.app.ui.TextDark
                                                         )
                                                         Text(
@@ -2712,7 +2715,7 @@ fun NewVoucherScreen(
                                                                     partyBalanceMap[selectedParty?.id].orEmptyBalance()
                                                                 )
                                                             }",
-                                                            fontSize = 11.sp,
+                                                            fontSize = 10.sp,
                                                             color = AppColors.textSecondary
                                                         )
                                                     }
@@ -2788,21 +2791,21 @@ fun NewVoucherScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                             border = BorderStroke(1.dp, AppColors.border),
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(
                                                     "Attach Supplier Bill",
                                                     color = AppColors.textPrimary,
-                                                    fontSize = 14.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
                                                     "Upload image or PDF to auto-read items",
                                                     color = AppColors.textTertiary,
-                                                    fontSize = 11.sp
+                                                    fontSize = 10.sp
                                                 )
-                                                Spacer(Modifier.height(12.dp))
+                                                Spacer(Modifier.height(16.dp))
                                                 if (!savedAttachmentPath.isNullOrBlank()) {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
@@ -2812,7 +2815,7 @@ fun NewVoucherScreen(
                                                                 AppColors.primaryLight,
                                                                 RoundedCornerShape(8.dp)
                                                             )
-                                                            .padding(12.dp)
+                                                            .padding(16.dp)
                                                     ) {
                                                         Icon(
                                                             AppIcons.Paperclip,
@@ -2824,7 +2827,7 @@ fun NewVoucherScreen(
                                                         Text(
                                                             attachmentName,
                                                             color = AppColors.primaryText,
-                                                            fontSize = 12.sp,
+                                                            fontSize = 13.sp,
                                                             modifier = Modifier.weight(1f),
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -2911,7 +2914,7 @@ fun NewVoucherScreen(
                                                                     "Could not"
                                                                 ) || billExtractMessage.startsWith("Bill attached")
                                                             ) AppColors.textHint else AppColors.credit,
-                                                            fontSize = 11.sp
+                                                            fontSize = 10.sp
                                                         )
                                                     }
                                                 } else {
@@ -2968,7 +2971,7 @@ fun NewVoucherScreen(
                                                 1.dp,
                                                 if (globalGstEnabled) AppColors.primary else AppColors.border
                                             ),
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Column(Modifier.padding(16.dp)) {
                                                 Row(
@@ -2980,14 +2983,14 @@ fun NewVoucherScreen(
                                                         Text(
                                                             "Apply Same GST to All Items",
                                                             color = AppColors.textPrimary,
-                                                            fontSize = 14.sp,
+                                                            fontSize = 13.sp,
                                                             fontWeight = FontWeight.Medium
                                                         )
                                                         Text(
                                                             if (globalGstEnabled) "All items: ${globalGstRate.toInt()}% GST"
                                                             else "Each item uses its own rate",
                                                             color = AppColors.textSecondary,
-                                                            fontSize = 11.sp
+                                                            fontSize = 10.sp
                                                         )
                                                     }
                                                     Switch(
@@ -3005,11 +3008,11 @@ fun NewVoucherScreen(
                                                     )
                                                 }
                                                 if (globalGstEnabled) {
-                                                    Spacer(Modifier.height(12.dp))
+                                                    Spacer(Modifier.height(16.dp))
                                                     Text(
                                                         "GST Rate for All Items",
                                                         color = AppColors.labelText,
-                                                        fontSize = 12.sp,
+                                                        fontSize = 13.sp,
                                                         fontWeight = FontWeight.Medium
                                                     )
                                                     Spacer(Modifier.height(8.dp))
@@ -3046,11 +3049,11 @@ fun NewVoucherScreen(
                                                             )
                                                         }
                                                     }
-                                                    Spacer(Modifier.height(4.dp))
+                                                    Spacer(Modifier.height(8.dp))
                                                     Text(
                                                         "Sets all items to ${globalGstRate.toInt()}% when on; turning off keeps current rates.",
                                                         color = AppColors.textTertiary,
-                                                        fontSize = 11.sp
+                                                        fontSize = 10.sp
                                                     )
                                                 }
                                             }
@@ -3075,7 +3078,7 @@ fun NewVoucherScreen(
                                                 Text(
                                                     "Items",
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp,
+                                                    fontSize = 16.sp,
                                                     color = com.mavo.app.ui.TextDark
                                                 )
                                             }
@@ -3168,7 +3171,7 @@ fun NewVoucherScreen(
                                                                 Text(
                                                                     text = "Tap to add an item",
                                                                     color = AppColors.textTertiary,
-                                                                    fontSize = 12.sp
+                                                                    fontSize = 13.sp
                                                                 )
                                                             }
                                                         }
@@ -3205,7 +3208,7 @@ fun NewVoucherScreen(
                                                                         editingItemIndex = index
                                                                         showItemEntrySheet = true
                                                                     }
-                                                                    .padding(12.dp),
+                                                                    .padding(16.dp),
                                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                                 verticalAlignment = Alignment.CenterVertically
                                                             ) {
@@ -3229,7 +3232,7 @@ fun NewVoucherScreen(
                                                                                 item.rate
                                                                             )
                                                                         }",
-                                                                        fontSize = 11.sp,
+                                                                        fontSize = 10.sp,
                                                                         color = AppColors.textSecondary
                                                                     )
                                                                     if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && originalItem != null) {
@@ -3327,7 +3330,7 @@ fun NewVoucherScreen(
                                                                             item.totalAmount
                                                                         ),
                                                                         fontWeight = FontWeight.Bold,
-                                                                        fontSize = 14.sp,
+                                                                        fontSize = 13.sp,
                                                                         color = com.mavo.app.ui.TextDark
                                                                     )
                                                                     if (!isReturnType) {
@@ -3382,8 +3385,8 @@ fun NewVoucherScreen(
                                                         netAmount.value
                                                     )
                                                 }$gstText",
-                                                modifier = Modifier.padding(12.dp),
-                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(16.dp),
+                                                fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = AppColors.textPrimary
                                             )
@@ -3399,7 +3402,7 @@ fun NewVoucherScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(12.dp),
+                                                        .padding(16.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -3411,7 +3414,7 @@ fun NewVoucherScreen(
                                                         )
                                                         Text(
                                                             if (isAdvanceReceipt) "No pending invoices will be allocated." else "Pending invoices will auto-populate from this party.",
-                                                            fontSize = 11.sp,
+                                                            fontSize = 10.sp,
                                                             color = AppColors.textSecondary
                                                         )
                                                     }
@@ -3432,7 +3435,7 @@ fun NewVoucherScreen(
                                                 border = BorderStroke(1.dp, AppColors.inputBorder)
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(12.dp),
+                                                    modifier = Modifier.padding(16.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     Text(
@@ -3452,7 +3455,7 @@ fun NewVoucherScreen(
                                                     Text(
                                                         "(${pendingInvoices.size} pending invoices)",
                                                         color = AppColors.textHint,
-                                                        fontSize = 12.sp
+                                                        fontSize = 13.sp
                                                     )
                                                 }
                                             }
@@ -3470,7 +3473,7 @@ fun NewVoucherScreen(
                                                         )
                                                     ) {
                                                         Row(
-                                                            modifier = Modifier.padding(12.dp),
+                                                            modifier = Modifier.padding(16.dp),
                                                             horizontalArrangement = Arrangement.spacedBy(
                                                                 12.dp
                                                             ),
@@ -3504,7 +3507,7 @@ fun NewVoucherScreen(
                                                                             invoice.date
                                                                         )
                                                                     }",
-                                                                    fontSize = 12.sp,
+                                                                    fontSize = 13.sp,
                                                                     color = AppColors.textHint
                                                                 )
                                                                 val invoiceOutstanding =
@@ -3517,7 +3520,7 @@ fun NewVoucherScreen(
                                                                             invoice.netAmount
                                                                         )
                                                                     }",
-                                                                    fontSize = 12.sp,
+                                                                    fontSize = 13.sp,
                                                                     color = AppColors.textSecondary
                                                                 )
                                                                 Text(
@@ -3528,7 +3531,7 @@ fun NewVoucherScreen(
                                                                             )
                                                                         )
                                                                     }",
-                                                                    fontSize = 12.sp,
+                                                                    fontSize = 13.sp,
                                                                     color = AppColors.textSecondary
                                                                 )
                                                                 Text(
@@ -3537,7 +3540,7 @@ fun NewVoucherScreen(
                                                                             invoiceOutstanding
                                                                         )
                                                                     }",
-                                                                    fontSize = 12.sp,
+                                                                    fontSize = 13.sp,
                                                                     color = AppColors.error,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -3625,7 +3628,7 @@ fun NewVoucherScreen(
                                                 statusText,
                                                 color = statusColor,
                                                 fontWeight = FontWeight.Medium,
-                                                fontSize = 12.sp
+                                                fontSize = 13.sp
                                             )
                                         }
                                     }
@@ -3648,7 +3651,7 @@ fun NewVoucherScreen(
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
                                         ) {
                                             Text(
                                                 "References",
@@ -3694,7 +3697,7 @@ fun NewVoucherScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
                                             text = "Mode of payment",
-                                            fontSize = 12.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AppColors.textSecondary
                                         )
@@ -3714,7 +3717,7 @@ fun NewVoucherScreen(
                                                     label = {
                                                         Text(
                                                             text = mode,
-                                                            fontSize = 11.sp,
+                                                            fontSize = 10.sp,
                                                             fontWeight = if (paymentMode == mode) FontWeight.Bold else FontWeight.Normal
                                                         )
                                                     },
@@ -3740,12 +3743,12 @@ fun NewVoucherScreen(
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                                verticalArrangement = Arrangement.spacedBy(16.dp)
                                             ) {
                                                 Text(
                                                     text = "Details",
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.primaryText,
                                                     letterSpacing = 0.5.sp
                                                 )
@@ -3906,7 +3909,7 @@ fun NewVoucherScreen(
                                                                         ).format(Date(selectedMillis))
                                                                 }
                                                             },
-                                                        shape = RoundedCornerShape(12.dp),
+                                                        shape = RoundedCornerShape(16.dp),
                                                         color = AppColors.inputBg,
                                                         border = BorderStroke(
                                                             1.dp,
@@ -3916,12 +3919,12 @@ fun NewVoucherScreen(
                                                         Column(
                                                             modifier = Modifier.padding(
                                                                 horizontal = 16.dp,
-                                                                vertical = 12.dp
+                                                                vertical = 16.dp
                                                             )
                                                         ) {
                                                             Text(
                                                                 "Credit due date for remaining amount",
-                                                                fontSize = 11.sp,
+                                                                fontSize = 10.sp,
                                                                 color = AppColors.textSecondary
                                                             )
                                                             Text(
@@ -3946,7 +3949,7 @@ fun NewVoucherScreen(
                                                                         ).format(Date(selectedMillis))
                                                                 }
                                                             },
-                                                        shape = RoundedCornerShape(12.dp),
+                                                        shape = RoundedCornerShape(16.dp),
                                                         color = AppColors.inputBg,
                                                         border = BorderStroke(
                                                             1.dp,
@@ -3956,12 +3959,12 @@ fun NewVoucherScreen(
                                                         Column(
                                                             modifier = Modifier.padding(
                                                                 horizontal = 16.dp,
-                                                                vertical = 12.dp
+                                                                vertical = 16.dp
                                                             )
                                                         ) {
                                                             Text(
                                                                 "Due Date",
-                                                                fontSize = 11.sp,
+                                                                fontSize = 10.sp,
                                                                 color = AppColors.textSecondary
                                                             )
                                                             Text(
@@ -4004,11 +4007,11 @@ fun NewVoucherScreen(
                                                 1.dp,
                                                 MaterialTheme.colorScheme.outlineVariant
                                             ),
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(16.dp)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
@@ -4018,7 +4021,7 @@ fun NewVoucherScreen(
                                                     Text(
                                                         "Additional Charges",
                                                         fontWeight = FontWeight.Bold,
-                                                        fontSize = 14.sp,
+                                                        fontSize = 13.sp,
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     IconButton(
@@ -4073,12 +4076,12 @@ fun NewVoucherScreen(
                                                                 1.dp,
                                                                 MaterialTheme.colorScheme.outlineVariant
                                                             ),
-                                                            shape = RoundedCornerShape(12.dp)
+                                                            shape = RoundedCornerShape(16.dp)
                                                         ) {
                                                             Column(
                                                                 modifier = Modifier
                                                                     .fillMaxWidth()
-                                                                    .padding(12.dp),
+                                                                    .padding(16.dp),
                                                                 verticalArrangement = Arrangement.spacedBy(
                                                                     8.dp
                                                                 )
@@ -4679,7 +4682,7 @@ fun NewVoucherScreen(
                             Text(
                                 text = "Review",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 color = AppColors.textPrimary,
                                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
                             )
@@ -4771,17 +4774,17 @@ fun NewVoucherScreen(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
                         text = "Collect payment on your UPI app or terminal, then tap Confirm Payment Received below.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textSecondary,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = "AMOUNT DUE: ${Utils.formatIndianCurrency(netAmount.value)}",
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.primaryText
                     )
@@ -4792,12 +4795,12 @@ fun NewVoucherScreen(
                         }"
                     Text(
                         text = "UPI ID: $upiId",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textTertiary
                     )
                     Text(
                         text = "Business: ${profile?.businessName?.ifBlank { "Mavo" } ?: "Mavo"}",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textTertiary
                     )
                 }
@@ -4976,7 +4979,7 @@ fun NewVoucherScreen(
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text("Save PDF As", color = Color.White)
                     }
                     Button(
@@ -5019,7 +5022,7 @@ fun NewVoucherScreen(
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text("Share via WhatsApp / Other", color = Color.White)
                     }
                 }
@@ -5055,7 +5058,7 @@ fun NewVoucherScreen(
                     } else {
                         "This voucher has not been saved yet. Your entries will be lost."
                     },
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textSecondary
                 )
             },
@@ -5104,7 +5107,7 @@ fun NewVoucherScreen(
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 StockReportScreen(products = products)
             }
         }
@@ -5136,11 +5139,11 @@ fun NewVoucherScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     text = "Add Customer/Party",
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
@@ -5149,11 +5152,15 @@ fun NewVoucherScreen(
                 val partyScrollable by remember {
                     derivedStateOf { partyScrollState.maxValue > 0 }
                 }
+                // Trap scroll the party list itself cannot use, so dragging
+                // inside the list never drags the sheet or the voucher form
+                // behind it (same blocker as Recent / unit / product pickers).
+                val partyScrollBlocker = rememberBoundedListScrollBlocker(partyScrollState)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                     elevation = CardDefaults.cardElevation(0.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, AppColors.border)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -5163,9 +5170,9 @@ fun NewVoucherScreen(
                                 .background(Surface.sectionHeaderBg)
                                 .padding(
                                     start = 16.dp,
-                                    end = 16.dp + if (partyScrollable) 12.dp else 0.dp,
-                                    top = 10.dp,
-                                    bottom = 10.dp
+                                    end = 16.dp + if (partyScrollable) 16.dp else 0.dp,
+                                    top = 8.dp,
+                                    bottom = 8.dp
                                 ),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -5174,13 +5181,13 @@ fun NewVoucherScreen(
                                 text = "Customer",
                                 color = AppColors.textSecondary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
+                                fontSize = 10.sp
                             )
                             Text(
                                 text = "Balance",
                                 color = AppColors.textSecondary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
+                                fontSize = 10.sp
                             )
                         }
                         HorizontalDivider(color = AppColors.divider)
@@ -5192,6 +5199,7 @@ fun NewVoucherScreen(
                                 // + text line + 1dp dividers); wraps smaller
                                 // lists and scrolls internally beyond five.
                                 .heightIn(max = 342.dp)
+                                .nestedScroll(partyScrollBlocker)
                                 .verticalScroll(partyScrollState)
                                 .verticalFadeEdges(partyScrollState, fadeColor = AppColors.cardBg)
                                 .verticalListScrollbar(partyScrollState)
@@ -5206,7 +5214,7 @@ fun NewVoucherScreen(
                                     Text(
                                         "No parties found",
                                         color = AppColors.textTertiary,
-                                        fontSize = 12.sp
+                                        fontSize = 13.sp
                                     )
                                 }
                             } else {
@@ -5229,7 +5237,7 @@ fun NewVoucherScreen(
                                             .padding(
                                                 start = 16.dp,
                                                 // Shift clear of the scrollbar thumb while it shows.
-                                                end = 16.dp + if (partyScrollable) 12.dp else 0.dp,
+                                                end = 16.dp + if (partyScrollable) 16.dp else 0.dp,
                                                 top = 24.dp,
                                                 bottom = 24.dp
                                             ), // Generous tap target
@@ -5245,12 +5253,12 @@ fun NewVoucherScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             text = Utils.formatIndianCurrency(partyBalance),
                                             color = AppColors.textPrimary,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
+                                            fontSize = 13.sp
                                         )
                                     }
                                 }
@@ -5276,14 +5284,14 @@ fun NewVoucherScreen(
                         border = BorderStroke(1.dp, AppColors.inputBorder)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "Cash / Bank (Walk-in)",
                                 color = AppColors.textPrimary,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1
                             )
                         }
@@ -5299,18 +5307,18 @@ fun NewVoucherScreen(
                             containerColor = ThemeColors.utilityBg,
                             contentColor = ThemeColors.utilityContent
                         ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             AppIcons.Add,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Create new",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     }
                 }
@@ -5326,7 +5334,7 @@ fun NewVoucherScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(32.dp),
                     leadingIcon = {
                         Icon(
                             AppIcons.Search,
@@ -5350,7 +5358,7 @@ fun NewVoucherScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OutlinedTextField(
                     value = sourceInvoiceSearchQuery,
@@ -5378,11 +5386,21 @@ fun NewVoucherScreen(
                     )
                 )
                 val returnInvoicesListState = rememberLazyListState()
+                val returnListBlocker = rememberBoundedListScrollBlocker(returnInvoicesListState)
+                val returnScrollable by remember {
+                    derivedStateOf {
+                        returnInvoicesListState.canScrollForward ||
+                                returnInvoicesListState.canScrollBackward
+                    }
+                }
                 LazyColumn(
                     state = returnInvoicesListState,
                     modifier = Modifier
                         .heightIn(max = 420.dp)
-                        .verticalFadeEdges(returnInvoicesListState),
+                        .nestedScroll(returnListBlocker)
+                        .padding(end = if (returnScrollable) 12.dp else 0.dp)
+                        .verticalFadeEdges(returnInvoicesListState, fadeColor = Color(0xFFFFFFFF))
+                        .lazyListScrollbar(returnInvoicesListState),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(returnSourceInvoices, key = { it.id }) { invoice ->
@@ -5396,27 +5414,27 @@ fun NewVoucherScreen(
                                         showReturnInvoiceSheet = false
                                     }
                                 },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = Color(0xFFFFFFFF),
                             border = BorderStroke(1.dp, AppColors.inputBorder)
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     invoice.voucherNo,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
-                                Text(partyName, fontSize = 12.sp, color = AppColors.textHint)
+                                Text(partyName, fontSize = 13.sp, color = AppColors.textHint)
                                 Text(
                                     "${Utils.formatDate(invoice.date)}  •  ${
                                         Utils.formatIndianCurrency(
                                             invoice.netAmount
                                         )
                                     }",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = AppColors.textHint
                                 )
                             }

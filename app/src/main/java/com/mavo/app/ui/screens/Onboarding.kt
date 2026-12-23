@@ -1,33 +1,31 @@
 package com.mavo.app.ui.screens
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
-import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -41,10 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,14 +47,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,14 +63,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -87,27 +77,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
+import com.mavo.app.R
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.Utils
-import com.mavo.app.R
-import com.mavo.app.ui.PremiumFadeSpec
-import com.mavo.app.ui.PremiumSpringSpec
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.*
-import com.mavo.app.ui.parseGstinInput
-import com.mavo.app.ui.PrimaryButton
-import com.mavo.app.ui.SecondaryButton
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
-import java.io.Serializable
-import java.util.Locale
-import kotlin.coroutines.resume
-import kotlinx.coroutines.delay
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.IfscVerifyEffect
+import com.mavo.app.ui.PinAutoFillEffect
+import com.mavo.app.ui.PremiumFadeSpec
+import com.mavo.app.ui.PremiumSpringSpec
+import com.mavo.app.ui.RetailTextField
+import com.mavo.app.ui.StateDropdownMenu
+import com.mavo.app.ui.WizardScaffold
+import com.mavo.app.ui.normalizeIfsc
+import com.mavo.app.ui.parseGstinInput
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.Serializable
+import java.util.Locale
+import kotlin.coroutines.resume
 
 @Composable
 fun SplashScreen(
@@ -151,10 +144,10 @@ fun SplashScreen(
                 contentDescription = null,
                 modifier = Modifier.size(72.dp)
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Mavo",
-                fontSize = 28.sp,
+                fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
                 letterSpacing = (-0.5).sp
@@ -237,7 +230,7 @@ private fun OnboardingNotesScreen(
     if (readingDoc != null) {
         AlertDialog(
             onDismissRequest = { readingDoc = null },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = AppColors.cardBg,
             title = {
                 Text(
@@ -250,7 +243,7 @@ private fun OnboardingNotesScreen(
                 Text(
                     text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
                     color = AppColors.textSecondary,
-                    fontSize = 14.sp
+                    fontSize = 13.sp
                 )
             },
             confirmButton = {
@@ -307,7 +300,7 @@ private fun OnboardingNotesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 20.dp),
+                .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Top sliding animation / indicator row with card background and proper distinction
@@ -322,13 +315,13 @@ private fun OnboardingNotesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "Step ${pagerState.currentPage + 1} of ${notes.size}",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )
@@ -364,18 +357,18 @@ private fun OnboardingNotesScreen(
                     Spacer(modifier = Modifier.height(32.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
                             text = note.second,
-                            fontSize = 32.sp,
+                            fontSize = 31.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
                             lineHeight = 38.sp
                         )
                         Text(
                             text = note.third,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             color = AppColors.textSecondary,
                             lineHeight = 25.sp
                         )
@@ -387,18 +380,18 @@ private fun OnboardingNotesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
                     checked = agreementsAccepted,
                     onCheckedChange = { agreementsAccepted = it }
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -432,14 +425,14 @@ private fun OnboardingNotesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = allAccepted, onClick = onContinue),
+                    onClick = onContinue,
+                    enabled = allAccepted,
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (allAccepted) AppColors.gold else AppColors.border
@@ -449,12 +442,12 @@ private fun OnboardingNotesScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 18.dp),
+                            .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Continue",
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (allAccepted) AppColors.textOnPrimary else AppColors.textSecondary,
                             letterSpacing = 0.5.sp
@@ -483,7 +476,7 @@ private fun OnboardingDots(
                     modifier = Modifier
                         .width(24.dp)
                         .height(8.dp)
-                        .background(AppColors.primary, RoundedCornerShape(4.dp))
+                        .background(AppColors.primary, RoundedCornerShape(8.dp))
                 )
             } else {
                 Box(
@@ -573,7 +566,7 @@ private fun AdaptivePair(
     } else {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             first()
             second()
@@ -591,7 +584,7 @@ private fun ChoiceRow(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.labelText
         )
@@ -612,7 +605,7 @@ private fun ChoiceRow(
 private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
 }
@@ -706,7 +699,7 @@ fun SetupBasicScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAltPhone = true }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -718,7 +711,7 @@ fun SetupBasicScreen(
                     )
                     Text(
                         text = "Add Alternate Phone Number",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.primaryText
                     )
@@ -752,7 +745,7 @@ fun SetupBasicScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showEmail = true }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -764,7 +757,7 @@ fun SetupBasicScreen(
                     )
                     Text(
                         text = "Add Email Address",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.primaryText
                     )
@@ -851,7 +844,7 @@ fun SetupLocationScreen(
     if (showLocationPopup) {
         AlertDialog(
             onDismissRequest = { showLocationPopup = false },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = AppColors.cardBg,
             title = {
                 Text(
@@ -981,8 +974,8 @@ fun SetupLocationScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        shape = RoundedCornerShape(12.dp),
+                            .padding(top = 8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = AppColors.cardBg,
                         border = BorderStroke(1.dp, AppColors.border),
                         shadowElevation = 4.dp
@@ -991,19 +984,19 @@ fun SetupLocationScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     "State suggestions",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textSecondary
                                 )
                                 Text(
                                     "Dismiss",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.primaryText,
                                     modifier = Modifier.clickable {
@@ -1026,7 +1019,7 @@ fun SetupLocationScreen(
                                             stateSuggestionsDismissed = true
                                             focusManager.clearFocus()
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
@@ -1036,7 +1029,7 @@ fun SetupLocationScreen(
                                     )
                                     Text(
                                         suggestion.second,
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
@@ -1063,13 +1056,13 @@ fun SetupLocationScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Registered under GST",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )
                     Text(
                         text = "Adds the GST state code, GSTIN and PAN fields to the next step.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textSecondary
                     )
                 }
@@ -1195,7 +1188,7 @@ fun SetupTaxBankScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAccountNo = true }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1207,7 +1200,7 @@ fun SetupTaxBankScreen(
                     )
                     Text(
                         text = "Add Account Number",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.primaryText
                     )
@@ -1256,7 +1249,7 @@ fun SetupTaxBankScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showIfsc = true }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1268,7 +1261,7 @@ fun SetupTaxBankScreen(
                     )
                     Text(
                         text = "Add IFSC Code",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.primaryText
                     )
@@ -1287,7 +1280,7 @@ fun SetupTaxBankScreen(
             )
 
             if (ifscMessage.isNotBlank()) {
-                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 12.sp)
+                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 13.sp)
             }
 
             // Optional Bank Branch
@@ -1315,7 +1308,7 @@ fun SetupTaxBankScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showBankBranch = true }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1327,7 +1320,7 @@ fun SetupTaxBankScreen(
                     )
                     Text(
                         text = "Add Bank Branch",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.primaryText
                     )
@@ -1384,7 +1377,7 @@ fun SetupTaxBankScreen(
                             Text(
                                 "Invalid GSTIN format or checksum",
                                 color = AppColors.error,
-                                fontSize = 12.sp
+                                fontSize = 13.sp
                             )
                         }
                     } else null,
@@ -1425,7 +1418,7 @@ fun SetupTaxBankScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showPan = true }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1437,7 +1430,7 @@ fun SetupTaxBankScreen(
                         )
                         Text(
                             text = "Add PAN",
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = AppColors.primaryText
                         )

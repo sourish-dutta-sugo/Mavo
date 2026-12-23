@@ -298,7 +298,7 @@ fun AnalyticsChart(
 ) {
     val isTabletClass = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val plotRightDp = if (isTabletClass) 10.dp else 6.dp
-    val axisFontSize = if (isTabletClass) 12.sp else 10.sp
+    val axisFontSize = if (isTabletClass) 13.sp else 10.sp
     val axisTextColor = AppColors.textSecondary
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -309,7 +309,7 @@ fun AnalyticsChart(
     // Tablet keeps its fixed 58dp pad (already proportionally right there).
     val phonePlotLeftPx = remember(points, isTabletClass) {
         if (isTabletClass || points.isEmpty()) 0f else {
-            val fMin = points.minOf { it.value };
+            val fMin = points.minOf { it.value }
             val fMax = points.maxOf { it.value }
             val (lo, hi) = when {
                 fMin == 0.0 && fMax == 0.0 -> -1.0 to 1.0
@@ -352,7 +352,7 @@ fun AnalyticsChart(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .onSizeChanged { canvasSize = it }
                     .then(
                         if (points.isEmpty()) Modifier
@@ -415,7 +415,7 @@ fun AnalyticsChart(
 
                                         event.type == PointerEventType.Move && pressed.size >= 2 -> {
                                             wasPinch = true
-                                            val a = pressed[0];
+                                            val a = pressed[0]
                                             val b = pressed[1]
                                             val oldCentroid =
                                                 (a.previousPosition + b.previousPosition) / 2f
@@ -724,7 +724,7 @@ fun AnalyticsChart(
                             }
                             // Mark every zero crossing so + to − (or back) is unmistakable.
                             pts.zipWithNext().forEachIndexed { i, (a, b) ->
-                                val v1 = points[extFirst + i].value;
+                                val v1 = points[extFirst + i].value
                                 val v2 = points[extFirst + i + 1].value
                                 if ((v1 > 0.0 && v2 < 0.0) || (v1 < 0.0 && v2 > 0.0)) {
                                     val frac = (abs(v1) / (abs(v1) + abs(v2))).toFloat()
@@ -748,9 +748,9 @@ fun AnalyticsChart(
                                 // Pill-shaped far end (top for positives, bottom
                                 // for negatives), square at the zero line.
                                 val r = min(barW / 2f, min(6.dp.toPx(), barH / 2f))
-                                val x0 = cx - barW / 2f;
+                                val x0 = cx - barW / 2f
                                 val x1 = cx + barW / 2f
-                                val yTop = barTop;
+                                val yTop = barTop
                                 val yBot = barTop + barH
                                 val barPath = Path().apply {
                                     if (p.value > 0) {
@@ -783,7 +783,7 @@ fun AnalyticsChart(
                     val tipText =
                         "${points[sel].tooltip} · ${Utils.formatIndianCurrency(points[sel].value)}"
                     val tipStyle = TextStyle(
-                        fontSize = if (isTabletClass) 13.sp else 11.sp,
+                        fontSize = if (isTabletClass) 13.sp else 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )
@@ -822,11 +822,11 @@ fun AnalyticsChart(
                     },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 2.dp)
+                        .padding(top = 8.dp)
                 ) {
                     Text(
                         "Reset",
-                        fontSize = if (isTabletClass) 13.sp else 11.sp,
+                        fontSize = if (isTabletClass) 13.sp else 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )

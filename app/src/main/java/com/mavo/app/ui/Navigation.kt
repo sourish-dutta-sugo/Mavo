@@ -1,9 +1,9 @@
 package com.mavo.app.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,17 +12,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,20 +28,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 
 @Immutable
 data class AppNavigationDestination(
@@ -144,7 +141,7 @@ fun AdaptiveNavigationBar(
                 .fillMaxWidth()
                 .background(Color.Transparent)
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 6.dp)
+                .padding(bottom = 8.dp)
         } else {
             modifier.background(Color.Transparent)
         }
@@ -175,13 +172,16 @@ fun AdaptiveNavigationBar(
                 label = "nav_indicator_offset"
             )
 
-            // Single translating selection indicator pill
+            // Single translating selection indicator pill. The 4dp side
+            // inset is a flush shape inset (half the 8pt step): wider than
+            // 8dp so the capsule fills its slot instead of reading as a
+            // small oval on narrow phones.
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffsetHorizontal)
                     .width(itemWidth)
                     .height(itemHeight)
-                    .padding(horizontal = LayoutTokens.micro)
+                    .padding(horizontal = 4.dp)
                     .clip(CircleShape)
                     .background(Color.White)
             )
@@ -238,7 +238,7 @@ fun AdaptiveNavigationBar(
                                 tint = iconColor,
                                 modifier = Modifier.size(navIconSize)
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = destination.label,
                                 fontSize = navLabelSize,
@@ -279,11 +279,11 @@ fun AdaptiveNavigationRail(
             .background(Ink.borderDark)
             .border(DimensionTokens.borderThin, Ink.slate, containerShape)
             .padding(
-                horizontal = if (compact) 6.dp else 8.dp,
-                vertical = if (compact) 10.dp else 24.dp
+                horizontal = if (compact) 8.dp else 8.dp,
+                vertical = if (compact) 8.dp else 24.dp
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         val itemHeight = if (compact) 54.dp else 88.dp
         val spacing = if (compact) 4.dp else 6.dp
@@ -303,6 +303,7 @@ fun AdaptiveNavigationRail(
             // circle so neighbouring items don't read as touching circles.
             Box(
                 modifier = Modifier
+                    // Centred on the item column: (58-54)/2 compact, (72-60)/2 regular.
                     .offset(x = if (compact) 2.dp else 6.dp, y = indicatorOffsetVertical)
                     .width(if (compact) 54.dp else 60.dp)
                     .height(itemHeight)

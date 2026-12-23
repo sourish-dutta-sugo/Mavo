@@ -128,7 +128,7 @@ fun BillingScreen(
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
@@ -148,12 +148,12 @@ fun BillingScreen(
                             Text(
                                 "Express Counter Billing",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 color = theme.textPrimary
                             )
                             Text(
                                 "Material 3 POS Terminal",
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = theme.textTertiary
                             )
                         }
@@ -178,7 +178,7 @@ fun BillingScreen(
                             label = {
                                 Text(
                                     "Clear Cart (${cart.sumOf { it.qty.toInt() }})",
-                                    fontSize = 12.sp
+                                    fontSize = 13.sp
                                 )
                             },
                             leadingIcon = {
@@ -208,8 +208,8 @@ fun BillingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Customer Type & Party Selection Section
             ElevatedCard(
@@ -241,7 +241,7 @@ fun BillingScreen(
                                 if (walkInCustomer) "Walk-in Customer" else "Select Customer / Party",
                                 fontWeight = FontWeight.SemiBold,
                                 color = theme.textPrimary,
-                                fontSize = 14.sp
+                                fontSize = 13.sp
                             )
                         }
                         Switch(
@@ -283,7 +283,7 @@ fun BillingScreen(
                                             onClick = {
                                                 selectedPartyId = if (isSelected) null else party.id
                                             },
-                                            label = { Text(party.name, fontSize = 12.sp) },
+                                            label = { Text(party.name, fontSize = 13.sp) },
                                             leadingIcon = if (isSelected) {
                                                 {
                                                     Icon(
@@ -351,7 +351,7 @@ fun BillingScreen(
                                     }
                                 }
                             } else null,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = theme.accentPrimary,
                                 unfocusedBorderColor = theme.backgroundTertiary,
@@ -373,7 +373,7 @@ fun BillingScreen(
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { selectedUnitFilter = value },
-                                        label = { Text(label, fontSize = 11.sp) },
+                                        label = { Text(label, fontSize = 10.sp) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = theme.accentPrimary,
                                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -393,13 +393,13 @@ fun BillingScreen(
                                 if (products.isEmpty()) "No products available." else "No matching products.",
                                 color = theme.textTertiary,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(vertical = 20.dp)
+                                modifier = Modifier.padding(vertical = 16.dp)
                             )
                         } else {
                             // Products list
                             filteredProducts.forEach { product ->
                                 ElevatedCard(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.elevatedCardColors(containerColor = theme.backgroundSecondary),
                                     elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
                                     modifier = Modifier
@@ -418,14 +418,14 @@ fun BillingScreen(
                                 ) {
                                     Row(
                                         modifier = Modifier
-                                            .padding(12.dp)
+                                            .padding(16.dp)
                                             .fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
                                                 product.name,
@@ -435,7 +435,7 @@ fun BillingScreen(
                                             )
                                             Text(
                                                 "Stock: ${product.currentStock} ${product.unit}",
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 color = theme.textTertiary
                                             )
                                         }
@@ -444,20 +444,20 @@ fun BillingScreen(
                                                 Utils.formatIndianCurrency(product.saleRate),
                                                 fontWeight = FontWeight.Bold,
                                                 fontFamily = NumericFontFamily,
-                                                fontSize = 14.sp,
+                                                fontSize = 13.sp,
                                                 color = theme.accentPrimary
                                             )
                                             Surface(
                                                 shape = CircleShape,
                                                 color = theme.accentPrimary.copy(alpha = 0.1f),
-                                                modifier = Modifier.padding(top = 4.dp)
+                                                modifier = Modifier.padding(top = 8.dp)
                                             ) {
                                                 Icon(
                                                     AppIcons.Add,
                                                     contentDescription = "Add",
                                                     tint = theme.accentPrimary,
                                                     modifier = Modifier
-                                                        .padding(4.dp)
+                                                        .padding(8.dp)
                                                         .size(16.dp)
                                                 )
                                             }
@@ -493,7 +493,7 @@ fun BillingScreen(
                                 Text(
                                     "Current Cart",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     color = theme.textPrimary
                                 )
                             }
@@ -505,11 +505,11 @@ fun BillingScreen(
                                     Text(
                                         "${cart.sumOf { it.qty.toInt() }} items",
                                         color = Color.White,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(
                                             horizontal = 8.dp,
-                                            vertical = 2.dp
+                                            vertical = 8.dp
                                         )
                                     )
                                 }
@@ -527,14 +527,14 @@ fun BillingScreen(
                         ) {
                             items(cart, key = { it.id }) { item ->
                                 OutlinedCard(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.outlinedCardColors(containerColor = theme.backgroundSecondary),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
+                                            .padding(16.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -551,14 +551,14 @@ fun BillingScreen(
                                                         item.rate
                                                     )
                                                 }",
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 fontFamily = NumericFontFamily,
                                                 color = theme.textSecondary
                                             )
                                         }
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             IconButton(
                                                 onClick = {
@@ -590,7 +590,7 @@ fun BillingScreen(
                                                 fontFamily = NumericFontFamily,
                                                 fontSize = 13.sp,
                                                 color = theme.textPrimary,
-                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                                modifier = Modifier.padding(horizontal = 8.dp)
                                             )
 
                                             IconButton(
@@ -638,7 +638,7 @@ fun BillingScreen(
                                     label = {
                                         Text(
                                             label,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     },
@@ -683,7 +683,7 @@ fun BillingScreen(
                                 Column {
                                     Text(
                                         "NET PAYABLE TOTAL",
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = theme.accentPrimary
                                     )
@@ -695,7 +695,7 @@ fun BillingScreen(
                                 }
                                 Text(
                                     Utils.formatIndianCurrency(total),
-                                    fontSize = 22.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = NumericFontFamily,
                                     color = theme.accentPrimary
@@ -800,7 +800,7 @@ fun BillingScreen(
                                 Text(
                                     "GENERATE BILL",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     letterSpacing = 0.5.sp
                                 )
                             }

@@ -1,14 +1,11 @@
 package com.mavo.app.ui
 
 import android.provider.Settings
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -23,39 +20,26 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private const val PressedScale = 0.97f
@@ -342,10 +326,16 @@ fun Modifier.m3SpringPress(
 fun Modifier.premiumClickable(
     enabled: Boolean = true,
     role: Role? = null,
+    // Touch-target shape must match the component's own shape: pass the
+    // card/pill shape here so the ripple is clipped to it instead of
+    // spilling square over rounded corners. Full-bleed rows keep the
+    // default rectangle.
+    shape: Shape = RectangleShape,
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+        .clip(shape)
         .combinedClickable(
             enabled = enabled,
             role = role,
@@ -360,11 +350,14 @@ fun Modifier.premiumClickable(
 fun Modifier.premiumCombinedClickable(
     enabled: Boolean = true,
     role: Role? = null,
+    // See premiumClickable: ripple clip shape = component shape.
+    shape: Shape = RectangleShape,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+        .clip(shape)
         .combinedClickable(
             enabled = enabled,
             role = role,

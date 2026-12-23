@@ -294,7 +294,7 @@ fun PartiesScreenContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
@@ -305,7 +305,7 @@ fun PartiesScreenContent(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = title,
-                        fontSize = if (isTablet) 24.sp else 20.sp,
+                        fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -327,8 +327,8 @@ fun PartiesScreenContent(
                             Text(
                                 text = if (isReceivables) "No receivables found." else "No payables found.",
                                 color = AppColors.textSecondary,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
                             )
                         }
                     }
@@ -393,7 +393,7 @@ fun PartiesScreenContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CircleIconButton(
@@ -404,7 +404,7 @@ fun PartiesScreenContent(
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(
                                     text = "Parties",
-                                    fontSize = if (isTablet) 24.sp else 20.sp,
+                                    fontSize = if (isTablet) 25.sp else 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
@@ -431,10 +431,10 @@ fun PartiesScreenContent(
                                 .padding(
                                     start = if (isTablet) 24.dp else 16.dp,
                                     end = 16.dp,
-                                    top = 12.dp,
-                                    bottom = 100.dp
+                                    top = 16.dp,
+                                    bottom = 96.dp
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // Filter Segmented Tabs (compact: list pane is ~350dp wide)
                             SegmentedTabs(
@@ -450,7 +450,7 @@ fun PartiesScreenContent(
                                         listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                fontSize = if (isTablet) 13.sp else 14.sp
+                                fontSize = if (isTablet) 13.sp else 13.sp
                             )
 
                             val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
@@ -492,9 +492,9 @@ fun PartiesScreenContent(
                                         Text(
                                             "No matching parties found.",
                                             color = AppColors.textSecondary,
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
                                             modifier = Modifier.padding(
-                                                horizontal = 20.dp,
+                                                horizontal = 16.dp,
                                                 vertical = 16.dp
                                             )
                                         )
@@ -586,14 +586,14 @@ fun PartiesScreenContent(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "No party selected",
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = AppColors.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Select a party to see its details here.",
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textSecondary
                             )
                         }
@@ -644,7 +644,7 @@ fun PartiesScreenContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircleIconButton(
@@ -656,7 +656,7 @@ fun PartiesScreenContent(
                             Spacer(modifier = Modifier.width(16.dp))
                             Text(
                                 text = "Parties",
-                                fontSize = if (isTablet) 24.sp else 20.sp,
+                                fontSize = if (isTablet) 25.sp else 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
                             )
@@ -690,7 +690,7 @@ fun PartiesScreenContent(
                                     Modifier.padding(
                                         start = 24.dp,
                                         end = 24.dp,
-                                        top = 20.dp,
+                                        top = 16.dp,
                                         bottom = 120.dp
                                     )
                                 } else {
@@ -720,7 +720,7 @@ fun PartiesScreenContent(
                                     listOf("ALL", "CUSTOMER", "SUPPLIER", "OVERDUE")[index]
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            fontSize = if (isTablet) 16.sp else 14.sp
+                            fontSize = if (isTablet) 16.sp else 13.sp
                         )
 
                         val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
@@ -759,9 +759,9 @@ fun PartiesScreenContent(
                                     Text(
                                         "No matching parties found.",
                                         color = AppColors.textSecondary,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         modifier = Modifier.padding(
-                                            horizontal = 20.dp,
+                                            horizontal = 16.dp,
                                             vertical = 16.dp
                                         )
                                     )
@@ -776,9 +776,9 @@ fun PartiesScreenContent(
                                             selectionController.toggleSelectAll(
                                                 filteredParties.map { it.id })
                                         }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     UniversalSelectionIndicator(
                                         isSelected = selectionController.isAllSelected(
@@ -787,7 +787,7 @@ fun PartiesScreenContent(
                                     )
                                     Text(
                                         text = if (selectionController.isAllSelected(filteredParties.map { it.id })) "Deselect all" else "Select all",
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
                                     )
@@ -871,7 +871,7 @@ private fun PartyCollectPaySummaryRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         listOf(
             Triple("To Collect", totalReceivables, onOpenReceivables),
@@ -880,7 +880,7 @@ private fun PartyCollectPaySummaryRow(
             Card(
                 modifier = Modifier
                     .weight(1f)
-                    .premiumClickable(onClick = onClick),
+                    .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
                 shape = ShapeTokens.card,
                 border = BorderStroke(1.dp, Surface.cardBorder),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
@@ -889,7 +889,7 @@ private fun PartyCollectPaySummaryRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = label,
@@ -899,7 +899,7 @@ private fun PartyCollectPaySummaryRow(
                         letterSpacing = 0.5.sp
                     )
                     if (!ellipsizeAmount) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                     Text(
                         text = Utils.formatIndianCurrency(amount),
@@ -943,7 +943,7 @@ private fun GroupedPartySurface(
                     .clickable { selectionController.toggleSelectAll(partiesGroup.map { it.id }) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val visibleGroupIds = partiesGroup.map { it.id }
                 UniversalSelectionIndicator(
@@ -951,7 +951,7 @@ private fun GroupedPartySurface(
                 )
                 Text(
                     text = if (selectionController.isAllSelected(visibleGroupIds)) "Deselect all" else "Select all",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.textPrimary
                 )
@@ -962,7 +962,7 @@ private fun GroupedPartySurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Surface.sectionHeaderBg)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -990,7 +990,7 @@ private fun GroupedPartySurface(
                 .lazyListScrollbar(partyListState),
             // Shift clear of the scrollbar thumb while it shows.
             contentPadding = PaddingValues(
-                end = if (partyListScrollable) 12.dp else 0.dp,
+                end = if (partyListScrollable) 16.dp else 0.dp,
                 bottom = 0.dp
             )
         ) {
@@ -1004,7 +1004,7 @@ private fun GroupedPartySurface(
                     ) {
                         Text(
                             text = if (isTablet) "Add party to appear here...." else "Add parties to appear here....",
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     }
@@ -1062,10 +1062,10 @@ private fun PartyListRow(
             .background(if (isSelected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
             .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(
-                horizontal = if (isTablet) 20.dp else 16.dp,
-                vertical = if (isTablet) 16.dp else 12.dp
+                horizontal = if (isTablet) 16.dp else 16.dp,
+                vertical = if (isTablet) 16.dp else 16.dp
             ),
-        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 14.dp else 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionActive) {
@@ -1091,17 +1091,17 @@ private fun PartyListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = party.name,
-                fontSize = if (isTablet) 18.sp else 15.sp,
+                fontSize = if (isTablet) 16.sp else 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = party.type.lowercase().replaceFirstChar { it.uppercase() } +
                         if (party.phone.isNotBlank()) " · ${party.phone}" else "",
-                fontSize = if (isTablet) 14.sp else 12.sp,
+                fontSize = if (isTablet) 13.sp else 13.sp,
                 color = AppColors.textSecondary
             )
         }
@@ -1111,7 +1111,7 @@ private fun PartyListRow(
             val balLabel = if (currentBal >= 0) "Dr" else "Cr"
             Text(
                 text = if (settled) "Settled" else "$displayBal $balLabel",
-                fontSize = if (isTablet) 16.sp else 14.sp,
+                fontSize = if (isTablet) 16.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (settled) AppColors.textSecondary else (if (currentBal >= 0) AppColors.debit else AppColors.credit)
             )
@@ -1152,7 +1152,7 @@ private fun CollapsibleSectionCard(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Surface.sectionHeaderBg),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1163,24 +1163,24 @@ private fun CollapsibleSectionCard(
                             tint = AppColors.textPrimary
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text(
                             text = title,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
                         Text(
                             text = subtitle,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     }
                 }
                 Text(
                     text = if (isExpanded) "−" else "+",
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
                     modifier = Modifier.padding(start = 8.dp)
@@ -1445,7 +1445,7 @@ private fun PartyFormBody(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleIconButton(
@@ -1456,7 +1456,7 @@ private fun PartyFormBody(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = if (isEdit) "Edit Party" else "Add New Party",
-                        fontSize = if (isTablet) 24.sp else 20.sp,
+                        fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -1487,7 +1487,7 @@ private fun PartyFormBody(
                         color = AppColors.textSecondary,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     val typeOptions =
                         listOf("CUSTOMER" to "Customer", "SUPPLIER" to "Supplier", "BOTH" to "Both")
                     typeOptions.forEach { (code, label) ->
@@ -1496,7 +1496,7 @@ private fun PartyFormBody(
                             modifier = Modifier
                                 .padding(end = 8.dp)
                                 .clickable { type = code },
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected) AppColors.textPrimary else AppColors.cardBg
                             ),
@@ -1511,7 +1511,7 @@ private fun PartyFormBody(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) Color.White else AppColors.textSecondary
                                 )
@@ -1527,7 +1527,7 @@ private fun PartyFormBody(
                     isExpanded = isBasicInfoExpanded,
                     onToggle = { isBasicInfoExpanded = !isBasicInfoExpanded }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it; if (it.isNotBlank()) showError = false },
@@ -1545,7 +1545,7 @@ private fun PartyFormBody(
                                 .testTag("party_name_input"),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1566,7 +1566,7 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Phone,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1587,7 +1587,7 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
 
                         val focusManager = LocalFocusManager.current
@@ -1626,7 +1626,7 @@ private fun PartyFormBody(
                                     .onFocusChanged {
                                         if (!it.isFocused) suggestionsDismissed = true
                                     },
-                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors(),
+                                shape = RoundedCornerShape(16.dp), colors = mavoInputColors(),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                 trailingIcon = {
                                     Icon(
@@ -1642,8 +1642,8 @@ private fun PartyFormBody(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                        .padding(top = 8.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = AppColors.cardBg,
                                     border = BorderStroke(1.dp, AppColors.border),
                                     shadowElevation = 4.dp
@@ -1652,19 +1652,19 @@ private fun PartyFormBody(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 "Suggestions",
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = AppColors.textSecondary
                                             )
                                             Text(
                                                 "Dismiss",
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = AppColors.primaryText,
                                                 modifier = Modifier.clickable {
@@ -1683,7 +1683,7 @@ private fun PartyFormBody(
                                                         suggestionsDismissed = true
                                                         focusManager.clearFocus()
                                                     }
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Text(
@@ -1693,7 +1693,7 @@ private fun PartyFormBody(
                                                 )
                                                 Text(
                                                     suggestion.second,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.textSecondary
                                                 )
                                             }
@@ -1728,7 +1728,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1740,7 +1740,7 @@ private fun PartyFormBody(
                     isExpanded = isBusinessDetailsExpanded,
                     onToggle = { isBusinessDetailsExpanded = !isBusinessDetailsExpanded }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         OutlinedTextField(
                             value = gstin,
                             onValueChange = { value ->
@@ -1775,7 +1775,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                         GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
 
@@ -1793,7 +1793,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1805,7 +1805,7 @@ private fun PartyFormBody(
                     isExpanded = isFinancialDetailsExpanded,
                     onToggle = { isFinancialDetailsExpanded = !isFinancialDetailsExpanded }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         OutlinedTextField(
                             value = creditLimitStr,
                             onValueChange = { creditLimitStr = filterDecimalInput(it) },
@@ -1820,7 +1820,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
 
                         OutlinedTextField(
@@ -1837,7 +1837,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
 
                         Row(
@@ -1867,14 +1867,15 @@ private fun PartyFormBody(
                                     },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                                shape = RoundedCornerShape(16.dp),
+                                colors = mavoInputColors()
                             )
 
                             Row(
                                 modifier = Modifier
                                     .weight(0.8f)
                                     .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf("DR", "CR").forEach { bType ->
                                     FilterChip(
@@ -1896,7 +1897,7 @@ private fun PartyFormBody(
                     isExpanded = isAdvancedOptionsExpanded,
                     onToggle = { isAdvancedOptionsExpanded = !isAdvancedOptionsExpanded }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         OutlinedTextField(
                             value = pin,
                             onValueChange = { pin = it.filter(Char::isDigit).take(6) },
@@ -1915,7 +1916,7 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                         if (pinLookupMessage.isNotBlank()) {
                             Text(
@@ -1948,7 +1949,7 @@ private fun PartyFormBody(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1960,7 +1961,7 @@ private fun PartyFormBody(
                     isExpanded = isAdditionalDetailsExpanded,
                     onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
@@ -1975,7 +1976,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
-                            shape = RoundedCornerShape(12.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
                         )
                     }
                 }
@@ -1984,7 +1985,7 @@ private fun PartyFormBody(
                     Text(
                         "Please fill in all mandatory (*) fields correctly.",
                         color = Color.Red,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -1997,12 +1998,12 @@ private fun PartyFormBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
                 ) {
                     if (duplicateNameMatch) {
                         Text(
                             text = "A party named \"$trimmedName\" already exists.",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = AppColors.warning,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
@@ -2014,7 +2015,7 @@ private fun PartyFormBody(
                             .fillMaxWidth()
                             .height(52.dp)
                             .testTag("save_party_button"),
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BrandColors.mangoPunch)
                     ) {
                         Row(
@@ -2079,10 +2080,10 @@ private fun PartyActionButton(
             )
         }
         if (showLabel) {
-            Spacer(modifier = Modifier.height(if (isTablet) 10.dp else 8.dp))
+            Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
             Text(
                 text = label,
-                fontSize = if (isTablet) 16.sp else 12.sp,
+                fontSize = if (isTablet) 16.sp else 13.sp,
                 color = if (accent) AppColors.error else AppColors.textSecondary
             )
         }
@@ -2116,7 +2117,7 @@ fun PartyDetailScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
                 CircleIconButton(
                     icon = AppIcons.Back,
@@ -2127,7 +2128,7 @@ fun PartyDetailScreenContent(
                 Text(
                     text = party?.name ?: "Party Ledger",
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 24.sp else 20.sp,
+                    fontSize = if (isTablet) 25.sp else 20.sp,
                     color = AppColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2150,7 +2151,7 @@ fun PartyDetailScreenContent(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
                         text = "Party not found or deleted",
@@ -2232,8 +2233,8 @@ fun PartyDetailScreenContent(
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 // Contact rows: icon + value only (no text labels,
                                 // no dividers), one row per detail that exists.
@@ -2245,10 +2246,10 @@ fun PartyDetailScreenContent(
                                             modifier = Modifier.size(20.dp),
                                             tint = AppColors.textSecondary
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             p.phone,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             color = AppColors.textPrimary
                                         )
                                     }
@@ -2261,10 +2262,10 @@ fun PartyDetailScreenContent(
                                             modifier = Modifier.size(20.dp),
                                             tint = AppColors.textSecondary
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             p.email,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             color = AppColors.textPrimary
                                         )
                                     }
@@ -2277,10 +2278,10 @@ fun PartyDetailScreenContent(
                                             modifier = Modifier.size(20.dp),
                                             tint = AppColors.textSecondary
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             p.gstin,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             color = AppColors.textPrimary
                                         )
                                     }
@@ -2297,10 +2298,10 @@ fun PartyDetailScreenContent(
                                             modifier = Modifier.size(20.dp),
                                             tint = AppColors.textSecondary
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             partyLocation,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             color = AppColors.textPrimary
                                         )
                                     }
@@ -2314,14 +2315,14 @@ fun PartyDetailScreenContent(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            .padding(horizontal = 16.dp, vertical = 16.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             "Outstanding Balance",
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             color = AppColors.textSecondary
                                         )
                                         val color = when {
@@ -2336,7 +2337,7 @@ fun PartyDetailScreenContent(
                                                 )
                                             ) + if (finalOutstanding >= 0) " DR" else " CR",
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 22.sp,
+                                            fontSize = 20.sp,
                                             color = color
                                         )
                                     }
@@ -2348,7 +2349,7 @@ fun PartyDetailScreenContent(
                                 onClick = { showEditParty = true },
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(top = 20.dp, end = 20.dp),
+                                    .padding(top = 16.dp, end = 16.dp),
                                 showLabel = false
                             )
                         }
@@ -2489,7 +2490,7 @@ fun PartyDetailScreenContent(
                 Text(
                     "LEDGER STATEMENT",
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 19.sp else 16.sp,
+                    fontSize = if (isTablet) 20.sp else 16.sp,
                     color = AppColors.textPrimary
                 )
 
@@ -2511,7 +2512,7 @@ fun PartyDetailScreenContent(
                                 .fillMaxWidth()
                                 .height(IntrinsicSize.Max)
                                 .background(AppColors.sectionHeaderBg)
-                                .padding(horizontal = 12.dp, vertical = 14.dp)
+                                .padding(horizontal = 16.dp, vertical = 16.dp)
                         ) {
                             Text(
                                 "Date",
@@ -2519,7 +2520,7 @@ fun PartyDetailScreenContent(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .weight(0.9f)
-                                    .padding(horizontal = 6.dp)
+                                    .padding(horizontal = 8.dp)
                             )
                             Box(
                                 modifier = Modifier
@@ -2533,7 +2534,7 @@ fun PartyDetailScreenContent(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 6.dp)
+                                    .padding(horizontal = 8.dp)
                             )
                             Box(
                                 modifier = Modifier
@@ -2547,7 +2548,7 @@ fun PartyDetailScreenContent(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 6.dp)
+                                    .padding(horizontal = 8.dp)
                             )
                             Box(
                                 modifier = Modifier
@@ -2561,7 +2562,7 @@ fun PartyDetailScreenContent(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .weight(1.2f)
-                                    .padding(horizontal = 6.dp)
+                                    .padding(horizontal = 8.dp)
                             )
                         }
 
@@ -2599,14 +2600,14 @@ fun PartyDetailScreenContent(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(IntrinsicSize.Max)
-                                            .padding(horizontal = 12.dp, vertical = 14.dp)
+                                            .padding(horizontal = 16.dp, vertical = 16.dp)
                                     ) {
                                         Text(
                                             Utils.formatDate(row.entry.date),
                                             fontSize = tableFontSize,
                                             modifier = Modifier
                                                 .weight(0.9f)
-                                                .padding(horizontal = 6.dp)
+                                                .padding(horizontal = 8.dp)
                                         )
                                         Box(
                                             modifier = Modifier
@@ -2619,7 +2620,7 @@ fun PartyDetailScreenContent(
                                             fontSize = tableFontSize,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .padding(horizontal = 6.dp)
+                                                .padding(horizontal = 8.dp)
                                         )
                                         Box(
                                             modifier = Modifier
@@ -2632,7 +2633,7 @@ fun PartyDetailScreenContent(
                                             fontSize = tableFontSize,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .padding(horizontal = 6.dp)
+                                                .padding(horizontal = 8.dp)
                                         )
                                         Box(
                                             modifier = Modifier
@@ -2654,7 +2655,7 @@ fun PartyDetailScreenContent(
                                             color = color,
                                             modifier = Modifier
                                                 .weight(1.2f)
-                                                .padding(horizontal = 6.dp)
+                                                .padding(horizontal = 8.dp)
                                         )
                                     }
                                     HorizontalDivider(color = AppColors.border)
@@ -2665,7 +2666,7 @@ fun PartyDetailScreenContent(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(IntrinsicSize.Max)
-                                                .padding(horizontal = 12.dp, vertical = 14.dp)
+                                                .padding(horizontal = 16.dp, vertical = 16.dp)
                                         ) {
                                             Text(
                                                 "Opening Balance",
@@ -2673,7 +2674,7 @@ fun PartyDetailScreenContent(
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier
                                                     .weight(0.9f)
-                                                    .padding(horizontal = 6.dp)
+                                                    .padding(horizontal = 8.dp)
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -2688,7 +2689,7 @@ fun PartyDetailScreenContent(
                                                 fontSize = tableFontSize,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .padding(horizontal = 6.dp)
+                                                    .padding(horizontal = 8.dp)
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -2701,7 +2702,7 @@ fun PartyDetailScreenContent(
                                                 fontSize = tableFontSize,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .padding(horizontal = 6.dp)
+                                                    .padding(horizontal = 8.dp)
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -2720,7 +2721,7 @@ fun PartyDetailScreenContent(
                                                 color = openColor,
                                                 modifier = Modifier
                                                     .weight(1.2f)
-                                                    .padding(horizontal = 6.dp)
+                                                    .padding(horizontal = 8.dp)
                                             )
                                         }
                                     }
@@ -2746,7 +2747,7 @@ private fun PartyDetailSkeleton(
             .fillMaxSize()
             .background(AppColors.screenBg)
             .padding(innerPadding)
-            .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         LoadingCard(

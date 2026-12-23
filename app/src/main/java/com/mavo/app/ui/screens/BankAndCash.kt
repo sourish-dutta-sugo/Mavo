@@ -223,13 +223,13 @@ fun BankCashScreenContent(
                         .fillMaxSize()
                         .padding(
                             horizontal = if (isTablet) 24.dp else 16.dp,
-                            vertical = if (isTablet) 12.dp else 8.dp
+                            vertical = if (isTablet) 16.dp else 8.dp
                         )
                 ) {
                     // Two Account Summary Cards
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
                     ) {
                         Card(
                             modifier = Modifier
@@ -237,18 +237,18 @@ fun BankCashScreenContent(
                                 .premiumClickable { activeTab = "CASH" },
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Column(modifier = Modifier.padding(if (isTablet) 18.dp else 14.dp)) {
+                            Column(modifier = Modifier.padding(if (isTablet) 16.dp else 16.dp)) {
                                 Text(
                                     "Cash Account",
-                                    fontSize = if (isTablet) 14.sp else 12.sp,
+                                    fontSize = if (isTablet) 13.sp else 13.sp,
                                     color = AppColors.textSecondary
                                 )
-                                Spacer(modifier = Modifier.height(if (isTablet) 6.dp else 4.dp))
+                                Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
                                 Text(
                                     Utils.formatIndianCurrency(cashTotal),
-                                    fontSize = if (isTablet) 22.sp else 18.sp,
+                                    fontSize = if (isTablet) 20.sp else 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (cashTotal >= 0) AppColors.success else AppColors.error
                                 )
@@ -261,18 +261,18 @@ fun BankCashScreenContent(
                                 .premiumClickable { activeTab = "BANK" },
                             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                             elevation = CardDefaults.cardElevation(0.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Column(modifier = Modifier.padding(if (isTablet) 18.dp else 14.dp)) {
+                            Column(modifier = Modifier.padding(if (isTablet) 16.dp else 16.dp)) {
                                 Text(
                                     "Bank & Online",
-                                    fontSize = if (isTablet) 14.sp else 12.sp,
+                                    fontSize = if (isTablet) 13.sp else 13.sp,
                                     color = AppColors.textSecondary
                                 )
-                                Spacer(modifier = Modifier.height(if (isTablet) 6.dp else 4.dp))
+                                Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
                                 Text(
                                     Utils.formatIndianCurrency(bankTotal),
-                                    fontSize = if (isTablet) 22.sp else 18.sp,
+                                    fontSize = if (isTablet) 20.sp else 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (bankTotal >= 0) AppColors.success else AppColors.error
                                 )
@@ -280,16 +280,16 @@ fun BankCashScreenContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(if (isTablet) 20.dp else 16.dp))
+                    Spacer(modifier = Modifier.height(if (isTablet) 16.dp else 16.dp))
 
                     Text(
                         text = if (activeTab == "CASH") "Recent Cash Movements" else "Bank & Online Transactions",
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (isTablet) 17.sp else 15.sp,
+                        fontSize = if (isTablet) 16.sp else 16.sp,
                         color = AppColors.textPrimary
                     )
 
-                    Spacer(modifier = Modifier.height(if (isTablet) 10.dp else 8.dp))
+                    Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
 
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
                     UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
@@ -312,7 +312,7 @@ fun BankCashScreenContent(
                             Text(
                                 "No transactions logged in this tab yet",
                                 color = AppColors.textHint,
-                                fontSize = if (isTablet) 15.sp else 14.sp
+                                fontSize = if (isTablet) 16.sp else 13.sp
                             )
                         }
                     } else {
@@ -323,7 +323,7 @@ fun BankCashScreenContent(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .verticalFadeEdges(txListState),
-                            verticalArrangement = Arrangement.spacedBy(if (isTablet) 10.dp else 8.dp)
+                            verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 8.dp)
                         ) {
                             items(matchedTransactions) { tx ->
                                 Card(
@@ -332,12 +332,12 @@ fun BankCashScreenContent(
                                         .clickable { deleteTargetTx = tx },
                                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                     elevation = CardDefaults.cardElevation(0.dp),
-                                    shape = RoundedCornerShape(if (isTablet) 10.dp else 8.dp)
+                                    shape = RoundedCornerShape(if (isTablet) 8.dp else 8.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(if (isTablet) 18.dp else 14.dp),
+                                            .padding(if (isTablet) 16.dp else 16.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -350,7 +350,7 @@ fun BankCashScreenContent(
                                                             alpha = 0.12f
                                                         )
                                                         else AppColors.error.copy(alpha = 0.12f),
-                                                        shape = RoundedCornerShape(if (isTablet) 10.dp else 8.dp)
+                                                        shape = RoundedCornerShape(if (isTablet) 8.dp else 8.dp)
                                                     ),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -361,23 +361,23 @@ fun BankCashScreenContent(
                                                     modifier = Modifier.size(if (isTablet) 20.dp else 18.dp)
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.width(if (isTablet) 14.dp else 10.dp))
+                                            Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 8.dp))
                                             Column {
                                                 Text(
                                                     tx.partyName ?: "Generic / Direct",
                                                     fontWeight = FontWeight.SemiBold,
-                                                    fontSize = if (isTablet) 15.sp else 14.sp,
+                                                    fontSize = if (isTablet) 16.sp else 13.sp,
                                                     color = AppColors.textPrimary
                                                 )
                                                 Text(
                                                     "${Utils.formatDate(tx.date)}  ·  ${tx.mode}",
-                                                    fontSize = if (isTablet) 12.sp else 11.sp,
+                                                    fontSize = if (isTablet) 13.sp else 10.sp,
                                                     color = AppColors.textSecondary
                                                 )
                                                 if (!tx.narration.isNullOrBlank()) {
                                                     Text(
                                                         tx.narration,
-                                                        fontSize = if (isTablet) 12.sp else 11.sp,
+                                                        fontSize = if (isTablet) 13.sp else 10.sp,
                                                         color = AppColors.textHint
                                                     )
                                                 }
@@ -390,7 +390,7 @@ fun BankCashScreenContent(
                                                 )
                                             }",
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = if (isTablet) 17.sp else 15.sp,
+                                            fontSize = if (isTablet) 16.sp else 16.sp,
                                             color = if (tx.type == "RECEIPT") AppColors.success else AppColors.error
                                         )
                                     }
@@ -463,12 +463,12 @@ private fun AddTransactionForm(
                     .verticalScroll(formScrollState)
                     .verticalFadeEdges(formScrollState)
                     .padding(if (isTablet) 24.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 14.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
             ) {
                 // Transaction Type (Payment or Receipt)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 8.dp)
                 ) {
                     OutlinedButton(
                         onClick = { type = "PAYMENT" },
@@ -511,11 +511,11 @@ private fun AddTransactionForm(
                 Text(
                     "Payment Method",
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = if (isTablet) 14.sp else 13.sp
+                    fontSize = if (isTablet) 13.sp else 13.sp
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 8.dp)
                 ) {
                     listOf("CASH", "BANK", "UPI", "CHEQUE").forEach { m ->
                         FilterChip(
@@ -620,11 +620,11 @@ private fun AddTransactionForm(
                     Text(
                         "Please fill in the amount with valid number values.",
                         color = Color.Red,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (isTablet) 14.dp else 12.dp))
+                Spacer(modifier = Modifier.height(if (isTablet) 16.dp else 16.dp))
                 var isSaving by remember { mutableStateOf(false) }
                 val saveCtx = androidx.compose.ui.platform.LocalContext.current
                 Button(
@@ -676,7 +676,7 @@ private fun AddTransactionForm(
                     Icon(
                         imageVector = AppIcons.Check,
                         contentDescription = null,
-                        modifier = Modifier.padding(end = if (isTablet) 6.dp else 4.dp)
+                        modifier = Modifier.padding(end = if (isTablet) 8.dp else 8.dp)
                     )
                     Text(
                         "Commit Transaction",

@@ -61,6 +61,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -103,8 +105,10 @@ import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.rememberPremiumMotionPrefs
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.screenSwapTransition
@@ -445,7 +449,7 @@ private fun ReportDetailHost(
 
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val receivablesTabsShape = RoundedCornerShape(16.dp)
                 val selectedTabIndex = if (mSelectedTab == "PARTIES") 0 else 1
@@ -604,7 +608,7 @@ fun ReportsScreenContent(
             modifier = modifier
                 .fillMaxSize()
                 .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             blockingReadStates.forEach { state ->
                 UiLoadStateNotice(state, viewModel::retryFailedReads)
@@ -649,12 +653,12 @@ fun ReportsScreenContent(
                                     .verticalFadeEdges(menuScroll)
                                     .padding(innerPadding)
                                     .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 if (!isTablet) {
                                     Text(
                                         text = "Reports Menu ($financialYear)",
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AppColors.textSecondary,
                                         modifier = Modifier
@@ -663,7 +667,7 @@ fun ReportsScreenContent(
                                                 AppColors.sectionHeaderBg,
                                                 RoundedCornerShape(16.dp)
                                             )
-                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                            .padding(horizontal = 16.dp, vertical = 16.dp)
                                     )
                                 }
 
@@ -771,7 +775,7 @@ fun ReportsScreenContent(
                                             )?.let { subtitle ->
                                                 Text(
                                                     text = subtitle,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     color = AppColors.textTertiary
                                                 )
                                             }
@@ -874,7 +878,7 @@ fun ReportsScreenContent(
                                             )?.let { subtitle ->
                                                 Text(
                                                     text = subtitle,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     color = AppColors.textTertiary
                                                 )
                                             }
@@ -896,7 +900,7 @@ fun ReportsScreenContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .statusBarsPadding()
-                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                        .padding(horizontal = 16.dp, vertical = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     CircleIconButton(
@@ -918,7 +922,7 @@ fun ReportsScreenContent(
                                         )?.let { subtitle ->
                                             Text(
                                                 text = subtitle,
-                                                fontSize = 12.sp,
+                                                fontSize = 13.sp,
                                                 color = AppColors.textSecondary
                                             )
                                         }
@@ -982,7 +986,7 @@ private fun PayablesReportView(
 
     Column(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         val selectedTabIndex = if (selectedTab == "SUPPLIERS") 0 else 1
         SecondaryTabRow(
@@ -1044,10 +1048,10 @@ private fun PayablesReportView(
                 val creditorsListState = rememberLazyListState()
                 LazyColumn(
                     state = creditorsListState,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = 8.dp)
                         .verticalFadeEdges(creditorsListState)
                 ) {
                     items(creditors) { (supplier, balance) ->
@@ -1067,13 +1071,13 @@ private fun PayablesReportView(
                                     Text(
                                         supplier.name,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         color = AppColors.textPrimary
                                     )
                                     supplier.phone.takeIf { it.isNotBlank() }?.let {
                                         Text(
                                             it,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             color = AppColors.textTertiary
                                         )
                                     }
@@ -1141,10 +1145,10 @@ fun PayablesBillsListView(
         val purchaseBillsListState = rememberLazyListState()
         LazyColumn(
             state = purchaseBillsListState,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 8.dp)
                 .verticalFadeEdges(purchaseBillsListState)
         ) {
             items(purchaseBills) { bill ->
@@ -1167,7 +1171,7 @@ fun PayablesBillsListView(
                             Text(
                                 "Purchase #${bill.voucherNo}",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textPrimary
                             )
                             val isPartial = outstanding < bill.netAmount
@@ -1175,14 +1179,14 @@ fun PayablesBillsListView(
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (isPartial) AppColors.badgePartialBg else AppColors.badgePaymentBg
                                 ),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     text = if (isPartial) "PARTIAL" else "UNPAID",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isPartial) AppColors.badgePartialText else AppColors.badgePaymentText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -1201,13 +1205,13 @@ fun PayablesBillsListView(
                             Column {
                                 Text(
                                     "Bill Date: ${Utils.formatDate(bill.date)}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                                 party?.phone?.takeIf { it.isNotBlank() }?.let {
                                     Text(
                                         "Phone: $it",
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         color = AppColors.textTertiary
                                     )
                                 }
@@ -1216,7 +1220,7 @@ fun PayablesBillsListView(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     "Original: ${Utils.formatIndianCurrency(bill.netAmount)}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textSecondary
                                 )
                                 Text(
@@ -1227,7 +1231,7 @@ fun PayablesBillsListView(
                                             )
                                         )
                                     }",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textSecondary
                                 )
                                 Text(
@@ -1259,7 +1263,7 @@ fun PayablesBillsListView(
                                 },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 modifier = Modifier.height(32.dp)
                             ) {
                                 Icon(
@@ -1267,8 +1271,8 @@ fun PayablesBillsListView(
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Pay", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Pay", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1278,7 +1282,7 @@ fun PayablesBillsListView(
                 item(key = "supplier_balances_header") {
                     Text(
                         "Supplier balances (incl. opening balances):",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textSecondary
                     )
                 }
@@ -1297,7 +1301,7 @@ fun PayablesBillsListView(
                             Text(
                                 creditorParty.name,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textPrimary
                             )
                             Text(
@@ -1401,20 +1405,20 @@ internal fun TrialBalanceView(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(AppColors.sectionHeaderBg)
-                .padding(vertical = 12.dp, horizontal = 12.dp),
+                .padding(vertical = 16.dp, horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 "PARTICULARS",
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = AppColors.textPrimary,
                 modifier = Modifier.weight(1.5f)
             )
             Text(
                 "DEBIT DR (₹)",
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = AppColors.textPrimary,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.End
@@ -1422,7 +1426,7 @@ internal fun TrialBalanceView(
             Text(
                 "CREDIT CR (₹)",
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = AppColors.textPrimary,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.End
@@ -1443,7 +1447,7 @@ internal fun TrialBalanceView(
                 modifier = modifier
                     .fillMaxWidth()
                     .clickable { onClick() }
-                    .padding(vertical = 12.dp, horizontal = 12.dp)
+                    .padding(vertical = 16.dp, horizontal = 16.dp)
                     .background(AppColors.sectionHeaderBg),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1457,7 +1461,7 @@ internal fun TrialBalanceView(
                 Text(
                     text = name,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textPrimary,
                     modifier = Modifier.weight(1.5f),
                     maxLines = 1,
@@ -1467,7 +1471,7 @@ internal fun TrialBalanceView(
                     text = if (dr > 0) Utils.formatIndianNumber(dr) else "-",
                     fontFamily = NumericFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = if (dr > 0) AppColors.debit else AppColors.textPrimary,
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.End
@@ -1476,7 +1480,7 @@ internal fun TrialBalanceView(
                     text = if (cr > 0) Utils.formatIndianNumber(cr) else "-",
                     fontFamily = NumericFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = if (cr > 0) AppColors.credit else AppColors.textPrimary,
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.End
@@ -1498,12 +1502,12 @@ internal fun TrialBalanceView(
                 modifier = modifier
                     .fillMaxWidth()
                     .background(if (rowIndex % 2 == 0) AppColors.tableRowEven else AppColors.tableRowOdd)
-                    .padding(vertical = 8.dp, horizontal = 12.dp)
+                    .padding(vertical = 8.dp, horizontal = 16.dp)
                     .padding(start = paddingLeft.dp)
             ) {
                 Text(
                     text = name,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = AppColors.textPrimary,
                     modifier = Modifier.weight(1.5f),
                     maxLines = 1,
@@ -1512,7 +1516,7 @@ internal fun TrialBalanceView(
                 Text(
                     text = if (isDr) Utils.formatIndianNumber(balance) else "-",
                     fontFamily = NumericFontFamily,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.debit,
                     modifier = Modifier.weight(1f),
@@ -1521,7 +1525,7 @@ internal fun TrialBalanceView(
                 Text(
                     text = if (!isDr) Utils.formatIndianNumber(balance) else "-",
                     fontFamily = NumericFontFamily,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.credit,
                     modifier = Modifier.weight(1f),
@@ -1779,11 +1783,11 @@ internal fun TrialBalanceView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(AppColors.warning.copy(alpha = 0.12f))
-                    .padding(12.dp)
+                    .padding(16.dp)
             ) {
                 Text(
                     text = "Unreconciled Difference (review required):",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
                     modifier = Modifier.weight(1.5f),
@@ -1792,7 +1796,7 @@ internal fun TrialBalanceView(
                 Text(
                     text = if (reconcileWithCapital < 0) "DR: " + Utils.formatIndianNumber(-reconcileWithCapital) else "-",
                     fontFamily = NumericFontFamily,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.error,
                     modifier = Modifier.weight(1f),
@@ -1803,7 +1807,7 @@ internal fun TrialBalanceView(
                         reconcileWithCapital
                     ) else "-",
                     fontFamily = NumericFontFamily,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.success,
                     modifier = Modifier.weight(1f),
@@ -1823,7 +1827,7 @@ internal fun TrialBalanceView(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
                 .background(if (isBalanced) Lime.lime100 else Semantic.errorBg)
-                .padding(vertical = 12.dp, horizontal = 12.dp),
+                .padding(vertical = 16.dp, horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1831,7 +1835,7 @@ internal fun TrialBalanceView(
             Text(
                 if (isBalanced) "GRAND TOTALS (BALANCED)" else "GRAND TOTALS (NOT BALANCED — REVIEW)",
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = totalsFg,
                 modifier = Modifier.weight(1.5f)
             )
@@ -1839,7 +1843,7 @@ internal fun TrialBalanceView(
                 Utils.formatIndianCurrency(finalDrSum),
                 fontFamily = NumericFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = totalsFg,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.End
@@ -1848,7 +1852,7 @@ internal fun TrialBalanceView(
                 Utils.formatIndianCurrency(finalCrSum),
                 fontFamily = NumericFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = totalsFg,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.End
@@ -1892,10 +1896,10 @@ internal fun TradingAndPLView(
                 Text(
                     "PART I: TRADING ACCOUNT (Gross Margin Analysis)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = AppColors.textPrimary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Dual column split representation
                 Row(
@@ -1999,10 +2003,10 @@ internal fun TradingAndPLView(
                 Text(
                     "PART II: PROFIT & LOSS ACCOUNT (Business Net Margin)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = AppColors.textPrimary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier
@@ -2215,9 +2219,9 @@ fun BalanceSheetView(
     ) {
         Text(
             "Double Entry Statement of Assets, Liabilities, and Owner's Capital",
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = AppColors.textSecondary,
-            modifier = Modifier.padding(bottom = 12.dp)
+            modifier = Modifier.padding(bottom = 16.dp)
         )
 
         Row(
@@ -2240,7 +2244,7 @@ fun BalanceSheetView(
                     Text(
                         "LIABILITIES & EQUITY",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         color = AppColors.textPrimary
                     )
                 }
@@ -2282,7 +2286,7 @@ fun BalanceSheetView(
                     Text(
                         "ASSETS",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         color = AppColors.textPrimary
                     )
                 }
@@ -2314,12 +2318,12 @@ fun BalanceSheetView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(AppColors.warning.copy(alpha = 0.12f))
-                    .padding(12.dp),
+                    .padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Balance Sheet does not tie out — review required:",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
                     modifier = Modifier.weight(1.5f),
@@ -2328,7 +2332,7 @@ fun BalanceSheetView(
                 Text(
                     text = Utils.formatIndianCurrency(bsDifference),
                     fontFamily = NumericFontFamily,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.error,
                     modifier = Modifier.weight(1f),
@@ -2375,7 +2379,7 @@ fun GSTSummaryView(
                 Text(
                     "OUTWARD SUPPLY LIABILITIES (OUTPUT TAX)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textPrimary
                 )
                 HorizontalDivider()
@@ -2391,14 +2395,14 @@ fun GSTSummaryView(
                     Text(
                         "Total Outward Tax Liability:",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textPrimary
                     )
                     Text(
                         Utils.formatIndianCurrency(outputTotal),
                         fontFamily = NumericFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textPrimary
                     )
                 }
@@ -2417,7 +2421,7 @@ fun GSTSummaryView(
                 Text(
                     "INWARD SUPPLY CREDIT offsets (INPUT TAX CREDIT)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textPrimary
                 )
                 HorizontalDivider()
@@ -2433,14 +2437,14 @@ fun GSTSummaryView(
                     Text(
                         "Total Input Tax credits (ITC):",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textPrimary
                     )
                     Text(
                         Utils.formatIndianCurrency(inputTotal),
                         fontFamily = NumericFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textPrimary
                     )
                 }
@@ -2454,12 +2458,12 @@ fun GSTSummaryView(
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     "GST PAYABLE POSITION (NET TO FILE)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textPrimary
                 )
                 HorizontalDivider()
@@ -2490,7 +2494,7 @@ fun GSTSummaryView(
                 }
                 Text(
                     text = if (netPayable >= 0) "Payable on GSTR-3B filings before the 20th of the following month." else "Automated ITC offset will reduce the next tax period liabilities.",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = AppColors.textSecondary
                 )
             }
@@ -2504,11 +2508,11 @@ fun ReportRow(label: String, amount: Double, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 11.sp, color = AppColors.textTertiary)
+        Text(label, fontSize = 10.sp, color = AppColors.textTertiary)
         Text(
             Utils.formatIndianNumber(amount),
             fontFamily = NumericFontFamily,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = AppColors.textSecondary
         )
     }
@@ -2559,18 +2563,18 @@ fun DebtorsRemindersView(
                             Text(
                                 party.name,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Email: ${party.email.ifBlank { "N/A" }}",
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = AppColors.textSecondary
                             )
                             Text(
                                 "Phone: ${party.phone}",
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = AppColors.textSecondary
                             )
                         }
@@ -2583,7 +2587,7 @@ fun DebtorsRemindersView(
                                 text = Utils.formatIndianCurrency(balance),
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.error,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontFamily = NumericFontFamily
                             )
 
@@ -2595,9 +2599,9 @@ fun DebtorsRemindersView(
                                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
                                     contentPadding = PaddingValues(
                                         horizontal = 8.dp,
-                                        vertical = 2.dp
+                                        vertical = 8.dp
                                     ),
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier.height(32.dp)
                                 ) {
                                     Icon(
@@ -2605,7 +2609,7 @@ fun DebtorsRemindersView(
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "Send Email",
                                         fontSize = 10.sp,
@@ -2696,16 +2700,16 @@ fun ReportMenuCard(
                     Modifier.border(
                         1.dp,
                         if (isSelected) AppColors.primary else AppColors.border,
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(16.dp)
                     )
                 } else if (isSelected) {
-                    Modifier.border(1.5.dp, AppColors.primary, RoundedCornerShape(12.dp))
+                    Modifier.border(1.5.dp, AppColors.primary, RoundedCornerShape(16.dp))
                 } else {
                     Modifier
                 }
             )
             .premiumClickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) AppColors.primary.copy(alpha = 0.08f) else AppColors.cardBg
         ),
@@ -2714,10 +2718,10 @@ fun ReportMenuCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2765,7 +2769,7 @@ fun ReportMenuCard(
             }
             Text(
                 text = description,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = AppColors.textTertiary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2819,16 +2823,16 @@ fun AgedBillsListView(
         val unpaidBillsListState = rememberLazyListState()
         LazyColumn(
             state = unpaidBillsListState,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 8.dp)
                 .verticalFadeEdges(unpaidBillsListState)
         ) {
             item {
                 Text(
                     "No credit invoices outstanding. Party balances (incl. opening balances):",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textSecondary
                 )
             }
@@ -2846,7 +2850,7 @@ fun AgedBillsListView(
                         Text(
                             party.name,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textPrimary
                         )
                         Text(
@@ -2862,10 +2866,10 @@ fun AgedBillsListView(
         val billsListState = rememberLazyListState()
         LazyColumn(
             state = billsListState,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 8.dp)
                 .verticalFadeEdges(billsListState)
         ) {
             items(activeBills) { bill ->
@@ -2886,7 +2890,7 @@ fun AgedBillsListView(
                             Text(
                                 "Invoice #${bill.voucherNo}",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textPrimary
                             )
 
@@ -2916,14 +2920,14 @@ fun AgedBillsListView(
 
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = badgeBgColor),
-                                shape = RoundedCornerShape(4.dp)
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     text = bill.status,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = badgeTxtColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -2946,12 +2950,12 @@ fun AgedBillsListView(
                             Column {
                                 Text(
                                     "Bill Date: $dateStr",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                                 Text(
                                     "Due Date: $dueDateStr (${bill.daysOverdue} days overdue)",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
@@ -2959,7 +2963,7 @@ fun AgedBillsListView(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     "Net bill: ₹${Utils.formatIndianNumber(bill.originalAmount)}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textSecondary
                                 )
                                 Text(
@@ -2994,7 +2998,7 @@ fun AgedBillsListView(
                                 interactionSource = receiveBtnInteractionSource,
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .height(32.dp)
                                     .pressScale(interactionSource = receiveBtnInteractionSource)
@@ -3004,10 +3008,10 @@ fun AgedBillsListView(
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     "Receive Payment",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -3021,7 +3025,7 @@ fun AgedBillsListView(
                 item(key = "unbilled_party_dues_header") {
                     Text(
                         "Party balances with no open bill (incl. opening balances):",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textSecondary
                     )
                 }
@@ -3039,7 +3043,7 @@ fun AgedBillsListView(
                             Text(
                                 party.name,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textPrimary
                             )
                             Text(
@@ -3195,7 +3199,7 @@ private fun MinimalReportsMenuContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isTablet) 76.dp else 64.dp)
-                .padding(horizontal = if (isTablet) 24.dp else 20.dp),
+                .padding(horizontal = if (isTablet) 24.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
@@ -3204,10 +3208,10 @@ private fun MinimalReportsMenuContent(
                 onClick = onNavigateBack,
                 size = if (isTablet) 56 else 40
             )
-            Spacer(modifier = Modifier.width(if (isTablet) 18.dp else 16.dp))
+            Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 16.dp))
             Text(
                 text = "Reports",
-                fontSize = if (isTablet) 25.sp else 22.sp,
+                fontSize = if (isTablet) 25.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -3217,17 +3221,17 @@ private fun MinimalReportsMenuContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(top = 8.dp, bottom = 18.dp)
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp)
                 .height(if (isTablet) 56.dp else 46.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(AppColors.sectionHeaderBg)
                 .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
-                .padding(3.dp)
+                .padding(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 categories.forEach { category ->
@@ -3248,7 +3252,7 @@ private fun MinimalReportsMenuContent(
                     ) {
                         Text(
                             text = category,
-                            fontSize = if (isTablet) 15.sp else 13.sp,
+                            fontSize = if (isTablet) 16.sp else 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) ThemeColors.chipSelectedContent else AppColors.textSecondary,
                             maxLines = 1,
@@ -3264,12 +3268,12 @@ private fun MinimalReportsMenuContent(
             // + per-card chart height), so columns stagger instead of aligning.
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columns),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalItemSpacing = 16.dp,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
             ) {
                 itemsIndexed(filteredReports, key = { _, report -> report.id }) { index, report ->
                     MinimalReportCard(
@@ -3286,12 +3290,12 @@ private fun MinimalReportsMenuContent(
             LazyVerticalGrid(
                 state = reportsGridState,
                 columns = GridCells.Fixed(columns),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = 16.dp)
                     .verticalFadeEdges(reportsGridState)
             ) {
                 items(filteredReports, key = { it.id }) { report ->
@@ -3331,15 +3335,15 @@ private fun MinimalReportCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = report.title,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         maxLines = 2,
@@ -3348,7 +3352,7 @@ private fun MinimalReportCard(
                     )
                     Text(
                         text = report.description,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
                         color = AppColors.textTertiary,
                         maxLines = 2,
@@ -3359,7 +3363,7 @@ private fun MinimalReportCard(
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HorizontalDivider(
                         thickness = 1.dp,
@@ -3399,26 +3403,26 @@ private fun MinimalReportCard(
         modifier = Modifier
             .fillMaxWidth()
             .premiumClickable { report.onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
         border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = report.category.uppercase(),
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
                 color = AppColors.textTertiary
             )
             Text(
                 text = report.title,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
                 maxLines = 2,
@@ -3427,7 +3431,7 @@ private fun MinimalReportCard(
             if (figure != null) {
                 Text(
                     text = figure,
-                    fontSize = 26.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
                     maxLines = 1,
@@ -3570,18 +3574,18 @@ fun StockReportScreen(products: List<Product>) {
             placeholder = "Search product or HSN"
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Stock Summary",
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = AppColors.textPrimary
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             StatCard(
                 label = "Total Items",
@@ -3603,12 +3607,12 @@ fun StockReportScreen(products: List<Product>) {
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Local pills (not shared ChoiceChipRow) so labels stay centered in this screen.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("ALL" to "All", "LOW" to "Low Stock", "OUT" to "Out of Stock")
                 .forEach { (filter, label) ->
@@ -3625,13 +3629,13 @@ fun StockReportScreen(products: List<Product>) {
                                 pillShape
                             )
                             .clickable { activeFilter = filter }
-                            .padding(vertical = 11.dp),
+                            .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
                             modifier = Modifier.fillMaxWidth(),
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (selected) {
                                 ThemeColors.chipSelectedContent
@@ -3646,7 +3650,7 @@ fun StockReportScreen(products: List<Product>) {
                 }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -3654,18 +3658,18 @@ fun StockReportScreen(products: List<Product>) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Stock List",
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "${filteredProducts.size} of ${products.size} items",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textSecondary
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
             Button(
                 onClick = {
                     val rows = filteredProducts.map { product ->
@@ -3697,7 +3701,7 @@ fun StockReportScreen(products: List<Product>) {
                         rows
                     )
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ThemeColors.chipSelectedBg,
                     contentColor = ThemeColors.chipSelectedContent
@@ -3709,16 +3713,16 @@ fun StockReportScreen(products: List<Product>) {
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Export",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Bounded card: sticky column header stays put; only rows below scroll.
         ZbCard(
@@ -3729,13 +3733,13 @@ fun StockReportScreen(products: List<Product>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(AppColors.sectionHeaderBg)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Item Name",
                     modifier = Modifier.weight(1f),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textSecondary
                 )
@@ -3743,14 +3747,14 @@ fun StockReportScreen(products: List<Product>) {
                 Text(
                     text = "Stock",
                     modifier = Modifier.width(104.dp),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textSecondary
                 )
                 Text(
                     text = "Status",
                     modifier = Modifier.width(88.dp),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textSecondary,
                     textAlign = TextAlign.End
@@ -3768,44 +3772,54 @@ fun StockReportScreen(products: List<Product>) {
                 ) {
                     Text(
                         text = "No products match.",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = AppColors.textSecondary
                     )
                 }
             } else {
                 val productPickerListState = rememberLazyListState()
+                val stockListBlocker = rememberBoundedListScrollBlocker(productPickerListState)
+                val stockScrollable by remember {
+                    derivedStateOf {
+                        productPickerListState.canScrollForward ||
+                                productPickerListState.canScrollBackward
+                    }
+                }
                 LazyColumn(
                     state = productPickerListState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalFadeEdges(productPickerListState),
+                        .nestedScroll(stockListBlocker)
+                        .padding(end = if (stockScrollable) 12.dp else 0.dp)
+                        .verticalFadeEdges(productPickerListState, fadeColor = AppColors.cardBg)
+                        .lazyListScrollbar(productPickerListState),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     itemsIndexed(filteredProducts) { index, product ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = product.name,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = if (product.hsnCode.isNotBlank()) {
                                         "HSN ${product.hsnCode}"
                                     } else {
                                         product.stockUnit.ifBlank { product.unit }
                                     },
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = AppColors.textTertiary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -3815,16 +3829,16 @@ fun StockReportScreen(products: List<Product>) {
                             Column(modifier = Modifier.width(104.dp)) {
                                 Text(
                                     text = "${Utils.formatQtyCompact(product.currentStock)} ${product.stockUnit.ifBlank { product.unit }}",
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = Utils.formatIndianCurrency(product.currentStock * product.purchaseRate),
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = AppColors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -3857,26 +3871,26 @@ private fun StatCard(
     ZbCard(modifier = modifier, contentPadding = 14) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = value,
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = AppColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         if (subtitle != null) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = AppColors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -3913,11 +3927,11 @@ private fun StockStatusPill(product: Product) {
                 statusColor,
                 RoundedCornerShape(16.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = if (out || low) FontWeight.SemiBold else FontWeight.Medium,
             color = statusColor
         )

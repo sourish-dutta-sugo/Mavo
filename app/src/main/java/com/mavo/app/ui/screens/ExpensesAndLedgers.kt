@@ -69,9 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -108,6 +105,7 @@ import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
@@ -348,7 +346,7 @@ private fun ExpenseIncomeListScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (row.voucherNo.isNotBlank()) Text(row.voucherNo)
                     if (row.description.isNotBlank()) Text(row.description)
                     Text("${Utils.formatDate(row.date)} | ${row.paymentMode}")
@@ -417,7 +415,7 @@ private fun ExpenseIncomeListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleIconButton(
@@ -464,7 +462,7 @@ private fun ExpenseIncomeListScreen(
                     .align(Alignment.TopCenter)
                     .background(AppColors.screenBg)
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Card(
                     modifier = Modifier
@@ -482,7 +480,7 @@ private fun ExpenseIncomeListScreen(
                     elevation = CardDefaults.cardElevation(if (isTablet) 1.dp else 0.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val filterChipScroll = rememberScrollState()
@@ -500,14 +498,14 @@ private fun ExpenseIncomeListScreen(
                                 selected = activeFilter == "ALL",
                                 onClick = { activeFilter = "ALL" },
                                 label = { Text("All") },
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(16.dp)
                             )
                             kind.categories.take(4).forEach { category ->
                                 FilterChip(
                                     selected = activeFilter == category,
                                     onClick = { activeFilter = category },
                                     label = { Text(category) },
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(16.dp)
                                 )
                             }
                         }
@@ -612,7 +610,7 @@ private fun ExpenseIncomeListScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(row.category, fontWeight = FontWeight.Bold)
                                         Text(
@@ -628,9 +626,9 @@ private fun ExpenseIncomeListScreen(
                                         modifier = Modifier
                                             .background(
                                                 AppColors.primaryLight,
-                                                RoundedCornerShape(12.dp)
+                                                RoundedCornerShape(16.dp)
                                             )
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.End
                                     ) {
                                         Text(
@@ -732,7 +730,7 @@ private fun LedgerEntryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleIconButton(
@@ -763,7 +761,7 @@ private fun LedgerEntryScreen(
                 .verticalFadeEdges(entryFormScroll)
                 .imePadding()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (isDateEditing) {
                 val dateFocusReq = remember { FocusRequester() }
@@ -1148,7 +1146,7 @@ fun LedgerListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleIconButton(
@@ -1160,7 +1158,7 @@ fun LedgerListScreen(
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = "Chart of Accounts",
-                    fontSize = if (isTabletScale) 24.sp else 20.sp,
+                    fontSize = if (isTabletScale) 25.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
@@ -1220,12 +1218,12 @@ fun LedgerListScreen(
                                             RoundedCornerShape(16.dp)
                                         )
                                         .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        .padding(horizontal = 16.dp, vertical = 16.dp)
                                 ) {
                                     Text(
                                         groupName,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = if (isTabletScale) 15.sp else 13.sp,
+                                        fontSize = if (isTabletScale) 16.sp else 13.sp,
                                         color = AppColors.textPrimary
                                     )
                                 }
@@ -1255,8 +1253,8 @@ fun LedgerListScreen(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(
-                            end = if (isTabletScale) 24.dp else 20.dp,
-                            bottom = if (isTabletScale) 36.dp else 28.dp
+                            end = if (isTabletScale) 24.dp else 16.dp,
+                            bottom = if (isTabletScale) 32.dp else 32.dp
                         )
                 ) {
                     Box(
@@ -1264,12 +1262,12 @@ fun LedgerListScreen(
                             .size(if (isTabletScale) 76.dp else 56.dp)
                             .premiumFabEntrance()
                             .pressScale(interactionSource = ledgerFabInteractionSource)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(BrandColors.mangoPunch)
                             .border(
                                 1.dp,
                                 BrandColors.aubergineInk.copy(alpha = 0.12f),
-                                RoundedCornerShape(20.dp)
+                                RoundedCornerShape(24.dp)
                             )
                             .clickable(
                                 interactionSource = ledgerFabInteractionSource,
@@ -1325,7 +1323,7 @@ fun LedgerListScreen(
                         Text(
                             "System account - name cannot be changed",
                             color = AppColors.textTertiary,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     }
                     if (account.isSystem == 0 && account.isParty == 0) {
@@ -1413,7 +1411,7 @@ fun LedgerListScreen(
 
 @Composable
 private fun LedgerInfoRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = label,
             fontSize = 13.sp,
@@ -1452,15 +1450,15 @@ private fun EditableLedgerAccountRow(
                 RoundedCornerShape(16.dp)
             )
             .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-            .premiumClickable(onClick = onView)
+            .premiumClickable(onClick = onView, shape = RoundedCornerShape(16.dp))
             .padding(
-                horizontal = if (large) 20.dp else 16.dp,
-                vertical = if (large) 16.dp else 12.dp
+                horizontal = if (large) 16.dp else 16.dp,
+                vertical = if (large) 16.dp else 16.dp
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 account.name,
                 fontWeight = FontWeight.Normal,
@@ -1470,7 +1468,7 @@ private fun EditableLedgerAccountRow(
             if (account.isSystem == 1) {
                 Text(
                     "System account",
-                    fontSize = if (large) 13.sp else 11.sp,
+                    fontSize = if (large) 13.sp else 10.sp,
                     color = AppColors.textTertiary
                 )
             }
@@ -1482,7 +1480,7 @@ private fun EditableLedgerAccountRow(
             Text(
                 text = if (absBal < 0.01) "Settled" else "${Utils.formatIndianCurrency(absBal)} ${if (isDr) "DR" else "CR"}",
                 fontWeight = FontWeight.SemiBold,
-                fontSize = if (large) 15.sp else 12.sp,
+                fontSize = if (large) 16.sp else 13.sp,
                 color = when {
                     absBal < 0.01 -> AppColors.credit
                     isDr -> AppColors.textPrimary
@@ -1556,12 +1554,12 @@ private fun EditLedgerSheet(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 if (ledger.isSystem == 0 && ledger.name.isBlank()) "New Ledger" else "Edit Ledger",
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 color = AppColors.textPrimary
             )
 
@@ -1625,45 +1623,7 @@ private fun EditLedgerSheet(
                     // group list itself cannot use (incl. overscroll at either
                     // end) so the sheet/chart behind never moves while the
                     // user scrolls inside this list.
-                    val groupScrollBlocker = remember(groupListScroll) {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(
-                                available: Offset,
-                                source: NestedScrollSource
-                            ): Offset {
-                                val canConsume = if (available.y > 0f) {
-                                    groupListScroll.canScrollBackward
-                                } else {
-                                    groupListScroll.canScrollForward
-                                }
-                                return if (canConsume) Offset.Zero else available
-                            }
-
-                            override fun onPostScroll(
-                                consumed: Offset,
-                                available: Offset,
-                                source: NestedScrollSource
-                            ): Offset = available
-
-                            // Claim leftover fling too, or a fast swipe at either
-                            // end flings the sheet away instead of stopping here.
-                            override suspend fun onPreFling(
-                                available: androidx.compose.ui.unit.Velocity
-                            ): androidx.compose.ui.unit.Velocity {
-                                val canConsume = if (available.y > 0f) {
-                                    groupListScroll.canScrollBackward
-                                } else {
-                                    groupListScroll.canScrollForward
-                                }
-                                return if (canConsume) androidx.compose.ui.unit.Velocity.Zero else available
-                            }
-
-                            override suspend fun onPostFling(
-                                consumed: androidx.compose.ui.unit.Velocity,
-                                available: androidx.compose.ui.unit.Velocity
-                            ): androidx.compose.ui.unit.Velocity = available
-                        }
-                    }
+                    val groupScrollBlocker = rememberBoundedListScrollBlocker(groupListScroll)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
@@ -1690,13 +1650,13 @@ private fun EditLedgerSheet(
                                             groupName = groupOpt
                                             groupDropdownExpanded = false
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 16.dp, vertical = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = groupOpt,
                                         color = AppColors.textPrimary,
-                                        modifier = Modifier.padding(end = 12.dp)
+                                        modifier = Modifier.padding(end = 16.dp)
                                     )
                                 }
                             }
@@ -1709,7 +1669,7 @@ private fun EditLedgerSheet(
                 Text(
                     "System account - name cannot be changed",
                     color = AppColors.textTertiary,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -1717,7 +1677,7 @@ private fun EditLedgerSheet(
                 Text(
                     "Enter your total opening capital",
                     color = AppColors.textTertiary,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 
@@ -1741,7 +1701,7 @@ private fun EditLedgerSheet(
             Text(
                 "Opening balance type",
                 color = AppColors.textSecondary,
-                fontSize = 12.sp
+                fontSize = 13.sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("DR" to "Debit (DR)", "CR" to "Credit (CR)").forEach { (type, label) ->
@@ -1801,7 +1761,7 @@ private fun EditLedgerSheet(
                 Text(
                     text = validationError!!,
                     color = AppColors.error,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
 

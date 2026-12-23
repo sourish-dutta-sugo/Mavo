@@ -92,6 +92,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -101,6 +103,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.Utils
@@ -154,9 +157,9 @@ fun HeaderCreateButton(
     Box(
         modifier = modifier
             .size(sizeDp.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(BrandColors.mangoPunch)
-            .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         contentAlignment = Alignment.Center
@@ -212,7 +215,7 @@ fun LabeledStepProgress(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -257,7 +260,7 @@ fun LabeledStepProgress(
                                 )
                         )
                         if (label.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = label,
                                 fontSize = TextSizeTokens.caption,
@@ -295,7 +298,7 @@ fun WizardHeader(
                 onClick = onBack
             )
         } else {
-            Spacer(modifier = Modifier.width(44.dp))
+            Spacer(modifier = Modifier.width(48.dp))
         }
         Spacer(modifier = Modifier.weight(1f))
         val displayText = title.ifBlank { stepLabel }
@@ -316,7 +319,7 @@ fun WizardHeader(
                 onClick = onClose
             )
         } else {
-            Spacer(modifier = Modifier.width(44.dp))
+            Spacer(modifier = Modifier.width(48.dp))
         }
     }
 }
@@ -459,6 +462,57 @@ fun Modifier.verticalListScrollbar(state: ScrollState): Modifier {
         drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
     }
 }
+
+private fun boundedListScrollBlocker(
+    canScrollBackward: () -> Boolean,
+    canScrollForward: () -> Boolean
+): NestedScrollConnection = object : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        val canConsume = if (available.y > 0f) canScrollBackward() else canScrollForward()
+        return if (canConsume) Offset.Zero else available
+    }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource
+    ): Offset = available
+
+    // Claim leftover fling too, or a fast swipe at either end flings the
+    // sheet/page behind instead of stopping at this list.
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        val canConsume = if (available.y > 0f) canScrollBackward() else canScrollForward()
+        return if (canConsume) Velocity.Zero else available
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+}
+
+/**
+ * Nested-scroll trap for a bounded list living inside a scrolling page or
+ * sheet: scroll the list itself cannot use (overscroll at either end,
+ * leftover fling) is claimed here, so the page/sheet behind never moves
+ * while the user scrolls inside the list. Touches outside the list still
+ * scroll the parent. The one blocker everywhere (dashboard Recent, party/
+ * product/unit pickers, ledger groups, stock list) — pair with
+ * [verticalListScrollbar]/[lazyListScrollbar] and [verticalFadeEdges] for
+ * the identical Parties-list treatment on every bounded list.
+ */
+@Composable
+fun rememberBoundedListScrollBlocker(state: ScrollState): NestedScrollConnection =
+    remember(state) {
+        boundedListScrollBlocker(
+            { state.canScrollBackward },
+            { state.canScrollForward })
+    }
+
+@Composable
+fun rememberBoundedListScrollBlocker(state: LazyListState): NestedScrollConnection =
+    remember(state) {
+        boundedListScrollBlocker(
+            { state.canScrollBackward },
+            { state.canScrollForward })
+    }
 
 /** Same in-card scrollbar for a `LazyColumn` list. */
 @Composable
@@ -1007,8 +1061,8 @@ fun OptionChipFlow(
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         options.forEach { (value, label) ->
             val selected = value == selectedValue
@@ -1021,12 +1075,12 @@ fun OptionChipFlow(
                     .background(bg)
                     .border(1.dp, if (selected) bg else Surface.cardBorder, shape)
                     .clickable { onSelect(value) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = label,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = fg
                 )
@@ -1089,13 +1143,20 @@ fun SegmentedTabs(
     ) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier
             .fillMaxWidth()
-            .padding(2.dp)) {
+            // Flush 4dp shape inset (half the 8pt step): segment pill radius
+            // = track pill radius - inset, so the corners stay concentric.
+            .padding(4.dp)
+        ) {
             options.forEachIndexed { index, option ->
                 SegmentedButton(
                     selected = index == selectedIndex,
                     onClick = { onSelect(index) },
                     modifier = Modifier.weight(1f),
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    // Every segment is a full pill (not M3's joined itemShape,
+                    // which rounds one end and squares the other) so the
+                    // selected segment reads as a proper pill inside the
+                    // pill track, whichever tab is selected.
+                    shape = ShapeTokens.pillShape,
                     border = BorderStroke(0.dp, Color.Transparent),
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = ThemeColors.chipSelectedBg,
@@ -1397,7 +1458,7 @@ fun UiLoadStateNotice(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (loading) {
                 CircularProgressIndicator(
@@ -1815,7 +1876,7 @@ fun WizardScaffold(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
@@ -1825,13 +1886,13 @@ fun WizardScaffold(
                         onClick = onBack
                     )
                 } else {
-                    Spacer(modifier = Modifier.width(44.dp))
+                    Spacer(modifier = Modifier.width(48.dp))
                 }
                 if (stepLabel != null) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = stepLabel,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         color = AppColors.textSecondary
                     )
                 }
@@ -1845,10 +1906,10 @@ fun WizardScaffold(
                 .fillMaxWidth()
                 .verticalScroll(wizardScroll)
                 .verticalFadeEdges(wizardScroll)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             if (stepProgress != null) {
                 StepProgress(step = stepProgress)
                 Spacer(modifier = Modifier.height(24.dp))
@@ -1861,14 +1922,14 @@ fun WizardScaffold(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (hint != null) {
                 Text(
                     text = hint,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.textSecondary
                 )
@@ -1942,13 +2003,13 @@ fun GstinValidationFeedback(
 ) {
     when {
         gstin.length == 15 && gstinValid == true -> {
-            Column(modifier = modifier.padding(top = 4.dp)) {
+            Column(modifier = modifier.padding(top = 8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
-                        .background(AppColors.successBg, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .background(AppColors.successBg, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.Check,
@@ -1959,7 +2020,7 @@ fun GstinValidationFeedback(
                     Text(
                         "Valid GSTIN",
                         color = AppColors.success,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -1967,28 +2028,28 @@ fun GstinValidationFeedback(
                     Text(
                         "PAN: $pan (auto-extracted)",
                         color = AppColors.textSecondary,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp)
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
                 if (state.isNotBlank()) {
                     Text(
                         "State: $state (Code: $stateCode)",
                         color = AppColors.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     )
                 }
             }
         }
 
         gstin.length == 15 && gstinValid == false -> {
-            Column(modifier = modifier.padding(top = 4.dp)) {
+            Column(modifier = modifier.padding(top = 8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
-                        .background(AppColors.errorBg, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .background(AppColors.errorBg, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
@@ -1999,15 +2060,15 @@ fun GstinValidationFeedback(
                     Text(
                         "Invalid GSTIN format",
                         color = AppColors.error,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
                     "Check: 2 digits + 5 letters + 4 digits + letter + digit/letter + Z + digit/letter",
                     color = AppColors.textTertiary,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 4.dp)
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }
@@ -2058,7 +2119,7 @@ private fun DeleteConfirmSheet(
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
                 textAlign = TextAlign.Center
@@ -2066,7 +2127,7 @@ private fun DeleteConfirmSheet(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = body,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 color = AppColors.textSecondary,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
@@ -2080,10 +2141,10 @@ private fun DeleteConfirmSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 SecondaryButton(
                     label = "Cancel",
@@ -2186,14 +2247,14 @@ private fun DeleteStatRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, fontSize = 14.sp, color = AppColors.textSecondary)
+        Text(text = label, fontSize = 13.sp, color = AppColors.textSecondary)
         Text(
             text = value,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.textPrimary
         )

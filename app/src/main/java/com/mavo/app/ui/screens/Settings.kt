@@ -470,7 +470,7 @@ fun SettingsScreenContent(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     changelogData?.history?.forEach { entry ->
                         Text(
@@ -542,7 +542,7 @@ private fun AboutSettingsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!isDesktop) {
@@ -569,10 +569,10 @@ private fun AboutSettingsSection(
                 .background(AppColors.screenBg)
                 .padding(innerPadding)
                 .verticalScroll(aboutScroll)
-                .verticalFadeEdges(aboutScroll)
-                .padding(horizontal = 20.dp)
+                .verticalFadeEdges(aboutScroll, topFadeHeight = 48.dp, bottomFadeHeight = 48.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             ZbCard(contentPadding = 0) {
                 SettingsRow(
                     icon = AppIcons.ScrollText,
@@ -582,7 +582,7 @@ private fun AboutSettingsSection(
                 )
                 HorizontalDivider(
                     color = AppColors.divider,
-                    modifier = Modifier.padding(horizontal = 20.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 SettingsRow(
                     icon = AppIcons.Shield,
@@ -592,7 +592,7 @@ private fun AboutSettingsSection(
                 )
                 HorizontalDivider(
                     color = AppColors.divider,
-                    modifier = Modifier.padding(horizontal = 20.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 SettingsRow(
                     icon = AppIcons.History,
@@ -604,12 +604,12 @@ private fun AboutSettingsSection(
                 )
                 HorizontalDivider(
                     color = AppColors.divider,
-                    modifier = Modifier.padding(horizontal = 20.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -621,7 +621,7 @@ private fun AboutSettingsSection(
                     )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             "Mavo",
@@ -645,7 +645,7 @@ private fun AboutSettingsSection(
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "Built for Indian retailers",
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -654,7 +654,7 @@ private fun AboutSettingsSection(
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 AboutSocialButton(
                     icon = AppIcons.Github,
@@ -683,7 +683,7 @@ private fun AboutSettingsSection(
             val docScrollState = rememberScrollState()
             Text(
                 text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 lineHeight = 27.sp,
                 color = AppColors.textSecondary,
                 modifier = Modifier
@@ -711,7 +711,7 @@ private fun AboutSettingsSection(
             title = {
                 Text(
                     text = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
-                    fontSize = if (isTabletClass) 26.sp else 22.sp,
+                    fontSize = if (isTabletClass) 25.sp else 20.sp,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -719,7 +719,7 @@ private fun AboutSettingsSection(
                 val docScrollState = rememberScrollState()
                 Text(
                     text = if (readingDoc == "terms") LegalTexts.TERMS else LegalTexts.PRIVACY,
-                    fontSize = if (isTabletClass) 18.sp else 15.sp,
+                    fontSize = if (isTabletClass) 16.sp else 16.sp,
                     lineHeight = if (isTabletClass) 27.sp else 23.sp,
                     color = AppColors.textSecondary,
                     modifier = Modifier
@@ -741,7 +741,7 @@ private fun AboutSettingsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 changelogData.history.forEach { entry ->
                     Text(
@@ -802,7 +802,7 @@ private fun FinancialYearSettingsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
@@ -826,26 +826,26 @@ private fun FinancialYearSettingsSection(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(detailScroll)
-                .verticalFadeEdges(detailScroll)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .verticalFadeEdges(detailScroll, topFadeHeight = 48.dp, bottomFadeHeight = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 border = BorderStroke(1.dp, AppColors.border),
-                shape = RoundedCornerShape(20.dp)
+                shape = RoundedCornerShape(24.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "Current Financial Year",
                                 fontSize = 13.sp,
@@ -853,14 +853,14 @@ private fun FinancialYearSettingsSection(
                             )
                             Text(
                                 text = currentFyLabel.replace('-', '–'),
-                                fontSize = 28.sp,
+                                fontSize = 25.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
                             )
                             if (fyRangeText.isNotBlank()) {
                                 Text(
                                     text = fyRangeText,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     color = AppColors.textSecondary
                                 )
                             }
@@ -880,7 +880,7 @@ private fun FinancialYearSettingsSection(
                                 tint = AppColors.textPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "Switch Year",
                                 fontSize = 13.sp,
@@ -896,10 +896,10 @@ private fun FinancialYearSettingsSection(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 border = BorderStroke(1.dp, AppColors.border),
-                shape = RoundedCornerShape(20.dp)
+                shape = RoundedCornerShape(24.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
@@ -908,7 +908,7 @@ private fun FinancialYearSettingsSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -957,7 +957,7 @@ private fun FinancialYearSettingsSection(
                             } else fy.code
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -969,13 +969,13 @@ private fun FinancialYearSettingsSection(
                                 Column {
                                     Text(
                                         text = if (fy.isLocked) "Books Closed (${fy.code})" else "Open (${fy.code})",
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AppColors.textPrimary
                                     )
                                     Text(
                                         text = rangeText,
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
@@ -1004,7 +1004,7 @@ private fun FinancialYearSettingsSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(if (isSelected) AppColors.primary.copy(alpha = 0.1f) else Color.Transparent)
                                 .clickable { selectedFyToSwitch = fy }
                                 .padding(16.dp),
@@ -1094,7 +1094,7 @@ fun SettingsMenuSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = outerHPad, vertical = 12.dp),
+                .padding(horizontal = outerHPad, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
@@ -1106,7 +1106,7 @@ fun SettingsMenuSection(
             Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = "Settings",
-                fontSize = if (isTablet) 24.sp else 20.sp,
+                fontSize = if (isTablet) 25.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -1125,17 +1125,17 @@ fun SettingsMenuSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = profile?.businessName?.ifBlank { "Mavo Store" } ?: "Mavo Store",
-                        fontSize = if (isTablet) 23.sp else 20.sp,
+                        fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         maxLines = 1,
@@ -1143,13 +1143,13 @@ fun SettingsMenuSection(
                     )
                     Text(
                         text = "Financial Year $fyDisplayLabel",
-                        fontSize = if (isTablet) 15.sp else 13.sp,
+                        fontSize = if (isTablet) 16.sp else 13.sp,
                         color = AppColors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 val logoPath = profile?.logoPath
                 if (!logoPath.isNullOrBlank()) {
                     AsyncImage(
@@ -1181,7 +1181,7 @@ fun SettingsMenuSection(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Column(
             modifier = Modifier
@@ -1207,7 +1207,7 @@ fun SettingsMenuSection(
                     )
                     HorizontalDivider(
                         color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Bank,
@@ -1267,7 +1267,7 @@ fun SettingsMenuSection(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             AnimatedContent(
                                 targetState = isDarkMode,
@@ -1323,7 +1323,7 @@ fun SettingsMenuSection(
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = "Animations",
@@ -1386,7 +1386,7 @@ fun SettingsMenuSection(
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = "App Lock PIN",
@@ -1466,7 +1466,7 @@ fun SettingsMenuSection(
                                         )
                                     }
                                     if (pinError != null) {
-                                        Text(pinError!!, color = AppColors.error, fontSize = 12.sp)
+                                        Text(pinError!!, color = AppColors.error, fontSize = 13.sp)
                                     }
                                 }
                             },
@@ -1528,7 +1528,7 @@ fun SettingsMenuSection(
                     )
                     HorizontalDivider(
                         color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Info,
@@ -1555,10 +1555,10 @@ private fun SettingsRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(
-                horizontal = if (isTablet) 24.dp else 20.dp,
-                vertical = if (isTablet) 20.dp else 16.dp
+                horizontal = if (isTablet) 24.dp else 16.dp,
+                vertical = if (isTablet) 16.dp else 16.dp
             ),
-        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -1571,18 +1571,18 @@ private fun SettingsRow(
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = title,
-                fontSize = if (isTablet) 19.sp else 16.sp,
+                fontSize = if (isTablet) 20.sp else 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.textPrimary
             )
             if (isTablet && subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     color = AppColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1617,13 +1617,13 @@ private fun AboutPanePopup(
                 .fillMaxWidth()
                 .heightIn(max = maxHeight * 0.9f)
                 .pointerInput(Unit) { detectTapGestures { } },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
                     text = title,
-                    fontSize = 26.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
@@ -1683,10 +1683,10 @@ private fun AboutSocialButton(
             tint = AppColors.textPrimary,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             label,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.textPrimary
         )
@@ -1758,7 +1758,7 @@ private fun DataManagementContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleIconButton(
@@ -1780,10 +1780,14 @@ private fun DataManagementContent(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(profileDetailScroll)
-                    .verticalFadeEdges(profileDetailScroll)
-                    .padding(horizontal = 20.dp)
+                    .verticalFadeEdges(
+                        profileDetailScroll,
+                        topFadeHeight = 48.dp,
+                        bottomFadeHeight = 48.dp
+                    )
+                    .padding(horizontal = 16.dp)
             ) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 ZbCard {
                     Row(
@@ -1807,7 +1811,7 @@ private fun DataManagementContent(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = "Local database",
@@ -1817,7 +1821,7 @@ private fun DataManagementContent(
                             )
                             Text(
                                 text = "$recordCount records · %.1f MB".format(Locale.US, dbSizeMb),
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textSecondary
                             )
                             Text(
@@ -1849,7 +1853,7 @@ private fun DataManagementContent(
                     )
                     HorizontalDivider(
                         color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Upload,
@@ -1886,7 +1890,7 @@ private fun DataManagementContent(
                     )
                     HorizontalDivider(
                         color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Description,
@@ -1927,7 +1931,7 @@ private fun DataManagementContent(
                     hasData = { viewModel.hasBusinessData() }
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
 
@@ -2077,10 +2081,10 @@ private fun DataManagementContent(
             val backupBody: @Composable () -> Unit = {
                 Column {
                     Text("Choose backup format")
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Warning: Backups contain unencrypted financial and customer records. Store and share them securely.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = AppColors.warning
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -2102,7 +2106,7 @@ private fun DataManagementContent(
                         }
                     }
                     if (backupChoice == "DB") {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         OutlinedTextField(
                             value = backupPassword,
                             onValueChange = { backupPassword = it },
@@ -2116,7 +2120,7 @@ private fun DataManagementContent(
                         )
                         Text(
                             "If set, the backup is encrypted and needs this password to restore.",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     }

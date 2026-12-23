@@ -320,7 +320,7 @@ fun VouchersScreenContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = if (isTablet) 24.dp else 20.dp, vertical = 12.dp),
+                            .padding(horizontal = if (isTablet) 24.dp else 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircleIconButton(
@@ -332,7 +332,7 @@ fun VouchersScreenContent(
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
                             text = "Vouchers",
-                            fontSize = if (isTablet) 24.sp else 20.sp,
+                            fontSize = if (isTablet) 25.sp else 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
@@ -355,15 +355,15 @@ fun VouchersScreenContent(
                         .background(Color.Transparent)
                         .padding(innerPadding)
                 ) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     SegmentedTabs(
                         options = listOf("All", "Posted", "Drafts"),
                         selectedIndex = statusTab,
                         onSelect = { statusTab = it },
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                         fontSize = if (isLandscapeWindow) 13.sp else 16.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     VoucherFilterSortRow(
                         appliedFilterOption = appliedFilterOption,
                         appliedSortOption = appliedSortOption,
@@ -381,17 +381,17 @@ fun VouchersScreenContent(
                         }
                     )
                     if (selectionController.isSelectionActive) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         val visibleVoucherIds = displayedVouchers.map { it.id }
                         VoucherSelectionToggleRow(
                             isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
                             onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = ScreenBorder)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
                     UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
                     if (cachedVoucherError) {
@@ -436,8 +436,8 @@ fun VouchersScreenContent(
                             contentPadding = PaddingValues(
                                 start = 24.dp,
                                 end = 24.dp,
-                                top = 4.dp,
-                                bottom = 100.dp
+                                top = 8.dp,
+                                bottom = 96.dp
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -486,13 +486,13 @@ fun VouchersScreenContent(
                         .verticalFadeEdges(voucherListState)
                 ) {
                     item(key = "segmented_tabs") {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         SegmentedTabs(
                             options = listOf("All", "Posted", "Drafts"),
                             selectedIndex = statusTab,
                             onSelect = { statusTab = it },
                             modifier = Modifier.fillMaxWidth(),
-                            fontSize = 14.sp
+                            fontSize = 13.sp
                         )
                     }
 
@@ -516,12 +516,12 @@ fun VouchersScreenContent(
 
                     if (selectionController.isSelectionActive) {
                         item(key = "selection_toggle_row") {
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                             val visibleVoucherIds = displayedVouchers.map { it.id }
                             VoucherSelectionToggleRow(
                                 isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
                                 onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                modifier = Modifier.padding(vertical = 8.dp)
                             )
                         }
                     }
@@ -529,7 +529,7 @@ fun VouchersScreenContent(
                     item(key = "divider_and_notices") {
                         Spacer(modifier = Modifier.height(16.dp))
                         HorizontalDivider(color = ScreenBorder)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
                         UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
                         if (cachedVoucherError) {
@@ -661,14 +661,14 @@ fun VouchersScreenContent(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "No voucher selected",
-                                fontSize = 19.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = AppColors.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Select a voucher to see its details here.",
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 color = AppColors.textSecondary
                             )
                         }
@@ -722,7 +722,7 @@ private fun VoucherOptionDialog(
         title = {
             Text(
                 title,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.textPrimary
             )
@@ -731,8 +731,8 @@ private fun VoucherOptionDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OptionChipFlow(
                     options = options,
@@ -837,12 +837,12 @@ private fun VoucherSelectionToggleRow(
             .fillMaxWidth()
             .clickable(onClick = onToggle),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         UniversalSelectionIndicator(isSelected = isAllSelected)
         Text(
             text = if (isAllSelected) "Deselect all" else "Select all",
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = AppColors.textPrimary
         )
@@ -872,7 +872,7 @@ private fun VoucherEmptySearchCard(
             Text(
                 "No vouchers found.",
                 color = AppColors.textPrimary,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -900,15 +900,15 @@ private fun LazyListScope.voucherGroupedListItems(
         item(key = "header_$headerTitle") {
             Text(
                 text = headerTitle,
-                fontSize = if (isTablet) 16.sp else 14.sp,
+                fontSize = if (isTablet) 16.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textSecondary,
                 modifier = Modifier
                     .animateItem()
                     .padding(
-                        start = 4.dp,
-                        top = if (isTablet) 16.dp else 10.dp,
-                        bottom = if (isTablet) 8.dp else 4.dp
+                        start = 8.dp,
+                        top = if (isTablet) 16.dp else 8.dp,
+                        bottom = if (isTablet) 8.dp else 8.dp
                     )
             )
         }
@@ -918,7 +918,7 @@ private fun LazyListScope.voucherGroupedListItems(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateItem(),
-                shape = RoundedCornerShape(if (isTablet) 20.dp else 24.dp),
+                shape = RoundedCornerShape(if (isTablet) 24.dp else 24.dp),
                 color = AppColors.cardBg,
                 border = BorderStroke(
                     1.dp,
@@ -981,7 +981,7 @@ private fun VoucherTypePickerPane(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
@@ -990,7 +990,7 @@ private fun VoucherTypePickerPane(
                 onClick = onBack,
                 size = 56
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = "Create new entries",
                 fontSize = 20.sp,
@@ -1003,7 +1003,7 @@ private fun VoucherTypePickerPane(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = "Search voucher types...",
-                shape = RoundedCornerShape(28.dp)
+                shape = RoundedCornerShape(32.dp)
             )
         }
         if (tiles.isEmpty()) {
@@ -1015,7 +1015,7 @@ private fun VoucherTypePickerPane(
             ) {
                 Text(
                     text = "No matching voucher types found",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textTertiary
                 )
             }
@@ -1033,8 +1033,8 @@ private fun VoucherTypePickerPane(
                     top = 8.dp,
                     bottom = 32.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(tiles.size) { index ->
                     val type = tiles[index]
@@ -1060,10 +1060,10 @@ private fun VoucherTypePickerPane(
                             tint = AppColors.textPrimary,
                             modifier = Modifier.size(30.dp)
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             type.title,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = AppColors.textPrimary,
                             textAlign = TextAlign.Center,
@@ -1130,13 +1130,13 @@ private fun VoucherListRow(
             .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(
                 horizontal = if (isTablet) 24.dp else 16.dp,
-                vertical = if (isTablet) 22.dp else 14.dp
+                vertical = if (isTablet) 24.dp else 16.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionActive) {
             UniversalSelectionIndicator(isSelected = selected)
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
         }
 
         Box(
@@ -1154,13 +1154,13 @@ private fun VoucherListRow(
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = partyName,
-                    fontSize = if (isTablet) 20.sp else 15.sp,
+                    fontSize = if (isTablet) 20.sp else 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AppColors.textPrimary,
                     maxLines = 1,
@@ -1168,33 +1168,33 @@ private fun VoucherListRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (voucher.status == "DRAFT") {
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     DashedBadge(text = "DRAFT")
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "${voucherTypeLabel(voucher.type)} \u00B7 ${voucher.voucherNo}",
-                fontSize = if (isTablet) 14.sp else 12.sp,
+                fontSize = if (isTablet) 13.sp else 13.sp,
                 color = AppColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = Utils.formatIndianCurrency(voucher.netAmount),
-                fontSize = if (isTablet) 20.sp else 15.sp,
+                fontSize = if (isTablet) 20.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = voucherTime(voucher.date),
-                fontSize = if (isTablet) 13.sp else 11.sp,
+                fontSize = if (isTablet) 13.sp else 10.sp,
                 color = AppColors.textTertiary
             )
         }
@@ -1220,7 +1220,7 @@ private fun DashedBadge(text: String) {
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
             color = AppColors.textSecondary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
         )
     }
 }
@@ -1299,7 +1299,7 @@ fun VoucherDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DetailAction(
@@ -1441,7 +1441,7 @@ private fun DetailHeader(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
         CircleIconButton(
             icon = AppIcons.Back,
@@ -1451,7 +1451,7 @@ private fun DetailHeader(
         )
         Text(
             text = title,
-            fontSize = if (isTablet) 24.sp else 20.sp,
+            fontSize = if (isTablet) 25.sp else 20.sp,
             fontWeight = FontWeight.Bold,
             color = AppColors.textPrimary,
             textAlign = TextAlign.Center,
@@ -1491,7 +1491,7 @@ private fun DetailAction(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = if (accent) AppColors.error else AppColors.textSecondary
         )
     }

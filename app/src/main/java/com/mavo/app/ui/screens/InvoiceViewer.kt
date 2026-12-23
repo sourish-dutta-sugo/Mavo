@@ -2,23 +2,54 @@ package com.mavo.app.ui.screens
 
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -26,15 +57,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
-import com.mavo.app.ui.AppViewModel
-import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.LocalUseTabletScreens
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -167,7 +198,7 @@ fun InvoiceScreenContent(
                         )
                         Text(
                             renderBundle?.document?.invoiceNumber ?: "",
-                            fontSize = if (isTablet) 12.sp else 11.sp,
+                            fontSize = if (isTablet) 13.sp else 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -217,7 +248,7 @@ fun InvoiceScreenContent(
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
                             text = loadError ?: "Unable to load invoice.",
@@ -242,10 +273,10 @@ fun InvoiceScreenContent(
                         .fillMaxWidth()
                         .padding(
                             horizontal = if (isTablet) 16.dp else 8.dp,
-                            vertical = if (isTablet) 12.dp else 8.dp
+                            vertical = if (isTablet) 16.dp else 8.dp
                         ),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(if (isTablet) 16.dp else 12.dp)
+                    shape = RoundedCornerShape(if (isTablet) 16.dp else 16.dp)
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -294,8 +325,8 @@ fun InvoiceScreenContent(
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(
-                                horizontal = if (isTablet) (if (isLandscape) 32.dp else 16.dp) else 12.dp,
-                                vertical = if (isTablet) 16.dp else 12.dp
+                                horizontal = if (isTablet) (if (isLandscape) 32.dp else 16.dp) else 16.dp,
+                                vertical = if (isTablet) 16.dp else 16.dp
                             ),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
@@ -363,8 +394,8 @@ fun InvoiceScreenContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                horizontal = if (isTablet) 16.dp else 12.dp,
-                                vertical = if (isTablet) 10.dp else 8.dp
+                                horizontal = if (isTablet) 16.dp else 16.dp,
+                                vertical = if (isTablet) 8.dp else 8.dp
                             )
                             .height(if (isTablet) 52.dp else 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
@@ -406,7 +437,7 @@ private fun InvoiceActionButton(
         modifier = modifier
             .width(if (isTablet) 80.dp else 64.dp)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = if (isTablet) 6.dp else 4.dp)
+            .padding(vertical = if (isTablet) 8.dp else 8.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -414,10 +445,10 @@ private fun InvoiceActionButton(
             tint = if (enabled) tint else AppColors.textTertiary,
             modifier = Modifier.size(if (isTablet) 28.dp else 24.dp)
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = label,
-            fontSize = if (isTablet) 12.sp else 10.sp,
+            fontSize = if (isTablet) 13.sp else 10.sp,
             color = if (enabled) tint else AppColors.textTertiary,
             textAlign = TextAlign.Center,
             maxLines = 1

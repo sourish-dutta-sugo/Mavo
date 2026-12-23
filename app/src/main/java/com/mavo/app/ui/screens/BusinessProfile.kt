@@ -124,7 +124,7 @@ private fun ChoiceRow(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.labelText
         )
@@ -166,7 +166,7 @@ private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content
         )
     }
@@ -330,7 +330,7 @@ fun BusinessProfileSettingsSection(
     if (showUnsavedChangesDialog) {
         AlertDialog(
             onDismissRequest = { showUnsavedChangesDialog = false },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = AppColors.cardBg,
             title = {
                 Text(
@@ -491,7 +491,7 @@ fun BusinessProfileSettingsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!isDesktop) {
@@ -506,9 +506,9 @@ fun BusinessProfileSettingsSection(
                         }
                     }
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
             } else {
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
             }
             Text(
                 text = "Business Profile",
@@ -540,10 +540,10 @@ fun BusinessProfileSettingsSection(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(formScroll)
-                .verticalFadeEdges(formScroll)
+                .verticalFadeEdges(formScroll, topFadeHeight = 48.dp, bottomFadeHeight = 48.dp)
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -551,7 +551,7 @@ fun BusinessProfileSettingsSection(
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Section 1: Basic Details Card with Heading Outside
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -560,7 +560,7 @@ fun BusinessProfileSettingsSection(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
                             ZbField(
@@ -631,7 +631,7 @@ fun BusinessProfileSettingsSection(
                                         .fillMaxWidth()
                                         // Only the Edit button enters edit mode; tapping "+" here does not.
                                         .clickable(enabled = isEditing) { showAltPhone = true }
-                                        .padding(vertical = 4.dp),
+                                        .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -643,7 +643,7 @@ fun BusinessProfileSettingsSection(
                                     )
                                     Text(
                                         text = "Add Alternate Phone Number",
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
                                     )
@@ -680,7 +680,7 @@ fun BusinessProfileSettingsSection(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(enabled = isEditing) { showEmail = true }
-                                        .padding(vertical = 4.dp),
+                                        .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -692,7 +692,7 @@ fun BusinessProfileSettingsSection(
                                     )
                                     Text(
                                         text = "Add Email Address",
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
                                     )
@@ -724,7 +724,7 @@ fun BusinessProfileSettingsSection(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
                             ZbField(
@@ -737,7 +737,7 @@ fun BusinessProfileSettingsSection(
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 ZbField(
                                     value = pinCode,
@@ -784,10 +784,11 @@ fun BusinessProfileSettingsSection(
                                             imageVector = AppIcons.ChevronDown,
                                             contentDescription = "Browse States",
                                             modifier = Modifier
-                                                .size(24.dp)
                                                 .clickable(enabled = isEditing) {
                                                     stateDropdownExpanded = true
                                                 }
+                                                .padding(16.dp)
+                                                .size(24.dp)
                                         )
                                     }
                                 )
@@ -795,8 +796,8 @@ fun BusinessProfileSettingsSection(
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 4.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                            .padding(top = 8.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         color = AppColors.cardBg,
                                         border = BorderStroke(1.dp, AppColors.border),
                                         shadowElevation = 4.dp
@@ -805,19 +806,19 @@ fun BusinessProfileSettingsSection(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
                                                     "State suggestions",
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = AppColors.textSecondary
                                                 )
                                                 Text(
                                                     "Dismiss",
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = AppColors.primaryText,
                                                     modifier = Modifier.clickable {
@@ -836,8 +837,8 @@ fun BusinessProfileSettingsSection(
                                                             focusManager.clearFocus()
                                                         }
                                                         .padding(
-                                                            horizontal = 12.dp,
-                                                            vertical = 10.dp
+                                                            horizontal = 16.dp,
+                                                            vertical = 8.dp
                                                         ),
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
@@ -848,7 +849,7 @@ fun BusinessProfileSettingsSection(
                                                     )
                                                     Text(
                                                         suggestion.second,
-                                                        fontSize = 12.sp,
+                                                        fontSize = 13.sp,
                                                         color = AppColors.textSecondary
                                                     )
                                                 }
@@ -880,7 +881,7 @@ fun BusinessProfileSettingsSection(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
                             // Business Logo
@@ -892,13 +893,13 @@ fun BusinessProfileSettingsSection(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "Business Logo",
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = AppColors.textPrimary
                                         )
                                         Text(
                                             text = "Appears on invoice header",
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             color = AppColors.textSecondary
                                         )
                                     }
@@ -914,7 +915,7 @@ fun BusinessProfileSettingsSection(
                                             },
                                             shape = ShapeTokens.pillShape,
                                             contentPadding = PaddingValues(
-                                                horizontal = 14.dp,
+                                                horizontal = 16.dp,
                                                 vertical = 8.dp
                                             ),
                                             colors = ButtonDefaults.buttonColors(
@@ -924,7 +925,7 @@ fun BusinessProfileSettingsSection(
                                         ) {
                                             Text(
                                                 "Select Logo",
-                                                fontSize = 12.sp,
+                                                fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -940,12 +941,12 @@ fun BusinessProfileSettingsSection(
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
                                             .padding(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         if (logoFile.extension.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
-                                                shape = RoundedCornerShape(6.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.size(48.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
@@ -960,7 +961,7 @@ fun BusinessProfileSettingsSection(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = logoFile.name,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
                                                     maxLines = 1,
@@ -978,14 +979,14 @@ fun BusinessProfileSettingsSection(
                                                 contentDescription = "Logo Preview",
                                                 modifier = Modifier
                                                     .size(56.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
                                                     .background(AppColors.screenBg),
                                                 contentScale = ContentScale.Fit
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = logoFile.name,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
                                                     maxLines = 1,
@@ -1011,7 +1012,7 @@ fun BusinessProfileSettingsSection(
                                 } else {
                                     Text(
                                         text = "No logo selected",
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
@@ -1019,7 +1020,7 @@ fun BusinessProfileSettingsSection(
 
                             HorizontalDivider(
                                 color = AppColors.divider,
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                modifier = Modifier.padding(vertical = 8.dp)
                             )
 
                             // Authorised Signature
@@ -1031,13 +1032,13 @@ fun BusinessProfileSettingsSection(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "Authorised Signature",
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = AppColors.textPrimary
                                         )
                                         Text(
                                             text = "Appears on invoice footer",
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             color = AppColors.textSecondary
                                         )
                                     }
@@ -1053,7 +1054,7 @@ fun BusinessProfileSettingsSection(
                                             },
                                             shape = ShapeTokens.pillShape,
                                             contentPadding = PaddingValues(
-                                                horizontal = 14.dp,
+                                                horizontal = 16.dp,
                                                 vertical = 8.dp
                                             ),
                                             colors = ButtonDefaults.buttonColors(
@@ -1063,7 +1064,7 @@ fun BusinessProfileSettingsSection(
                                         ) {
                                             Text(
                                                 "Select Signature",
-                                                fontSize = 12.sp,
+                                                fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -1079,12 +1080,12 @@ fun BusinessProfileSettingsSection(
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
                                             .padding(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         if (sigFile.extension.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
-                                                shape = RoundedCornerShape(6.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.size(48.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
@@ -1099,7 +1100,7 @@ fun BusinessProfileSettingsSection(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = sigFile.name,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
                                                     maxLines = 1,
@@ -1118,14 +1119,14 @@ fun BusinessProfileSettingsSection(
                                                 modifier = Modifier
                                                     .height(56.dp)
                                                     .widthIn(max = 120.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
                                                     .background(AppColors.screenBg),
                                                 contentScale = ContentScale.Fit
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = sigFile.name,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
                                                     maxLines = 1,
@@ -1151,7 +1152,7 @@ fun BusinessProfileSettingsSection(
                                 } else {
                                     Text(
                                         text = "No signature selected",
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
@@ -1166,7 +1167,7 @@ fun BusinessProfileSettingsSection(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
                             ZbField(
@@ -1199,13 +1200,13 @@ fun BusinessProfileSettingsSection(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Sales Invoice Preview",
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
                                 Text(
                                     text = "View live Sales Invoice with current logo, signature & terms",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textSecondary
                                 )
                             }
@@ -1218,7 +1219,7 @@ fun BusinessProfileSettingsSection(
                                 shape = ShapeTokens.pillShape,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
-                                Text("Preview", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Preview", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1363,7 +1364,7 @@ private fun ImageCropDialog(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(20.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -1376,7 +1377,7 @@ private fun ImageCropDialog(
                     Text(
                         text = "Crop ${if (isLogo) "Logo" else "Authorised Signature"}",
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
@@ -1448,7 +1449,7 @@ private fun ImageCropDialog(
                             )
                         }
                     } else {
-                        Text("Unable to load image", color = Color.White, fontSize = 14.sp)
+                        Text("Unable to load image", color = Color.White, fontSize = 13.sp)
                     }
                 }
 
@@ -1466,7 +1467,7 @@ private fun ImageCropDialog(
                             FilterChip(
                                 selected = selectedShape == shape,
                                 onClick = { selectedShape = shape },
-                                label = { Text(shape.label, fontSize = 12.sp) }
+                                label = { Text(shape.label, fontSize = 13.sp) }
                             )
                         }
                     }
@@ -1486,7 +1487,7 @@ private fun ImageCropDialog(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f))
                         ) {
-                            Text("Reset", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Reset", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
 
                         Button(
@@ -1532,7 +1533,7 @@ private fun ImageCropDialog(
                                 .height(48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
                         ) {
-                            Text("Crop & Save", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Crop & Save", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1755,7 +1756,7 @@ private fun InvoicePreviewScreen(
                         Text(
                             "Sales Invoice Preview",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 16.sp
                         )
                     },
                     navigationIcon = {
@@ -1916,7 +1917,7 @@ fun BankAndTaxSettingsSection(
     if (showUnsavedBankDialog) {
         AlertDialog(
             onDismissRequest = { showUnsavedBankDialog = false },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = AppColors.cardBg,
             title = {
                 Text(
@@ -1995,8 +1996,12 @@ fun BankAndTaxSettingsSection(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(profileFormScroll)
-                .verticalFadeEdges(profileFormScroll),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .verticalFadeEdges(
+                    profileFormScroll,
+                    topFadeHeight = 48.dp,
+                    bottomFadeHeight = 48.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SetupCard {
                 Row(
@@ -2050,7 +2055,7 @@ fun BankAndTaxSettingsSection(
                                 .fillMaxWidth()
                                 // Only the Edit button enters edit mode; tapping "+" here does not.
                                 .clickable(enabled = isEditing) { showBranch = true }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -2062,7 +2067,7 @@ fun BankAndTaxSettingsSection(
                             )
                             Text(
                                 "Add Branch Name",
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.textPrimary
                             )
@@ -2080,7 +2085,7 @@ fun BankAndTaxSettingsSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = isEditing) { showUpi = true }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -2092,7 +2097,7 @@ fun BankAndTaxSettingsSection(
                             )
                             Text(
                                 "Add UPI ID",
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.textPrimary
                             )

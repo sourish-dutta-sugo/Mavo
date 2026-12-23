@@ -1,7 +1,8 @@
 # DESIGN_SYSTEM.md — Mavo
 
 > Last updated: 2026-12-13
-> Source of truth: `ui/theme/` package — `DesignTokens.kt`, `AppTheme.kt`, `AppColors.kt`, `Type.kt`
+> Source of truth: `app/src/main/java/com/mavo/app/ui/Theme.kt` — `LayoutTokens`, `ShapeTokens`,
+> `DimensionTokens`, `IconTokens`, `TextSizeTokens`, `Typography`
 > Palette spec: `color_design_system_specification.md` (Cross-Platform 60:30:10, Electric Lime)
 
 ## Themes (Cross-Platform 60:30:10 — Electric Lime System)
@@ -149,64 +150,76 @@ Material 3 container roles map onto the same ladder: `surfaceContainerLowest` = 
 
 ---
 
-## Spacing & Layout Tokens (`LayoutTokens`, `SpacingTokens`)
+## Spacing & Layout Tokens (`LayoutTokens`)
 
-All layout padding, margins, gaps, and heights follow a 4 dp grid (4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 dp). Reference basis: Samsung One UI grid (≥24dp keyline margins on system screens; 16–20dp content insets for dense app content) and Material 3 spacing.
+8pt spacing theory — one scale for the whole app:
 
-| Token | Value (dp) | Usage |
-|-------|-----------:|-------|
-| `hairline` | 1 | 1 dp subtle borders |
-| `micro` | 4 | Tiny spacing |
-| `small` | 8 | Compact spacing, row gap, icon gap |
-| `medium` | 12 | Card gap, compact padding |
-| `large` | 16 | Standard screen padding, pane gap |
-| `xl` | 24 | Dialog padding, section gap |
-| `xxl` | 32 | Major section spacing |
-| `xxxl` / `minTouchTarget` | 48 | Minimum accessible touch target |
-| `screenPadding` | 20 | Screen content inset token |
-| `cardPadding` | 20 | Card internal padding |
-| `cardCompactPadding` | 16 | Compact card internal padding |
-| `cardGap` | 16 | Gap between stacked cards |
-| `sectionGap` | 24 | Gap between sections |
-| `paneGap` | 16 | Expanded split pane gap |
-| `compactPaneGap` | 12 | Stacked compact pane gap |
+1. **Every margin, padding and gap is a multiple of 8** (8 / 16 / 24 / 32 / 48 dp).
+2. **Grouping (Gestalt proximity):** 8dp inside a group (related elements), 24dp between groups.
+3. **One outer margin:** a single 16dp screen margin (`screenPadding`) so every surface lines up on
+   the same edge.
+4. **Cards:** equal padding on every side (16dp, `cardPadding`).
+5. **Thumbs:** primary actions are large and low; every touch target is at least 48dp and takes the
+   component's own shape (pill ripple stays pill, card ripple follows the card radius — see
+   `premiumClickable(shape = …)`).
+
+The only sub-8 value is the 1dp hairline, used for borders only — never spacing. Reference basis:
+Material 3 layout grid (8dp spacing system) and Samsung One UI insets.
+
+| Token                     | Value (dp) | Usage                                                      |
+|---------------------------|-----------:|------------------------------------------------------------|
+| `hairline`                |          1 | 1 dp subtle borders                                        |
+| `micro` / `small`         |          8 | Inside-group spacing, row gap, icon gap                    |
+| `medium` / `large`        |         16 | The one outer margin, card padding                         |
+| `xl`                      |         24 | Between groups, section gap                                |
+| `xxl`                     |         32 | Major section spacing                                      |
+| `xxxl` / `minTouchTarget` |         48 | Minimum touch target (target, not glyph)                   |
+| `screenPadding`           |         16 | The single outer screen margin                             |
+| `cardPadding`             |         16 | Card internal padding (equal on all sides)                 |
+| `cardCompactPadding`      |         16 | Compact card internal padding                              |
+| `cardGap`                 |         24 | Gap between stacked cards (between groups)                 |
+| `sectionGap`              |         24 | Gap between sections                                       |
+| `paneGap`                 |         24 | Expanded split pane gap                                    |
+| `compactPaneGap`          |         16 | Stacked compact pane gap                                   |
+| `dialogPadding`           |         16 | Dialog internal padding (32 radius − 16 = 16 inner radius) |
 
 ---
 
 ## Shape Tokens (`ShapeTokens`)
 
-One UI shape scale: tight small controls, open cards (20dp), large sheets/dialogs (28dp), fully-rounded pills for pressables.
+8pt shape scale: tight small controls, open cards (24dp), large sheets/dialogs (32dp), fully-rounded
+pills for pressables. **Concentric rule:** inner radius = outer radius − padding (card 24 − padding
+16 = inner 8; dialog/sheet 32 − padding 16 = inner 16 = `inputRadius`), so nested corners stay
+parallel.
 
-| Token | Radius (dp) | Applied Component Shape |
-|-------|------------:|-------------------------|
-| `xs` | 4 | Tiny chips, tags |
-| `small` | 8 | Small tags, dense chips |
-| `medium` | 12 | Compact controls |
-| `inputRadius` | 16 | Input text fields |
-| `large` / `cardRadius` | 20 | Cards, FABs, quick-action tiles |
-| `xl` | 24 | Large cards |
-| `xxl` / `dialogRadius` / `sheetRadius` / `barRadius` | 28 | Dialogs, bottom sheets, navigation bar container |
-| `buttonRadius` / `chipRadius` / `badgeRadius` / `navItem` / `pill` | 999 | Buttons, filter chips, status badges, nav indicators, search fields |
+| Token                                                              | Radius (dp) | Applied Component Shape                                             |
+|--------------------------------------------------------------------|------------:|---------------------------------------------------------------------|
+| `xs` / `small`                                                     |           8 | Inner corners inside cards, tiny tags                               |
+| `medium` / `inputRadius`                                           |          16 | Inputs, compact controls (inner radius of dialogs/sheets)           |
+| `large` / `cardRadius` / `xl`                                      |          24 | Cards, FABs, quick-action tiles                                     |
+| `xxl` / `dialogRadius` / `sheetRadius` / `barRadius`               |          32 | Dialogs, bottom sheets, navigation bar container                    |
+| `buttonRadius` / `chipRadius` / `badgeRadius` / `navItem` / `pill` |         999 | Buttons, filter chips, status badges, nav indicators, search fields |
 
-Material 3 `Shapes` (components that take theme shapes) map: extraSmall 4, small 8, medium 20 (cards), large 24, extraLarge 28 (dialogs).
+Material 3 `Shapes` (components that take theme shapes) map: extraSmall 8, small 8, medium 24
+(cards), large 24, extraLarge 32 (dialogs).
 
 ---
 
 ## Dimension Tokens (`DimensionTokens`) & Elevation (`ElevationTokens`)
 
-| Token | Value (dp) | Usage |
-|-------|-----------:|-------|
-| `borderThin` | 1 | Standard hairline borders |
-| `borderThick` | 2 | Focused stroke, active outlines |
-| `buttonHeightSmall` | 40 | Compact toolbar actions only |
-| `buttonHeightMedium` | 48 | Standard buttons (touch-target floor) |
-| `buttonHeightLarge` | 56 | Primary full-width CTA buttons (`PrimaryButton`, `SecondaryButton`) |
-| `buttonHeightHero` | 60 | Wizard / setup hero buttons |
-| `inputHeight` | 56 | Form input text field minimum height |
-| `barHeight` | 56 | Top app bar height |
-| `railWidth` | 88 | Medium / expanded navigation rail width |
-| `fabSize` | 56 | Floating action button size (20dp radius) |
-| Elevation `card` / `raised` / `modal` | 1 / 3 / 6 | Soft `shadow-deep` tint at 10% opacity; never heavy shadows on bordered cards |
+| Token                                 | Value (dp) | Usage                                                                         |
+|---------------------------------------|-----------:|-------------------------------------------------------------------------------|
+| `borderThin`                          |          1 | Standard hairline borders                                                     |
+| `borderThick`                         |          2 | Focused stroke, active outlines                                               |
+| `buttonHeightSmall`                   |         48 | Compact actions (still at the touch-target floor)                             |
+| `buttonHeightMedium`                  |         48 | Standard buttons (touch-target floor)                                         |
+| `buttonHeightLarge`                   |         56 | Primary full-width CTA buttons (`PrimaryButton`, `SecondaryButton`)           |
+| `buttonHeightHero`                    |         64 | Wizard / setup hero buttons                                                   |
+| `inputHeight`                         |         56 | Form input text field minimum height                                          |
+| `barHeight`                           |         56 | Top app bar height                                                            |
+| `railWidth`                           |         88 | Medium / expanded navigation rail width                                       |
+| `fabSize`                             |         56 | Floating action button size (20dp radius)                                     |
+| Elevation `card` / `raised` / `modal` |  1 / 3 / 6 | Soft `shadow-deep` tint at 10% opacity; never heavy shadows on bordered cards |
 
 Press feedback: shared buttons use the existing `pressScale` (0.97 spring, reduced-motion aware) — no animation on keyboard-initiated or high-frequency actions beyond press state.
 
@@ -227,21 +240,27 @@ Press feedback: shared buttons use the existing `pressScale` (0.97 spring, reduc
 
 | Style | Font Size | Line Height | Font Family | Weight | Letter Spacing |
 |-------|-----------|-------------|-------------|--------|----------------|
-| `displayLarge` | 32 sp | 40 sp | Manrope | ExtraBold | -0.5 sp |
-| `displayMedium` | 28 sp | 36 sp | Manrope | Bold | -0.3 sp |
-| `displaySmall` | 24 sp | 32 sp | Manrope | Bold | 0 sp |
-| `headlineLarge` | 24 sp | 32 sp | Manrope | Bold | -0.3 sp |
-| `headlineMedium` | 20 sp | 28 sp | Manrope | SemiBold | 0 sp |
-| `headlineSmall` | 18 sp | 24 sp | Manrope | SemiBold | 0 sp |
-| `titleLarge` | 20 sp | 28 sp | Manrope | SemiBold | 0 sp |
-| `titleMedium` | 16 sp | 22 sp | Manrope | SemiBold | -0.1 sp |
-| `titleSmall` | 14 sp | 20 sp | Manrope | SemiBold | 0 sp |
+
+Type scale grows by a fixed ratio **1.25** per step (10 → 13 → 16 → 20 → 25 → 31 → 39 sp); line
+height is **~1.5×** the font size at every step. Body text colours meet WCAG AA **4.5:1** (tertiary
+text and accent/semantic text shades were darkened one step to clear this on the canvas and on their
+tints).
+
+| `displayLarge` | 39 sp | 59 sp | Manrope | ExtraBold | -0.5 sp |
+| `displayMedium` | 31 sp | 47 sp | Manrope | Bold | -0.3 sp |
+| `displaySmall` | 31 sp | 47 sp | Manrope | Bold | 0 sp |
+| `headlineLarge` | 25 sp | 38 sp | Manrope | Bold | -0.3 sp |
+| `headlineMedium` | 25 sp | 38 sp | Manrope | SemiBold | 0 sp |
+| `headlineSmall` | 20 sp | 30 sp | Manrope | SemiBold | 0 sp |
+| `titleLarge` | 20 sp | 30 sp | Manrope | SemiBold | 0 sp |
+| `titleMedium` | 16 sp | 24 sp | Manrope | SemiBold | -0.1 sp |
+| `titleSmall` | 16 sp | 24 sp | Manrope | SemiBold | 0 sp |
 | `bodyLarge` | 16 sp | 24 sp | Inter | Normal | 0 sp |
-| `bodyMedium` | 14 sp | 20 sp | Inter | Normal | 0 sp |
-| `bodySmall` | 12 sp | 16 sp | Inter | Normal | 0 sp |
-| `labelLarge` | 16 sp | 22 sp | Inter | SemiBold | 0 sp |
-| `labelMedium` | 12 sp | 16 sp | Inter | Medium | 0 sp |
-| `labelSmall` | 11 sp | 16 sp | Inter | Medium | 0.2 sp |
+| `bodyMedium` | 16 sp | 24 sp | Inter | Normal | 0 sp |
+| `bodySmall` | 13 sp | 20 sp | Inter | Normal | 0 sp |
+| `labelLarge` | 16 sp | 24 sp | Inter | SemiBold | 0 sp |
+| `labelMedium` | 13 sp | 20 sp | Inter | Medium | 0 sp |
+| `labelSmall` | 10 sp | 15 sp | Inter | Medium | 0.2 sp |
 
 Bundled static TTFs (latin subsets in `res/font/`) are deliberate: downloadable Google Fonts silently fell back to the device system font on devices where the provider download did not resolve, which destroyed the intended hierarchy. Bundling makes type deterministic offline and on first frame.
 
@@ -250,6 +269,12 @@ Bundled static TTFs (latin subsets in `res/font/`) are deliberate: downloadable 
 ## Adaptive Windows & Layout Rules
 
 Use Material 3 window width classes (`WindowWidthSizeClass`):
-- **Compact:** Single-column workflow with floating pill bottom navigation (Border Dark `#212529` bar, white selection pill with Jet labels, light-grey unselected labels) and a Lime-400 hero FAB; the search button beside it stays fully black with a white icon. Segmented tabs (Vouchers/Parties) share one component: equal-weight segments, 2dp flush inset, light Elev-2 track with white selected segment.
+
+- **Compact:** Single-column workflow with floating pill bottom navigation (Border Dark `#212529`
+  bar, white selection pill with Jet labels, light-grey unselected labels) and a Lime-400 hero FAB;
+  the search button beside it stays fully black with a white icon. Segmented tabs (Vouchers/Parties)
+  share one component: equal-weight segments, 4dp flush inset, light Elev-2 pill track with a dark
+  selected segment that is a full pill on both ends (never M3 joined `itemShape` with one square
+  end).
 - **Medium / Expanded:** Navigation rail (88 dp width) with responsive 2-column or 3-column bento grids, split product/cart panes (`ResponsivePaneLayout`), and content width caps on wide screens.
 - Viewing-area rule (One UI): titles/headers sit in the top viewing area; interactive groups sit below with consistent 16–20dp insets and grouped focus-block cards/lists.

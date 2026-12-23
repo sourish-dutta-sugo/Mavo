@@ -109,7 +109,7 @@ fun FloatingSearchButton(
     // Phone landscape rail: squarish button matching the squircle pill.
     squircle: Boolean = false
 ) {
-    val shape = if (squircle) RoundedCornerShape(20.dp) else CircleShape
+    val shape = if (squircle) RoundedCornerShape(24.dp) else CircleShape
     Box(
         modifier = modifier
             .size(52.dp)
@@ -239,7 +239,7 @@ fun UniversalSearchOverlay(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
                     .graphicsLayer {
                         scaleX = animatedScale
                         scaleY = animatedScale
@@ -293,7 +293,7 @@ fun UniversalSearchOverlay(
                     resultsContent()
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Bottom-Anchored Search Field
                 AnimatedVisibility(
@@ -331,13 +331,13 @@ fun UniversalSearchOverlay(
                                 modifier = Modifier.size(22.dp)
                             )
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
 
                             Box(modifier = Modifier.weight(1f)) {
                                 if (query.isEmpty()) {
                                     Text(
                                         text = placeholder,
-                                        fontSize = 15.sp,
+                                        fontSize = 16.sp,
                                         color = AppColors.textTertiary
                                     )
                                 }
@@ -349,7 +349,7 @@ fun UniversalSearchOverlay(
                                         .focusRequester(focusRequester),
                                     textStyle = TextStyle(
                                         fontFamily = InterFontFamily,
-                                        fontSize = 15.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = AppColors.textPrimary
                                     ),
@@ -522,7 +522,7 @@ fun UniversalSearchResultsContent(
                 it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.phone.contains(q) ||
                         (it.gstin?.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
-                        (it.city.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
+                        (it.city.lowercase(java.util.Locale.ROOT).contains(q) == true)
             }.take(if (searchContext == SearchContext.PARTIES) 10 else 5)
         } else emptyList()
     }
@@ -532,7 +532,7 @@ fun UniversalSearchResultsContent(
             products.filter {
                 it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.name.lowercase(java.util.Locale.ROOT).contains(q) ||
-                        (it.hsnCode.lowercase(java.util.Locale.ROOT)?.contains(q) == true)
+                        (it.hsnCode.lowercase(java.util.Locale.ROOT).contains(q) == true)
             }.take(5)
         } else emptyList()
     }
@@ -542,7 +542,7 @@ fun UniversalSearchResultsContent(
             ledgerEntries.filter {
                 it.id.lowercase(java.util.Locale.ROOT).contains(q) ||
                         it.accountHead.lowercase(java.util.Locale.ROOT).contains(q) ||
-                        (it.narration.lowercase(java.util.Locale.ROOT)?.contains(q) == true) ||
+                        (it.narration.lowercase(java.util.Locale.ROOT).contains(q) == true) ||
                         Utils.formatDate(it.date).lowercase(java.util.Locale.ROOT).contains(q)
             }.take(5)
         } else emptyList()
@@ -591,13 +591,13 @@ fun UniversalSearchResultsContent(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(14.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (foundVouchers.isNotEmpty()) {
                     Text(
                         "Vouchers",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
@@ -606,7 +606,7 @@ fun UniversalSearchResultsContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectVoucher(v.id) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -624,7 +624,7 @@ fun UniversalSearchResultsContent(
                                             partyNameMap
                                         )
                                     } · ${Utils.formatDate(v.date)}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
@@ -640,10 +640,10 @@ fun UniversalSearchResultsContent(
                 }
 
                 if (foundParties.isNotEmpty()) {
-                    if (foundVouchers.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
+                    if (foundVouchers.isNotEmpty()) Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Parties & Contacts",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
@@ -652,7 +652,7 @@ fun UniversalSearchResultsContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectParty(p.id) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -665,14 +665,14 @@ fun UniversalSearchResultsContent(
                                 )
                                 Text(
                                     text = "${p.type} · ${p.phone.ifBlank { "No Phone" }}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
                             if (!p.gstin.isNullOrBlank()) {
                                 Text(
                                     text = p.gstin,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = AppColors.textSecondary
                                 )
@@ -690,7 +690,7 @@ fun UniversalSearchResultsContent(
                     )
                     Text(
                         "Settings Options",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
@@ -699,7 +699,7 @@ fun UniversalSearchResultsContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectSettings(s.actionKey) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -712,7 +712,7 @@ fun UniversalSearchResultsContent(
                                 )
                                 Text(
                                     text = "Category: ${s.category} · ${s.description}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
@@ -727,7 +727,7 @@ fun UniversalSearchResultsContent(
                     )
                     Text(
                         "Ledger Entries",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
@@ -735,7 +735,7 @@ fun UniversalSearchResultsContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -747,7 +747,7 @@ fun UniversalSearchResultsContent(
                                 )
                                 Text(
                                     text = l.narration,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
@@ -772,7 +772,7 @@ fun UniversalSearchResultsContent(
                     )
                     Text(
                         "Stock Items",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textSecondary
                     )
@@ -781,7 +781,7 @@ fun UniversalSearchResultsContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectProduct(p.id) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -794,7 +794,7 @@ fun UniversalSearchResultsContent(
                                 )
                                 Text(
                                     text = "HSN: ${p.hsnCode.ifBlank { "N/A" }} · Stock: ${p.openingStock}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = AppColors.textTertiary
                                 )
                             }
@@ -833,7 +833,7 @@ fun ExportFormatDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 8.dp)
                 ) {
                     RadioButton(selected = selected == format, onClick = { selected = format })
                     Text(
@@ -1052,7 +1052,7 @@ fun DeleteAllDataCard(
                 tint = AppColors.error,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "Danger zone",
                 fontSize = 16.sp,
@@ -1060,13 +1060,13 @@ fun DeleteAllDataCard(
                 color = AppColors.textPrimary
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "Deletes every voucher, item, party, product, ledger entry, bill, expense and income in all financial years. Business profile and settings stay.",
             fontSize = 13.sp,
             color = AppColors.textSecondary
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Box(modifier = Modifier.fillMaxWidth()) {
             if (!state.done) {
                 HoldToDeleteButton(
@@ -1101,11 +1101,11 @@ fun DeleteAllDataCard(
             DeletedSuccessBanner(state.done)
         }
         state.errorMessage?.let { msg ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = msg,
                 color = AppColors.error,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -1126,7 +1126,7 @@ fun DeleteAllDataDialogs(
                         "ledger entry, bill, expense and income in all financial years. Business profile and app " +
                         "settings stay. This cannot be undone."
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Button(
                     onClick = {
@@ -1237,7 +1237,7 @@ private fun DeletedSuccessBanner(visible: Boolean) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "All app data deleted successfully",
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AppColors.success
             )
@@ -1342,10 +1342,10 @@ private fun HoldToDeleteButton(
             color = if (armed && !deleting) {
                 if (pastHalf) Color.White else AppColors.error
             } else Color.White,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 14.dp)
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
     }
 }
@@ -1376,13 +1376,13 @@ fun PaneDialog(
                 .fillMaxWidth()
                 .heightIn(max = maxHeight * 0.9f)
                 .pointerInput(Unit) { detectTapGestures { } },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
                     text = title,
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )

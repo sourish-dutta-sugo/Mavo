@@ -83,8 +83,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -128,6 +126,7 @@ import com.mavo.app.ui.TextHint
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.darkDropdownItemColors
 import com.mavo.app.ui.mavoInputColors
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
@@ -150,7 +149,7 @@ internal fun JournalLinesEditor(
     rows: MutableList<JournalUiRow>,
     accounts: List<com.mavo.app.data.LedgerAccount>
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         rows.forEachIndexed { index, row ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -158,7 +157,7 @@ internal fun JournalLinesEditor(
                 border = BorderStroke(1.dp, AppColors.border)
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     var accountExpanded by remember(row.id) { mutableStateOf(false) }
@@ -295,7 +294,7 @@ internal fun TransportDetailsSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (isTablet) {
@@ -380,7 +379,7 @@ internal fun TransportDetailsSection(
                 Text(
                     "Transporter name recommended for records",
                     color = AppColors.textHint,
-                    fontSize = 11.sp
+                    fontSize = 10.sp
                 )
             }
             TransportDetailField(
@@ -488,7 +487,7 @@ private fun TableRowLayout(
         Box(
             modifier = Modifier
                 .width(78.dp)
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterEnd
         ) { col4() }
         Box(
@@ -500,7 +499,7 @@ private fun TableRowLayout(
         Box(
             modifier = Modifier
                 .width(86.dp)
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterEnd
         ) { col5() }
     }
@@ -726,7 +725,7 @@ fun VoucherTicketPreview(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .onGloballyPositioned { coords ->
                 ticketCoordinates = coords
                 updateCutoutY()
@@ -741,21 +740,21 @@ fun VoucherTicketPreview(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Black Ticket Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ticketScheme.inverseSurface, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Box(
@@ -773,7 +772,7 @@ fun VoucherTicketPreview(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -785,7 +784,7 @@ fun VoucherTicketPreview(
                         text = if (voucherNo.isNotBlank()) "#$voucherNo" else "#DRAFT",
                         color = ticketScheme.inverseOnSurface,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -801,7 +800,7 @@ fun VoucherTicketPreview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
@@ -812,14 +811,14 @@ fun VoucherTicketPreview(
                     ) {
                         Text(
                             text = "Customer",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = ticketMuted
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = party?.name ?: "Cash / Walk-in Customer",
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -832,7 +831,7 @@ fun VoucherTicketPreview(
                             .background(ticketDivider)
                     )
 
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
 
                     Column(
                         modifier = Modifier
@@ -842,14 +841,14 @@ fun VoucherTicketPreview(
                     ) {
                         Text(
                             text = "Date",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = ticketMuted
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = dateStr,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText,
                             maxLines = 1,
@@ -871,7 +870,7 @@ fun VoucherTicketPreview(
                     col1 = {
                         Text(
                             "#",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -879,7 +878,7 @@ fun VoucherTicketPreview(
                     col2 = {
                         Text(
                             "Item",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -887,7 +886,7 @@ fun VoucherTicketPreview(
                     col3 = {
                         Text(
                             "Qty",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -895,7 +894,7 @@ fun VoucherTicketPreview(
                     col4 = {
                         Text(
                             "Unit Price",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -903,7 +902,7 @@ fun VoucherTicketPreview(
                     col5 = {
                         Text(
                             "Total",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = ticketText
                         )
@@ -919,7 +918,7 @@ fun VoucherTicketPreview(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No items added yet", fontSize = 12.sp, color = ticketMuted)
+                        Text("No items added yet", fontSize = 13.sp, color = ticketMuted)
                     }
                 } else {
                     lineItems.forEachIndexed { index, item ->
@@ -984,7 +983,7 @@ fun VoucherTicketPreview(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Text(
@@ -1003,7 +1002,7 @@ fun VoucherTicketPreview(
                     Box(
                         modifier = Modifier
                             .width(110.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Text(
@@ -1026,7 +1025,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1045,7 +1044,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .width(110.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1069,7 +1068,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1088,7 +1087,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .width(110.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1112,7 +1111,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1131,7 +1130,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .width(110.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1155,7 +1154,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1174,7 +1173,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .width(110.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1199,7 +1198,7 @@ fun VoucherTicketPreview(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.CenterEnd
                             ) {
                                 Text(
@@ -1218,7 +1217,7 @@ fun VoucherTicketPreview(
                             Box(
                                 modifier = Modifier
                                     .width(110.dp)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.CenterEnd
                             ) {
                                 Text(
@@ -1246,7 +1245,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1265,7 +1264,7 @@ fun VoucherTicketPreview(
                         Box(
                             modifier = Modifier
                                 .width(110.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             Text(
@@ -1285,13 +1284,13 @@ fun VoucherTicketPreview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(AppColors.goldLight)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Net Total",
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -1338,7 +1337,7 @@ fun VoucherTicketPreview(
                         .border(1.dp, ticketBorder, RoundedCornerShape(8.dp))
                         .clip(RoundedCornerShape(8.dp))
                         .background(ticketBg)
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     extraDetails.forEachIndexed { index, (label, value) ->
                         if (index > 0) {
@@ -1347,16 +1346,16 @@ fun VoucherTicketPreview(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = ticketMuted
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
                             Text(
                                 text = value,
                                 fontSize = 13.sp,
@@ -1383,18 +1382,18 @@ fun VoucherTicketPreview(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         "Description",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = ticketMuted,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = narration.ifBlank { "Thank you for your business!" },
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = ticketText
                     )
@@ -1547,11 +1546,11 @@ internal fun ParsedBillItemsDialog(
                     .heightIn(max = 420.dp)
                     .verticalScroll(parsedItemsScroll)
                     .verticalFadeEdges(parsedItemsScroll),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     "Review and confirm. Edit if needed.",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AppColors.textSecondary
                 )
                 items.forEach { item ->
@@ -1560,7 +1559,7 @@ internal fun ParsedBillItemsDialog(
                         border = BorderStroke(1.dp, AppColors.border)
                     ) {
                         Column(
-                            Modifier.padding(12.dp),
+                            Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1572,7 +1571,7 @@ internal fun ParsedBillItemsDialog(
                                         })
                                     }
                                 )
-                                Text("Include", fontSize = 12.sp, color = AppColors.textSecondary)
+                                Text("Include", fontSize = 13.sp, color = AppColors.textSecondary)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
                                     onClick = { onItemsChange(items.filterNot { it.id == item.id }) },
@@ -1692,8 +1691,8 @@ fun StickyBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
                 if (isSaleOrReturn) {
@@ -1735,14 +1734,14 @@ internal fun VoucherPrintPreviewSkeleton() {
         modifier = Modifier
             .fillMaxWidth()
             .height(420.dp)
-            .padding(12.dp)
+            .padding(16.dp)
     ) {
         LoadingRoundedPlaceholder(
             modifier = Modifier.fillMaxWidth(),
             height = 28.dp,
             cornerRadius = 8.dp
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1752,14 +1751,14 @@ internal fun VoucherPrintPreviewSkeleton() {
                 modifier = Modifier.weight(1f),
                 height = 16.dp
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
             LoadingRoundedPlaceholder(
                 width = 96.dp,
                 height = 48.dp,
                 cornerRadius = 8.dp
             )
         }
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         repeat(3) {
             LoadingText(
                 modifier = Modifier.fillMaxWidth(),
@@ -1838,24 +1837,7 @@ fun VoucherItemEntrySheet(
     val productDropdownScrollState = rememberScrollState()
     // Claim scroll the dropdown list itself cannot use, so dragging there
     // never drags the sheet or the outer sheet column behind it.
-    val dropdownScrollBlocker = remember(productDropdownScrollState) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val canConsume = if (available.y > 0f) {
-                    productDropdownScrollState.canScrollBackward
-                } else {
-                    productDropdownScrollState.canScrollForward
-                }
-                return if (canConsume) Offset.Zero else available
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset = available
-        }
-    }
+    val dropdownScrollBlocker = rememberBoundedListScrollBlocker(productDropdownScrollState)
     val dropdownScrollable by remember {
         derivedStateOf { productDropdownScrollState.maxValue > 0 }
     }
@@ -1951,18 +1933,18 @@ fun VoucherItemEntrySheet(
                 // keyboard-sized gap under the pinned button.
                 .padding(start = 16.dp, end = 16.dp),
             // Wider spacing on tablets also lifts the sheet top a little.
-            verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (imeVisible) Modifier.weight(1f) else Modifier)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
             ) {
             Text(
                 if (isEditing) "Edit Item" else "Add Item",
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
             )
@@ -1976,7 +1958,7 @@ fun VoucherItemEntrySheet(
                 Text(
                     "Item / Product Name",
                     color = TextDark,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Button(
@@ -1986,13 +1968,13 @@ fun VoucherItemEntrySheet(
                         containerColor = ThemeColors.utilityBg,
                         contentColor = ThemeColors.utilityContent
                     ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     modifier = Modifier.height(32.dp)
                 ) {
                     Text(
                         text = "+ Create new",
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -2032,12 +2014,12 @@ fun VoucherItemEntrySheet(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(top = 8.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = Surface.sectionHeaderBg
                         ),
                         elevation = CardDefaults.cardElevation(0.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, AppColors.border)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -2047,9 +2029,9 @@ fun VoucherItemEntrySheet(
                                     .background(AppColors.border)
                                     .padding(
                                         start = 16.dp,
-                                        end = 16.dp + if (dropdownScrollable) 12.dp else 0.dp,
-                                        top = 10.dp,
-                                        bottom = 10.dp
+                                        end = 16.dp + if (dropdownScrollable) 16.dp else 0.dp,
+                                        top = 8.dp,
+                                        bottom = 8.dp
                                     ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -2058,13 +2040,13 @@ fun VoucherItemEntrySheet(
                                     "Item Name",
                                     color = TextDark,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 13.sp
                                 )
                                 Text(
                                     "Rate",
                                     color = TextDark,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 13.sp
                                 )
                             }
                             HorizontalDivider(color = AppColors.divider)
@@ -2083,13 +2065,13 @@ fun VoucherItemEntrySheet(
                                         fadeColor = AppColors.cardBg
                                     )
                                     .verticalListScrollbar(productDropdownScrollState)
-                                    .padding(vertical = 4.dp)
+                                    .padding(vertical = 8.dp)
                             ) {
                                 filteredProducts.forEachIndexed { index, prod ->
                                     if (index > 0) {
                                         HorizontalDivider(
                                             color = AppColors.divider,
-                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                            modifier = Modifier.padding(horizontal = 16.dp)
                                         )
                                     }
                                     Row(
@@ -2102,9 +2084,9 @@ fun VoucherItemEntrySheet(
                                             .padding(
                                                 start = 16.dp,
                                                 // Shift clear of the scrollbar thumb while it shows.
-                                                end = 16.dp + if (dropdownScrollable) 12.dp else 0.dp,
-                                                top = 10.dp,
-                                                bottom = 10.dp
+                                                end = 16.dp + if (dropdownScrollable) 16.dp else 0.dp,
+                                                top = 8.dp,
+                                                bottom = 8.dp
                                             ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -2119,10 +2101,10 @@ fun VoucherItemEntrySheet(
                                             Text(
                                                 "HSN: ${prod.hsnCode}",
                                                 color = TextGray,
-                                                fontSize = 11.sp
+                                                fontSize = 10.sp
                                             )
                                         }
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(16.dp))
                                         Text(
                                             text = Utils.formatIndianCurrency(
                                                 if (isPurchase) prod.purchaseRate else prod.saleRate
@@ -2141,7 +2123,7 @@ fun VoucherItemEntrySheet(
             if (nameError) Text(
                 "Product name is required",
                 color = AppColors.error,
-                fontSize = 11.sp
+                fontSize = 10.sp
             )
 
                 // While the product list is open every other field is disabled
@@ -2152,7 +2134,7 @@ fun VoucherItemEntrySheet(
                 Text(
                     "HSN/SAC Code",
                     color = TextDark,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.alpha(fieldsDimmed)
                 )
@@ -2177,12 +2159,12 @@ fun VoucherItemEntrySheet(
                 // Quantity
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         "Quantity",
                         color = TextDark,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.alpha(fieldsDimmed)
                     )
@@ -2207,12 +2189,12 @@ fun VoucherItemEntrySheet(
                 // Unit (blank initially, updates automatically when product selected, no dropdown)
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         "Unit",
                         color = TextDark,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.alpha(fieldsDimmed)
                     )
@@ -2230,7 +2212,7 @@ fun VoucherItemEntrySheet(
                         textStyle = TextStyle(
                             color = AppColors.textPrimary,
                             fontFamily = InterFontFamily,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontFeatureSettings = "tnum"
                         )
                     )
@@ -2244,12 +2226,12 @@ fun VoucherItemEntrySheet(
                 // Rate
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         "Rate (₹)",
                         color = TextDark,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.alpha(fieldsDimmed)
                     )
@@ -2274,7 +2256,7 @@ fun VoucherItemEntrySheet(
                 // Discount (% or ₹)
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -2286,17 +2268,20 @@ fun VoucherItemEntrySheet(
                         Text(
                             if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
                             color = TextDark,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (discountType == "AMOUNT") "Switch to %" else "Switch to ₹",
                             color = AppColors.primaryText,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable(enabled = !showProductDropdown) {
-                                discountType = if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
-                            }
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 16.dp)
+                                .clickable(enabled = !showProductDropdown) {
+                                    discountType =
+                                        if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
+                                }
                         )
                     }
                     DecimalInputField(
@@ -2328,7 +2313,7 @@ fun VoucherItemEntrySheet(
                 Text(
                     "GST Rate",
                     color = TextDark,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.alpha(fieldsDimmed)
                 )
@@ -2428,7 +2413,7 @@ fun VoucherItemEntrySheet(
                     .fillMaxWidth()
                     // Stick close to the keyboard while it is up; the old
                     // 32dp bottom padding only applies with it down.
-                    .padding(bottom = if (imeVisible) 12.dp else 32.dp),
+                    .padding(bottom = if (imeVisible) 16.dp else 32.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
                 Text(
@@ -2450,13 +2435,13 @@ private fun CalcLine(label: String, value: String, bold: Boolean = false) {
         Text(
             label,
             color = if (bold) TextDark else TextGray,
-            fontSize = if (bold) 14.sp else 12.sp,
+            fontSize = if (bold) 13.sp else 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal
         )
         Text(
             value,
             color = TextDark,
-            fontSize = if (bold) 14.sp else 12.sp,
+            fontSize = if (bold) 13.sp else 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal
         )
     }
@@ -2500,7 +2485,7 @@ fun DecimalInputField(
             Text(
                 label,
                 color = TextGray,
-                fontSize = 12.sp
+                fontSize = 13.sp
             )
         }) else null,
         placeholder = placeholder,
@@ -2531,7 +2516,7 @@ fun DecimalInputField(
         textStyle = TextStyle(
             color = AppColors.textPrimary,
             fontFamily = InterFontFamily,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontFeatureSettings = "tnum"
         )
     )

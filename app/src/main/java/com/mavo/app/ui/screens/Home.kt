@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,8 +76,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -118,6 +117,7 @@ import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.m3SpringPress
 import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
@@ -501,11 +501,11 @@ fun DashboardScreenContent(
                         contentDescription = "Mavo Logo",
                         modifier = Modifier.size(if (isTablet) 60.dp else 52.dp)
                     )
-                    Spacer(modifier = Modifier.width(if (isTablet) 18.dp else 12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "FY ${headerState.fyLabel}",
-                            fontSize = if (isTablet) 22.sp else 18.sp,
+                            fontSize = if (isTablet) 20.sp else 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
@@ -520,7 +520,7 @@ fun DashboardScreenContent(
                     if (isTablet) {
                         Text(
                             text = headerState.businessName.ifBlank { "Mavo" },
-                            fontSize = 26.sp,
+                            fontSize = 25.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
                             maxLines = 1,
@@ -589,7 +589,7 @@ fun DashboardScreenContent(
                                                 )
                                                 Text(
                                                     "Stock ${product.currentStock} ${product.unit} · reorder at ${product.lowStockThreshold}",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.textSecondary
                                                 )
                                             }
@@ -611,7 +611,7 @@ fun DashboardScreenContent(
                                                 )
                                                 Text(
                                                     "${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.textSecondary
                                                 )
                                             }
@@ -633,7 +633,7 @@ fun DashboardScreenContent(
                                                 )
                                                 Text(
                                                     "${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     color = AppColors.textSecondary
                                                 )
                                             }
@@ -652,7 +652,7 @@ fun DashboardScreenContent(
                 if (!isTablet) {
                     Text(
                         text = headerState.businessName.ifBlank { "Mavo" },
-                        fontSize = 28.sp,
+                        fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -769,8 +769,9 @@ fun DashboardScreenContent(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
+                // No explicit Spacer here: the parent column's spacedBy(16)
+                // already separates KPI grid and quick actions; stacking a
+                // Spacer on top made the gap read too airy.
                 DashboardQuickActionsRow(
                     isTablet = isTablet,
                     onQuickAction = onQuickAction
@@ -811,14 +812,15 @@ fun DashboardScreenContent(
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(modifier = Modifier.weight(1.15f)) { recentSection() }
                         }
                     }
                 } else {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    // Parent spacedBy(16) separates quick actions and Recent
+                    // (same as tablet portrait) — no extra Spacer.
                     recentSection()
                 }
             }
@@ -873,7 +875,7 @@ private fun DashboardNotificationsSection(
     onItemClick: (DashboardNotification) -> Unit,
     onMarkAllRead: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -890,11 +892,11 @@ private fun DashboardNotificationsSection(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(AppColors.error)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = unreadCount.toString(),
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -904,13 +906,13 @@ private fun DashboardNotificationsSection(
             if (unreadCount > 0) {
                 Text(
                     text = "Mark all read",
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.textSecondary,
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(onClick = onMarkAllRead)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                 )
             }
         }
@@ -926,12 +928,12 @@ private fun DashboardNotificationsSection(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 32.dp),
+                        .padding(horizontal = 16.dp, vertical = 32.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "All caught up. No stock alerts or outstanding dues.",
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         color = AppColors.textTertiary,
                         textAlign = TextAlign.Center
                     )
@@ -949,7 +951,7 @@ private fun DashboardNotificationsSection(
                         if (index > 0) {
                             HorizontalDivider(
                                 color = AppColors.divider,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                         val isUnread = notification.key !in readKeys
@@ -957,14 +959,14 @@ private fun DashboardNotificationsSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .premiumClickable { onItemClick(notification) }
-                                .padding(horizontal = 28.dp, vertical = 20.dp),
+                                .padding(horizontal = 32.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             if (isUnread) {
                                 Box(
                                     modifier = Modifier
-                                        .padding(top = 7.dp)
+                                        .padding(top = 8.dp)
                                         .size(9.dp)
                                         .clip(CircleShape)
                                         .background(AppColors.error)
@@ -973,14 +975,14 @@ private fun DashboardNotificationsSection(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = notification.title,
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = notification.subtitle,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     color = AppColors.textSecondary
                                 )
                             }
@@ -1003,24 +1005,28 @@ private fun DashboardRecentTransactionsSection(
     onSeeAll: () -> Unit,
     onVoucherClick: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Recent",
-                fontSize = if (isTablet) 20.sp else 18.sp,
+                fontSize = if (isTablet) 20.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "View all",
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.textSecondary,
-                modifier = Modifier.clickable(onClick = onSeeAll)
+                modifier = Modifier
+                    .height(48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .padding(horizontal = 8.dp)
+                    .clickable(onClick = onSeeAll)
             )
         }
 
@@ -1041,7 +1047,7 @@ private fun DashboardRecentTransactionsSection(
                 ) {
                     Text(
                         text = "No recent items yet.",
-                        fontSize = if (isTablet) 15.sp else 14.sp,
+                        fontSize = if (isTablet) 16.sp else 13.sp,
                         color = AppColors.textTertiary
                     )
                 }
@@ -1055,45 +1061,7 @@ private fun DashboardRecentTransactionsSection(
             // list itself cannot use (incl. overscroll at either end) so the
             // dashboard page behind never moves while scrolling inside Recent;
             // touches outside this card still scroll the page.
-            val recentScrollBlocker = remember(recentScrollState) {
-                object : NestedScrollConnection {
-                    override fun onPreScroll(
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset {
-                        val canConsume = if (available.y > 0f) {
-                            recentScrollState.canScrollBackward
-                        } else {
-                            recentScrollState.canScrollForward
-                        }
-                        return if (canConsume) Offset.Zero else available
-                    }
-
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset = available
-
-                    // Claim leftover fling too, or a fast swipe at either end
-                    // flings the page instead of stopping at this card.
-                    override suspend fun onPreFling(
-                        available: androidx.compose.ui.unit.Velocity
-                    ): androidx.compose.ui.unit.Velocity {
-                        val canConsume = if (available.y > 0f) {
-                            recentScrollState.canScrollBackward
-                        } else {
-                            recentScrollState.canScrollForward
-                        }
-                        return if (canConsume) androidx.compose.ui.unit.Velocity.Zero else available
-                    }
-
-                    override suspend fun onPostFling(
-                        consumed: androidx.compose.ui.unit.Velocity,
-                        available: androidx.compose.ui.unit.Velocity
-                    ): androidx.compose.ui.unit.Velocity = available
-                }
-            }
+            val recentScrollBlocker = rememberBoundedListScrollBlocker(recentScrollState)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1109,11 +1077,11 @@ private fun DashboardRecentTransactionsSection(
                             .fillMaxWidth()
                             .background(Surface.sectionHeaderBg)
                             .padding(
-                                start = if (isTablet) 28.dp else 16.dp,
-                                end = (if (isTablet) 28.dp else 16.dp) +
+                                start = if (isTablet) 32.dp else 16.dp,
+                                end = (if (isTablet) 32.dp else 16.dp) +
                                         if (recentScrollable) 12.dp else 0.dp,
-                                top = 10.dp,
-                                bottom = 10.dp
+                                top = 8.dp,
+                                bottom = 8.dp
                             ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -1141,6 +1109,7 @@ private fun DashboardRecentTransactionsSection(
                             .verticalFadeEdges(
                                 recentScrollState,
                                 fadeColor = AppColors.cardBg,
+                                topFadeHeight = 48.dp,
                                 bottomFadeHeight = 48.dp
                             )
                             .verticalListScrollbar(recentScrollState)
@@ -1149,7 +1118,7 @@ private fun DashboardRecentTransactionsSection(
                             if (index > 0) {
                                 HorizontalDivider(
                                     color = AppColors.divider,
-                                    modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp)
+                                    modifier = Modifier.padding(horizontal = if (isTablet) 16.dp else 16.dp)
                                 )
                             }
                             Row(
@@ -1157,12 +1126,12 @@ private fun DashboardRecentTransactionsSection(
                                     .fillMaxWidth()
                                     .premiumClickable { onVoucherClick(voucher.id) }
                                     .padding(
-                                        start = if (isTablet) 28.dp else 16.dp,
+                                        start = if (isTablet) 32.dp else 16.dp,
                                         // Shift clear of the scrollbar thumb while it shows.
-                                        end = (if (isTablet) 28.dp else 16.dp) +
+                                        end = (if (isTablet) 32.dp else 16.dp) +
                                                 if (recentScrollable) 12.dp else 0.dp,
-                                        top = if (isTablet) 18.dp else 10.dp,
-                                        bottom = if (isTablet) 18.dp else 10.dp
+                                        top = if (isTablet) 16.dp else 8.dp,
+                                        bottom = if (isTablet) 16.dp else 8.dp
                                     ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -1170,25 +1139,25 @@ private fun DashboardRecentTransactionsSection(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = getVoucherDisplayName(voucher, partyNameMap),
-                                        fontSize = if (isTablet) 19.sp else 15.sp,
+                                        fontSize = if (isTablet) 20.sp else 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = AppColors.textPrimary
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "${dashboardTypeLabel(voucher.type)} - ${voucher.voucherNo.ifBlank { "\u2014" }}",
-                                        fontSize = if (isTablet) 14.sp else 12.sp,
+                                        fontSize = if (isTablet) 13.sp else 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 12.dp))
+                                Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 16.dp))
                                 Text(
                                     text = "${dashboardAmountSign(voucher.type)}${
                                         Utils.formatIndianCurrency(
                                             voucher.netAmount
                                         )
                                     }",
-                                    fontSize = if (isTablet) 20.sp else 15.sp,
+                                    fontSize = if (isTablet) 20.sp else 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
@@ -1227,11 +1196,11 @@ private fun DashboardReadStateCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = if (isTablet) 20.dp else 16.dp,
-                    vertical = if (isTablet) 20.dp else 16.dp
+                    horizontal = if (isTablet) 16.dp else 16.dp,
+                    vertical = if (isTablet) 16.dp else 16.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
         ) {
             Text(
                 modifier = Modifier.weight(1f),
@@ -1347,9 +1316,12 @@ private fun DashboardQuickActionItem(
         modifier = modifier
             .then(
                 if (isTablet) {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier
+                        .clip(ShapeTokens.card)
+                        .clickable(onClick = onClick)
                 } else if (hero) {
                     Modifier
+                        .clip(ShapeTokens.card)
                         .m3SpringPress(interactionSource = heroInteractionSource)
                         .clickable(
                             interactionSource = heroInteractionSource,
@@ -1361,7 +1333,7 @@ private fun DashboardQuickActionItem(
                             }
                         }
                 } else {
-                    Modifier.premiumClickable(onClick = onClick)
+                    Modifier.premiumClickable(onClick = onClick, shape = ShapeTokens.card)
                 }
             )
             .padding(vertical = 4.dp)
@@ -1386,11 +1358,11 @@ private fun DashboardQuickActionItem(
                     .graphicsLayer { rotationZ = heroRotation }
             )
         }
-        Spacer(modifier = Modifier.height(if (isTablet) 12.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isTablet) 16.dp else 8.dp))
         Text(
             text = label,
             fontFamily = InterFontFamily,
-            fontSize = if (isTablet) 16.sp else 12.sp,
+            fontSize = if (isTablet) 16.sp else 13.sp,
             fontWeight = FontWeight.Medium,
             color = AppColors.textPrimary,
             textAlign = TextAlign.Center,
@@ -1417,7 +1389,7 @@ private fun DashboardKpiHorizontalGrid(
         modifier = modifier
             .fillMaxWidth()
             .horizontalFadeEdges(listState),
-        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 8.dp),
         contentPadding = PaddingValues(horizontal = 0.dp)
     ) {
         items(cards) { card ->
@@ -1453,7 +1425,7 @@ private fun CompactKpiCard(
             modifier = modifier
                 .width(340.dp)
                 .height(204.dp)
-                .premiumClickable(onClick = onClick),
+                .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
             shape = ShapeTokens.card,
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -1462,7 +1434,7 @@ private fun CompactKpiCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
@@ -1471,7 +1443,7 @@ private fun CompactKpiCard(
                 ) {
                     Text(
                         text = details.title,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.textPrimary,
                         maxLines = 1,
@@ -1481,7 +1453,7 @@ private fun CompactKpiCard(
                 }
                 KpiAmountText(
                     amount = details.amount,
-                    fontSize = 40.sp
+                    fontSize = 39.sp
                 )
                 val chartColor = when (details.title) {
                     "Profit", "Gross margin" -> if (details.amount.startsWith("-")) AppColors.error else AppColors.success
@@ -1567,7 +1539,7 @@ private fun CompactKpiCard(
             modifier = modifier
                 .width(165.dp)
                 .height(88.dp)
-                .premiumClickable(onClick = onClick),
+                .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
             shape = ShapeTokens.card,
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -1579,10 +1551,10 @@ private fun CompactKpiCard(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = details.title,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = AppColors.textSecondary,
                         maxLines = 1,
@@ -1640,7 +1612,7 @@ private fun KpiAnalyticsPopup(
     if (showFilterDialog) {
         AlertDialog(
             onDismissRequest = { showFilterDialog = false },
-            title = { Text("Select Period Filter", fontSize = if (isTablet) 19.sp else 20.sp) },
+            title = { Text("Select Period Filter", fontSize = if (isTablet) 20.sp else 20.sp) },
             text = {
                 OptionChipFlow(
                     options = periods.map { it.first.name to it.second },
@@ -1653,7 +1625,7 @@ private fun KpiAnalyticsPopup(
                     Text(
                         "Save",
                         color = AppColors.primaryText,
-                        fontSize = if (isTablet) 16.sp else 14.sp
+                        fontSize = if (isTablet) 16.sp else 13.sp
                     )
                 }
             },
@@ -1662,7 +1634,7 @@ private fun KpiAnalyticsPopup(
                     Text(
                         "Cancel",
                         color = AppColors.textSecondary,
-                        fontSize = if (isTablet) 16.sp else 14.sp
+                        fontSize = if (isTablet) 16.sp else 13.sp
                     )
                 }
             }
@@ -1672,7 +1644,7 @@ private fun KpiAnalyticsPopup(
     if (showChartDialog) {
         AlertDialog(
             onDismissRequest = { showChartDialog = false },
-            title = { Text("Select Chart Type", fontSize = if (isTablet) 19.sp else 20.sp) },
+            title = { Text("Select Chart Type", fontSize = if (isTablet) 20.sp else 20.sp) },
             text = {
                 OptionChipFlow(
                     options = ChartType.entries.map { it.name to it.name },
@@ -1687,7 +1659,7 @@ private fun KpiAnalyticsPopup(
                     Text(
                         "Save",
                         color = AppColors.primaryText,
-                        fontSize = if (isTablet) 16.sp else 14.sp
+                        fontSize = if (isTablet) 16.sp else 13.sp
                     )
                 }
             },
@@ -1696,7 +1668,7 @@ private fun KpiAnalyticsPopup(
                     Text(
                         "Cancel",
                         color = AppColors.textSecondary,
-                        fontSize = if (isTablet) 16.sp else 14.sp
+                        fontSize = if (isTablet) 16.sp else 13.sp
                     )
                 }
             }
@@ -1745,7 +1717,7 @@ private fun KpiAnalyticsPopup(
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = card.title,
-                                    fontSize = 30.sp,
+                                    fontSize = 31.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary,
                                     modifier = Modifier.align(Alignment.CenterStart)
@@ -1793,7 +1765,7 @@ private fun KpiAnalyticsPopup(
                             ) {
                                 Text(
                                     card.title,
-                                    fontSize = 30.sp,
+                                    fontSize = 31.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary,
                                     modifier = Modifier.weight(1f)
@@ -1808,7 +1780,7 @@ private fun KpiAnalyticsPopup(
 
                         Text(
                             text = summaryDisplayValue,
-                            fontSize = 42.sp,
+                            fontSize = 39.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
@@ -1826,15 +1798,15 @@ private fun KpiAnalyticsPopup(
                                 ),
                                 shape = ShapeTokens.pillShape,
                                 border = BorderStroke(1.dp, Surface.cardBorder),
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     "Filter: ${analyticsFilter.label}",
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = { tempChartType = chartType; showChartDialog = true },
                                 colors = ButtonDefaults.buttonColors(
@@ -1843,11 +1815,11 @@ private fun KpiAnalyticsPopup(
                                 ),
                                 shape = ShapeTokens.pillShape,
                                 border = BorderStroke(1.dp, Surface.cardBorder),
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     "Chart: ${chartType.name}",
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -1874,7 +1846,7 @@ private fun KpiAnalyticsPopup(
                         if (!isLandscapeWindow) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
                                     AnalyticsStat(
@@ -1918,7 +1890,8 @@ private fun KpiAnalyticsPopup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(popupScrollState)
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .verticalFadeEdges(popupScrollState)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                         .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -1930,7 +1903,7 @@ private fun KpiAnalyticsPopup(
                         // Phone sheet: no × button — drag/scrim/back dismisses it (tablet keeps ×).
                         Text(
                             card.title,
-                            fontSize = 24.sp,
+                            fontSize = 25.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1939,7 +1912,7 @@ private fun KpiAnalyticsPopup(
 
                     Text(
                         summaryDisplayValue,
-                        fontSize = 32.sp,
+                        fontSize = 31.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -1957,11 +1930,11 @@ private fun KpiAnalyticsPopup(
                             ),
                             shape = ShapeTokens.pillShape,
                             border = BorderStroke(1.dp, Surface.cardBorder),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 "Filter: ${analyticsFilter.label}",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1974,11 +1947,11 @@ private fun KpiAnalyticsPopup(
                             ),
                             shape = ShapeTokens.pillShape,
                             border = BorderStroke(1.dp, Surface.cardBorder),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 "Chart: ${chartType.name}",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1997,10 +1970,10 @@ private fun KpiAnalyticsPopup(
                     }
 
                     // Highest + Lowest on one line, Average on the next: 3-across overlapped.
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             ZbCard(modifier = Modifier.weight(1f), contentPadding = 12) {
                                 AnalyticsStat(
@@ -2039,9 +2012,9 @@ private fun AnalyticsStat(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (isTablet) 5.dp else 4.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 8.dp)
     ) {
-        Text(label, fontSize = if (isTablet) 15.sp else 12.sp, color = AppColors.textSecondary)
+        Text(label, fontSize = if (isTablet) 16.sp else 13.sp, color = AppColors.textSecondary)
         Text(
             value,
             fontSize = if (isTablet) 20.sp else 16.sp,

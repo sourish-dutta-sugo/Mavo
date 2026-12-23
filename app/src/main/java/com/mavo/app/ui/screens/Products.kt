@@ -80,12 +80,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -133,6 +130,7 @@ import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
+import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
@@ -700,8 +698,8 @@ fun ProductsScreenContent(
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(
-                            horizontal = if (isTablet) 24.dp else 36.dp,
-                            vertical = if (isTablet) 16.dp else 12.dp
+                            horizontal = if (isTablet) 24.dp else 32.dp,
+                            vertical = if (isTablet) 16.dp else 16.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -714,7 +712,7 @@ fun ProductsScreenContent(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = if (isTablet) "Manage Products" else "Products",
-                        fontSize = if (isTablet) 24.sp else 20.sp,
+                        fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
@@ -743,12 +741,12 @@ fun ProductsScreenContent(
                         .size(if (isTablet) 76.dp else 56.dp)
                         .premiumFabEntrance()
                         .pressScale(interactionSource = fabInteractionSource)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(BrandColors.mangoPunch)
                         .border(
                             1.dp,
                             BrandColors.aubergineInk.copy(alpha = 0.12f),
-                            RoundedCornerShape(20.dp)
+                            RoundedCornerShape(24.dp)
                         )
                         .clickable(interactionSource = fabInteractionSource, indication = null) {
                             editingProductId = null
@@ -774,7 +772,7 @@ fun ProductsScreenContent(
                     .fillMaxWidth()
                     .background(AppColors.screenBg)
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                    .padding(horizontal = if (isTablet) 48.dp else 20.dp, vertical = 12.dp)
+                    .padding(horizontal = if (isTablet) 48.dp else 16.dp, vertical = 16.dp)
             ) {
                 SearchField(
                     value = searchQuery,
@@ -793,7 +791,7 @@ fun ProductsScreenContent(
                         searchQuery = newQuery
                     },
                     placeholder = "Search products",
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(32.dp),
                     trailingIcon = if (searchQuery.isNotEmpty()) {
                         {
                             IconButton(onClick = { searchQuery = "" }) {
@@ -830,9 +828,9 @@ fun ProductsScreenContent(
                     .padding(
                         start = if (isTablet) 24.dp else 16.dp,
                         end = if (isTablet) 24.dp else 16.dp,
-                        top = if (isTablet) 20.dp else 0.dp
+                        top = if (isTablet) 16.dp else 0.dp
                     ),
-                verticalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
             ) {
                 UiLoadStateNotice(
                     state = productsReadState,
@@ -868,7 +866,7 @@ fun ProductsScreenContent(
                         Text(
                             "No products configured yet.",
                             color = AppColors.textSecondary,
-                            fontSize = 14.sp
+                            fontSize = 13.sp
                         )
                     }
                 } else {
@@ -877,9 +875,9 @@ fun ProductsScreenContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectionController.toggleSelectAll(filteredProducts.map { it.id }) }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             val visibleProductIds = filteredProducts.map { it.id }
                             UniversalSelectionIndicator(
@@ -887,7 +885,7 @@ fun ProductsScreenContent(
                             )
                             Text(
                                 text = if (selectionController.isAllSelected(visibleProductIds)) "Deselect all" else "Select all",
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.textPrimary
                             )
@@ -898,8 +896,8 @@ fun ProductsScreenContent(
                         LazyVerticalGrid(
                             state = productsGridState,
                             columns = GridCells.Fixed(2),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalFadeEdges(productsGridState),
@@ -931,7 +929,7 @@ fun ProductsScreenContent(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.CenterEnd)
-                                                .offset(x = 7.dp)
+                                                .offset(x = 8.dp)
                                                 .height(76.dp)
                                                 .width(1.5.dp)
                                                 .background(AppColors.divider)
@@ -1095,7 +1093,8 @@ private fun ProductRow(
             .fillMaxWidth()
             .premiumCombinedClickable(
                 onClick = onOpenDetail,
-                onLongClick = onLongPress
+                onLongClick = onLongPress,
+                shape = RoundedCornerShape(16.dp)
             ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1107,9 +1106,9 @@ private fun ProductRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (selectionActive) {
                 UniversalSelectionIndicator(isSelected = isSelected)
@@ -1123,59 +1122,59 @@ private fun ProductRow(
                     Text(
                         text = product.name,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (isTablet) 18.sp else 15.sp,
+                        fontSize = if (isTablet) 16.sp else 16.sp,
                         color = AppColors.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "HSN: ${product.hsnCode.ifBlank { "N/A" }} | Unit: ${product.stockUnit.ifBlank { product.unit }}",
-                        fontSize = if (isTablet) 14.sp else 12.sp,
+                        fontSize = if (isTablet) 13.sp else 13.sp,
                         color = AppColors.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .background(statusColor, RoundedCornerShape(4.dp))
+                                .background(statusColor, RoundedCornerShape(8.dp))
                         )
                         Text(
                             text = "$statusText • $stock ${product.stockUnit.ifBlank { product.unit }}",
-                            fontSize = if (isTablet) 14.sp else 12.sp,
+                            fontSize = if (isTablet) 13.sp else 13.sp,
                             color = AppColors.textSecondary
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "Sale",
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             color = AppColors.textTertiary
                         )
                         Text(
                             text = Utils.formatIndianCurrency(product.saleRate),
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isTablet) 16.sp else 14.sp,
+                            fontSize = if (isTablet) 16.sp else 13.sp,
                             color = AppColors.textPrimary
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Purchase",
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             color = AppColors.textTertiary
                         )
                         Text(
                             text = Utils.formatIndianCurrency(product.purchaseRate),
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isTablet) 16.sp else 14.sp,
+                            fontSize = if (isTablet) 16.sp else 13.sp,
                             color = AppColors.textPrimary
                         )
                     }
@@ -1260,24 +1259,7 @@ fun ProductEditorScreenContent(
     // Claim scroll the unit list itself cannot use (incl. overscroll at
     // either end) so the page behind the card never moves while the user
     // is scrolling inside the card; touches outside still scroll the page.
-    val unitScrollBlocker = remember(unitScrollState) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val canConsume = if (available.y > 0f) {
-                    unitScrollState.canScrollBackward
-                } else {
-                    unitScrollState.canScrollForward
-                }
-                return if (canConsume) Offset.Zero else available
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset = available
-        }
-    }
+    val unitScrollBlocker = rememberBoundedListScrollBlocker(unitScrollState)
     var gstExpanded by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
 
@@ -1451,7 +1433,7 @@ fun ProductEditorScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(
@@ -1463,7 +1445,7 @@ fun ProductEditorScreenContent(
             Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = if (mode == ProductSheetMode.EDIT) "Edit Product" else "New Product",
-                fontSize = if (isTablet) 24.sp else 20.sp,
+                fontSize = if (isTablet) 25.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
@@ -1481,7 +1463,7 @@ fun ProductEditorScreenContent(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
-                .verticalFadeEdges(scrollState, bottomFadeHeight = 48.dp)
+                .verticalFadeEdges(scrollState, topFadeHeight = 48.dp, bottomFadeHeight = 48.dp)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1493,7 +1475,7 @@ fun ProductEditorScreenContent(
                 isExpanded = isCoreDetailsExpanded,
                 onToggle = { isCoreDetailsExpanded = !isCoreDetailsExpanded }
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ZbField(
                         value = editorState.name,
                         onValueChange = {
@@ -1540,12 +1522,12 @@ fun ProductEditorScreenContent(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 4.dp),
+                                    .padding(top = 8.dp),
                                 colors = CardDefaults.cardColors(
                                     containerColor = Surface.sectionHeaderBg
                                 ),
                                 elevation = CardDefaults.cardElevation(0.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, AppColors.border)
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -1555,9 +1537,9 @@ fun ProductEditorScreenContent(
                                             .background(AppColors.border)
                                             .padding(
                                                 start = 16.dp,
-                                                end = 16.dp + if (unitScrollable) 12.dp else 0.dp,
-                                                top = 10.dp,
-                                                bottom = 10.dp
+                                                end = 16.dp + if (unitScrollable) 16.dp else 0.dp,
+                                                top = 8.dp,
+                                                bottom = 8.dp
                                             ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -1566,13 +1548,13 @@ fun ProductEditorScreenContent(
                                             "Unit Name",
                                             color = AppColors.textPrimary,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
+                                            fontSize = 13.sp
                                         )
                                         Text(
                                             "Code",
                                             color = AppColors.textPrimary,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp
+                                            fontSize = 13.sp
                                         )
                                     }
                                     HorizontalDivider(color = AppColors.divider)
@@ -1588,13 +1570,13 @@ fun ProductEditorScreenContent(
                                                 fadeColor = AppColors.cardBg
                                             )
                                             .verticalListScrollbar(unitScrollState)
-                                            .padding(vertical = 4.dp)
+                                            .padding(vertical = 8.dp)
                                     ) {
                                         filteredUnits.forEachIndexed { index, (code, fullName) ->
                                             if (index > 0) {
                                                 HorizontalDivider(
                                                     color = AppColors.divider,
-                                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                                    modifier = Modifier.padding(horizontal = 16.dp)
                                                 )
                                             }
                                             Row(
@@ -1609,8 +1591,8 @@ fun ProductEditorScreenContent(
                                                         start = 16.dp,
                                                         end = 16.dp +
                                                                 if (unitScrollable) 12.dp else 0.dp,
-                                                        top = 10.dp,
-                                                        bottom = 10.dp
+                                                        top = 8.dp,
+                                                        bottom = 8.dp
                                                     ),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
@@ -1637,7 +1619,7 @@ fun ProductEditorScreenContent(
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         ZbField(
@@ -1705,7 +1687,7 @@ fun ProductEditorScreenContent(
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         DecimalField(
@@ -1746,7 +1728,7 @@ fun ProductEditorScreenContent(
                             Text(
                                 if (editorState.enableStockAlert) "Alert enabled when stock reaches threshold"
                                 else "Toggle on to set low stock warning threshold",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = AppColors.textSecondary
                             )
                         }
@@ -1759,7 +1741,7 @@ fun ProductEditorScreenContent(
                     }
 
                     if (editorState.enableStockAlert) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         DecimalField(
                             value = editorState.lowStockThreshold,
                             onValueChange = {
@@ -1780,9 +1762,9 @@ fun ProductEditorScreenContent(
                 isExpanded = isAdditionalDetailsExpanded,
                 onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
@@ -1834,7 +1816,7 @@ fun ProductEditorScreenContent(
                     validationMessage
                         ?: "Please fill required product name, sale price and purchase price before saving.",
                     color = AppColors.error,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             }
         }
@@ -1850,7 +1832,7 @@ fun ProductEditorScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
                 PrimaryButton(
                     label = when {
@@ -1900,6 +1882,13 @@ private fun CollapsibleSectionCard(
                             RoundedCornerShape(16.dp)
                         }
                     )
+                    .clip(
+                        if (isExpanded) {
+                            RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                        } else {
+                            RoundedCornerShape(16.dp)
+                        }
+                    )
                     .clickable(onClick = onToggle)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1912,7 +1901,7 @@ private fun CollapsibleSectionCard(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(AppColors.cardBg),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1923,24 +1912,24 @@ private fun CollapsibleSectionCard(
                             tint = AppColors.textPrimary
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text(
                             text = title,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary
                         )
                         Text(
                             text = subtitle,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     }
                 }
                 Text(
                     text = if (isExpanded) "−" else "+",
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary,
                     modifier = Modifier.padding(start = 8.dp)
@@ -1965,7 +1954,7 @@ private fun DecimalField(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = AppColors.labelText
         )
@@ -1986,7 +1975,7 @@ private fun DecimalField(
             textStyle = TextStyle(
                 color = AppColors.inputText,
                 fontFamily = InterFontFamily,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontFeatureSettings = "tnum"
             ),
             shape = RoundedCornerShape(16.dp),
@@ -2026,7 +2015,7 @@ fun ProductOptionalFields(
             modifier = modifier,
             text = "HSN/SAC Code (optional)",
             color = AppColors.labelText,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium
         )
         OutlinedTextField(
@@ -2037,7 +2026,7 @@ fun ProductOptionalFields(
             supportingText = {
                 Text(
                     "Optional. Required for GST invoices above Rs 5 Lakhs",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = AppColors.textTertiary
                 )
             },
@@ -2053,7 +2042,7 @@ fun ProductOptionalFields(
                 Text("Find HSN")
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
     Row(
@@ -2065,13 +2054,13 @@ fun ProductOptionalFields(
             Text(
                 "Batch Number",
                 color = AppColors.textPrimary,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 "For medicines, FMCG, food items",
                 color = AppColors.textTertiary,
-                fontSize = 11.sp
+                fontSize = 10.sp
             )
         }
         Switch(
@@ -2095,7 +2084,7 @@ fun ProductOptionalFields(
         )
     }
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2106,10 +2095,10 @@ fun ProductOptionalFields(
             Text(
                 "Expiry Date",
                 color = AppColors.textPrimary,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
-            Text("For perishables, medicines", color = AppColors.textTertiary, fontSize = 11.sp)
+            Text("For perishables, medicines", color = AppColors.textTertiary, fontSize = 10.sp)
         }
         Switch(
             checked = expiryEnabled,
@@ -2132,7 +2121,7 @@ fun ProductOptionalFields(
         )
     }
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2143,10 +2132,10 @@ fun ProductOptionalFields(
             Text(
                 "Serial Number Tracking",
                 color = AppColors.textPrimary,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
-            Text("For electronics, appliances", color = AppColors.textTertiary, fontSize = 11.sp)
+            Text("For electronics, appliances", color = AppColors.textTertiary, fontSize = 10.sp)
         }
         Switch(
             checked = serialEnabled,
@@ -2185,10 +2174,10 @@ fun HsnSearchDialog(
                         contentDescription = null,
                         tint = AppColors.textSecondary
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = "Search HSN / SAC",
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
                     )
@@ -2212,7 +2201,7 @@ fun HsnSearchDialog(
                         Text(
                             text = if (query.isBlank()) "Type a keyword to search HSN codes." else "No HSN results found.",
                             modifier = Modifier.padding(16.dp),
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = AppColors.textSecondary
                         )
                     } else {
@@ -2228,7 +2217,7 @@ fun HsnSearchDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(16.dp))
                                         .background(
                                             if (result == selectedResult) {
                                                 MaterialTheme.colorScheme.secondaryContainer
@@ -2243,7 +2232,7 @@ fun HsnSearchDialog(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = result.hsnCode,
-                                            fontSize = 17.sp,
+                                            fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AppColors.textPrimary
                                         )
@@ -2314,7 +2303,7 @@ fun LowStockScreen(
                 .weight(1f)
                 .padding(horizontal = 16.dp)
                 .verticalFadeEdges(lowStockListState),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
             item(key = "low_stock_header") {
@@ -2329,7 +2318,7 @@ fun LowStockScreen(
                                 AppColors.warning.copy(alpha = 0.3f),
                                 RoundedCornerShape(16.dp)
                             )
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -2341,11 +2330,11 @@ fun LowStockScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${items.size} items need attention",
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = AppColors.textPrimary
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     WizardTitle(
                         text = "Low & Out of Stock",
                         subtitle = "Reorder before your next dispatch cycle."
@@ -2382,7 +2371,7 @@ fun LowStockScreen(
                                     tint = if (product.currentStock <= 0.0) AppColors.error else AppColors.kpiWarning
                                 )
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = product.name,
@@ -2390,7 +2379,7 @@ fun LowStockScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppColors.textPrimary
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "Stock ${Utils.formatQtyCompact(product.currentStock)} · Reorder at ${
                                         Utils.formatQtyCompact(
@@ -2401,7 +2390,7 @@ fun LowStockScreen(
                                     color = AppColors.textSecondary
                                 )
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(16.dp))
@@ -2431,8 +2420,8 @@ fun LowStockScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 SecondaryButton(
                     label = "Dismiss",

@@ -3,8 +3,7 @@ package com.mavo.app.ui
 import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MenuItemColors
@@ -12,6 +11,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -19,21 +20,96 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.composables.icons.lucide.*
+import com.composables.icons.lucide.ArrowDown
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.ArrowUpDown
+import com.composables.icons.lucide.BadgePercent
+import com.composables.icons.lucide.Banknote
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.Building2
+import com.composables.icons.lucide.Calculator
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.ChartColumn
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.ClipboardList
+import com.composables.icons.lucide.Clock
+import com.composables.icons.lucide.CreditCard
+import com.composables.icons.lucide.Database
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.FileText
+import com.composables.icons.lucide.Filter
+import com.composables.icons.lucide.Github
+import com.composables.icons.lucide.Hash
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.ImagePlus
+import com.composables.icons.lucide.IndianRupee
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Landmark
+import com.composables.icons.lucide.Linkedin
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mail
+import com.composables.icons.lucide.Map
+import com.composables.icons.lucide.MapPin
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Package
+import com.composables.icons.lucide.Paperclip
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Percent
+import com.composables.icons.lucide.Phone
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Printer
+import com.composables.icons.lucide.Receipt
+import com.composables.icons.lucide.ReceiptText
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.ScrollText
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Send
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.Shield
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.ShoppingCart
+import com.composables.icons.lucide.Store
+import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Tag
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.TrendingUp
+import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.Truck
+import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.User
+import com.composables.icons.lucide.Users
+import com.composables.icons.lucide.Wallet
+import com.composables.icons.lucide.X
+import com.composables.icons.lucide.Zap
 import com.mavo.app.R
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class AppTheme(
@@ -65,7 +141,7 @@ data class AppTheme(
             accentLight = Color(0xFFE7FFB8),
             textPrimary = Color(0xFF1A1D20),
             textSecondary = Color(0xFF495057),
-            textTertiary = Color(0xFF6C757D),
+            textTertiary = Color(0xFF5C636A),
             statusBarColor = Color(0xFFF9F9F6),
             statusBarDarkIcons = true
         )
@@ -220,7 +296,11 @@ fun MavoTheme(
     )
 
     CompositionLocalProvider(
-        LocalAppTheme provides appTheme
+        LocalAppTheme provides appTheme,
+        // Every Material 3 component (icon buttons, chips, tabs, switches)
+        // gets a touch target of at least 48dp — larger than the 44dp
+        // platform minimum, and independent of the glyph size inside it.
+        LocalMinimumInteractiveComponentSize provides DimensionTokens.minTouchTarget
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -259,49 +339,58 @@ fun mavoInputColors(): TextFieldColors = MavoTextFieldDefaults.colors()
 /**
  * Spacing and gap design tokens for consistent component layouts.
  * Change values here to update spacing, gaps, and margins globally.
- * Samsung One UI-inspired rhythm: 20dp screen/card inset, 16dp card gap,
- * 24dp section gap (all on the 4dp grid).
+ *
+ * 8pt spacing theory (single scale for the whole app):
+ * - Every margin, padding and gap is a multiple of 8: 8 / 16 / 24 / 32 / 48.
+ * - 8dp inside a group (related elements), 24dp between groups.
+ * - ONE outer screen margin (16dp) so every surface lines up on the same edge.
+ * - Cards get equal padding on every side (16dp).
+ * - Primary actions sit low / large for thumbs; touch targets >= 48dp
+ *   (see DimensionTokens.minTouchTarget — the target, not the icon glyph).
+ * Only exception: [hairline] 1dp, used for borders, never for spacing.
  */
 object LayoutTokens {
     val hairline: Dp = 1.dp
-    val micro: Dp = 4.dp
+    val micro: Dp = 8.dp
     val small: Dp = 8.dp
-    val medium: Dp = 12.dp
+    val medium: Dp = 16.dp
     val large: Dp = 16.dp
     val xl: Dp = 24.dp
     val xxl: Dp = 32.dp
     val xxxl: Dp = 48.dp
     val minTouchTarget: Dp = 48.dp
 
-    val paneGap: Dp = 16.dp
-    val compactPaneGap: Dp = 12.dp
+    val paneGap: Dp = 24.dp
+    val compactPaneGap: Dp = 16.dp
 
-    val screenPadding: Dp = 20.dp
-    val cardPadding: Dp = 20.dp
+    val screenPadding: Dp = 16.dp
+    val cardPadding: Dp = 16.dp
     val cardCompactPadding: Dp = 16.dp
-    val cardGap: Dp = 16.dp
+    val cardGap: Dp = 24.dp
     val itemGap: Dp = 8.dp
     val iconGap: Dp = 8.dp
     val rowGap: Dp = 8.dp
     val sectionGap: Dp = 24.dp
-    val dialogPadding: Dp = 24.dp
+    val dialogPadding: Dp = 16.dp
 }
 
 /**
- * Corner radii and shape design tokens.
- * One UI scale: small controls stay tight (8/12), cards open up to 20dp,
- * dialogs/sheets to 28dp, and pressable controls (buttons, chips, nav
- * indicators) are fully-rounded pills.
+ * Corner radii and shape design tokens. Radii sit on the same 8pt grid
+ * as spacing (8 / 16 / 24 / 32, plus fully-rounded pills).
+ * Concentric rule: inner radius = outer radius − padding, so nested
+ * corners stay parallel — card 24 with 16 padding → inner 8 ([xs]);
+ * dialog/sheet 32 with 16 padding → inner 16 ([inputRadius]).
+ * Pressable controls (buttons, chips, nav indicators) are pills.
  */
 object ShapeTokens {
     val none: Dp = 0.dp
-    val xs: Dp = 4.dp
+    val xs: Dp = 8.dp
     val small: Dp = 8.dp
-    val medium: Dp = 12.dp
+    val medium: Dp = 16.dp
     val navItem: Dp = 999.dp
-    val large: Dp = 20.dp
+    val large: Dp = 24.dp
     val xl: Dp = 24.dp
-    val xxl: Dp = 28.dp
+    val xxl: Dp = 32.dp
     val pill: Dp = 999.dp
 
     val cardRadius: Dp = large
@@ -339,17 +428,18 @@ object IconTokens {
 
 /**
  * Dimension tokens for heights, widths, borders, touch targets.
- * Primary controls are 56dp (One UI / Material large-button height);
- * nothing interactive sits below the 48dp touch-target floor except
- * compact 40dp toolbar actions.
+ * Primary controls are 56dp (One UI / Material large-button height).
+ * Every interactive element has a touch target of at least 48dp —
+ * the target is the full tappable area (and takes the component's own
+ * shape), never just the icon glyph inside it.
  */
 object DimensionTokens {
     val borderThin: Dp = 1.dp
     val borderThick: Dp = 2.dp
-    val buttonHeightSmall: Dp = 40.dp
+    val buttonHeightSmall: Dp = 48.dp
     val buttonHeightMedium: Dp = 48.dp
     val buttonHeightLarge: Dp = 56.dp
-    val buttonHeightHero: Dp = 60.dp
+    val buttonHeightHero: Dp = 64.dp
     val inputHeight: Dp = 56.dp
     val minTouchTarget: Dp = 48.dp
     val barHeight: Dp = 56.dp
@@ -375,37 +465,41 @@ object ElevationTokens {
 
 /**
  * Font size and line height design tokens for text hierarchy.
+ * Type scale grows by a fixed ratio of 1.25 per step:
+ * 10 → 13 → 16 → 20 → 25 → 31 → 39 sp (rounded).
+ * Line height is ~1.5× the font size at every step.
+ * Body text colours elsewhere in this file meet WCAG AA 4.5:1.
  */
 object TextSizeTokens {
     val micro: TextUnit = 10.sp
-    val caption: TextUnit = 11.sp
-    val bodySmall: TextUnit = 12.sp
-    val bodyMedium: TextUnit = 14.sp
+    val caption: TextUnit = 13.sp
+    val bodySmall: TextUnit = 13.sp
+    val bodyMedium: TextUnit = 16.sp
     val bodyLarge: TextUnit = 16.sp
-    val titleSmall: TextUnit = 14.sp
-    val titleMedium: TextUnit = 16.sp
-    val titleLarge: TextUnit = 18.sp
-    val headlineSmall: TextUnit = 18.sp
-    val headlineMedium: TextUnit = 20.sp
-    val headlineLarge: TextUnit = 24.sp
-    val displaySmall: TextUnit = 24.sp
-    val displayMedium: TextUnit = 28.sp
-    val displayLarge: TextUnit = 32.sp
+    val titleSmall: TextUnit = 16.sp
+    val titleMedium: TextUnit = 20.sp
+    val titleLarge: TextUnit = 20.sp
+    val headlineSmall: TextUnit = 20.sp
+    val headlineMedium: TextUnit = 25.sp
+    val headlineLarge: TextUnit = 25.sp
+    val displaySmall: TextUnit = 31.sp
+    val displayMedium: TextUnit = 31.sp
+    val displayLarge: TextUnit = 39.sp
 
-    val microLineHeight: TextUnit = 14.sp
-    val captionLineHeight: TextUnit = 16.sp
-    val bodySmallLineHeight: TextUnit = 16.sp
-    val bodyMediumLineHeight: TextUnit = 20.sp
+    val microLineHeight: TextUnit = 15.sp
+    val captionLineHeight: TextUnit = 20.sp
+    val bodySmallLineHeight: TextUnit = 20.sp
+    val bodyMediumLineHeight: TextUnit = 24.sp
     val bodyLargeLineHeight: TextUnit = 24.sp
-    val titleSmallLineHeight: TextUnit = 20.sp
-    val titleMediumLineHeight: TextUnit = 22.sp
-    val titleLargeLineHeight: TextUnit = 28.sp
-    val headlineSmallLineHeight: TextUnit = 24.sp
-    val headlineMediumLineHeight: TextUnit = 28.sp
-    val headlineLargeLineHeight: TextUnit = 32.sp
-    val displaySmallLineHeight: TextUnit = 32.sp
-    val displayMediumLineHeight: TextUnit = 36.sp
-    val displayLargeLineHeight: TextUnit = 40.sp
+    val titleSmallLineHeight: TextUnit = 24.sp
+    val titleMediumLineHeight: TextUnit = 30.sp
+    val titleLargeLineHeight: TextUnit = 30.sp
+    val headlineSmallLineHeight: TextUnit = 30.sp
+    val headlineMediumLineHeight: TextUnit = 38.sp
+    val headlineLargeLineHeight: TextUnit = 38.sp
+    val displaySmallLineHeight: TextUnit = 47.sp
+    val displayMediumLineHeight: TextUnit = 47.sp
+    val displayLargeLineHeight: TextUnit = 59.sp
 }
 
 // ---------------------------------------------------------------------------
@@ -439,7 +533,7 @@ object Ink {
     val charcoal = Color(0xFF1A1D20)
     val slate = Color(0xFF2B3035)
     val neutralDark = Color(0xFF495057)
-    val muted = Color(0xFF6C757D)
+    val muted = Color(0xFF5C636A)
     val darkAccent = Color(0xFF0B0E11)
     val borderDark = Color(0xFF212529)
 }
@@ -460,13 +554,13 @@ object BrandColors {
 object Semantic {
     // Foregrounds lighten in dark mode so text on the dark tints clears
     // the 4.5:1 contrast floor (the light primaries fail it on obsidian).
-    val success get() = if (isDarkMode()) Color(0xFF63D69B) else Color(0xFF198754)
+    val success get() = if (isDarkMode()) Color(0xFF63D69B) else Color(0xFF146C43)
     val successBg get() = if (isDarkMode()) Color(0xFF0F2B1E) else Color(0xFFD1E7DD)
-    val error get() = if (isDarkMode()) Color(0xFFFF8A94) else Color(0xFFDC3545)
+    val error get() = if (isDarkMode()) Color(0xFFFF8A94) else Color(0xFFB02A37)
     val errorBg get() = if (isDarkMode()) Color(0xFF33161B) else Color(0xFFF8D7DA)
     val warning get() = if (isDarkMode()) Color(0xFFFFC94D) else Color(0xFF8A6100)
     val warningBg get() = if (isDarkMode()) Color(0xFF4D3D12) else Color(0xFFFFF3CD)
-    val info get() = if (isDarkMode()) Color(0xFF6EA8FE) else Color(0xFF0D6EFD)
+    val info get() = if (isDarkMode()) Color(0xFF6EA8FE) else Color(0xFF0A58CA)
     val infoBg get() = if (isDarkMode()) Color(0xFF152A4A) else Color(0xFFCFE2FF)
 
     val debit get() = error
@@ -524,7 +618,7 @@ object TextColors {
     // 30% Structural hierarchy, theme-aware getters.
     val primary get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
     val secondary get() = if (isDarkMode()) Color(0xFF868E99) else Color(0xFF495057)
-    val tertiary get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF6C757D)
+    val tertiary get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF5C636A)
     val onPrimary get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFF121212)
     val onDark get() = if (isDarkMode()) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
     val disabled get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFFADB5BD)
@@ -545,7 +639,10 @@ object ThemeColors {
     // the dark-mode ground): deeper than the Cancel button's section-header
     // grey, lighter than the old near-black ground.
     val deleteBg get() = Color(0xFF39404A)
-    val deleteContent get() = Semantic.error
+
+    // Bright red on the dark-slate ground in both modes (the light-mode
+    // Semantic.error shade is too dark against this ground for 4.5:1 text).
+    val deleteContent get() = Color(0xFFFF8A94)
     val progressActive get() = if (isDarkMode()) Color(0xFFE3E6EA) else Ink.jet
     val chipSelectedBg get() = if (isDarkMode()) Color(0xFF2E343E) else Ink.darkAccent
     val chipSelectedContent get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFFFFFFFF)
@@ -612,7 +709,7 @@ object AppColors {
     val primary get() = theme.accentPrimary
     val primaryDark get() = Color(0xFF44770B)
     val primaryLight get() = theme.accentLight
-    val primaryText get() = if (theme.isDark) Color(0xFFB5F75E) else Color(0xFF5C9E10)
+    val primaryText get() = if (theme.isDark) Color(0xFFB5F75E) else Color(0xFF44770B)
 
     val border get() = Surface.borderLight
     val borderFocus get() = Surface.inputBorderFocus
@@ -771,64 +868,64 @@ val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
+        fontSize = 39.sp,
+        lineHeight = 59.sp,
         letterSpacing = (-0.5).sp
     ),
     displayMedium = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
+        fontSize = 31.sp,
+        lineHeight = 47.sp,
         letterSpacing = (-0.3).sp
     ),
     displaySmall = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontSize = 31.sp,
+        lineHeight = 47.sp,
         letterSpacing = 0.sp
     ),
     headlineLarge = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontSize = 25.sp,
+        lineHeight = 38.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
+        fontSize = 25.sp,
+        lineHeight = 38.sp,
         letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        lineHeight = 30.sp,
         letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
-        lineHeight = 28.sp,
+        lineHeight = 30.sp,
         letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp,
+        lineHeight = 24.sp,
         letterSpacing = (-0.1).sp
     ),
     titleSmall = TextStyle(
         fontFamily = ManropeFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.sp
     ),
     bodyLarge = TextStyle(
@@ -842,16 +939,16 @@ val Typography = Typography(
     bodyMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     bodySmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
@@ -859,23 +956,23 @@ val Typography = Typography(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
+        fontSize = 10.sp,
+        lineHeight = 15.sp,
         letterSpacing = 0.2.sp,
         fontFeatureSettings = "tnum"
     )
