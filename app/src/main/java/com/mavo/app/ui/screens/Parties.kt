@@ -1984,7 +1984,7 @@ private fun PartyFormBody(
                 if (showError) {
                     Text(
                         "Please fill in all mandatory (*) fields correctly.",
-                        color = Color.Red,
+                        color = AppColors.error,
                         fontSize = 13.sp
                     )
                 }

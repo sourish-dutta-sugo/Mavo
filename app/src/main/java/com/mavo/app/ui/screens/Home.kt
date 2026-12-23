@@ -1457,14 +1457,14 @@ private fun CompactKpiCard(
                 )
                 val chartColor = when (details.title) {
                     "Profit", "Gross margin" -> if (details.amount.startsWith("-")) AppColors.error else AppColors.success
-                    "Sales" -> Color(0xFF8CC084)
-                    "Receivables" -> Color(0xFF5FA85F)
-                    "Purchase" -> Color(0xFFE57373)
+                    "Sales" -> AppColors.primary
+                    "Receivables" -> AppColors.success
+                    "Purchase" -> AppColors.error
                     "Payables" -> AppColors.error
-                    "Cash Account" -> Color(0xFF2F9E6E)
-                    "Bank & UPI" -> Color(0xFF689F38)
-                    "Inventory" -> Color(0xFFA3B18A)
-                    "GST" -> Color(0xFF9CCC65)
+                    "Cash Account" -> AppColors.success
+                    "Bank & UPI" -> AppColors.primary
+                    "Inventory" -> AppColors.textSecondary
+                    "GST" -> AppColors.primary
                     else -> AppColors.textSecondary
                 }
                 Box(

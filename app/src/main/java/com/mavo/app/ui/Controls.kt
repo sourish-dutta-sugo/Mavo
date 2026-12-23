@@ -2173,7 +2173,7 @@ private fun DeleteConfirmSheet(
                     shape = ShapeTokens.pillShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ThemeColors.deleteBg,
-                        contentColor = Semantic.error
+                        contentColor = ThemeColors.deleteContent
                     )
                 ) {
                     Text("Delete", style = MaterialTheme.typography.labelLarge)

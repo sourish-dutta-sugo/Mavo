@@ -48,8 +48,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -82,7 +82,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -843,7 +842,7 @@ fun ProductsScreenContent(
                             .fillMaxWidth()
                             .border(
                                 1.dp,
-                                AppColors.warning.copy(alpha = 0.5f),
+                                AppColors.warning,
                                 RoundedCornerShape(16.dp)
                             )
                             .clickable { onNavigateToLowStock() },
@@ -1646,7 +1645,7 @@ fun ProductEditorScreenContent(
                                 },
                                 label = "Tax rate (%)",
                                 modifier = fillMaxWidth
-                                    .menuAnchor(fillMaxWidth.type, enabled)
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                     .focusRequester(gstFocusRequester),
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
@@ -2309,7 +2308,7 @@ fun LowStockScreen(
                             .background(AppColors.warningBg)
                             .border(
                                 1.dp,
-                                AppColors.warning.copy(alpha = 0.3f),
+                                AppColors.warning,
                                 RoundedCornerShape(16.dp)
                             )
                             .padding(horizontal = 16.dp, vertical = 16.dp),

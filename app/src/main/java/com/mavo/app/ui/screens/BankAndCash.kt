@@ -346,10 +346,8 @@ fun BankCashScreenContent(
                                                 modifier = Modifier
                                                     .size(if (isTablet) 42.dp else 36.dp)
                                                     .background(
-                                                        if (tx.type == "RECEIPT") AppColors.success.copy(
-                                                            alpha = 0.12f
-                                                        )
-                                                        else AppColors.error.copy(alpha = 0.12f),
+                                                        if (tx.type == "RECEIPT") AppColors.successBg
+                                                        else AppColors.errorBg,
                                                         shape = RoundedCornerShape(if (isTablet) 8.dp else 8.dp)
                                                     ),
                                                 contentAlignment = Alignment.Center
@@ -474,7 +472,7 @@ private fun AddTransactionForm(
                         onClick = { type = "PAYMENT" },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (type == "PAYMENT") AppColors.error.copy(alpha = 0.1f) else Color.Transparent
+                            containerColor = if (type == "PAYMENT") AppColors.errorBg else Color.Transparent
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             width = if (type == "PAYMENT") 2.dp else if (isTablet) 1.dp else 0.dp,
@@ -492,7 +490,7 @@ private fun AddTransactionForm(
                         onClick = { type = "RECEIPT" },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (type == "RECEIPT") AppColors.success.copy(alpha = 0.1f) else Color.Transparent
+                            containerColor = if (type == "RECEIPT") AppColors.successBg else Color.Transparent
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             width = if (type == "RECEIPT") 2.dp else if (isTablet) 1.dp else 0.dp,
@@ -619,7 +617,7 @@ private fun AddTransactionForm(
                 if (showError) {
                     Text(
                         "Please fill in the amount with valid number values.",
-                        color = Color.Red,
+                        color = AppColors.error,
                         fontSize = 13.sp
                     )
                 }

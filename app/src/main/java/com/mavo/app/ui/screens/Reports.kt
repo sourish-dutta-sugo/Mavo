@@ -1782,7 +1782,7 @@ internal fun TrialBalanceView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(AppColors.warning.copy(alpha = 0.12f))
+                    .background(AppColors.warningBg)
                     .padding(16.dp)
             ) {
                 Text(
@@ -2317,7 +2317,7 @@ fun BalanceSheetView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(AppColors.warning.copy(alpha = 0.12f))
+                    .background(AppColors.warningBg)
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -3453,7 +3453,7 @@ private fun MinimalReportCard(
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     if (series.size >= 2) {
-                        val violet = Color(0xFF7A68B8)
+                        val accent = AppColors.primary
                         val rawMin = series.minOrNull() ?: 0.0
                         val rawMax = series.maxOrNull() ?: 0.0
                         val rawRange = (rawMax - rawMin).coerceAtLeast(1.0)
@@ -3480,7 +3480,7 @@ private fun MinimalReportCard(
                             val barHeight = frac * size.height
                             val x = slotWidth * index + (slotWidth - barWidth) / 2f
                             drawRect(
-                                color = violet.copy(alpha = 0.55f + 0.45f * frac),
+                                color = accent.copy(alpha = 0.55f + 0.45f * frac),
                                 topLeft = Offset(x, size.height - barHeight),
                                 size = Size(barWidth, barHeight)
                             )

@@ -5059,7 +5059,7 @@ fun NewVoucherScreen(
                                 onNavigateBack()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.success)
                     ) {
                         Icon(
                             imageVector = AppIcons.Share,

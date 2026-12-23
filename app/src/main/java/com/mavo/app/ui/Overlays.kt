@@ -1266,7 +1266,6 @@ private fun HoldToDeleteButton(
     val currentOnHoldComplete by rememberUpdatedState(onHoldComplete)
     val currentOnIdleTimeout by rememberUpdatedState(onIdleTimeout)
     val isHolding by remember { derivedStateOf { progress.value > 0f } }
-    val pastHalf by remember { derivedStateOf { progress.value > 0.5f } }
     val tenthsRemaining by remember {
         derivedStateOf {
             (((1f - progress.value) * HOLD_TO_DELETE_MS) / 100f).toInt().coerceAtLeast(0)
@@ -1348,7 +1347,7 @@ private fun HoldToDeleteButton(
                 else -> "Press and hold for 4 seconds to delete data"
             },
             color = if (armed && !deleting) {
-                if (pastHalf) Color.White else AppColors.error
+                if (isHolding) Color.White else AppColors.error
             } else Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,

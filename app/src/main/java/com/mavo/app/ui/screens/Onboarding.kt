@@ -249,7 +249,7 @@ private fun OnboardingNotesScreen(
             confirmButton = {
                 Button(
                     onClick = { readingDoc = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.error)
                 ) {
                     Text("Close", color = Color.White)
                 }

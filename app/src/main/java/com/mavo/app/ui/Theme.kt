@@ -235,10 +235,10 @@ fun MavoTheme(
             surfaceTint = appTheme.backgroundSecondary,
             outline = Color(0xFF3B424D),
             outlineVariant = Color(0xFF2E343D),
-            error = Color(0xFFDC3545),
-            onError = Color(0xFFFFFFFF),
-            errorContainer = Color(0xFFF8D7DA),
-            onErrorContainer = Color(0xFF842029),
+            error = Warning.red,
+            onError = Warning.onRed,
+            errorContainer = Warning.red,
+            onErrorContainer = Warning.onRed,
             scrim = Color(0xFF0B0D0F),
             inverseSurface = Color(0xFFE3E6EA),
             inverseOnSurface = Color(0xFF121212),
@@ -274,10 +274,10 @@ fun MavoTheme(
             surfaceTint = appTheme.backgroundSecondary,    // kill lime tonal tint on elevation
             outline = Color(0xFFCED4DA),                   // Border Subtle
             outlineVariant = Color(0xFFDEE2E6),            // Border Light
-            error = Color(0xFFDC3545),
-            onError = Color(0xFFFFFFFF),
-            errorContainer = Color(0xFFF8D7DA),
-            onErrorContainer = Color(0xFF842029),
+            error = Warning.red,
+            onError = Warning.onRed,
+            errorContainer = Warning.red,
+            onErrorContainer = Warning.onRed,
             scrim = Color(0xFF121212),
             inverseSurface = Color(0xFF121212),
             inverseOnSurface = Color(0xFFF9F9F6),
@@ -548,20 +548,40 @@ object BrandColors {
     val mangoPunch get() = Lime.lime400
 }
 
-// Accounting status colors remain separate utility tokens paired with text/icons.
-// Foregrounds are the spec primaries; badge text uses the darker paired shade
-// from the same tint families because the bright primaries fail 4.5:1 on their tints.
+/**
+ * The only non-neutral hues allowed in the app: one solid colour per warning
+ * level. No light/dark variants, no tints, no extra shades — the same solid
+ * value is used everywhere, in both themes.
+ *
+ * - [red]    proper red     (error / danger / negative)
+ * - [yellow] darker yellow  (warning / pending / attention)
+ * - [green]  proper green   (success / positive / paid)
+ *
+ * Each fill pairs with a fixed readable foreground ([onRed] / [onYellow] /
+ * [onGreen]); the warning colours are never used as a background without it.
+ */
+object Warning {
+    val red = Color(0xFFD32F2F)
+    val yellow = Color(0xFFB8860B)
+    val green = Color(0xFF2E7D32)
+
+    val onRed = Color(0xFFFFFFFF)
+    val onYellow = Color(0xFF000000)
+    val onGreen = Color(0xFFFFFFFF)
+}
+
+// Accounting status colors: one solid warning colour each, always paired with
+// a neutral (white/black shade) background so text and icons stay readable in
+// both themes. No tinted backgrounds and no per-mode shade variants.
 object Semantic {
-    // Foregrounds lighten in dark mode so text on the dark tints clears
-    // the 4.5:1 contrast floor (the light primaries fail it on obsidian).
-    val success get() = if (isDarkMode()) Color(0xFF63D69B) else Color(0xFF146C43)
-    val successBg get() = if (isDarkMode()) Color(0xFF0F2B1E) else Color(0xFFD1E7DD)
-    val error get() = if (isDarkMode()) Color(0xFFFF8A94) else Color(0xFFB02A37)
-    val errorBg get() = if (isDarkMode()) Color(0xFF33161B) else Color(0xFFF8D7DA)
-    val warning get() = if (isDarkMode()) Color(0xFFFFC94D) else Color(0xFF8A6100)
-    val warningBg get() = if (isDarkMode()) Color(0xFF4D3D12) else Color(0xFFFFF3CD)
-    val info get() = if (isDarkMode()) Color(0xFF6EA8FE) else Color(0xFF0A58CA)
-    val infoBg get() = if (isDarkMode()) Color(0xFF152A4A) else Color(0xFFCFE2FF)
+    val success get() = Warning.green
+    val successBg get() = Surface.sectionHeaderBg
+    val error get() = Warning.red
+    val errorBg get() = Surface.sectionHeaderBg
+    val warning get() = Warning.yellow
+    val warningBg get() = Surface.sectionHeaderBg
+    val info get() = Lime.lime700
+    val infoBg get() = Surface.tintedStrong
 
     val debit get() = error
     val debitBg get() = errorBg
@@ -570,12 +590,12 @@ object Semantic {
 
     val balancePositive get() = success
     val balanceNegative get() = error
-    val balanceNeutral get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
+    val balanceNeutral get() = TextColors.primary
 
     val chartIncome get() = success
     val chartExpense get() = error
     val chartPending get() = warning
-    val chartNeutral get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF495057)
+    val chartNeutral get() = TextColors.secondary
 }
 
 object Surface {
@@ -628,43 +648,43 @@ object TextColors {
 /**
  * Theme-aware action colours. Utility buttons invert per mode (dark pill with
  * white text in light, light-accent pill with obsidian text in dark — spec
- * §3.3.1); delete buttons keep a dark ground with red text in both modes;
+ * §3.3.1); delete buttons use the solid warning red with white content;
  * progress uses Jet in light and Crisp White in dark.
  */
 object ThemeColors {
     val utilityBg get() = if (isDarkMode()) Color(0xFFD8DBDF) else Ink.darkAccent
     val utilityContent get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFFFFFFF)
 
-    // Dark-slate ground with red text in both modes (light mode matches
-    // the dark-mode ground): deeper than the Cancel button's section-header
-    // grey, lighter than the old near-black ground.
-    val deleteBg get() = Color(0xFF39404A)
-
-    // Bright red on the dark-slate ground in both modes (the light-mode
-    // Semantic.error shade is too dark against this ground for 4.5:1 text).
-    val deleteContent get() = Color(0xFFFF8A94)
+    // Solid warning red ground with white content: the one red, no shades.
+    val deleteBg get() = Warning.red
+    val deleteContent get() = Warning.onRed
     val progressActive get() = if (isDarkMode()) Color(0xFFE3E6EA) else Ink.jet
     val chipSelectedBg get() = if (isDarkMode()) Color(0xFF2E343E) else Ink.darkAccent
     val chipSelectedContent get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFFFFFFFF)
 }
 
+// Neutral chip ground + one solid warning colour for the label. The colour is
+// never duplicated into a background tint, so a badge text token also reads
+// correctly when used on its own over a neutral surface.
 object Badge {
-    val saleBg = Color(0xFFD1E7DD)
-    val saleText = Color(0xFF146C43)
-    val purchaseBg = Color(0xFFF8D7DA)
-    val purchaseText = Color(0xFF842029)
-    val receiptBg = Color(0xFFFFF3CD)
-    val receiptText = Color(0xFF664D03)
-    val paymentBg = Color(0xFFF1F3F5)
-    val paymentText = Color(0xFF1A1D20)
-    val returnBg = Color(0xFFF8D7DA)
-    val returnText = Color(0xFF842029)
-    val overdueBg = Color(0xFFF8D7DA)
-    val overdueText = Color(0xFF842029)
-    val partialBg = Color(0xFFFFF3CD)
-    val partialText = Color(0xFF664D03)
-    val paidBg = Color(0xFFD1E7DD)
-    val paidText = Color(0xFF146C43)
+    private val chipBg get() = Surface.sectionHeaderBg
+
+    val saleBg get() = chipBg
+    val saleText get() = Warning.green
+    val purchaseBg get() = chipBg
+    val purchaseText get() = Warning.red
+    val receiptBg get() = chipBg
+    val receiptText get() = Warning.yellow
+    val paymentBg get() = chipBg
+    val paymentText get() = TextColors.primary
+    val returnBg get() = chipBg
+    val returnText get() = Warning.red
+    val overdueBg get() = chipBg
+    val overdueText get() = Warning.red
+    val partialBg get() = chipBg
+    val partialText get() = Warning.yellow
+    val paidBg get() = chipBg
+    val paidText get() = Warning.green
 }
 
 object AppColors {
@@ -693,15 +713,12 @@ object AppColors {
     val textOnDark get() = if (theme.isDark) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
     val textDisabled get() = if (theme.isDark) Color(0xFF5D646E) else Color(0xFFADB5BD)
 
-    // KPI amount colours: light mode keeps the saturated semantic hues;
-    // dark mode tones them down (positive reads white, negative/warning
-    // soft muted shades) so they don't scream against the dark canvas.
-    // Lime accent is unaffected.
-    val kpiPositive get() = if (theme.isDark) Color(0xFFF0F1F3) else success
-    val kpiNegative get() = if (theme.isDark) Color(0xFFE2959B) else error
-    val kpiWarning get() = if (theme.isDark) Color(0xFFDCC084) else warning
-    val kpiCash get() = if (theme.isDark) kpiPositive else Color(0xFF1A5C4B)
-    val kpiBank get() = if (theme.isDark) kpiPositive else Color(0xFF22755F)
+    // KPI amount colours: the same solid warning colours in both themes.
+    val kpiPositive get() = success
+    val kpiNegative get() = error
+    val kpiWarning get() = warning
+    val kpiCash get() = TextColors.primary
+    val kpiBank get() = TextColors.secondary
 
     // Filled-container accent (buttons, FABs, tracks): Lime-500 flow CTA.
     // For text/icons/links on light surfaces use primaryText (Lime-700) —

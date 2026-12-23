@@ -1575,9 +1575,7 @@ fun voucherBadgeColor(type: String): Color = when (type) {
     "SALE", "RECEIPT", "INCOME", "BILLS_RECEIVABLE" -> AppColors.success
     "PURCHASE", "PAYMENT", "EXPENSE", "BILLS_PAYABLE" -> AppColors.error
     "QUOTATION", "SALES_ORDER", "PURCHASE_ORDER", "PROFORMA", "INQUIRY" -> AppColors.warning
-    "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> Color(
-        0xFF0F766E
-    )
+    "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> AppColors.primaryText
 
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
     "PETTY_CASH" -> AppColors.primaryText
