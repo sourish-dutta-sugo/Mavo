@@ -568,6 +568,12 @@ fun Modifier.verticalFadeEdges(
     )
     return drawWithContent {
         drawContent()
+        // This node sits inside verticalScroll, so size here is the full
+        // content height and (0,0) is the content top — the viewport edges
+        // are at the current scroll offset. Drawing at 0/size.height put
+        // both fades at the content ends, i.e. never visible.
+        val scrollY = state.value.toFloat()
+        val viewportH = if (state.viewportSize > 0) state.viewportSize.toFloat() else size.height
         val topFadeH = topFadeHeight.toPx()
         val bottomFadeH = bottomFadeHeight.toPx()
         if (topAlpha > 0.01f) {
@@ -577,10 +583,10 @@ fun Modifier.verticalFadeEdges(
                         fadeColor.copy(alpha = 0.92f * topAlpha),
                         fadeColor.copy(alpha = 0f)
                     ),
-                    startY = 0f,
-                    endY = topFadeH
+                    startY = scrollY,
+                    endY = scrollY + topFadeH
                 ),
-                topLeft = Offset.Zero,
+                topLeft = Offset(0f, scrollY),
                 size = Size(size.width, topFadeH)
             )
         }
@@ -591,10 +597,10 @@ fun Modifier.verticalFadeEdges(
                         fadeColor.copy(alpha = 0f),
                         fadeColor.copy(alpha = 0.92f * bottomAlpha)
                     ),
-                    startY = size.height - bottomFadeH,
-                    endY = size.height
+                    startY = scrollY + viewportH - bottomFadeH,
+                    endY = scrollY + viewportH
                 ),
-                topLeft = Offset(0f, size.height - bottomFadeH),
+                topLeft = Offset(0f, scrollY + viewportH - bottomFadeH),
                 size = Size(size.width, bottomFadeH)
             )
         }
@@ -775,6 +781,9 @@ fun Modifier.horizontalFadeEdges(
     )
     return drawWithContent {
         drawContent()
+        // Same inside-horizontalScroll offsetting as verticalFadeEdges above.
+        val scrollX = state.value.toFloat()
+        val viewportW = if (state.viewportSize > 0) state.viewportSize.toFloat() else size.width
         val fadeW = 32.dp.toPx()
         if (startAlpha > 0.01f) {
             drawRect(
@@ -783,10 +792,10 @@ fun Modifier.horizontalFadeEdges(
                         fadeColor.copy(alpha = 0.92f * startAlpha),
                         fadeColor.copy(alpha = 0f)
                     ),
-                    startX = 0f,
-                    endX = fadeW
+                    startX = scrollX,
+                    endX = scrollX + fadeW
                 ),
-                topLeft = Offset.Zero,
+                topLeft = Offset(scrollX, 0f),
                 size = Size(fadeW, size.height)
             )
         }
@@ -797,10 +806,10 @@ fun Modifier.horizontalFadeEdges(
                         fadeColor.copy(alpha = 0f),
                         fadeColor.copy(alpha = 0.92f * endAlpha)
                     ),
-                    startX = size.width - fadeW,
-                    endX = size.width
+                    startX = scrollX + viewportW - fadeW,
+                    endX = scrollX + viewportW
                 ),
-                topLeft = Offset(size.width - fadeW, 0f),
+                topLeft = Offset(scrollX + viewportW - fadeW, 0f),
                 size = Size(fadeW, size.height)
             )
         }

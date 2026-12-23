@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -144,7 +145,6 @@ import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.io.File
@@ -5148,14 +5148,15 @@ fun NewVoucherScreen(
                     color = AppColors.textPrimary
                 )
 
-                val partyScrollState = rememberScrollState()
+                // Same scroll wheel as the Parties list: LazyColumn +
+                // lazyListScrollbar + default fades, overscroll chaining to
+                // the sheet behind (no nested-scroll blocker).
+                val partyListState = rememberLazyListState()
                 val partyScrollable by remember {
-                    derivedStateOf { partyScrollState.maxValue > 0 }
+                    derivedStateOf {
+                        partyListState.canScrollForward || partyListState.canScrollBackward
+                    }
                 }
-                // Trap scroll the party list itself cannot use, so dragging
-                // inside the list never drags the sheet or the voucher form
-                // behind it (same blocker as Recent / unit / product pickers).
-                val partyScrollBlocker = rememberBoundedListScrollBlocker(partyScrollState)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -5170,7 +5171,7 @@ fun NewVoucherScreen(
                                 .background(Surface.sectionHeaderBg)
                                 .padding(
                                     start = 16.dp,
-                                    end = 16.dp + if (partyScrollable) 16.dp else 0.dp,
+                                    end = 16.dp,
                                     top = 8.dp,
                                     bottom = 8.dp
                                 ),
@@ -5192,19 +5193,23 @@ fun NewVoucherScreen(
                         }
                         HorizontalDivider(color = AppColors.divider)
 
-                        Column(
+                        LazyColumn(
+                            state = partyListState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // Bounded to five rows (row = 24dp padding x2
                                 // + text line + 1dp dividers); wraps smaller
                                 // lists and scrolls internally beyond five.
                                 .heightIn(max = 342.dp)
-                                .nestedScroll(partyScrollBlocker)
-                                .verticalScroll(partyScrollState)
-                                .verticalFadeEdges(partyScrollState, fadeColor = AppColors.cardBg)
-                                .verticalListScrollbar(partyScrollState)
+                                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
+                                .lazyListScrollbar(partyListState),
+                            // Shift clear of the scrollbar thumb while it shows.
+                            contentPadding = PaddingValues(
+                                end = if (partyScrollable) 16.dp else 0.dp
+                            )
                         ) {
                             if (filteredParties.isEmpty()) {
+                                item(key = "__placeholder__") {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -5217,9 +5222,14 @@ fun NewVoucherScreen(
                                         fontSize = 13.sp
                                     )
                                 }
+                                }
                             } else {
-                                filteredParties.forEachIndexed { index, party ->
+                                itemsIndexed(
+                                    items = filteredParties,
+                                    key = { _, party -> party.id }
+                                ) { index, party ->
                                     val partyBalance = partyBalanceMap[party.id].orEmptyBalance()
+                                    Column {
                                     if (index > 0) {
                                         HorizontalDivider(
                                             color = AppColors.divider,
@@ -5236,8 +5246,7 @@ fun NewVoucherScreen(
                                             }
                                             .padding(
                                                 start = 16.dp,
-                                                // Shift clear of the scrollbar thumb while it shows.
-                                                end = 16.dp + if (partyScrollable) 16.dp else 0.dp,
+                                                end = 16.dp,
                                                 top = 24.dp,
                                                 bottom = 24.dp
                                             ), // Generous tap target
@@ -5260,6 +5269,7 @@ fun NewVoucherScreen(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
+                                    }
                                     }
                                 }
                             }

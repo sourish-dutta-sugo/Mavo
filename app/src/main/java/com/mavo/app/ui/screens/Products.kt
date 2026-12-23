@@ -1449,13 +1449,6 @@ fun ProductEditorScreenContent(
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
-            Spacer(modifier = Modifier.weight(1f))
-            CircleIconButton(
-                icon = AppIcons.Close,
-                contentDescription = "Cancel",
-                onClick = onDismiss,
-                size = if (isTablet) 56 else 48
-            )
         }
         HorizontalDivider(color = ScreenBorder)
 
@@ -1821,13 +1814,14 @@ fun ProductEditorScreenContent(
             }
         }
 
+        // No divider/coloured strip here: the scroll bottom fade above must
+        // melt straight into this bar (same screenBg as the scroll area),
+        // not stop at a hard line over a padded band.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AppColors.cardBg)
                 .imePadding()
         ) {
-            HorizontalDivider(color = ScreenBorder)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -1476,7 +1476,7 @@ private fun PartyFormBody(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
-                    .verticalFadeEdges(scrollState, bottomFadeHeight = 48.dp)
+                    .verticalFadeEdges(scrollState, topFadeHeight = 48.dp, bottomFadeHeight = 48.dp)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -1990,10 +1990,12 @@ private fun PartyFormBody(
                 }
             }
 
+            // No shadow line: the scroll bottom fade above must melt into
+            // this bar (same screenBg), not stop at a hard shadow edge.
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = AppColors.screenBg,
-                shadowElevation = 8.dp
+                shadowElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier

@@ -31,8 +31,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -76,7 +78,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -115,12 +116,11 @@ import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
+import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.m3SpringPress
 import com.mavo.app.ui.premiumClickable
-import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -482,7 +482,7 @@ fun DashboardScreenContent(
                     }
                 )
                 .verticalScroll(scrollState)
-                .verticalFadeEdges(scrollState, bottomFadeHeight = 120.dp)
+                .verticalFadeEdges(scrollState, topFadeHeight = 48.dp, bottomFadeHeight = 120.dp)
         ) {
             // Header
             Column(
@@ -1053,15 +1053,15 @@ private fun DashboardRecentTransactionsSection(
                 }
             }
         } else {
-            val recentScrollState = rememberScrollState()
+            // Same scroll wheel as the Parties list: LazyColumn +
+            // lazyListScrollbar + default fades, overscroll chaining to the
+            // dashboard page behind (no nested-scroll blocker).
+            val recentListState = rememberLazyListState()
             val recentScrollable by remember {
-                derivedStateOf { recentScrollState.maxValue > 0 }
+                derivedStateOf {
+                    recentListState.canScrollForward || recentListState.canScrollBackward
+                }
             }
-            // Same blocker as the Product unit picker: claim scroll the Recent
-            // list itself cannot use (incl. overscroll at either end) so the
-            // dashboard page behind never moves while scrolling inside Recent;
-            // touches outside this card still scroll the page.
-            val recentScrollBlocker = rememberBoundedListScrollBlocker(recentScrollState)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1078,8 +1078,7 @@ private fun DashboardRecentTransactionsSection(
                             .background(Surface.sectionHeaderBg)
                             .padding(
                                 start = if (isTablet) 32.dp else 16.dp,
-                                end = (if (isTablet) 32.dp else 16.dp) +
-                                        if (recentScrollable) 12.dp else 0.dp,
+                                end = if (isTablet) 32.dp else 16.dp,
                                 top = 8.dp,
                                 bottom = 8.dp
                             ),
@@ -1100,21 +1099,23 @@ private fun DashboardRecentTransactionsSection(
                         )
                     }
                     HorizontalDivider(color = AppColors.divider)
-                    Column(
+                    LazyColumn(
+                        state = recentListState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = if (isTablet) 480.dp else 380.dp)
-                            .nestedScroll(recentScrollBlocker)
-                            .verticalScroll(recentScrollState)
-                            .verticalFadeEdges(
-                                recentScrollState,
-                                fadeColor = AppColors.cardBg,
-                                topFadeHeight = 48.dp,
-                                bottomFadeHeight = 48.dp
-                            )
-                            .verticalListScrollbar(recentScrollState)
+                            .verticalFadeEdges(recentListState, fadeColor = AppColors.cardBg)
+                            .lazyListScrollbar(recentListState),
+                        // Shift clear of the scrollbar thumb while it shows.
+                        contentPadding = PaddingValues(
+                            end = if (recentScrollable) 16.dp else 0.dp
+                        )
                     ) {
-                        recentTransactions.forEachIndexed { index, voucher ->
+                        itemsIndexed(
+                            items = recentTransactions,
+                            key = { _, voucher -> voucher.id }
+                        ) { index, voucher ->
+                            Column {
                             if (index > 0) {
                                 HorizontalDivider(
                                     color = AppColors.divider,
@@ -1127,9 +1128,7 @@ private fun DashboardRecentTransactionsSection(
                                     .premiumClickable { onVoucherClick(voucher.id) }
                                     .padding(
                                         start = if (isTablet) 32.dp else 16.dp,
-                                        // Shift clear of the scrollbar thumb while it shows.
-                                        end = (if (isTablet) 32.dp else 16.dp) +
-                                                if (recentScrollable) 12.dp else 0.dp,
+                                        end = if (isTablet) 32.dp else 16.dp,
                                         top = if (isTablet) 16.dp else 8.dp,
                                         bottom = if (isTablet) 16.dp else 8.dp
                                     ),
@@ -1161,6 +1160,7 @@ private fun DashboardRecentTransactionsSection(
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary
                                 )
+                            }
                             }
                         }
                     }
