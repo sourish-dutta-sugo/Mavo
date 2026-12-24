@@ -73,6 +73,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      *  mid-selection. Owned here because selection state lives in screens. */
     val shellSelectionActive = MutableStateFlow(false)
 
+    /** True while the vouchers list is scrolling down (away from the top):
+     *  the shell shrinks the bottom navigation pill away and moves the
+     *  create FAB to the header; scrolling back up restores both. Written
+     *  only by the vouchers screen, reset on dispose. */
+    val vouchersChromeCollapsed = MutableStateFlow(false)
+
     private var repository: AppRepository
 
     val profile: StateFlow<BusinessProfile?>

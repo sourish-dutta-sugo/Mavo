@@ -1,10 +1,7 @@
 package com.mavo.app.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,6 +131,11 @@ fun AdaptiveNavigationBar(
     val selectedIndex = remember(currentRoute, destinations) {
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     }
+    // Same springs as SegmentedTabs: the indicator slides with the shared
+    // nav spring (still animated when the in-app Animations toggle is off,
+    // snapped only when system animations are disabled, stiffer under
+    // reduced motion).
+    val motionPrefs = rememberPremiumMotionPrefs()
 
     Box(
         modifier = if (usePadding) {
@@ -159,30 +161,47 @@ fun AdaptiveNavigationBar(
                 .clip(CircleShape)
                 .background(Ink.borderDark)
                 .border(DimensionTokens.borderThin, Ink.slate, CircleShape)
-                .padding(horizontal = LayoutTokens.small, vertical = LayoutTokens.small)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         ) {
             val count = destinations.size
             val itemWidth = this.maxWidth / count
-            val indicatorOffsetHorizontal by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "nav_indicator_offset"
+            // Wider white selection indicator with a clean 4dp gap top & bottom
+            val indicatorWidth = (itemWidth - 4.dp).coerceAtLeast(32.dp)
+            val indicatorHeight = itemHeight
+            // Float-index animation, exactly like SegmentedTabs
+            val indicatorIndex by animateFloatAsState(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = premiumNavSpringSpec(motionPrefs),
+                label = "nav_indicator_index"
             )
 
-            // Single translating selection indicator pill. The 4dp side
-            // inset is a flush shape inset (half the 8pt step): wider than
-            // 8dp so the capsule fills its slot instead of reading as a
-            // small oval on narrow phones.
+            // Outer ends (Home and More) imitate pill circle caps; middle tabs are squerical
+            val pillRadius = if (large) 28.dp else 24.dp
+            val squareRadius = if (large) 16.dp else 12.dp
+
+            val startProgress = (1f - indicatorIndex.coerceIn(0f, 1f))
+            val startCornerRadius = squareRadius + (pillRadius - squareRadius) * startProgress
+
+            val lastIndex = (count - 1).toFloat().coerceAtLeast(1f)
+            val endProgress = (indicatorIndex - (lastIndex - 1f)).coerceIn(0f, 1f)
+            val endCornerRadius = squareRadius + (pillRadius - squareRadius) * endProgress
+
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffsetHorizontal)
-                    .width(itemWidth)
-                    .height(itemHeight)
-                    .padding(horizontal = 4.dp)
-                    .clip(CircleShape)
+                    .offset(
+                        x = itemWidth * indicatorIndex + (itemWidth - indicatorWidth) / 2,
+                        y = 0.dp
+                    )
+                    .width(indicatorWidth)
+                    .height(indicatorHeight)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = startCornerRadius,
+                            bottomStart = startCornerRadius,
+                            topEnd = endCornerRadius,
+                            bottomEnd = endCornerRadius
+                        )
+                    )
                     .background(Color.White)
             )
 
@@ -193,14 +212,7 @@ fun AdaptiveNavigationBar(
             ) {
                 destinations.forEachIndexed { index, destination ->
                     val selected = index == selectedIndex
-                    val scale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
-                        label = "nav_item_scale"
-                    )
+                    val interactionSource = remember { MutableInteractionSource() }
                     val iconColor by animateColorAsState(
                         targetValue = if (selected) Ink.jet else Surface.navInactive,
                         animationSpec = tween(durationMillis = 200),
@@ -216,15 +228,12 @@ fun AdaptiveNavigationBar(
                         modifier = Modifier
                             .weight(1f)
                             .height(itemHeight)
+                            .pressScale(interactionSource = interactionSource)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interactionSource,
                                 indication = null
                             ) {
                                 if (!selected) onNavigate(destination.route)
-                            }
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -238,7 +247,7 @@ fun AdaptiveNavigationBar(
                                 tint = iconColor,
                                 modifier = Modifier.size(navIconSize)
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = destination.label,
                                 fontSize = navLabelSize,
@@ -266,6 +275,8 @@ fun AdaptiveNavigationRail(
     val selectedIndex = remember(currentRoute, destinations) {
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     }
+    // Same shared springs as the bottom bar / SegmentedTabs (see above).
+    val motionPrefs = rememberPremiumMotionPrefs()
 
     // Floating vertical pill (the bottom bar rotated): dark pill container,
     // white selected segment, no create button (Create lives on the
@@ -288,26 +299,26 @@ fun AdaptiveNavigationRail(
         val itemHeight = if (compact) 54.dp else 88.dp
         val spacing = if (compact) 4.dp else 6.dp
         Box {
-            val indicatorOffsetVertical by animateDpAsState(
-                targetValue = (itemHeight + spacing) * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "rail_indicator_offset"
+            val indicatorIndex by animateFloatAsState(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = premiumNavSpringSpec(motionPrefs),
+                label = "rail_indicator_index"
             )
 
-            // Vertical indicator (inverted from the bottom bar's horizontal
-            // pill): narrower than the item, centred on it. Compact (phone
-            // landscape) uses a squarish rounded rect instead of a full
-            // circle so neighbouring items don't read as touching circles.
+            // Squarish indicator matching the bottom bar: finite corner
+            // radii on a near-square block centred on the item column.
+            val indicatorWidth = if (compact) 54.dp else 60.dp
+            val indicatorHeight = itemHeight - if (compact) 8.dp else 20.dp
             Box(
                 modifier = Modifier
                     // Centred on the item column: (58-54)/2 compact, (72-60)/2 regular.
-                    .offset(x = if (compact) 2.dp else 6.dp, y = indicatorOffsetVertical)
-                    .width(if (compact) 54.dp else 60.dp)
-                    .height(itemHeight)
-                    .clip(if (compact) RoundedCornerShape(16.dp) else RoundedCornerShape(999.dp))
+                    .offset(
+                        x = if (compact) 2.dp else 6.dp,
+                        y = (itemHeight + spacing) * indicatorIndex + (itemHeight - indicatorHeight) / 2
+                    )
+                    .width(indicatorWidth)
+                    .height(indicatorHeight)
+                    .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
                     .background(Color.White)
             )
 
@@ -316,10 +327,7 @@ fun AdaptiveNavigationRail(
                     val selected = index == selectedIndex
                     val scale by animateFloatAsState(
                         targetValue = if (selected) 1.08f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
+                        animationSpec = premiumSpringSpec(motionPrefs),
                         label = "rail_item_scale"
                     )
                     val iconColor by animateColorAsState(
