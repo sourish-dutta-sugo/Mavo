@@ -103,6 +103,7 @@ import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTheme
+import com.mavo.app.ui.NavTransitionKind
 import com.mavo.app.ui.SearchContext
 import com.mavo.app.ui.ThemeRuntime
 import com.mavo.app.ui.ThemeViewModel
@@ -113,6 +114,7 @@ import com.mavo.app.ui.dialogEnter
 import com.mavo.app.ui.dialogExit
 import com.mavo.app.ui.enterTransition
 import com.mavo.app.ui.exitTransition
+import com.mavo.app.ui.navigationTransitionKind
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.screens.BankCashScreen
 import com.mavo.app.ui.screens.BillingScreen
@@ -132,6 +134,8 @@ import com.mavo.app.ui.screens.SettingsScreen
 import com.mavo.app.ui.screens.SplashScreen
 import com.mavo.app.ui.screens.VoucherDetailScreen
 import com.mavo.app.ui.screens.VouchersScreen
+import com.mavo.app.ui.tabEnterTransition
+import com.mavo.app.ui.tabExitTransition
 import com.mavo.app.ui.usesTwoPaneLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1003,14 +1007,33 @@ private fun MavoNavHost(
     // Expanded-width but must never enter them.
     val useTwoPaneContent = LocalUseTabletScreens.current &&
         LocalAppWindowSizeClass.current.usesTwoPaneLayout()
+    // Transition factories are @Composable, so build the lambdas here and
+    // branch on the destination route inside NavHost's (non-composable)
+    // transition lambdas below.
+    val pushEnter = enterTransition(navigatingBack = false)
+    val pushExit = exitTransition(navigatingBack = false)
+    val pushPopEnter = enterTransition(navigatingBack = true)
+    val pushPopExit = exitTransition(navigatingBack = true)
+    val tabEnter = tabEnterTransition()
+    val tabExit = tabExitTransition()
     NavHost(
         navController = navController,
         startDestination = Routes.Dashboard,
         modifier = modifier,
-        enterTransition = enterTransition(navigatingBack = false),
-        exitTransition = exitTransition(navigatingBack = false),
-        popEnterTransition = enterTransition(navigatingBack = true),
-        popExitTransition = exitTransition(navigatingBack = true)
+        // Lateral tab switches crossfade shallowly; pushed sub-screens get
+        // the full immersive slide+zoom (and its exact reverse on pop).
+        enterTransition = {
+            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabEnter() else pushEnter()
+        },
+        exitTransition = {
+            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushExit()
+        },
+        popEnterTransition = {
+            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabEnter() else pushPopEnter()
+        },
+        popExitTransition = {
+            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushPopExit()
+        }
     ) {
         composable(Routes.Dashboard) {
             DashboardScreen(

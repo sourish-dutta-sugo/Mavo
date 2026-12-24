@@ -64,7 +64,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -122,7 +121,6 @@ import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -1301,7 +1299,6 @@ private fun DashboardQuickActionItem(
     isTablet: Boolean = false
 ) {
     val heroInteractionSource = remember { MutableInteractionSource() }
-    val heroScope = rememberCoroutineScope()
     val heroPressed by heroInteractionSource.collectIsPressedAsState()
     val heroRotation by animateFloatAsState(
         targetValue = if (hero && !isTablet && heroPressed) 45f else 0f,
@@ -1316,22 +1313,19 @@ private fun DashboardQuickActionItem(
         modifier = modifier
             .then(
                 if (isTablet) {
-                    Modifier
-                        .clip(ShapeTokens.card)
-                        .clickable(onClick = onClick)
+                    Modifier.premiumClickable(onClick = onClick, shape = ShapeTokens.card)
                 } else if (hero) {
+                    // Navigate on release like every other quick action — the
+                    // old 130ms delay so the plus rotation could play read
+                    // as a dead/laggy tap.
                     Modifier
                         .clip(ShapeTokens.card)
                         .m3SpringPress(interactionSource = heroInteractionSource)
                         .clickable(
                             interactionSource = heroInteractionSource,
-                            indication = ripple()
-                        ) {
-                            heroScope.launch {
-                                delay(130)
-                                onClick()
-                            }
-                        }
+                            indication = ripple(),
+                            onClick = onClick
+                        )
                 } else {
                     Modifier.premiumClickable(onClick = onClick, shape = ShapeTokens.card)
                 }

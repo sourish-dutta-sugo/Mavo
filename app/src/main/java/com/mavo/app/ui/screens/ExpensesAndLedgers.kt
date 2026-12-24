@@ -50,8 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,6 +93,7 @@ import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.HeaderCreateButton
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
@@ -767,7 +766,7 @@ private fun LedgerEntryScreen(
                 val dateFocusReq = remember { FocusRequester() }
                 val focusMgr = LocalFocusManager.current
                 LaunchedEffect(Unit) { dateFocusReq.requestFocus() }
-                OutlinedTextField(
+                MavoTextField(
                     value = dateText,
                     onValueChange = { newText ->
                         dateText = newText
@@ -776,7 +775,7 @@ private fun LedgerEntryScreen(
                             date = parsed
                         }
                     },
-                    label = { Text("Date") },
+                    label = "Date",
                     trailingIcon = {
                         Icon(
                             AppIcons.Calendar,
@@ -835,11 +834,11 @@ private fun LedgerEntryScreen(
                         }
                 )
             } else {
-                OutlinedTextField(
+                MavoTextField(
                     value = dateText,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Date") },
+                    label = "Date",
                     trailingIcon = {
                         Icon(
                             AppIcons.Calendar,
@@ -868,21 +867,21 @@ private fun LedgerEntryScreen(
                         .clickable { isDateEditing = true }
                 )
             }
-            OutlinedTextField(
+            MavoTextField(
                 value = voucherNo,
                 onValueChange = {
                     voucherNoTouched = true
                     voucherNo = it
                 },
-                label = { Text(kind.noLabel) },
+                label = kind.noLabel,
                 modifier = Modifier.fillMaxWidth()
             )
             Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                MavoTextField(
                     value = category,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Category") },
+                    label = "Category",
                     trailingIcon = {
                         Icon(
                             AppIcons.ChevronDown,
@@ -907,19 +906,19 @@ private fun LedgerEntryScreen(
                     }
                 }
             }
-            OutlinedTextField(
+            MavoTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description") },
+                label = "Description",
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            MavoTextField(
                 value = amount,
                 onValueChange = {
                     amount = filterDecimalInput(it)
                     if (it.isNotBlank()) amountError = false
                 },
-                label = { Text("Amount") },
+                label = "Amount",
                 isError = amountError,
                 supportingText = if (amountError) {
                     { Text("Enter an amount greater than zero", color = AppColors.error) }
@@ -938,10 +937,10 @@ private fun LedgerEntryScreen(
                         label = { Text(mode) })
                 }
             }
-            OutlinedTextField(
+            MavoTextField(
                 value = referenceNo,
                 onValueChange = { referenceNo = it },
-                label = { Text("Reference No") },
+                label = "Reference No",
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedButton(
@@ -1563,34 +1562,28 @@ private fun EditLedgerSheet(
                 color = AppColors.textPrimary
             )
 
-            OutlinedTextField(
+            MavoTextField(
                 value = ledgerName,
                 onValueChange = { ledgerName = it },
-                label = { Text("Ledger Name", color = AppColors.textSecondary) },
+                label = "Ledger Name",
                 shape = ShapeTokens.input,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = ledger.isSystem == 0,
                 singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.inputBg,
-                    unfocusedContainerColor = AppColors.inputBg,
-                    focusedTextColor = AppColors.textPrimary,
-                    unfocusedTextColor = AppColors.textPrimary
-                )
             )
 
             // Inline group list (not a popup): keyboard stays visible, light-grey
             // surface like the item/party pickers, max 5 rows then it scrolls itself
             // (with scrollbar) without moving the sheet behind it.
             Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                MavoTextField(
                     value = groupName,
                     onValueChange = {
                         groupName = it
                         groupDropdownExpanded = true
                     },
-                    label = { Text("Under Group", color = AppColors.textSecondary) },
-                    placeholder = { Text("Select group", color = AppColors.textTertiary) },
+                    label = "Under Group",
+                    placeholder = "Select group",
                     shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = ledger.isSystem == 0,
@@ -1607,12 +1600,6 @@ private fun EditLedgerSheet(
                             )
                         }
                     },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = AppColors.inputBg,
-                        unfocusedContainerColor = AppColors.inputBg,
-                        focusedTextColor = AppColors.textPrimary,
-                        unfocusedTextColor = AppColors.textPrimary
-                    )
                 )
                 val filteredGroups = ledgerGroups.filter {
                     it.contains(groupName, ignoreCase = true)
@@ -1681,21 +1668,15 @@ private fun EditLedgerSheet(
                 )
             }
 
-            OutlinedTextField(
+            MavoTextField(
                 value = openingBalance,
                 onValueChange = { openingBalance = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                label = { Text("Opening Balance", color = AppColors.textSecondary) },
+                label = "Opening Balance",
                 shape = ShapeTokens.input,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 prefix = { Text("Rs", color = AppColors.textPrimary) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.inputBg,
-                    unfocusedContainerColor = AppColors.inputBg,
-                    focusedTextColor = AppColors.textPrimary,
-                    unfocusedTextColor = AppColors.textPrimary
-                )
             )
 
             Text(
@@ -1714,46 +1695,28 @@ private fun EditLedgerSheet(
             }
 
             if (ledger.isParty == 1) {
-                OutlinedTextField(
+                MavoTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Phone", color = AppColors.textSecondary) },
+                    label = "Phone",
                     shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = AppColors.inputBg,
-                        unfocusedContainerColor = AppColors.inputBg,
-                        focusedTextColor = AppColors.textPrimary,
-                        unfocusedTextColor = AppColors.textPrimary
-                    )
                 )
-                OutlinedTextField(
+                MavoTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email", color = AppColors.textSecondary) },
+                    label = "Email",
                     shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = AppColors.inputBg,
-                        unfocusedContainerColor = AppColors.inputBg,
-                        focusedTextColor = AppColors.textPrimary,
-                        unfocusedTextColor = AppColors.textPrimary
-                    )
                 )
-                OutlinedTextField(
+                MavoTextField(
                     value = address,
                     onValueChange = { address = it },
-                    label = { Text("Address", color = AppColors.textSecondary) },
+                    label = "Address",
                     shape = ShapeTokens.input,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = AppColors.inputBg,
-                        unfocusedContainerColor = AppColors.inputBg,
-                        focusedTextColor = AppColors.textPrimary,
-                        unfocusedTextColor = AppColors.textPrimary
-                    )
                 )
             }
 

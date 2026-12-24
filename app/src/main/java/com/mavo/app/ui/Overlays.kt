@@ -110,14 +110,22 @@ fun FloatingSearchButton(
     squircle: Boolean = false
 ) {
     val shape = if (squircle) RoundedCornerShape(24.dp) else CircleShape
+    val searchPrefs = rememberPremiumMotionPrefs()
+    val searchInteractionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(52.dp)
+            // Tactile press feedback only in immersive mode; settle mode
+            // keeps the button inert until the tap lands, as before.
+            .pressScale(
+                enabled = searchPrefs.immersive,
+                interactionSource = searchInteractionSource
+            )
             .clip(shape)
             .background(Ink.borderDark)
             .border(DimensionTokens.borderThin, Ink.slate, shape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = searchInteractionSource,
                 indication = null,
                 onClick = onClick
             ),
@@ -150,28 +158,42 @@ fun UniversalSearchOverlay(
     // Tablet portrait: bigger close (X) target.
     large: Boolean = false
 ) {
+    // Animations toggle gates the whole search choreography: settle mode
+    // is a plain crossfade (what the rest of the app does with it off);
+    // immersive mode keeps the spring rise, with travel damped when the
+    // system asks for reduced motion.
+    val motionPrefs = rememberPremiumMotionPrefs()
+    val immersiveSearch = motionPrefs.immersive && motionPrefs.animationsEnabled
     AnimatedVisibility(
         visible = active,
-        enter = fadeIn(animationSpec = tween(220)) +
-                slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    initialOffsetY = { it / 4 }
-                ) +
-                scaleIn(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    initialScale = 0.98f
-                ),
-        exit = fadeOut(animationSpec = tween(180)) +
-                slideOutVertically(
-                    animationSpec = tween(180),
-                    targetOffsetY = { it / 6 }
-                ),
+        enter = if (!immersiveSearch) {
+            fadeIn(animationSpec = tween(150))
+        } else {
+            fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        animationSpec = spring(
+                            dampingRatio = if (motionPrefs.reducedMotion) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        initialOffsetY = { if (motionPrefs.reducedMotion) it / 12 else it / 4 }
+                    ) +
+                    scaleIn(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        initialScale = if (motionPrefs.reducedMotion) 0.995f else 0.98f
+                    )
+        },
+        exit = if (!immersiveSearch) {
+            fadeOut(animationSpec = tween(150))
+        } else {
+            fadeOut(animationSpec = tween(180)) +
+                    slideOutVertically(
+                        animationSpec = tween(180),
+                        targetOffsetY = { if (motionPrefs.reducedMotion) it / 12 else it / 6 }
+                    )
+        },
         modifier = modifier
     ) {
         val keyboardController = LocalSoftwareKeyboardController.current
@@ -179,10 +201,9 @@ fun UniversalSearchOverlay(
 
         val animatedScale by animateFloatAsState(
             targetValue = if (active) 1f else 0.92f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            ),
+            // Shared press spring: snaps in settle mode, stiffer (no
+            // overshoot travel) under reduced motion.
+            animationSpec = premiumSpringSpec(motionPrefs),
             label = "search_overlay_scale"
         )
 
@@ -261,8 +282,14 @@ fun UniversalSearchOverlay(
                 ) {
                     AnimatedVisibility(
                         visible = active,
-                        enter = scaleIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) + fadeIn(),
-                        exit = scaleOut() + fadeOut()
+                        enter = if (immersiveSearch) {
+                            scaleIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) + fadeIn()
+                        } else {
+                            fadeIn(animationSpec = tween(150))
+                        },
+                        exit = if (immersiveSearch) scaleOut() + fadeOut() else fadeOut(
+                            animationSpec = tween(150)
+                        )
                     ) {
                         Box(
                             modifier = Modifier
@@ -304,17 +331,25 @@ fun UniversalSearchOverlay(
                 // Bottom-Anchored Search Field
                 AnimatedVisibility(
                     visible = active,
-                    enter = slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    ) + fadeIn(),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = tween(180)
-                    ) + fadeOut()
+                    enter = if (!immersiveSearch) {
+                        fadeIn(animationSpec = tween(150))
+                    } else {
+                        slideInVertically(
+                            initialOffsetY = { if (motionPrefs.reducedMotion) it / 4 else it },
+                            animationSpec = spring(
+                                dampingRatio = if (motionPrefs.reducedMotion) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn()
+                    },
+                    exit = if (!immersiveSearch) {
+                        fadeOut(animationSpec = tween(150))
+                    } else {
+                        slideOutVertically(
+                            targetOffsetY = { if (motionPrefs.reducedMotion) it / 4 else it },
+                            animationSpec = tween(180)
+                        ) + fadeOut()
+                    }
                 ) {
                     Box(
                         modifier = Modifier

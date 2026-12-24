@@ -113,13 +113,13 @@ private fun premiumDuration(baseDuration: Int, prefs: PremiumMotionPrefs): Int =
         (baseDuration * prefs.durationScale).roundToInt().coerceAtLeast(80)
     }
 
-private fun premiumSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<Float> =
+fun premiumSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<Float> =
     if (!prefs.animationsEnabled || !prefs.immersive) snap() else spring(
         dampingRatio = if (prefs.reducedMotion) 0.92f else 0.8f,
-        stiffness = if (prefs.reducedMotion) 420f else 320f
+        stiffness = if (prefs.reducedMotion) 520f else 450f
     )
 
-private fun premiumNavSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<Float> =
+fun premiumNavSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<Float> =
     if (!prefs.animationsEnabled) snap() else spring(
         dampingRatio = if (prefs.reducedMotion) 0.94f else 0.82f,
         stiffness = if (prefs.reducedMotion) 360f else 300f
@@ -128,7 +128,7 @@ private fun premiumNavSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec
 private fun premiumOffsetSpringSpec(prefs: PremiumMotionPrefs): FiniteAnimationSpec<IntOffset> =
     if (!prefs.animationsEnabled || !prefs.immersive) snap() else spring(
         dampingRatio = if (prefs.reducedMotion) 0.92f else 0.84f,
-        stiffness = if (prefs.reducedMotion) 400f else 360f
+        stiffness = if (prefs.reducedMotion) 520f else 500f
     )
 
 private fun premiumFadeSpec(prefs: PremiumMotionPrefs) = tween<Float>(
@@ -156,15 +156,18 @@ fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.
             // Settle mode: plain crossfade, no travel/scale.
             fadeIn(
                 animationSpec = tween(
-                    durationMillis = premiumDuration(150, prefs),
+                    durationMillis = premiumDuration(120, prefs),
                     easing = FastOutSlowInEasing
                 ),
                 initialAlpha = 0f
             )
         } else {
             // Screen swap: the incoming screen travels a full width in from the
-            // navigation direction while scaling up from 0.985, so taps read as
-            // "opening" the destination instead of cutting to it.
+            // navigation direction while scaling up from 0.98, so taps read as
+            // "opening" the destination instead of cutting to it. The fade
+            // starts partway up (0.35) and is short: fading a white screen in
+            // from transparent over a light canvas reads as a washed-out
+            // flash, worst in light mode.
             slideInHorizontally(
                 animationSpec = premiumOffsetSpringSpec(prefs),
                 initialOffsetX = { fullWidth ->
@@ -173,14 +176,14 @@ fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.
             ) +
                     scaleIn(
                         animationSpec = premiumSpringSpec(prefs),
-                        initialScale = if (prefs.reducedMotion) 0.995f else 0.985f
+                        initialScale = if (prefs.reducedMotion) 0.995f else 0.98f
                     ) +
                     fadeIn(
                         animationSpec = tween(
-                            durationMillis = premiumDuration(150, prefs),
+                            durationMillis = premiumDuration(120, prefs),
                             easing = FastOutSlowInEasing
                         ),
-                        initialAlpha = 0f
+                        initialAlpha = 0.35f
                     )
         }
     }
@@ -193,7 +196,7 @@ fun exitTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.(
         if (!prefs.immersive) {
             fadeOut(
                 animationSpec = tween(
-                    durationMillis = premiumDuration(150, prefs),
+                    durationMillis = premiumDuration(120, prefs),
                     easing = FastOutSlowInEasing
                 ),
                 targetAlpha = 0f
@@ -207,11 +210,11 @@ fun exitTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.(
             ) +
                     scaleOut(
                         animationSpec = premiumSpringSpec(prefs),
-                        targetScale = if (prefs.reducedMotion) 0.997f else 0.99f
+                        targetScale = if (prefs.reducedMotion) 0.997f else 0.98f
                     ) +
                     fadeOut(
                         animationSpec = tween(
-                            durationMillis = premiumDuration(150, prefs),
+                            durationMillis = premiumDuration(120, prefs),
                             easing = FastOutSlowInEasing
                         ),
                         targetAlpha = 0f
@@ -233,17 +236,72 @@ fun screenSwapTransition(
     forward: Boolean
 ): androidx.compose.animation.ContentTransform {
     return if (!prefs.immersive) {
-        fadeIn(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing)) togetherWith
-                fadeOut(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing))
+        fadeIn(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing)) togetherWith
+                fadeOut(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing))
     } else {
         (slideInHorizontally(
             animationSpec = premiumOffsetSpringSpec(prefs),
             initialOffsetX = { if (forward) it / 3 else -(it / 3) }
-        ) + fadeIn(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing))) togetherWith
+        ) + scaleIn(
+            animationSpec = premiumSpringSpec(prefs),
+            initialScale = if (prefs.reducedMotion) 0.995f else 0.985f
+        ) + fadeIn(
+            tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing),
+            initialAlpha = 0.35f
+        )) togetherWith
                 (slideOutHorizontally(
                     animationSpec = premiumOffsetSpringSpec(prefs),
                     targetOffsetX = { if (forward) -(it / 3) else it / 3 }
-                ) + fadeOut(tween(premiumDuration(150, prefs), easing = FastOutSlowInEasing)))
+                ) + scaleOut(
+                    animationSpec = premiumSpringSpec(prefs),
+                    targetScale = if (prefs.reducedMotion) 0.997f else 0.99f
+                ) + fadeOut(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing)))
+    }
+}
+
+/** Lateral top-level tab switch vs. a pushed sub-screen (tab → detail → deeper). */
+enum class NavTransitionKind { TAB, PUSH }
+
+private val TopLevelRoutes = setOf("dashboard", "vouchers", "parties", "settings")
+
+fun navigationTransitionKind(route: String?): NavTransitionKind =
+    if (route in TopLevelRoutes) NavTransitionKind.TAB else NavTransitionKind.PUSH
+
+/**
+ * Tab switches stay shallow — crossfade with a micro zoom (Safari/Chrome) —
+ * instead of the full-width push used for sub-screens. Symmetric for
+ * popEnter/popExit. Settle mode: plain crossfade, identical to a push.
+ */
+@Composable
+fun tabEnterTransition(): AnimatedContentTransitionScope<*>.() -> EnterTransition {
+    val prefs = rememberPremiumMotionPrefs()
+    return {
+        if (!prefs.immersive) {
+            fadeIn(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing))
+        } else {
+            scaleIn(
+                animationSpec = premiumSpringSpec(prefs),
+                initialScale = if (prefs.reducedMotion) 0.995f else 0.99f
+            ) + fadeIn(
+                tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing),
+                initialAlpha = 0.35f
+            )
+        }
+    }
+}
+
+@Composable
+fun tabExitTransition(): AnimatedContentTransitionScope<*>.() -> ExitTransition {
+    val prefs = rememberPremiumMotionPrefs()
+    return {
+        if (!prefs.immersive) {
+            fadeOut(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing))
+        } else {
+            scaleOut(
+                animationSpec = premiumSpringSpec(prefs),
+                targetScale = if (prefs.reducedMotion) 0.997f else 0.995f
+            ) + fadeOut(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing))
+        }
     }
 }
 

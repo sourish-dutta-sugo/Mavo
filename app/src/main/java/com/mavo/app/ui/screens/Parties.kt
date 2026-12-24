@@ -54,7 +54,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -105,12 +104,14 @@ import com.mavo.app.ui.LoadingCard
 import com.mavo.app.ui.LoadingListItem
 import com.mavo.app.ui.LoadingText
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PartyDeleteSheet
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.SegmentedTabs
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.Surface
+import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
@@ -118,7 +119,6 @@ import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.lazyListScrollbar
-import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumCombinedClickable
@@ -1498,7 +1498,11 @@ private fun PartyFormBody(
                                 .clickable { type = code },
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) AppColors.textPrimary else AppColors.cardBg
+                                // Paired selected tokens, not textPrimary as a
+                                // background: textPrimary flips near-white in
+                                // dark mode, which made the white label land
+                                // on a near-white pill (invisible).
+                                containerColor = if (isSelected) ThemeColors.chipSelectedBg else AppColors.cardBg
                             ),
                             border = BorderStroke(
                                 1.dp,
@@ -1513,7 +1517,7 @@ private fun PartyFormBody(
                                     text = label,
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else AppColors.textSecondary
+                                    color = if (isSelected) ThemeColors.chipSelectedContent else AppColors.textSecondary
                                 )
                             }
                         }
@@ -1528,10 +1532,10 @@ private fun PartyFormBody(
                     onToggle = { isBasicInfoExpanded = !isBasicInfoExpanded }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = name,
                             onValueChange = { name = it; if (it.isNotBlank()) showError = false },
-                            label = { Text("Party Name *") },
+                            label = "Party Name",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.User,
@@ -1545,13 +1549,13 @@ private fun PartyFormBody(
                                 .testTag("party_name_input"),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = phone,
                             onValueChange = { phone = it },
-                            label = { Text("Phone Number") },
+                            label = "Phone Number",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Phone,
@@ -1566,13 +1570,13 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Phone,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = email,
                             onValueChange = { email = it },
-                            label = { Text("Email Address") },
+                            label = "Email Address",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Email,
@@ -1587,7 +1591,7 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
 
                         val focusManager = LocalFocusManager.current
@@ -1604,7 +1608,7 @@ private fun PartyFormBody(
                         }
 
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
+                            MavoTextField(
                                 value = stateInput,
                                 onValueChange = { input ->
                                     val matched = resolveIndianStateInfo(input)
@@ -1612,7 +1616,7 @@ private fun PartyFormBody(
                                     stateCode = matched?.second ?: ""
                                     suggestionsDismissed = false
                                 },
-                                label = { Text("State") },
+                                label = "State",
                                 leadingIcon = {
                                     Icon(
                                         AppIcons.Map,
@@ -1626,7 +1630,7 @@ private fun PartyFormBody(
                                     .onFocusChanged {
                                         if (!it.isFocused) suggestionsDismissed = true
                                     },
-                                shape = RoundedCornerShape(16.dp), colors = mavoInputColors(),
+                                shape = RoundedCornerShape(16.dp),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                 trailingIcon = {
                                     Icon(
@@ -1714,10 +1718,10 @@ private fun PartyFormBody(
                             )
                         }
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = address,
                             onValueChange = { address = it },
-                            label = { Text("Address") },
+                            label = "Address",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Location,
@@ -1728,7 +1732,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 }
@@ -1741,7 +1745,7 @@ private fun PartyFormBody(
                     onToggle = { isBusinessDetailsExpanded = !isBusinessDetailsExpanded }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = gstin,
                             onValueChange = { value ->
                                 val result = parseGstinInput(value, pan, stateInput, stateCode)
@@ -1758,7 +1762,7 @@ private fun PartyFormBody(
                                     }
                                 }
                             },
-                            label = { Text("GSTIN (Optional)") },
+                            label = "GSTIN (Optional)",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Receipt,
@@ -1767,22 +1771,17 @@ private fun PartyFormBody(
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
-                            placeholder = {
-                                Text(
-                                    "15-digit GSTIN",
-                                    color = AppColors.inputPlaceholder
-                                )
-                            },
+                            placeholder = "15-digit GSTIN",
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                         GstinValidationFeedback(gstin, gstinValid, pan, stateInput, stateCode)
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = pan,
                             onValueChange = { pan = it.uppercase() },
-                            label = { Text("PAN Number (Optional)") },
+                            label = "PAN Number (Optional)",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Card,
@@ -1793,7 +1792,7 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 }
@@ -1806,10 +1805,10 @@ private fun PartyFormBody(
                     onToggle = { isFinancialDetailsExpanded = !isFinancialDetailsExpanded }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = creditLimitStr,
                             onValueChange = { creditLimitStr = filterDecimalInput(it) },
-                            label = { Text("Credit Limit (Optional)") },
+                            label = "Credit Limit (Optional)",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.CurrencyRupee,
@@ -1820,13 +1819,13 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = creditDaysStr,
                             onValueChange = { creditDaysStr = it.filter(Char::isDigit) },
-                            label = { Text("Payment Terms / Credit Days") },
+                            label = "Payment Terms / Credit Days",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Clock,
@@ -1837,17 +1836,17 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            MavoTextField(
                                 value = openingBalStr,
                                 onValueChange = { openingBalStr = filterDecimalInput(it) },
-                                label = { Text("Opening Balance") },
+                                label = "Opening Balance",
                                 leadingIcon = {
                                     Icon(
                                         AppIcons.Wallet,
@@ -1867,8 +1866,7 @@ private fun PartyFormBody(
                                     },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = mavoInputColors()
+                                shape = RoundedCornerShape(16.dp)
                             )
 
                             Row(
@@ -1898,10 +1896,10 @@ private fun PartyFormBody(
                     onToggle = { isAdvancedOptionsExpanded = !isAdvancedOptionsExpanded }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = pin,
                             onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-                            label = { Text("PIN Code") },
+                            label = "PIN Code",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Hash,
@@ -1916,7 +1914,7 @@ private fun PartyFormBody(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                         if (pinLookupMessage.isNotBlank()) {
                             Text(
@@ -1927,7 +1925,7 @@ private fun PartyFormBody(
                             )
                         }
 
-                        OutlinedTextField(
+                        MavoTextField(
                             value = city,
                             onValueChange = { newCity ->
                                 city = newCity
@@ -1937,7 +1935,7 @@ private fun PartyFormBody(
                                     stateCode = matched.second
                                 }
                             },
-                            label = { Text("City") },
+                            label = "City",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Store,
@@ -1949,7 +1947,7 @@ private fun PartyFormBody(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 }
@@ -1962,10 +1960,10 @@ private fun PartyFormBody(
                     onToggle = { isAdditionalDetailsExpanded = !isAdditionalDetailsExpanded }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = notes,
                             onValueChange = { notes = it },
-                            label = { Text("Notes (Optional)") },
+                            label = "Notes (Optional)",
                             leadingIcon = {
                                 Icon(
                                     AppIcons.Description,
@@ -1976,14 +1974,14 @@ private fun PartyFormBody(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
-                            shape = RoundedCornerShape(16.dp), colors = mavoInputColors()
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 }
 
                 if (showError) {
                     Text(
-                        "Please fill in all mandatory (*) fields correctly.",
+                        "Please fill in all mandatory fields correctly.",
                         color = AppColors.error,
                         fontSize = 13.sp
                     )

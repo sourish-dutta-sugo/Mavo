@@ -52,7 +52,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -108,6 +107,7 @@ import com.mavo.app.ui.ExportFormatDialog
 import com.mavo.app.ui.ImportSummaryDialog
 import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.MotionSettings
 import com.mavo.app.ui.PaneDialog
 import com.mavo.app.ui.ScreenBorder
@@ -1433,13 +1433,13 @@ fun SettingsMenuSection(
                                         fontSize = 13.sp,
                                         color = AppColors.textSecondary
                                     )
-                                    OutlinedTextField(
+                                    MavoTextField(
                                         value = pinInput,
                                         onValueChange = {
                                             pinInput = it.filter(Char::isDigit).take(8)
                                             pinError = null
                                         },
-                                        label = { Text("PIN") },
+                                        label = "PIN",
                                         singleLine = true,
                                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -1449,13 +1449,13 @@ fun SettingsMenuSection(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     if (!pinDialogIsDisable) {
-                                        OutlinedTextField(
+                                        MavoTextField(
                                             value = pinConfirmInput,
                                             onValueChange = {
                                                 pinConfirmInput = it.filter(Char::isDigit).take(8)
                                                 pinError = null
                                             },
-                                            label = { Text("Confirm PIN") },
+                                            label = "Confirm PIN",
                                             singleLine = true,
                                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -1970,10 +1970,10 @@ private fun DataManagementContent(
                             color = AppColors.textSecondary,
                             fontSize = 13.sp
                         )
-                        OutlinedTextField(
+                        MavoTextField(
                             value = restorePassword,
                             onValueChange = { restorePassword = it },
-                            label = { Text("Backup password") },
+                            label = "Backup password",
                             singleLine = true,
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -2107,10 +2107,10 @@ private fun DataManagementContent(
                     }
                     if (backupChoice == "DB") {
                         Spacer(modifier = Modifier.height(16.dp))
-                        OutlinedTextField(
+                        MavoTextField(
                             value = backupPassword,
                             onValueChange = { backupPassword = it },
-                            label = { Text("Backup password (optional)") },
+                            label = "Backup password (optional)",
                             singleLine = true,
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(

@@ -52,9 +52,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -97,6 +94,7 @@ import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.NumericFontFamily
 import com.mavo.app.ui.SearchField
+import com.mavo.app.ui.SegmentedTabs
 import com.mavo.app.ui.Semantic
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
@@ -451,49 +449,14 @@ private fun ReportDetailHost(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val receivablesTabsShape = RoundedCornerShape(16.dp)
-                val selectedTabIndex = if (mSelectedTab == "PARTIES") 0 else 1
-                SecondaryTabRow(
-                    selectedTabIndex,
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(receivablesTabsShape)
-                        .border(1.dp, AppColors.border, receivablesTabsShape),
-                    AppColors.cardBg,
-                    // Black labels (not the theme green) on both options.
-                    AppColors.textPrimary,
-                    @Composable {
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(selectedTabIndex)
-                        )
-                    },
-                    {},
-                    {
-                        Tab(
-                            selected = mSelectedTab == "PARTIES",
-                            onClick = { mSelectedTab = "PARTIES" },
-                            text = {
-                                Text(
-                                    "By Customers",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = AppColors.textPrimary
-                                )
-                            }
-                        )
-                        Tab(
-                            selected = mSelectedTab == "BILLS",
-                            onClick = { mSelectedTab = "BILLS" },
-                            text = {
-                                Text(
-                                    "Bill-wise Outstanding",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = AppColors.textPrimary
-                                )
-                            }
-                        )
-                    })
+                // Same shared segmented control (sliding pill) as Vouchers/Parties.
+                SegmentedTabs(
+                    options = listOf("By Customers", "Bill-wise Outstanding"),
+                    selectedIndex = if (mSelectedTab == "PARTIES") 0 else 1,
+                    onSelect = { mSelectedTab = if (it == 0) "PARTIES" else "BILLS" },
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 13.sp
+                )
 
                 if (billsReceivableError?.hasCachedValue == true) {
                     UiLoadStateNotice(billsReceivableReadState, viewModel::retryFailedReads)
@@ -982,53 +945,19 @@ private fun PayablesReportView(
     navigateToNewVoucher: (String?) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf("BILLS") }
-    val payablesTabsShape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        val selectedTabIndex = if (selectedTab == "SUPPLIERS") 0 else 1
-        SecondaryTabRow(
-            selectedTabIndex,
-            Modifier
-                .fillMaxWidth()
-                .clip(payablesTabsShape)
-                .border(1.dp, AppColors.border, payablesTabsShape),
-            AppColors.cardBg,
-            AppColors.textPrimary,
-            @Composable {
-                TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(selectedTabIndex)
-                )
-            },
-            {},
-            {
-                Tab(
-                    selected = selectedTab == "SUPPLIERS",
-                    onClick = { selectedTab = "SUPPLIERS" },
-                    text = {
-                        Text(
-                            "By Suppliers",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = AppColors.textPrimary
-                        )
-                    }
-                )
-                Tab(
-                    selected = selectedTab == "BILLS",
-                    onClick = { selectedTab = "BILLS" },
-                    text = {
-                        Text(
-                            "Bill-wise Outstanding",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = AppColors.textPrimary
-                        )
-                    }
-                )
-            })
+        // Same shared segmented control (sliding pill) as Vouchers/Parties.
+        SegmentedTabs(
+            options = listOf("By Suppliers", "Bill-wise Outstanding"),
+            selectedIndex = if (selectedTab == "SUPPLIERS") 0 else 1,
+            onSelect = { selectedTab = if (it == 0) "SUPPLIERS" else "BILLS" },
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 13.sp
+        )
 
         if (selectedTab == "SUPPLIERS") {
             if (creditors.isEmpty()) {

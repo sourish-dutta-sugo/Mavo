@@ -101,12 +101,12 @@ import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
-import com.mavo.app.ui.ZbField
 import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -563,10 +563,10 @@ fun BusinessProfileSettingsSection(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
-                            ZbField(
+                            MavoTextField(
                                 value = businessName,
                                 onValueChange = { if (isEditing) businessName = it },
-                                label = "Business Name *",
+                                label = "Business Name",
                                 readOnly = !isEditing,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -574,14 +574,14 @@ fun BusinessProfileSettingsSection(
                                     .testTag("edit_bname"),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                             )
-                            ZbField(
+                            MavoTextField(
                                 value = ownerName,
                                 onValueChange = { if (isEditing) ownerName = it },
                                 label = "Owner / Signatory Name",
                                 readOnly = !isEditing,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                             )
-                            ZbField(
+                            MavoTextField(
                                 value = phone,
                                 onValueChange = { input ->
                                     if (isEditing) {
@@ -597,7 +597,7 @@ fun BusinessProfileSettingsSection(
                             )
 
                             if (showAltPhone || altPhone.isNotBlank()) {
-                                ZbField(
+                                MavoTextField(
                                     value = altPhone,
                                     onValueChange = { input ->
                                         if (isEditing) {
@@ -651,7 +651,7 @@ fun BusinessProfileSettingsSection(
                             }
 
                             if (showEmail || email.isNotBlank()) {
-                                ZbField(
+                                MavoTextField(
                                     value = email,
                                     onValueChange = { if (isEditing) email = it },
                                     label = "Email Address",
@@ -727,10 +727,10 @@ fun BusinessProfileSettingsSection(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
-                            ZbField(
+                            MavoTextField(
                                 value = address,
                                 onValueChange = { if (isEditing) address = it },
-                                label = "Address (Street / Area) *",
+                                label = "Address (Street / Area)",
                                 readOnly = !isEditing,
                                 singleLine = false,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -739,7 +739,7 @@ fun BusinessProfileSettingsSection(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                ZbField(
+                                MavoTextField(
                                     value = pinCode,
                                     onValueChange = { input ->
                                         if (isEditing) {
@@ -747,7 +747,7 @@ fun BusinessProfileSettingsSection(
                                             if (clean.length <= 6) pinCode = clean
                                         }
                                     },
-                                    label = "PIN Code (6-digit) *",
+                                    label = "PIN Code (6-digit)",
                                     readOnly = !isEditing,
                                     modifier = Modifier.weight(1f),
                                     keyboardOptions = KeyboardOptions(
@@ -755,7 +755,7 @@ fun BusinessProfileSettingsSection(
                                         imeAction = ImeAction.Next
                                     )
                                 )
-                                ZbField(
+                                MavoTextField(
                                     value = city,
                                     onValueChange = { if (isEditing) city = it },
                                     label = "City / District",
@@ -766,7 +766,7 @@ fun BusinessProfileSettingsSection(
                             }
 
                             Column(modifier = Modifier.fillMaxWidth()) {
-                                ZbField(
+                                MavoTextField(
                                     value = selectedStateInfo.first,
                                     onValueChange = { input ->
                                         if (isEditing) {
@@ -775,7 +775,7 @@ fun BusinessProfileSettingsSection(
                                             selectedStateInfo = input to (matched?.second ?: "")
                                         }
                                     },
-                                    label = "State *",
+                                    label = "State",
                                     placeholder = "Select state",
                                     readOnly = !isEditing,
                                     singleLine = true,
@@ -1170,7 +1170,7 @@ fun BusinessProfileSettingsSection(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
-                            ZbField(
+                            MavoTextField(
                                 value = termsAndConditions,
                                 onValueChange = { if (isEditing) termsAndConditions = it },
                                 label = "Terms & Conditions / Declaration",
@@ -2024,26 +2024,26 @@ fun BankAndTaxSettingsSection(
                     }
                 }
                 if (bankExpanded) {
-                    ZbField(
+                    MavoTextField(
                         value = bankName,
                         onValueChange = { if (isEditing) bankName = it },
                         label = "Bank Name",
                         readOnly = !isEditing
                     )
-                    ZbField(
+                    MavoTextField(
                         value = accountNo,
                         onValueChange = { if (isEditing) accountNo = it },
                         label = "Account Number",
                         readOnly = !isEditing
                     )
-                    ZbField(
+                    MavoTextField(
                         value = ifsc,
                         onValueChange = { if (isEditing) ifsc = it },
                         label = "IFSC Code",
                         readOnly = !isEditing
                     )
                     if (showBranch || branchName.isNotBlank()) {
-                        ZbField(
+                        MavoTextField(
                             value = branchName,
                             onValueChange = { if (isEditing) branchName = it },
                             label = "Branch Name",
@@ -2074,7 +2074,7 @@ fun BankAndTaxSettingsSection(
                         }
                     }
                     if (showUpi || upiId.isNotBlank()) {
-                        ZbField(
+                        MavoTextField(
                             value = upiId,
                             onValueChange = { if (isEditing) upiId = it },
                             label = "UPI ID",
@@ -2127,13 +2127,13 @@ fun BankAndTaxSettingsSection(
                     }
                 }
                 if (taxExpanded) {
-                    ZbField(
+                    MavoTextField(
                         value = gstin,
                         onValueChange = { if (isEditing) gstin = it },
                         label = "GSTIN",
                         readOnly = !isEditing
                     )
-                    ZbField(
+                    MavoTextField(
                         value = pan,
                         onValueChange = { if (isEditing) pan = it },
                         label = "PAN",

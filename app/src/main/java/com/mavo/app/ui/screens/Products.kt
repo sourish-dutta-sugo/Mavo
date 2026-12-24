@@ -56,8 +56,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,7 +84,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -104,9 +101,9 @@ import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
 import com.mavo.app.ui.HeaderCreateButton
-import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.ProductDeleteSheet
 import com.mavo.app.ui.ScreenBorder
@@ -122,10 +119,8 @@ import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.WizardTitle
 import com.mavo.app.ui.ZbCard
-import com.mavo.app.ui.ZbField
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.dashboardMaxWidthDp
-import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
@@ -1468,7 +1463,7 @@ fun ProductEditorScreenContent(
                 onToggle = { isCoreDetailsExpanded = !isCoreDetailsExpanded }
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ZbField(
+                    MavoTextField(
                         value = editorState.name,
                         onValueChange = {
                             applyNameSuggestions(it)
@@ -1479,7 +1474,7 @@ fun ProductEditorScreenContent(
                     )
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        ZbField(
+                        MavoTextField(
                             value = editorState.unit,
                             onValueChange = {
                                 editorState = editorState.copy(unit = it.uppercase())
@@ -1487,8 +1482,8 @@ fun ProductEditorScreenContent(
                             },
                             label = "Unit",
                             placeholder = "e.g. PCS",
-                            modifier = Modifier.fillMaxWidth(),
-                            fieldModifier = Modifier
+                            modifier = Modifier
+                                .fillMaxWidth()
                                 .focusRequester(unitFocusRequester)
                                 .onFocusChanged { showUnitCard = it.isFocused },
                             trailingIcon = {
@@ -1614,7 +1609,7 @@ fun ProductEditorScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ZbField(
+                        MavoTextField(
                             value = editorState.hsnCode,
                             onValueChange = {
                                 editorState =
@@ -1637,7 +1632,7 @@ fun ProductEditorScreenContent(
                         ) {
                             val fillMaxWidth = Modifier
                                 .fillMaxWidth()
-                            ZbField(
+                            MavoTextField(
                                 value = editorState.gstRate,
                                 onValueChange = {
                                     editorState = editorState.copy(gstRate = filterDecimalInput(it))
@@ -1759,12 +1754,12 @@ fun ProductEditorScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedTextField(
+                        MavoTextField(
                             value = editorState.secondaryUnit,
                             onValueChange = {
                                 editorState = editorState.copy(secondaryUnit = it.uppercase())
                             },
-                            label = { Text("Secondary Unit") },
+                            label = "Secondary Unit",
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -1944,38 +1939,20 @@ private fun DecimalField(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = AppColors.labelText
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = { onValueChange(filterDecimalInput(it)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { state ->
-                    if (state.isFocused && (value == "0" || value == "0.0")) {
-                        onValueChange("")
-                    } else if (!state.isFocused && value.isBlank()) {
-                        onValueChange("0")
-                    }
-                },
-            singleLine = true,
-            textStyle = TextStyle(
-                color = AppColors.inputText,
-                fontFamily = InterFontFamily,
-                fontSize = 16.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            shape = RoundedCornerShape(16.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            colors = mavoInputColors()
-        )
-    }
+    MavoTextField(
+        value = value,
+        onValueChange = { onValueChange(filterDecimalInput(it)) },
+        label = label,
+        modifier = modifier.onFocusChanged { state ->
+            if (state.isFocused && (value == "0" || value == "0.0")) {
+                onValueChange("")
+            } else if (!state.isFocused && value.isBlank()) {
+                onValueChange("0")
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    )
 }
 
 @Composable
@@ -1996,25 +1973,12 @@ fun ProductOptionalFields(
     showHsn: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = AppColors.textPrimary,
-        unfocusedTextColor = AppColors.textPrimary,
-        focusedBorderColor = AppColors.primary,
-        unfocusedBorderColor = Surface.inputBorder
-    )
-
     if (showHsn) {
-        Text(
-            modifier = modifier,
-            text = "HSN/SAC Code (optional)",
-            color = AppColors.labelText,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
-        OutlinedTextField(
+        MavoTextField(
             value = hsnCode,
             onValueChange = { onHsnChange(it.filter { c -> c.isDigit() }.take(8)) },
-            placeholder = { Text("4 to 8 digit HSN code", color = AppColors.inputPlaceholder) },
+            label = "HSN/SAC Code (optional)",
+            placeholder = "4 to 8 digit HSN code",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             supportingText = {
                 Text(
@@ -2023,8 +1987,7 @@ fun ProductOptionalFields(
                     color = AppColors.textTertiary
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
-            colors = fieldColors
+            modifier = modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
         Row(
@@ -2067,13 +2030,12 @@ fun ProductOptionalFields(
     }
     if (batchEnabled) {
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MavoTextField(
             value = batchNumber,
             onValueChange = onBatchNumberChange,
-            label = { Text("Batch Number") },
-            placeholder = { Text("e.g. BTH2025001", color = AppColors.inputPlaceholder) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = fieldColors
+            label = "Batch Number",
+            placeholder = "e.g. BTH2025001",
+            modifier = Modifier.fillMaxWidth()
         )
     }
 
@@ -2104,13 +2066,12 @@ fun ProductOptionalFields(
     }
     if (expiryEnabled) {
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MavoTextField(
             value = expiryDate,
             onValueChange = onExpiryDateChange,
-            label = { Text("Expiry Date") },
-            placeholder = { Text("DD-MM-YYYY", color = AppColors.inputPlaceholder) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = fieldColors
+            label = "Expiry Date",
+            placeholder = "DD-MM-YYYY",
+            modifier = Modifier.fillMaxWidth()
         )
     }
 

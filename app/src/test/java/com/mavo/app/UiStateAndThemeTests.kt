@@ -1,8 +1,18 @@
 package com.mavo.app
 
-import com.mavo.app.ui.*
-
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import com.mavo.app.ui.AppTheme
+import com.mavo.app.ui.NavTransitionKind
+import com.mavo.app.ui.UiDataCache
+import com.mavo.app.ui.UiDataKey
+import com.mavo.app.ui.UiLoadState
+import com.mavo.app.ui.UniversalSelectionController
+import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.dashboardMaxWidthDp
+import com.mavo.app.ui.navigationTransitionKind
+import com.mavo.app.ui.segmentNeighborIndex
+import com.mavo.app.ui.usesNavigationRail
+import com.mavo.app.ui.usesTwoPaneLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -197,6 +207,40 @@ class UniversalSelectionControllerTest {
         controller.toggleSelectAll(listOf("a", "b", "c"))
         assertFalse(controller.isSelectionActive)
         assertEquals(0, controller.selectedCount)
+    }
+}
+
+class SegmentedTabsIndexTest {
+    @Test
+    fun arrowMovesWrapAtBothEnds() {
+        assertEquals(1, segmentNeighborIndex(0, 1, 4))
+        assertEquals(0, segmentNeighborIndex(3, 1, 4))
+        assertEquals(3, segmentNeighborIndex(0, -1, 4))
+        assertEquals(2, segmentNeighborIndex(3, -1, 4))
+    }
+
+    @Test
+    fun outOfRangeAndEmptyInputsAreSafe() {
+        assertEquals(0, segmentNeighborIndex(9, 1, 4))
+        assertEquals(-1, segmentNeighborIndex(0, 1, 0))
+    }
+}
+
+class NavigationTransitionKindTest {
+    @Test
+    fun topLevelTabsUseTabTransition() {
+        assertEquals(NavTransitionKind.TAB, navigationTransitionKind("dashboard"))
+        assertEquals(NavTransitionKind.TAB, navigationTransitionKind("vouchers"))
+        assertEquals(NavTransitionKind.TAB, navigationTransitionKind("parties"))
+        assertEquals(NavTransitionKind.TAB, navigationTransitionKind("settings"))
+    }
+
+    @Test
+    fun pushedSubScreensUsePushTransition() {
+        assertEquals(NavTransitionKind.PUSH, navigationTransitionKind("new_voucher"))
+        assertEquals(NavTransitionKind.PUSH, navigationTransitionKind("party_detail/{partyId}"))
+        assertEquals(NavTransitionKind.PUSH, navigationTransitionKind("reports"))
+        assertEquals(NavTransitionKind.PUSH, navigationTransitionKind(null))
     }
 }
 

@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.blocksContent
@@ -525,10 +525,10 @@ private fun AddTransactionForm(
                     }
                 }
 
-                OutlinedTextField(
+                MavoTextField(
                     value = amountStr,
                     onValueChange = { amountStr = filterDecimalInput(it) },
-                    label = { Text("Transaction Amount *") },
+                    label = "Transaction Amount",
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("manual_tx_amount"),
@@ -537,10 +537,10 @@ private fun AddTransactionForm(
                     shape = RoundedCornerShape(8.dp)
                 )
 
-                OutlinedTextField(
+                MavoTextField(
                     value = dateText,
                     onValueChange = { dateText = it },
-                    label = { Text("Date (DD/MM/YYYY) *") },
+                    label = "Date (DD/MM/YYYY)",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(8.dp)
@@ -548,10 +548,10 @@ private fun AddTransactionForm(
 
                 UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
+                    MavoTextField(
                         value = selectedParty?.name ?: "No party (Direct Cash / Generic expense)",
                         onValueChange = {},
-                        label = { Text("Linked Party Account") },
+                        label = "Linked Party Account",
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
@@ -590,26 +590,26 @@ private fun AddTransactionForm(
                 }
 
                 if (mode == "CHEQUE") {
-                    OutlinedTextField(
+                    MavoTextField(
                         value = chequeNo,
                         onValueChange = { chequeNo = it },
-                        label = { Text("Cheque / draft Number") },
+                        label = "Cheque / draft Number",
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp)
                     )
-                    OutlinedTextField(
+                    MavoTextField(
                         value = bankName,
                         onValueChange = { bankName = it },
-                        label = { Text("Cleared Bank Name") },
+                        label = "Cleared Bank Name",
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp)
                     )
                 }
 
-                OutlinedTextField(
+                MavoTextField(
                     value = narration,
                     onValueChange = { narration = it },
-                    label = { Text("Memo Narration") },
+                    label = "Memo Narration",
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp)
                 )

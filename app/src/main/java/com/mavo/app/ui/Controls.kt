@@ -15,8 +15,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,6 +41,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -61,11 +66,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -84,6 +88,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -92,17 +98,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -910,6 +925,123 @@ fun ZbField(
     }
 }
 
+/**
+ * Outlined box with an inset floating label: the label starts inside the
+ * field like a placeholder and, once focused or filled, animates up to a
+ * small heading *inside* the box (not into a notch on the border line).
+ * Same border, shape, container and label tokens as the outlined fields.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MavoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    prefix: @Composable (() -> Unit)? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    supportingText: @Composable (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    shape: Shape = RoundedCornerShape(16.dp)
+) {
+    val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(isImeVisible) {
+        if (!isImeVisible) {
+            focusManager.clearFocus()
+        }
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isError -> Semantic.error
+            focused -> Surface.inputBorderFocus
+            else -> Surface.inputBorder
+        },
+        label = "mavo_field_border"
+    )
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, borderColor, shape),
+        label = {
+            // Bolder + a little bottom padding so the heading stays distinct
+            // from the value text and the box gets extra breathing room.
+            Text(
+                text = label,
+                modifier = Modifier.padding(bottom = 4.dp),
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        placeholder = placeholder?.let {
+            {
+                Text(
+                    text = it,
+                    fontSize = TextSizeTokens.bodyLarge,
+                    color = AppColors.inputPlaceholder
+                )
+            }
+        },
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        prefix = prefix,
+        enabled = enabled,
+        readOnly = readOnly,
+        singleLine = singleLine,
+        minLines = minLines,
+        isError = isError,
+        visualTransformation = visualTransformation,
+        supportingText = supportingText,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        interactionSource = interactionSource,
+        shape = shape,
+        textStyle = TextStyle(
+            color = AppColors.inputText,
+            fontFamily = InterFontFamily,
+            fontSize = TextSizeTokens.bodyLarge,
+            fontFeatureSettings = "tnum"
+        ),
+        colors = TextFieldDefaults.colors(
+            focusedTextColor = AppColors.textPrimary,
+            unfocusedTextColor = AppColors.textPrimary,
+            disabledTextColor = AppColors.textTertiary,
+            focusedContainerColor = Surface.input,
+            unfocusedContainerColor = Surface.input,
+            disabledContainerColor = Surface.inputDisabled,
+            errorContainerColor = Surface.input,
+            cursorColor = AppColors.primaryText,
+            errorCursorColor = Semantic.error,
+            // Hide the filled-field underline; the Modifier.border is our outline.
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            // Label keeps one colour whether resting inside or floated up,
+            // so only its position/size changes, never its colour.
+            focusedLabelColor = AppColors.textSecondary,
+            unfocusedLabelColor = AppColors.textSecondary,
+            disabledLabelColor = AppColors.textTertiary,
+            errorLabelColor = Semantic.error,
+            focusedPlaceholderColor = AppColors.textTertiary,
+            unfocusedPlaceholderColor = AppColors.textTertiary,
+            errorPlaceholderColor = AppColors.inputPlaceholder
+        )
+    )
+}
+
 @Composable
 fun SearchField(
     value: String,
@@ -1132,6 +1264,13 @@ fun ChipRow(
     }
 }
 
+/** Wrapping neighbour index for arrow-key moves in [SegmentedTabs]; -1 when there are no segments. */
+internal fun segmentNeighborIndex(current: Int, delta: Int, count: Int): Int {
+    if (count <= 0) return -1
+    val from = current.coerceIn(0, count - 1)
+    return ((from + delta) % count + count) % count
+}
+
 @Composable
 fun SegmentedTabs(
     options: List<String>,
@@ -1143,45 +1282,124 @@ fun SegmentedTabs(
     // Defaults preserve the phone look exactly.
     fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
 ) {
+    if (options.isEmpty()) return
+    val prefs = rememberPremiumMotionPrefs()
+    val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val focusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
     // Light Elev-2 track (same treatment as the Reports tabs) with a dark
     // selected segment (chipSelected tokens) — selection never reads as a
-    // bright white pill, and never lime.
+    // bright white pill, and never lime. The track and labels stay anchored;
+    // only the selected pill slides between segments (Dropset pattern), and
+    // the tapped segment press-scales first (Airbnb tactile pattern). The
+    // shared nav spring settles it: snapped off when animations are disabled,
+    // stiffer/less bouncy under reduced motion.
     MaterialSurface(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeTokens.pillShape,
         color = Surface.sectionHeaderBg,
         border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
     ) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier
-            .fillMaxWidth()
-            // Flush 4dp shape inset (half the 8pt step): segment pill radius
-            // = track pill radius - inset, so the corners stay concentric.
-            .padding(4.dp)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Flush 4dp shape inset (half the 8pt step): segment pill radius
+                // = track pill radius - inset, so the corners stay concentric.
+                .padding(4.dp)
         ) {
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f),
-                    // Every segment is a full pill (not M3's joined itemShape,
-                    // which rounds one end and squares the other) so the
-                    // selected segment reads as a proper pill inside the
-                    // pill track, whichever tab is selected.
-                    shape = ShapeTokens.pillShape,
-                    border = BorderStroke(0.dp, Color.Transparent),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = ThemeColors.chipSelectedBg,
-                        activeContentColor = ThemeColors.chipSelectedContent,
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = AppColors.textSecondary
+            val segmentWidth = maxWidth / options.size
+            val indicatorIndex by animateFloatAsState(
+                targetValue = safeIndex.toFloat(),
+                animationSpec = premiumNavSpringSpec(prefs),
+                label = "segment_indicator_index"
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = segmentWidth * indicatorIndex)
+                    .width(segmentWidth)
+                    .height(40.dp)
+                    .clip(ShapeTokens.pillShape)
+                    .background(ThemeColors.chipSelectedBg)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+            ) {
+                options.forEachIndexed { index, option ->
+                    val selected = index == safeIndex
+                    val textColor by animateColorAsState(
+                        targetValue = if (selected) ThemeColors.chipSelectedContent else AppColors.textSecondary,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "segment_text_color"
                     )
-                ) {
-                    Text(
-                        option,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSize = fontSize
-                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val focused by interactionSource.collectIsFocusedAsState()
+                    val focusRequester = focusRequesters.getOrPut(index) { FocusRequester() }
+                    fun moveTo(target: Int) {
+                        onSelect(target)
+                        focusRequesters[target]?.requestFocus()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .pressScale(interactionSource = interactionSource)
+                            .clip(ShapeTokens.pillShape)
+                            .then(
+                                if (focused) Modifier.border(
+                                    2.dp,
+                                    Surface.inputBorderFocus,
+                                    ShapeTokens.pillShape
+                                )
+                                else Modifier
+                            )
+                            .focusRequester(focusRequester)
+                            .onPreviewKeyEvent { event ->
+                                event.type == KeyEventType.KeyDown && when (event.key) {
+                                    Key.DirectionRight, Key.DirectionLeft -> {
+                                        val raw = if (event.key == Key.DirectionRight) 1 else -1
+                                        moveTo(
+                                            segmentNeighborIndex(
+                                                index,
+                                                if (rtl) -raw else raw,
+                                                options.size
+                                            )
+                                        )
+                                        true
+                                    }
+
+                                    Key.MoveHome -> {
+                                        moveTo(0)
+                                        true
+                                    }
+
+                                    Key.MoveEnd -> {
+                                        moveTo(options.lastIndex)
+                                        true
+                                    }
+
+                                    else -> false
+                                }
+                            }
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interactionSource,
+                                role = Role.Tab
+                            ) {
+                                if (!selected) onSelect(index)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            option,
+                            color = textColor,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontSize = fontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

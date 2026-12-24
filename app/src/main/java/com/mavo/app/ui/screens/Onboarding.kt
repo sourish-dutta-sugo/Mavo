@@ -84,10 +84,10 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.IfscVerifyEffect
+import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.PremiumFadeSpec
 import com.mavo.app.ui.PremiumSpringSpec
-import com.mavo.app.ui.RetailTextField
 import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.WizardScaffold
 import com.mavo.app.ui.normalizeIfsc
@@ -645,20 +645,20 @@ fun SetupBasicScreen(
         hint = basicHint
     ) {
         SetupCard {
-            RetailTextField(
+            MavoTextField(
                 value = draft.businessName,
                 onValueChange = { updateDraft { d -> d.copy(businessName = it) } },
-                label = "Business Name *",
+                label = "Business Name",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.testTag("setup_business_name")
             )
-            RetailTextField(
+            MavoTextField(
                 value = draft.ownerName,
                 onValueChange = { updateDraft { d -> d.copy(ownerName = it) } },
                 label = "Owner / Signatory Name",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
-            RetailTextField(
+            MavoTextField(
                 value = draft.phone,
                 onValueChange = { input ->
                     updateDraft { d -> d.copy(phone = input.filter(Char::isDigit).take(15)) }
@@ -671,7 +671,7 @@ fun SetupBasicScreen(
             )
 
             if (showAltPhone || draft.altPhone.isNotBlank()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.altPhone,
                     onValueChange = { input ->
                         updateDraft { d -> d.copy(altPhone = input.filter(Char::isDigit).take(15)) }
@@ -719,7 +719,7 @@ fun SetupBasicScreen(
             }
 
             if (showEmail || draft.email.isNotBlank()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.email,
                     onValueChange = { updateDraft { d -> d.copy(email = it) } },
                     label = "Email Address",
@@ -914,23 +914,23 @@ fun SetupLocationScreen(
         hint = locationHint
     ) {
         SetupCard {
-            RetailTextField(
+            MavoTextField(
                 value = draft.address,
                 onValueChange = { updateDraft { d -> d.copy(address = it) } },
-                label = "Address (Street / Area) *",
+                label = "Address (Street / Area)",
                 singleLine = false,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
             AdaptivePair(
                 isTablet = isTablet,
                 first = {
-                    RetailTextField(
+                    MavoTextField(
                         value = draft.pin,
                         onValueChange = { input ->
                             val clean = input.filter { it.isDigit() }
                             if (clean.length <= 6) updateDraft { d -> d.copy(pin = clean) }
                         },
-                        label = "PIN Code (6-digit) *",
+                        label = "PIN Code (6-digit)",
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
@@ -938,7 +938,7 @@ fun SetupLocationScreen(
                     )
                 },
                 second = {
-                    RetailTextField(
+                    MavoTextField(
                         value = draft.city,
                         onValueChange = { updateDraft { d -> d.copy(city = it) } },
                         label = "City / District",
@@ -948,7 +948,7 @@ fun SetupLocationScreen(
             )
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.state,
                     onValueChange = { input ->
                         stateSuggestionsDismissed = false
@@ -957,7 +957,7 @@ fun SetupLocationScreen(
                             d.copy(state = input, stateCode = matched?.second ?: "")
                         }
                     },
-                    label = "State *",
+                    label = "State",
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
                     trailingIcon = {
@@ -1074,7 +1074,7 @@ fun SetupLocationScreen(
             }
 
             if (draft.gstEnabled) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.stateCode,
                     onValueChange = {},
                     label = "GST State Code",
@@ -1145,7 +1145,7 @@ fun SetupTaxBankScreen(
             )
 
             // Bank Name first (open text field)
-            RetailTextField(
+            MavoTextField(
                 value = draft.bankName,
                 onValueChange = { updateDraft { d -> d.copy(bankName = it) } },
                 label = "Bank Name",
@@ -1154,7 +1154,7 @@ fun SetupTaxBankScreen(
 
             // Optional Account Number
             if (showAccountNo || draft.accountNo.isNotBlank()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.accountNo,
                     onValueChange = { input ->
                         updateDraft { d ->
@@ -1209,7 +1209,7 @@ fun SetupTaxBankScreen(
 
             // Optional IFSC Code
             if (showIfsc || draft.ifsc.isNotBlank()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.ifsc,
                     onValueChange = { input ->
                         val ifsc = normalizeIfsc(input)
@@ -1285,7 +1285,7 @@ fun SetupTaxBankScreen(
 
             // Optional Bank Branch
             if (showBankBranch || draft.bankBranch.isNotBlank()) {
-                RetailTextField(
+                MavoTextField(
                     value = draft.bankBranch,
                     onValueChange = { updateDraft { d -> d.copy(bankBranch = it) } },
                     label = "Bank Branch",
@@ -1339,7 +1339,7 @@ fun SetupTaxBankScreen(
                 )
 
                 // GSTIN remains open
-                RetailTextField(
+                MavoTextField(
                     value = draft.gstin,
                     onValueChange = { input ->
                         val result = parseGstinInput(input, draft.pan, draft.state, draft.stateCode)
@@ -1370,7 +1370,7 @@ fun SetupTaxBankScreen(
                             isGstinLoading = false
                         }
                     },
-                    label = "GSTIN *",
+                    label = "GSTIN",
                     isError = gstinValid == false,
                     supportingText = if (gstinValid == false) {
                         {
@@ -1395,7 +1395,7 @@ fun SetupTaxBankScreen(
 
                 // Optional PAN
                 if (showPan || draft.pan.isNotBlank()) {
-                    RetailTextField(
+                    MavoTextField(
                         value = draft.pan,
                         onValueChange = { input -> updateDraft { d -> d.copy(pan = input.uppercase()) } },
                         label = "PAN",
