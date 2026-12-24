@@ -139,6 +139,18 @@ fun VouchersScreen(
 }
 
 /**
+ * Scroll-direction decision for the shell chrome on this screen:
+ * Scroll chrome collapsing disabled; bottom navigation and FAB stay at the bottom.
+ */
+internal fun nextVoucherChromeCollapsed(
+    previousPosition: Int,
+    newPosition: Int,
+    firstItemIndex: Int,
+    firstItemOffset: Int,
+    currentlyCollapsed: Boolean
+): Boolean = false
+
+/**
  * Unified Android screen view for Vouchers (phone and tablet).
  * Adapts layout, type scale, and landscape two-pane detail/picker based on [isTablet].
  */

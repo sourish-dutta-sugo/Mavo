@@ -10,6 +10,7 @@ import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.navigationTransitionKind
+import com.mavo.app.ui.screens.nextVoucherChromeCollapsed
 import com.mavo.app.ui.segmentNeighborIndex
 import com.mavo.app.ui.usesNavigationRail
 import com.mavo.app.ui.usesTwoPaneLayout
@@ -241,6 +242,15 @@ class NavigationTransitionKindTest {
         assertEquals(NavTransitionKind.PUSH, navigationTransitionKind("party_detail/{partyId}"))
         assertEquals(NavTransitionKind.PUSH, navigationTransitionKind("reports"))
         assertEquals(NavTransitionKind.PUSH, navigationTransitionKind(null))
+    }
+}
+
+class VoucherChromeScrollTest {
+    @Test
+    fun scrollChromeCollapsingIsDisabled() {
+        assertFalse(nextVoucherChromeCollapsed(0, 200, 0, 200, false))
+        assertFalse(nextVoucherChromeCollapsed(200, 100, 0, 100, true))
+        assertFalse(nextVoucherChromeCollapsed(500_000, 10, 0, 10, true))
     }
 }
 

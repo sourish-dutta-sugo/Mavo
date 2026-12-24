@@ -3146,50 +3146,22 @@ private fun MinimalReportsMenuContent(
             )
         }
 
-        // Segmented Category Container matching reference image
+        // Outer category tabs: same shared segmented control (sliding pill)
+        // as the Vouchers/Parties filters and the inner Reports tabs, so
+        // every segmented strip in the app moves identically.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 16.dp)
-                .height(if (isTablet) 56.dp else 46.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(AppColors.sectionHeaderBg)
-                .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
-                .padding(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                categories.forEach { category ->
-                    val isSelected = selectedCategory == category
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (isSelected) ThemeColors.chipSelectedBg else Color.Transparent)
-                            .border(
-                                width = if (isSelected) 1.dp else 0.dp,
-                                color = if (isSelected) AppColors.border else Color.Transparent,
-                                shape = RoundedCornerShape(999.dp)
-                            )
-                            .premiumClickable { selectedCategory = category },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = category,
-                            fontSize = if (isTablet) 16.sp else 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) ThemeColors.chipSelectedContent else AppColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+            SegmentedTabs(
+                options = categories,
+                selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
+                onSelect = { selectedCategory = categories[it] },
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = if (isTablet) 16.sp else 13.sp
+            )
         }
 
         if (isTablet) {

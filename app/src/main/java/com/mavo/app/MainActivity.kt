@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -603,30 +605,47 @@ private fun AppContent(
                                 if (isTopLevel && !shellSelectionActive && showBottomBar) {
                                     val currentRoute = currentDestination?.route
                                     if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
-                                        Row(
+                                        // Dedicated slots, never overlapping: the nav
+                                        // pill owns the left side up to
+                                        // (width - search - 8dp gap), the search
+                                        // circle is pinned in its own spot at the end.
+                                        val searchSize = if (isTabletWindow) 72.dp else 60.dp
+                                        BoxWithConstraints(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 16.dp)
                                                 .padding(bottom = 8.dp)
-                                                .navigationBarsPadding(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                .navigationBarsPadding()
                                         ) {
-                                            AdaptiveNavigationBar(
-                                                destinations = topLevelDestinations,
-                                                currentRoute = currentRoute,
-                                                onNavigate = { navController.navigateToTopLevel(it) },
-                                                modifier = Modifier.weight(1f),
-                                                usePadding = false,
-                                                large = isTabletWindow
-                                            )
+                                            val navSlotWidth =
+                                                (maxWidth - searchSize - 8.dp).coerceAtLeast(64.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterStart)
+                                                    .width(navSlotWidth)
+                                            ) {
+                                                AdaptiveNavigationBar(
+                                                    destinations = topLevelDestinations,
+                                                    currentRoute = currentRoute,
+                                                    onNavigate = {
+                                                        navController.navigateToTopLevel(
+                                                            it
+                                                        )
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    usePadding = false,
+                                                    large = isTabletWindow
+                                                )
+                                            }
                                             FloatingSearchButton(
                                                 onClick = {
                                                     dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
                                                     dashboardViewModel.setSearchActive(true)
                                                 },
-                                                modifier = Modifier.size(if (isTabletWindow) 84.dp else 68.dp),
-                                                iconSize = if (isTabletWindow) 34.dp else 24.dp
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .size(searchSize),
+                                                iconSize = if (isTabletWindow) 28.dp else 24.dp
                                             )
                                         }
                                     } else {
@@ -685,8 +704,8 @@ private fun AppContent(
                                                 },
                                                 modifier = Modifier
                                                     .padding(start = 8.dp)
-                                                    .size(84.dp),
-                                                iconSize = 34.dp
+                                                    .size(72.dp),
+                                                iconSize = 28.dp
                                             )
                                         }
                                     }
@@ -742,48 +761,65 @@ private fun AppContent(
                                         val currentRoute = currentDestination?.route
                                         if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
                                             val isParties = currentRoute == Routes.Parties
-                                            Box(
-                                                modifier = Modifier
-                                                    // Phone landscape: FAB fixed on the header line
-                                                    // (same row as back arrow + title, right side)
-                                                    // so it never floats over list content.
-                                                    // Header rows pad 12dp over a 48dp button, so
-                                                    // top = 12 + 24 - 28 = 8dp centres the 56dp FAB.
-                                                    .align(if (isPhoneLandscape) Alignment.TopEnd else Alignment.BottomEnd)
-                                                    .padding(
-                                                        end = if (isTabletWindow) 24.dp else 16.dp,
-                                                        top = if (isPhoneLandscape) 8.dp else 0.dp,
-                                                        bottom = if (isPhoneLandscape) 0.dp else if (isTabletWindow) 32.dp else 32.dp
-                                                    )
-                                            ) {
+                                            val fabEndPadding = if (isTabletWindow) 24.dp else 16.dp
+                                            val fabSize = if (isTabletWindow) 76.dp else 56.dp
+                                            val createFab: @Composable (Float, Boolean) -> Unit =
+                                                { fabAlpha, fabEnabled ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(fabSize)
+                                                            .graphicsLayer { alpha = fabAlpha }
+                                                            .clip(RoundedCornerShape(24.dp))
+                                                            .background(BrandColors.mangoPunch)
+                                                            .border(
+                                                                1.dp,
+                                                                BrandColors.aubergineInk.copy(alpha = 0.12f),
+                                                                RoundedCornerShape(24.dp)
+                                                            )
+                                                            .clickable(enabled = fabEnabled) {
+                                                                if (isParties) {
+                                                                    viewModel.setOpenCreateParty(
+                                                                        true
+                                                                    )
+                                                                } else {
+                                                                    navController.navigate(
+                                                                        newVoucherRoute()
+                                                                    )
+                                                                }
+                                                            }
+                                                            .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = AppIcons.Add,
+                                                            contentDescription = if (isParties) "Add Party" else "New Voucher",
+                                                            tint = BrandColors.aubergineInk,
+                                                            modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
+                                                        )
+                                                    }
+                                                }
+
+                                            if (isPhoneLandscape) {
+                                                // FAB fixed on the header line in phone landscape
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(if (isTabletWindow) 76.dp else 56.dp)
-                                                        .clip(RoundedCornerShape(24.dp))
-                                                        .background(BrandColors.mangoPunch)
-                                                        .border(
-                                                            1.dp,
-                                                            BrandColors.aubergineInk.copy(alpha = 0.12f),
-                                                            RoundedCornerShape(24.dp)
-                                                        )
-                                                        .clickable(onClick = {
-                                                            if (isParties) {
-                                                                viewModel.setOpenCreateParty(true)
-                                                            } else {
-                                                                navController.navigate(
-                                                                    newVoucherRoute()
-                                                                )
-                                                            }
-                                                        })
-                                                        .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
-                                                    contentAlignment = Alignment.Center
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(end = fabEndPadding, top = 8.dp)
                                                 ) {
-                                                    Icon(
-                                                        imageVector = AppIcons.Add,
-                                                        contentDescription = if (isParties) "Add Party" else "New Voucher",
-                                                        tint = BrandColors.aubergineInk,
-                                                        modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
-                                                    )
+                                                    createFab(1f, true)
+                                                }
+                                            } else {
+                                                // Portrait: Create FAB always anchored at bottom right
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(
+                                                            end = fabEndPadding,
+                                                            bottom = 32.dp
+                                                        ),
+                                                    contentAlignment = Alignment.BottomEnd
+                                                ) {
+                                                    createFab(1f, true)
                                                 }
                                             }
                                         }
