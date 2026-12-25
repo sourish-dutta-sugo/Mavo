@@ -223,11 +223,23 @@ fun AdaptiveNavigationBar(
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_text_color"
                     )
+                    // Selected-item pop, same as the rail: uses the nav spring
+                    // (not premiumSpringSpec) so it still animates in settle
+                    // mode, exactly like the sliding SegmentedTabs pill.
+                    val itemScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1.0f,
+                        animationSpec = premiumNavSpringSpec(motionPrefs),
+                        label = "nav_item_scale"
+                    )
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(itemHeight)
+                            .graphicsLayer {
+                                scaleX = itemScale
+                                scaleY = itemScale
+                            }
                             .pressScale(interactionSource = interactionSource)
                             .clickable(
                                 interactionSource = interactionSource,
@@ -327,7 +339,9 @@ fun AdaptiveNavigationRail(
                     val selected = index == selectedIndex
                     val scale by animateFloatAsState(
                         targetValue = if (selected) 1.08f else 1.0f,
-                        animationSpec = premiumSpringSpec(motionPrefs),
+                        // Nav spring: animates even when the Animations toggle
+                        // is off, like the sliding SegmentedTabs pill.
+                        animationSpec = premiumNavSpringSpec(motionPrefs),
                         label = "rail_item_scale"
                     )
                     val iconColor by animateColorAsState(

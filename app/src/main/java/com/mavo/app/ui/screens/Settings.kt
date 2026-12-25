@@ -671,6 +671,14 @@ private fun AboutSettingsSection(
                     modifier = Modifier.weight(1f)
                 )
             }
+            Spacer(modifier = Modifier.height(16.dp))
+            AboutSocialButton(
+                icon = AppIcons.Heart,
+                label = "Sponsor on GitHub",
+                url = "https://github.com/sponsors/sourish-dutta-sugo",
+                modifier = Modifier.fillMaxWidth(),
+                tint = AppColors.error
+            )
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -1649,7 +1657,9 @@ private fun AboutSocialButton(
     label: String,
     url: String,
     appPackage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Non-null tints only the icon (Sponsor: red heart); border/fill stay default.
+    tint: Color? = null
 ) {
     val context = LocalContext.current
     Row(
@@ -1680,7 +1690,7 @@ private fun AboutSocialButton(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = AppColors.textPrimary,
+            tint = tint ?: AppColors.textPrimary,
             modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -152,7 +153,8 @@ private data class DesktopReportMenuItem(
     val type: String,
     val title: String,
     val description: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val category: String = "Financials"
 )
 
 /**
@@ -520,6 +522,7 @@ fun ReportsScreenContent(
     val financialYear by viewModel.financialYear.collectAsState()
 
     var activeReport by remember { mutableStateOf(if (isDesktop) "TRIAL" else "MENU") }
+    var desktopCategory by remember { mutableStateOf("All") }
     val motionPrefs = rememberPremiumMotionPrefs()
 
     BackHandler(enabled = !isDesktop && activeReport != "MENU") {
@@ -657,27 +660,51 @@ fun ReportsScreenContent(
                                         "GST",
                                         "GST Summary Status",
                                         "Tax output liability offset against Input credits",
-                                        AppIcons.Percent
+                                        AppIcons.Percent,
+                                        "Others"
                                     ),
                                     DesktopReportMenuItem(
                                         "RECEIVABLES",
                                         "Outstanding Receivables",
                                         "Automated customer aging list & alerts",
-                                        AppIcons.Sale
+                                        AppIcons.Sale,
+                                        "Others"
                                     ),
                                     DesktopReportMenuItem(
                                         "PAYABLES",
                                         "Outstanding Payables",
                                         "Supplier credit balances status",
-                                        AppIcons.Purchase
+                                        AppIcons.Purchase,
+                                        "Others"
                                     ),
                                     DesktopReportMenuItem(
                                         "STOCK",
                                         "Stock Report",
                                         "Current stock, low stock, and out-of-stock items",
-                                        AppIcons.Items
+                                        AppIcons.Items,
+                                        "Operations"
                                     )
                                 ).filter { showGstReport || it.type != "GST" }
+                                    .filter { desktopCategory == "All" || it.category == desktopCategory }
+
+                                // Same segmented categories as the phone/tablet
+                                // Reports menu, in the two-pane menu card.
+                                SegmentedTabs(
+                                    options = listOf("All", "Financials", "Operations", "Others"),
+                                    selectedIndex = listOf(
+                                        "All",
+                                        "Financials",
+                                        "Operations",
+                                        "Others"
+                                    )
+                                        .indexOf(desktopCategory).coerceAtLeast(0),
+                                    onSelect = {
+                                        desktopCategory =
+                                            listOf("All", "Financials", "Operations", "Others")[it]
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    fontSize = 11.sp
+                                )
 
                                 desktopReportsList.chunked(2).forEach { rowItems ->
                                     Row(
@@ -3153,13 +3180,16 @@ private fun MinimalReportsMenuContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
             SegmentedTabs(
                 options = categories,
                 selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
                 onSelect = { selectedCategory = categories[it] },
-                modifier = Modifier.fillMaxWidth(),
+                // ponytail: capped so on tablet the strip reads as the same
+                // segmented card as on phone instead of stretching edge-to-edge.
+                modifier = if (isTablet) Modifier.widthIn(max = 720.dp) else Modifier.fillMaxWidth(),
                 fontSize = if (isTablet) 16.sp else 13.sp
             )
         }

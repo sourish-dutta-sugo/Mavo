@@ -60,6 +60,7 @@ import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Github
 import com.composables.icons.lucide.Hash
+import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Image
@@ -857,6 +858,7 @@ object AppIcons {
     val ScrollText: ImageVector get() = Lucide.ScrollText
     val Github: ImageVector get() = Lucide.Github
     val Linkedin: ImageVector get() = Lucide.Linkedin
+    val Heart: ImageVector get() = Lucide.Heart
 }
 
 // SamsungOne-like pairing, bundled as static TTFs in res/font so type renders
