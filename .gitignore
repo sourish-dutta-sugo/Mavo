@@ -24,3 +24,6 @@ gradle-build*.log
 .idea/vcs.xml
 /results/
 /results.enc/
+/runs/
+*_private.pem
+test_account.md

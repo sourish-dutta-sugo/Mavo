@@ -57,10 +57,10 @@ on:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
       model:
-        description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. opencode:<provider>/<model>: OpenCode, Android only, key in the LLM_API_KEY secret"
+        description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. gemini or gemini:<model>: Gemini CLI instead of Claude Code, on every platform, key in the GEMINI_API_KEY secret. opencode:<provider>/<model>: OpenCode, on every platform, key in the LLM_API_KEY secret"
         default: opencode:openrouter/nvidia/nemotron-3.5-super-vl:free
       llm_base_url:
-        description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
+        description: "Optional: custom API base URL, key in the LLM_API_KEY secret — an Anthropic-compatible API for Claude Code (OpenRouter, DeepSeek, Kimi, GLM...), or Azure OpenAI / an OpenAI Responses-compatible URL when model is codex:<model>: docs/cheaper-models.md"
         default: ""
       block_hosts:
         description: Hosts the app must not reach during tests (analytics, ads), space-separated
@@ -68,7 +68,7 @@ on:
       record_video:
         description: Record each phone's screen (encrypted with the results)
         type: boolean
-        default: false
+        default: true
       replay_path:
         description: "Experimental, Android: after each agent, replay its path on the same phone with no model (docs/replay.md)"
         type: boolean
@@ -113,6 +113,15 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      # Before any build: a typing error in FAIL_ON or fixtures/ must not cost a run
+      - name: Check FAIL_ON and fixtures/
+        env:
+          FAIL_ON: "${{ vars.FAIL_ON }}"
+          SETUP_BRIEF: "${{ vars.SETUP_BRIEF }}"
+        run: |
+          python3 scripts/run_facts.py --check "$FAIL_ON"
+          python3 scripts/fixtures.py check
+          python3 scripts/fixtures.py setup-brief --brief "$SETUP_BRIEF" >/dev/null
       - id: m
         env:
           A: ${{ inputs.android_personas }}
@@ -264,6 +273,9 @@ jobs:
       - name: Codex CLI (model codex:<model>)
         if: startsWith(inputs.model, 'codex')
         run: npm install -g --silent @openai/codex@0.174.0   # pinned: permission profiles are in beta
+      - name: Gemini CLI (model gemini:<model>)
+        if: startsWith(inputs.model, 'gemini')
+        run: npm install -g --silent @google/gemini-cli@0.74.1   # the version tested with scripts/gemini_agent.py
       - name: OpenCode (model opencode:<provider>/<model>)
         if: startsWith(inputs.model, 'opencode')
         # pinned and checked: the permission rules of scripts/opencode_agent.py use OpenCode 2's format,
@@ -358,7 +370,16 @@ jobs:
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
+          # Gemini CLI only (model gemini:<model>): scripts/gemini_agent.py gives it to the gemini process alone
+          GEMINI_API_KEY: ${{ startsWith(inputs.model, 'gemini') && (inputs.replay_traces == '' || inputs.repair != '') && secrets.GEMINI_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
+          # Repository variables, all optional (docs/ci.md): spending limit, loop limit, what turns the run red
+          MAX_BUDGET_USD: ${{ vars.MAX_BUDGET_USD }}
+          LOOP_LIMIT: ${{ vars.LOOP_LIMIT }}
+          FAIL_ON: ${{ vars.FAIL_ON }}
+          SETUP_BRIEF: ${{ vars.SETUP_BRIEF }}
+          START_AT: ${{ vars.START_AT }}
+          TEST_ACCOUNT: ${{ inputs.replay_traces == '' && secrets.TEST_ACCOUNT || '' }}
           RECORD_VIDEO: ${{ inputs.record_video }}
           REPLAY_PATH: ${{ inputs.replay_path }}
           MAP: ${{ inputs.map }}
@@ -420,12 +441,26 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: Tools (AXe, Pillow, Claude Code)
         run: |
-          brew install -q cameroncooke/axe/axe
+          bash scripts/ios/install_axe.sh
           python3 -m pip install -q --break-system-packages pillow
           npm install -g --silent @anthropic-ai/claude-code
       - name: Codex CLI (model codex:<model>)
         if: startsWith(inputs.model, 'codex')
         run: npm install -g --silent @openai/codex@0.174.0   # the version tested with scripts/codex_agent.py
+      - name: Gemini CLI (model gemini:<model>)
+        if: startsWith(inputs.model, 'gemini')
+        run: npm install -g --silent @google/gemini-cli@0.74.1   # the version tested with scripts/gemini_agent.py
+      - name: OpenCode (model opencode:<provider>/<model>)
+        if: startsWith(inputs.model, 'opencode')
+        # the same pinned version as the Android job, in its build for Apple silicon (macos-15 runners)
+        env:
+          OPENCODE_VERSION: 2.6.4
+          OPENCODE_SHA256: 48cf893a28a3df18c03a541a2174dfe35fd0cdb316ceb841544500bcfaafc197
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/opencode.zip" "https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION/opencode-darwin-arm64.zip"
+          echo "$OPENCODE_SHA256  $RUNNER_TEMP/opencode.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/opencode" && unzip -q -o "$RUNNER_TEMP/opencode.zip" opencode -d "$RUNNER_TEMP/opencode"
+          echo "$RUNNER_TEMP/opencode" >> "$GITHUB_PATH"
 
       # The simulator uses the Mac's network: /etc/hosts + pf block the hosts.
       - name: Block analytics and ad hosts
@@ -478,6 +513,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # Codex CLI only (model codex:<model>): scripts/codex_agent.py gives it to the codex process alone
           OPENAI_API_KEY: ${{ startsWith(inputs.model, 'codex') && secrets.OPENAI_API_KEY || '' }}
+          # Gemini CLI only (model gemini:<model>): scripts/gemini_agent.py gives it to the gemini process alone
+          GEMINI_API_KEY: ${{ startsWith(inputs.model, 'gemini') && secrets.GEMINI_API_KEY || '' }}
           PERSONA: ${{ matrix.persona }}
           TEXT_SIZE: ${{ matrix.text_size }}
           THEME: ${{ matrix.theme }}
@@ -492,6 +529,13 @@ jobs:
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
+          # Repository variables, all optional (docs/ci.md): spending limit, loop limit, what turns the run red
+          MAX_BUDGET_USD: ${{ vars.MAX_BUDGET_USD }}
+          LOOP_LIMIT: ${{ vars.LOOP_LIMIT }}
+          FAIL_ON: ${{ vars.FAIL_ON }}
+          SETUP_BRIEF: ${{ vars.SETUP_BRIEF }}
+          START_AT: ${{ vars.START_AT }}
+          TEST_ACCOUNT: ${{ secrets.TEST_ACCOUNT }}
           RECORD_VIDEO: ${{ inputs.record_video }}
         run: bash scripts/ios/run_agent.sh
 
@@ -531,6 +575,20 @@ jobs:
       - name: Codex CLI (model codex:<model>)
         if: startsWith(inputs.model, 'codex')
         run: npm install -g --silent @openai/codex@0.174.0   # the version tested with scripts/codex_agent.py
+      - name: Gemini CLI (model gemini:<model>)
+        if: startsWith(inputs.model, 'gemini')
+        run: npm install -g --silent @google/gemini-cli@0.74.1   # the version tested with scripts/gemini_agent.py
+      - name: OpenCode (model opencode:<provider>/<model>)
+        if: startsWith(inputs.model, 'opencode')
+        # the same pinned version and build as the Android job
+        env:
+          OPENCODE_VERSION: 2.6.4
+          OPENCODE_SHA256: df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/opencode.tar.gz" "https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION/opencode-linux-x64.tar.gz"
+          echo "$OPENCODE_SHA256  $RUNNER_TEMP/opencode.tar.gz" | sha256sum -c --quiet -
+          mkdir -p "$RUNNER_TEMP/opencode" && tar -xzf "$RUNNER_TEMP/opencode.tar.gz" -C "$RUNNER_TEMP/opencode" opencode
+          echo "$RUNNER_TEMP/opencode" >> "$GITHUB_PATH"
 
       # The browser also blocks these hosts itself (scripts/web/browser.py), but its routes miss the
       # target of a redirect: /etc/hosts and the firewall close that gap, like on the other runners.
@@ -557,6 +615,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # Codex CLI only (model codex:<model>): scripts/codex_agent.py gives it to the codex process alone
           OPENAI_API_KEY: ${{ startsWith(inputs.model, 'codex') && secrets.OPENAI_API_KEY || '' }}
+          # Gemini CLI only (model gemini:<model>): scripts/gemini_agent.py gives it to the gemini process alone
+          GEMINI_API_KEY: ${{ startsWith(inputs.model, 'gemini') && secrets.GEMINI_API_KEY || '' }}
           PERSONA: ${{ matrix.persona }}
           DEVICE: ${{ matrix.device }}
           WEB_DEVICE: ${{ matrix.emulate }}
@@ -572,6 +632,11 @@ jobs:
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
+          # Repository variables, all optional (docs/ci.md): spending limit, loop limit, what turns the run red
+          MAX_BUDGET_USD: ${{ vars.MAX_BUDGET_USD }}
+          LOOP_LIMIT: ${{ vars.LOOP_LIMIT }}
+          FAIL_ON: ${{ vars.FAIL_ON }}
+          TEST_ACCOUNT: ${{ secrets.TEST_ACCOUNT }}
           RECORD_VIDEO: ${{ inputs.record_video }}
         run: bash scripts/web/run_agent.sh
 
