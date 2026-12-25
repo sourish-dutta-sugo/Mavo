@@ -4,6 +4,7 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,14 +34,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private const val PressedScale = 0.97f
@@ -332,13 +345,21 @@ fun Modifier.cardExpandClickable(
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
+    // Layer 3 micro-interaction: tactile tick on commit (immersive only).
+    val haptic = LocalHapticFeedback.current
+    val hapticPrefs = rememberPremiumMotionPrefs()
     return cardExpandPress(enabled = enabled, interactionSource = interactionSource)
         .combinedClickable(
             enabled = enabled,
             role = role,
             interactionSource = interactionSource,
             indication = ripple(),
-            onClick = onClick
+            onClick = {
+                if (hapticPrefs.immersive && hapticPrefs.animationsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
         )
 }
 
@@ -392,6 +413,8 @@ fun Modifier.premiumClickable(
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val hapticPrefs = rememberPremiumMotionPrefs()
     return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
         .clip(shape)
         .combinedClickable(
@@ -399,7 +422,12 @@ fun Modifier.premiumClickable(
             role = role,
             interactionSource = interactionSource,
             indication = ripple(),
-            onClick = onClick
+            onClick = {
+                if (hapticPrefs.immersive && hapticPrefs.animationsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
         )
 }
 
@@ -414,6 +442,8 @@ fun Modifier.premiumCombinedClickable(
     onLongClick: (() -> Unit)? = null
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val hapticPrefs = rememberPremiumMotionPrefs()
     return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
         .clip(shape)
         .combinedClickable(
@@ -421,7 +451,12 @@ fun Modifier.premiumCombinedClickable(
             role = role,
             interactionSource = interactionSource,
             indication = ripple(),
-            onClick = onClick,
+            onClick = {
+                if (hapticPrefs.immersive && hapticPrefs.animationsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
             onLongClick = onLongClick
         )
 }
@@ -477,6 +512,211 @@ fun Modifier.premiumFabEntrance(visible: Boolean = true): Modifier {
         scaleY = scale
         this.alpha = alpha
         rotationZ = rotation
+    }
+}
+
+/**
+ * LAYER 0 — Mavo motion tokens (single source of truth for durations/scales).
+ *
+ * Frame-rate rule: every core transition here animates only composite-only
+ * properties (alpha, scale, translation, clip-path) on the render thread via
+ * graphicsLayer/drawBehind — never layout, shadow, blur, or size per frame.
+ * Compose drives these on the display vsync clock, so on a 60/90/120/144Hz
+ * panel they run at panel rate (well above the 24fps floor); there is no
+ * in-app FPS cap to set, and nothing here can throttle below vsync unless
+ * the device itself drops frames. Core flows stay ≤260ms so motion never
+ * delays input (Layer 4 house rule).
+ */
+object MavoMotion {
+    const val DurationFadeMs = 120
+    const val DurationBaseMs = 180
+    const val DurationContainerMs = 260
+
+    // Opening morph runs a touch slower than the reverse (which stays 260ms):
+    // the grow-out should just barely breathe, the shrink-back should snap.
+    const val DurationMorphEnterMs = 340
+    const val PressScale = 0.97f
+    const val CardExpandScale = 1.03f
+    const val FabHiddenScale = 0.82f
+}
+
+/** Window-space rects captured by morph origins (search button, create FAB). */
+object MorphOrigins {
+    var searchButton by mutableStateOf<Rect?>(null)
+    var createFab by mutableStateOf<Rect?>(null)
+}
+
+/** Records this element's window-space rect for a later container transform. */
+fun Modifier.captureMorphOrigin(onCapture: (Rect) -> Unit): Modifier =
+    onGloballyPositioned { coordinates ->
+        val topLeft = coordinates.positionInWindow()
+        onCapture(
+            Rect(
+                topLeft,
+                Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat())
+            )
+        )
+    }
+
+/** Pivot (as a fraction of the full screen) of a captured morph origin. */
+@Composable
+private fun morphPivot(origin: Rect): TransformOrigin {
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }.coerceAtLeast(1f)
+    return TransformOrigin(
+        pivotFractionX = (origin.center.x / screenWidthPx).coerceIn(0.05f, 0.95f),
+        pivotFractionY = (origin.center.y / screenHeightPx).coerceIn(0.05f, 0.95f)
+    )
+}
+
+/**
+ * LAYER 1 — container-transform enter: the incoming screen scales out of the
+ * tapped element's rect (e.g. the create FAB on Vouchers/Parties), so the eye
+ * follows the button into the destination instead of cutting to it.
+ * ponytail: pivot-scale stands in for true shared-element bounds because
+ * Navigation Compose 2.8.9 has no NavHost shared-element scope; the search
+ * overlay (same composition tree) uses a real rect morph instead.
+ */
+@Composable
+fun morphEnterTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() -> EnterTransition {
+    val prefs = rememberPremiumMotionPrefs()
+    val pivot = origin?.let { morphPivot(it) }
+    return {
+        if (origin == null || pivot == null || !prefs.immersive || !prefs.animationsEnabled) {
+            fadeIn(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationFadeMs, prefs),
+                    easing = FastOutSlowInEasing
+                )
+            )
+        } else {
+            scaleIn(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationMorphEnterMs, prefs),
+                    easing = FastOutSlowInEasing
+                ),
+                initialScale = if (prefs.reducedMotion) 0.9f else 0.18f,
+                transformOrigin = pivot
+            ) + fadeIn(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationFadeMs, prefs),
+                    easing = FastOutSlowInEasing
+                ),
+                initialAlpha = 0.35f
+            )
+        }
+    }
+}
+
+/** Layer 1 reverse: the outgoing screen shrinks back into the origin element. */
+@Composable
+fun morphExitTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() -> ExitTransition {
+    val prefs = rememberPremiumMotionPrefs()
+    val pivot = origin?.let { morphPivot(it) }
+    return {
+        if (origin == null || pivot == null || !prefs.immersive || !prefs.animationsEnabled) {
+            fadeOut(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationFadeMs, prefs),
+                    easing = FastOutSlowInEasing
+                )
+            )
+        } else {
+            scaleOut(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationContainerMs, prefs),
+                    easing = FastOutSlowInEasing
+                ),
+                targetScale = if (prefs.reducedMotion) 0.9f else 0.18f,
+                transformOrigin = pivot
+            ) + fadeOut(
+                animationSpec = tween(
+                    premiumDuration(MavoMotion.DurationFadeMs, prefs),
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Layer 1 for non-navigation create flows (party dialog, product editor):
+ * content grows out of the tapped create button's rect. GPU-only
+ * (scale/alpha), runs once on appear, slower open like [morphEnterTransition].
+ */
+@Composable
+fun Modifier.createMorphEnter(origin: Rect?): Modifier {
+    val prefs = rememberPremiumMotionPrefs()
+    val progress = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(origin) {
+        if (origin != null) {
+            progress.animateTo(
+                1f,
+                tween(
+                    premiumDuration(MavoMotion.DurationMorphEnterMs, prefs),
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
+    if (origin == null || !prefs.immersive || !prefs.animationsEnabled || prefs.reducedMotion) {
+        return this
+    }
+    val pivot = morphPivot(origin)
+    return graphicsLayer {
+        val eased = FastOutSlowInEasing.transform(progress.value.coerceIn(0f, 1f))
+        val scale = 0.82f + 0.18f * eased
+        scaleX = scale
+        scaleY = scale
+        alpha = 0.4f + 0.6f * eased
+        transformOrigin = pivot
+    }
+}
+
+/**
+ * LAYER 3 — drawn success check: the tick draws itself in (stroke path only,
+ * ~200ms, runs once per success — never a looping/decorative animation).
+ */
+@Composable
+fun AnimatedSuccessCheck(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    strokeWidthFraction: Float = 0.14f
+) {
+    val prefs = rememberPremiumMotionPrefs()
+    val progress = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(visible) {
+        if (visible) {
+            progress.animateTo(
+                1f,
+                if (prefs.animationsEnabled && prefs.immersive) {
+                    tween(premiumDuration(220, prefs), easing = FastOutSlowInEasing)
+                } else {
+                    snap()
+                }
+            )
+        } else {
+            progress.snapTo(0f)
+        }
+    }
+    val tickColor =
+        if (color == androidx.compose.ui.graphics.Color.Unspecified) AppColors.success else color
+    Canvas(modifier = modifier) {
+        val stroke = size.minDimension * strokeWidthFraction
+        val path = Path().apply {
+            moveTo(size.width * 0.18f, size.height * 0.54f)
+            lineTo(size.width * 0.42f, size.height * 0.76f)
+            lineTo(size.width * 0.84f, size.height * 0.28f)
+        }
+        drawPath(
+            path = path,
+            color = tickColor,
+            alpha = progress.value,
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
     }
 }
 

@@ -104,6 +104,7 @@ import com.mavo.app.ui.HeaderCreateButton
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
+import com.mavo.app.ui.MorphOrigins
 import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.ProductDeleteSheet
 import com.mavo.app.ui.ScreenBorder
@@ -120,6 +121,8 @@ import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.WizardTitle
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.captureMorphOrigin
+import com.mavo.app.ui.createMorphEnter
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.premiumFabEntrance
@@ -658,16 +661,26 @@ fun ProductsScreenContent(
     }
 
     if (sheetMode != null) {
-        ProductEditorScreenContent(
-            viewModel = viewModel,
-            mode = sheetMode ?: ProductSheetMode.ADD,
-            existingProduct = products.find { it.id == editingProductId },
-            isTablet = isTablet,
-            onDismiss = {
-                sheetMode = null
-                editingProductId = null
-            }
-        )
+        // Layer 1: New Product grows out of the tapped create FAB/button
+        // (edit mode opens from a row tap, so it keeps the plain screen).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .createMorphEnter(
+                    if (sheetMode == ProductSheetMode.ADD) MorphOrigins.createFab else null
+                )
+        ) {
+            ProductEditorScreenContent(
+                viewModel = viewModel,
+                mode = sheetMode ?: ProductSheetMode.ADD,
+                existingProduct = products.find { it.id == editingProductId },
+                isTablet = isTablet,
+                onDismiss = {
+                    sheetMode = null
+                    editingProductId = null
+                }
+            )
+        }
         return
     }
 
@@ -733,6 +746,8 @@ fun ProductsScreenContent(
                 Box(
                     modifier = Modifier
                         .size(if (isTablet) 76.dp else 56.dp)
+                        // Layer 1: this FAB is the morph origin for New Product.
+                        .captureMorphOrigin { MorphOrigins.createFab = it }
                         .premiumFabEntrance()
                         .pressScale(interactionSource = fabInteractionSource)
                         .clip(RoundedCornerShape(24.dp))

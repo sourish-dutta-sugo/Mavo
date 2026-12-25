@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,12 +72,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +124,9 @@ fun FloatingSearchButton(
     Box(
         modifier = modifier
             .size(52.dp)
+            // Layer 1: remember where this button sits so the search overlay
+            // can grow out of its exact rect (container transform).
+            .captureMorphOrigin { MorphOrigins.searchButton = it }
             // Tactile press feedback only in immersive mode; settle mode
             // keeps the button inert until the tap lands, as before.
             .pressScale(
@@ -207,6 +219,32 @@ fun UniversalSearchOverlay(
             label = "search_overlay_scale"
         )
 
+        // Layer 1 container transform: the backdrop grows out of the exact
+        // rect of the tapped search button and shrinks back into it on close.
+        // Clip-path only (render-thread), so it tracks the display refresh
+        // rate (60–144Hz) with no layout work per frame.
+        val morphOrigin = MorphOrigins.searchButton
+        val useMorph = immersiveSearch && morphOrigin != null && !motionPrefs.reducedMotion
+        var overlayWindowPos by remember { mutableStateOf(Offset.Zero) }
+        val morphProgress = remember { Animatable(0f) }
+        LaunchedEffect(active) {
+            if (active) {
+                if (useMorph) {
+                    morphProgress.animateTo(
+                        1f,
+                        tween(MavoMotion.DurationContainerMs, easing = FastOutSlowInEasing)
+                    )
+                } else {
+                    morphProgress.snapTo(1f)
+                }
+            } else if (useMorph) {
+                morphProgress.animateTo(
+                    0f,
+                    tween(MavoMotion.DurationBaseMs, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+
         BackHandler(enabled = active) {
             keyboardController?.hide()
             onClose()
@@ -223,6 +261,7 @@ fun UniversalSearchOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { overlayWindowPos = it.positionInWindow() }
                 .pointerInput(Unit) {
                     // Absorb clicks so underlying UI is non-interactive.
                     // A tap anywhere keeps search open: refocus the field
@@ -238,25 +277,57 @@ fun UniversalSearchOverlay(
             // dark scrim in dark mode, canvas scrim in light mode — never a
             // mode-flashing opposite-colour sheet over the incoming screen.
             val overlayDark = LocalAppTheme.current.isDark
+            val backdropBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                colors = if (overlayDark) {
+                    listOf(
+                        Color(0xFF0A0A0E).copy(alpha = 0.88f),
+                        Color(0xFF14141A).copy(alpha = 0.85f),
+                        Color(0xFF0A0A0E).copy(alpha = 0.90f)
+                    )
+                } else {
+                    listOf(
+                        AppColors.screenBg.copy(alpha = 0.92f),
+                        AppColors.screenBg.copy(alpha = 0.88f),
+                        AppColors.screenBg.copy(alpha = 0.94f)
+                    )
+                }
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = if (overlayDark) {
-                                listOf(
-                                    Color(0xFF0A0A0E).copy(alpha = 0.88f),
-                                    Color(0xFF14141A).copy(alpha = 0.85f),
-                                    Color(0xFF0A0A0E).copy(alpha = 0.90f)
+                    .then(
+                        if (useMorph && morphProgress.value < 1f) {
+                            Modifier.drawBehind {
+                                val eased = FastOutSlowInEasing.transform(
+                                    morphProgress.value.coerceIn(
+                                        0f,
+                                        1f
+                                    )
                                 )
-                            } else {
-                                listOf(
-                                    AppColors.screenBg.copy(alpha = 0.92f),
-                                    AppColors.screenBg.copy(alpha = 0.88f),
-                                    AppColors.screenBg.copy(alpha = 0.94f)
+                                val originTopLeft = morphOrigin.topLeft - overlayWindowPos
+                                val rect = Rect(
+                                    left = originTopLeft.x + (0f - originTopLeft.x) * eased,
+                                    top = originTopLeft.y + (0f - originTopLeft.y) * eased,
+                                    right = (originTopLeft.x + morphOrigin.size.width) +
+                                            (size.width - (originTopLeft.x + morphOrigin.size.width)) * eased,
+                                    bottom = (originTopLeft.y + morphOrigin.size.height) +
+                                            (size.height - (originTopLeft.y + morphOrigin.size.height)) * eased
                                 )
+                                val corner = (morphOrigin.size.minDimension / 2f) * (1f - eased)
+                                val clip = Path().apply {
+                                    addRoundRect(RoundRect(rect, CornerRadius(corner)))
+                                }
+                                clipPath(clip) {
+                                    drawRect(
+                                        brush = backdropBrush,
+                                        topLeft = rect.topLeft,
+                                        size = rect.size
+                                    )
+                                }
                             }
-                        )
+                        } else {
+                            Modifier.background(backdropBrush)
+                        }
                     )
             )
 
@@ -270,6 +341,8 @@ fun UniversalSearchOverlay(
                     .graphicsLayer {
                         scaleX = animatedScale
                         scaleY = animatedScale
+                        // Content settles in as the container morph expands.
+                        alpha = if (useMorph) 0.35f + 0.65f * morphProgress.value else 1f
                     }
             ) {
                 // Top Header with Outer Close (X) Button
@@ -1271,11 +1344,11 @@ private fun DeletedSuccessBanner(visible: Boolean) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(16.dp))
-            Icon(
-                imageVector = AppIcons.CheckCircle,
-                contentDescription = null,
-                tint = AppColors.success,
-                modifier = Modifier.size(20.dp)
+            // Layer 3: the tick draws itself in on success (200ms, once).
+            AnimatedSuccessCheck(
+                visible = visible,
+                modifier = Modifier.size(20.dp),
+                color = AppColors.success
             )
             Spacer(Modifier.width(8.dp))
             Text(

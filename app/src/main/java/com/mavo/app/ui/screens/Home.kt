@@ -108,11 +108,13 @@ import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
+import com.mavo.app.ui.MorphOrigins
 import com.mavo.app.ui.OptionChipFlow
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.ZbCard
+import com.mavo.app.ui.captureMorphOrigin
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.lazyListScrollbar
@@ -1311,6 +1313,9 @@ private fun DashboardQuickActionItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            // Layer 1: the tapped quick action (e.g. Home's mid-screen
+            // "Create" tile) is the morph origin — not the Vouchers FAB.
+            .captureMorphOrigin { MorphOrigins.createFab = it }
             .then(
                 if (isTablet) {
                     Modifier.premiumClickable(onClick = onClick, shape = ShapeTokens.card)

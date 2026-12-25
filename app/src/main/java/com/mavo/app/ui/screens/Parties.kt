@@ -105,6 +105,7 @@ import com.mavo.app.ui.LoadingListItem
 import com.mavo.app.ui.LoadingText
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
+import com.mavo.app.ui.MorphOrigins
 import com.mavo.app.ui.PartyDeleteSheet
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.SegmentedTabs
@@ -118,6 +119,7 @@ import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.createMorphEnter
 import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.premiumClickable
@@ -1258,7 +1260,17 @@ private fun PartyFormContent(
                 decorFitsSystemWindows = false
             )
         ) {
-            PartyFormBody(viewModel, existingParty, modifier, isTablet, onDismiss)
+            // Layer 1: Add Party grows out of the tapped create FAB/button
+            // (edit mode opens from a row tap, so it keeps the plain dialog).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .createMorphEnter(
+                        if (existingParty == null) MorphOrigins.createFab else null
+                    )
+            ) {
+                PartyFormBody(viewModel, existingParty, modifier, isTablet, onDismiss)
+            }
         }
     }
 }

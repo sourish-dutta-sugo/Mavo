@@ -172,6 +172,9 @@ fun HeaderCreateButton(
     Box(
         modifier = modifier
             .size(sizeDp.dp)
+            // Layer 1: every header create button (Vouchers/Parties/Products/
+            // Expenses) is a morph origin for the screen/form it opens.
+            .captureMorphOrigin { MorphOrigins.createFab = it }
             .clip(RoundedCornerShape(24.dp))
             .background(BrandColors.mangoPunch)
             .border(1.dp, BrandColors.aubergineInk.copy(alpha = 0.12f), RoundedCornerShape(24.dp))

@@ -105,6 +105,7 @@ import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTheme
+import com.mavo.app.ui.MorphOrigins
 import com.mavo.app.ui.NavTransitionKind
 import com.mavo.app.ui.SearchContext
 import com.mavo.app.ui.ThemeRuntime
@@ -112,10 +113,13 @@ import com.mavo.app.ui.ThemeViewModel
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UniversalSearchOverlay
 import com.mavo.app.ui.UniversalSearchResultsContent
+import com.mavo.app.ui.captureMorphOrigin
 import com.mavo.app.ui.dialogEnter
 import com.mavo.app.ui.dialogExit
 import com.mavo.app.ui.enterTransition
 import com.mavo.app.ui.exitTransition
+import com.mavo.app.ui.morphEnterTransition
+import com.mavo.app.ui.morphExitTransition
 import com.mavo.app.ui.navigationTransitionKind
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.screens.BankCashScreen
@@ -203,6 +207,28 @@ class MainActivity : ComponentActivity() {
             getSharedPreferences("motion_prefs", MODE_PRIVATE).getBoolean("immersive_animations", true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
+        // Prefer the panel's highest refresh rate at the current resolution
+        // (up to 144Hz): Compose animations are vsync-driven, so this lets
+        // the Layer 1–3 motion run at full panel rate instead of a capped
+        // 60Hz. No-op below API 30 or when no higher mode exists.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            try {
+                val currentMode = display?.mode
+                val bestMode = display?.supportedModes
+                    ?.filter {
+                        it.physicalWidth == currentMode?.physicalWidth &&
+                                it.physicalHeight == currentMode.physicalHeight
+                    }
+                    ?.maxByOrNull { it.refreshRate }
+                if (bestMode != null && bestMode.refreshRate > (currentMode?.refreshRate ?: 0f)) {
+                    val params = window.attributes
+                    params.preferredDisplayModeId = bestMode.modeId
+                    window.attributes = params
+                }
+            } catch (_: Exception) {
+                // Display mode hints are best-effort; never block startup.
+            }
+        }
         setContent {
             val currentTheme by themeViewModel.currentTheme.collectAsState()
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
@@ -768,6 +794,10 @@ private fun AppContent(
                                                     Box(
                                                         modifier = Modifier
                                                             .size(fabSize)
+                                                            // Layer 1: New Voucher grows out of this FAB.
+                                                            .captureMorphOrigin {
+                                                                MorphOrigins.createFab = it
+                                                            }
                                                             .graphicsLayer { alpha = fabAlpha }
                                                             .clip(RoundedCornerShape(24.dp))
                                                             .background(BrandColors.mangoPunch)
@@ -1052,6 +1082,12 @@ private fun MavoNavHost(
     val pushPopExit = exitTransition(navigatingBack = true)
     val tabEnter = tabEnterTransition()
     val tabExit = tabExitTransition()
+    // Layer 1: entering/leaving New Voucher morphs out of / back into the
+    // create FAB (container transform); pop is the exact reverse path.
+    val morphEnter = morphEnterTransition(MorphOrigins.createFab)
+    val morphExit = morphExitTransition(MorphOrigins.createFab)
+    fun isCreateRoute(route: String?) = route?.startsWith(Routes.NewVoucherBase) == true &&
+            MorphOrigins.createFab != null
     NavHost(
         navController = navController,
         startDestination = Routes.Dashboard,
@@ -1059,16 +1095,28 @@ private fun MavoNavHost(
         // Lateral tab switches crossfade shallowly; pushed sub-screens get
         // the full immersive slide+zoom (and its exact reverse on pop).
         enterTransition = {
-            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabEnter() else pushEnter()
+            when {
+                navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
+                isCreateRoute(targetState.destination.route) -> morphEnter()
+                else -> pushEnter()
+            }
         },
         exitTransition = {
             if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushExit()
         },
         popEnterTransition = {
-            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabEnter() else pushPopEnter()
+            when {
+                navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
+                isCreateRoute(targetState.destination.route) -> morphEnter()
+                else -> pushPopEnter()
+            }
         },
         popExitTransition = {
-            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushPopExit()
+            when {
+                navigationTransitionKind(initialState.destination.route) == NavTransitionKind.TAB -> tabExit()
+                isCreateRoute(initialState.destination.route) -> morphExit()
+                else -> pushPopExit()
+            }
         }
     ) {
         composable(Routes.Dashboard) {
