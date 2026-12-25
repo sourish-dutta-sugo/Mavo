@@ -1,0 +1,5 @@
+# Shell scripts must keep LF endings, even on Windows checkouts
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+scripts/android/shim/* text eol=lf
