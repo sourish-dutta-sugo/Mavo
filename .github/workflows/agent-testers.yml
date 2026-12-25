@@ -369,7 +369,7 @@ jobs:
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
-          LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
+          LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && (secrets.LLM_API_KEY || secrets.APINEX) || '' }}
           # Gemini CLI only (model gemini:<model>): scripts/gemini_agent.py gives it to the gemini process alone
           GEMINI_API_KEY: ${{ startsWith(inputs.model, 'gemini') && (inputs.replay_traces == '' || inputs.repair != '') && secrets.GEMINI_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
