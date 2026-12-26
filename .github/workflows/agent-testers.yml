@@ -58,7 +58,7 @@ on:
         default: ""
       model:
         description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. gemini or gemini:<model>: Gemini CLI instead of Claude Code, on every platform, key in the GEMINI_API_KEY secret. opencode:<provider>/<model>: OpenCode, on every platform, key in the LLM_API_KEY secret"
-        default: gemini:gemini-2.5-flash
+        default: gemini:gemini-3.5-flash-lite
       llm_base_url:
         description: "Optional: custom API base URL, key in the LLM_API_KEY secret — an Anthropic-compatible API for Claude Code (OpenRouter, DeepSeek, Kimi, GLM...), or Azure OpenAI / an OpenAI Responses-compatible URL when model is codex:<model>: docs/cheaper-models.md"
         default: ""
