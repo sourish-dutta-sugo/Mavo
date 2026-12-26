@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mavo App Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/mavo-app/styles.css">
+</head>
+<body class="embed">
+<div id="embed-root" class="stage"></div>
+
+<script>
+  (function () {
+    // Prevent internal app navigation from scrolling parent/iframe viewport
+    window.scrollTo = function () {};
+
+    var params = new URLSearchParams(window.location.search);
+    var device = params.get("device") === "tablet" ? "tablet" : "phone";
+    var initialTheme = params.get("theme") === "dark" ? "dark" : "light";
+    var interactive = params.get("interactive") !== "0";
+
+    if (!interactive) {
+      document.body.classList.add("is-preview");
+    }
+    if (initialTheme === "dark") {
+      document.body.classList.add("dark");
+    }
+
+    var root = document.getElementById("embed-root");
+    var mount = document.createElement("div");
+    mount.id = device === "tablet" ? "tablet-device" : "phone-device";
+    mount.className = "device " + device;
+    root.appendChild(mount);
+
+    window.__MAVO_EMBED__ = {
+      device: device,
+      initialTheme: initialTheme,
+      interactive: interactive,
+      mount: mount,
+    };
+  })();
+</script>
+<script src="/mavo-app/icons.js"></script>
+<script src="/mavo-app/app.js"></script>
+<script>
+  (function () {
+    var cfg = window.__MAVO_EMBED__;
+    var lastScreen = "";
+    var lastTheme = "";
+    var suppressEmit = false;
+
+    function getCurrentScreen() {
+      try {
+        var cur = screen();
+        return cur && cur.name ? cur.name : S.tab;
+      } catch (e) {
+        return "dashboard";
+      }
+    }
+
+    function emitState() {
+      if (suppressEmit) return;
+      var scr = getCurrentScreen();
+      var th = S.dark ? "dark" : "light";
+      if (scr === lastScreen && th === lastTheme) return;
+      lastScreen = scr;
+      lastTheme = th;
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          { type: "mavo:state", screen: scr, theme: th, device: cfg.device },
+          "*"
+        );
+      }
+    }
+
+    // Ensure dashboard stays top-level (S.stack empty) so nav pill / tablet rail render
+    var needRender = false;
+    if (S.stack.length === 1 && S.stack[0].name === "dashboard") {
+      S.stack = [];
+      S.tab = "dashboard";
+      needRender = true;
+    }
+
+    // Apply requested initial theme (app_e8ec561e.js initializes S.dark = false)
+    if (cfg.initialTheme === "dark" && !S.dark) {
+      S.dark = true;
+      needRender = true;
+    }
+
+    if (needRender) {
+      suppressEmit = true;
+      render();
+      suppressEmit = false;
+    }
+
+    lastScreen = getCurrentScreen();
+    lastTheme = S.dark ? "dark" : "light";
+
+    // Notify parent of internal navigation / dark-mode toggles
+    var observer = new MutationObserver(function () {
+      emitState();
+    });
+    observer.observe(cfg.mount, { childList: true, subtree: true });
+
+    // Listen for theme/device/screen sync messages from the website shell
+    window.addEventListener("message", function (event) {
+      var data = event.data;
+      if (!data || data.type !== "mavo:sync") return;
+      var changed = false;
+
+      if (data.theme === "dark" || data.theme === "light") {
+        var wantDark = data.theme === "dark";
+        if (S.dark !== wantDark) {
+          S.dark = wantDark;
+          changed = true;
+        }
+      }
+
+      if (data.device === "phone" || data.device === "tablet") {
+        if (cfg.device !== data.device) {
+          cfg.device = data.device;
+          cfg.mount.id = data.device === "tablet" ? "tablet-device" : "phone-device";
+          cfg.mount.className = "device " + data.device;
+          changed = true;
+        }
+      }
+
+      if (data.forceScreen && typeof data.screen === "string") {
+        var target = data.screen;
+        if (["dashboard", "vouchers", "parties", "settings"].indexOf(target) !== -1) {
+          S.tab = target;
+          S.stack = [];
+          S.sheet = null;
+          S.dialog = null;
+          S.searchOpen = false;
+          changed = true;
+        } else if (SCREENS && SCREENS[target]) {
+          S.stack = [];
+          S.tab = "dashboard";
+          S.sheet = null;
+          S.dialog = null;
+          S.searchOpen = false;
+          if (target === "new_voucher") S.draft = newDraft("SALE");
+          S.stack.push({ name: target });
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        suppressEmit = true;
+        render();
+        suppressEmit = false;
+        lastScreen = getCurrentScreen();
+        lastTheme = S.dark ? "dark" : "light";
+      }
+    });
+
+    // Signal ready to parent
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        { type: "mavo:ready", screen: lastScreen, theme: lastTheme, device: cfg.device },
+        "*"
+      );
+    }
+  })();
+</script>
+</body>
+</html>
