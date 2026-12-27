@@ -117,6 +117,7 @@ import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
+import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.createMorphEnter
 import com.mavo.app.ui.lazyListScrollbar
@@ -699,8 +700,7 @@ fun PartiesScreenContent(
                                     )
                                 }
                             )
-                            .verticalScroll(partiesMainScroll)
-                            .verticalFadeEdges(partiesMainScroll),
+                            .verticalScroll(partiesMainScroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         // Filter Buttons Row
@@ -875,6 +875,7 @@ private fun PartyCollectPaySummaryRow(
                     .weight(1f)
                     .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
                 shape = ShapeTokens.card,
+                border = BorderStroke(1.dp, Surface.cardBorder),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
             ) {
                 Column(
@@ -924,11 +925,9 @@ private fun GroupedPartySurface(
             partyListState.canScrollForward || partyListState.canScrollBackward
         }
     }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(ShapeTokens.card)
-            .background(AppColors.cardBg)
+    ZbCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = 0
     ) {
         if (selectionController.isSelectionActive) {
             Row(
@@ -2347,15 +2346,21 @@ fun PartyDetailScreenContent(
                                     }
                                 }
                             }
-                            PartyActionButton(
-                                icon = AppIcons.Edit,
-                                label = "Edit",
-                                onClick = { showEditParty = true },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 16.dp, end = 16.dp),
-                                showLabel = false
-                            )
+                            // Overlay edit only when phone exists: Edit then
+                            // sits in the action row instead (see below), so
+                            // a details-less party (balance box only) has no
+                            // edit icon overlapping the balance amount.
+                            if (p.phone.isNotBlank()) {
+                                PartyActionButton(
+                                    icon = AppIcons.Edit,
+                                    label = "Edit",
+                                    onClick = { showEditParty = true },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 16.dp, end = 16.dp),
+                                    showLabel = false
+                                )
+                            }
                         }
                     }
                 }
@@ -2364,14 +2369,13 @@ fun PartyDetailScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PartyActionButton(
-                        icon = AppIcons.Phone,
-                        label = "Call",
-                        onClick = {
-                            if (p.phone.isBlank()) {
-                                Toast.makeText(context, "No phone number saved", Toast.LENGTH_SHORT)
-                                    .show()
-                            } else {
+                    // No phone saved: no Call button — Edit takes its place
+                    // in the row instead of overlaying the details card.
+                    if (p.phone.isNotBlank()) {
+                        PartyActionButton(
+                            icon = AppIcons.Phone,
+                            label = "Call",
+                            onClick = {
                                 runCatching {
                                     context.startActivity(
                                         Intent(
@@ -2386,11 +2390,19 @@ fun PartyDetailScreenContent(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            }
-                        },
-                        isTablet = isTablet,
-                        modifier = Modifier.weight(1f)
-                    )
+                            },
+                            isTablet = isTablet,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        PartyActionButton(
+                            icon = AppIcons.Edit,
+                            label = "Edit",
+                            onClick = { showEditParty = true },
+                            isTablet = isTablet,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     if (p.email.isNotBlank() && finalOutstanding > 0.005) {
                         PartyActionButton(
                             icon = AppIcons.Email,

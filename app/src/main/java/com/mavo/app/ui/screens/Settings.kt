@@ -1111,7 +1111,6 @@ fun SettingsMenuSection(
             .fillMaxSize()
             .background(Color.Transparent)
             .verticalScroll(scrollState)
-            .verticalFadeEdges(scrollState, bottomFadeHeight = 120.dp)
             .imePadding()
             .statusBarsPadding()
             .padding(bottom = 96.dp),
@@ -1212,13 +1211,17 @@ fun SettingsMenuSection(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             SettingsGroupSurface {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     SettingsRow(
                         icon = AppIcons.User,
                         title = "Business Profile",
                         subtitle = profile?.businessName?.ifBlank { null },
                         isTablet = isTablet,
                         onClick = { onSelect("BUSINESS") }
+                    )
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Bank,
@@ -1241,7 +1244,7 @@ fun SettingsMenuSection(
             }
 
             SettingsGroupSurface {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1303,6 +1306,10 @@ fun SettingsMenuSection(
                             )
                         )
                     }
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = Modifier.padding(horizontal = rowHPad)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1352,6 +1359,10 @@ fun SettingsMenuSection(
                     // code kept intact below for later re-enabling.
                     val appLockUiEnabled = false
                     if (appLockUiEnabled) {
+                        HorizontalDivider(
+                            color = AppColors.divider,
+                            modifier = Modifier.padding(horizontal = rowHPad)
+                        )
                     var appLockEnabled by remember { mutableStateOf(false) }
                     var showSetPinDialog by remember { mutableStateOf(false) }
                     var pinDialogIsDisable by remember { mutableStateOf(false) }
@@ -1504,12 +1515,16 @@ fun SettingsMenuSection(
             }
 
             SettingsGroupSurface {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     SettingsRow(
                         icon = AppIcons.Database,
                         title = "Data Management",
                         isTablet = isTablet,
                         onClick = { onSelect("DATA") }
+                    )
+                    HorizontalDivider(
+                        color = AppColors.divider,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Info,

@@ -1,11 +1,13 @@
 package com.mavo.app
 
 import com.mavo.app.data.migrateLegacyDbFiles
-import com.mavo.app.services.DocumentHtmlComponents
-
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferParsing
 import com.mavo.app.services.XlsxSupport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -14,10 +16,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 class LegacyDbMigrationTest {
     private fun tempDir(): File = Files.createTempDirectory("mavo-mig").toFile()
@@ -317,6 +315,52 @@ class TransferFormatTest {
         )
         val sheets = XlsxSupport.readWorkbook(ByteArrayInputStream(out.toByteArray()))
         assertEquals(text, sheets[0].rows[1][0])
+    }
+
+    @Test
+    fun detection_vyaparAndKhatabookStyleFiles() {
+        // Vyapar-style sales register: "HSN/SAC Code", party phone/GSTIN columns ride along.
+        val vyapar = CsvTransferManager.parseTable(
+            "Sales Report",
+            listOf(
+                listOf(
+                    "Invoice Number", "Invoice Date", "Party Name", "Mobile No.", "GSTIN/UIN",
+                    "Item Name", "HSN/SAC Code", "Qty (Nos)", "Unit Price (INR)", "GST %",
+                    "Total Amount", "Amount Payable"
+                ),
+                listOf(
+                    "INV-9", "05/04/2026", "Mehta Traders", "9876543210", "19ABCDE1234F1Z5",
+                    "Pen", "9608", "2", "10", "18", "23.60", "23.60"
+                )
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.VOUCHER, vyapar.kind)
+        assertTrue(vyapar.kinds.contains(CsvTransferManager.TableKind.VOUCHER_ITEM))
+        val voucherIdx = vyapar.indexesByKind.getValue(CsvTransferManager.TableKind.VOUCHER)
+        assertTrue(voucherIdx.containsKey("hsnCode"))
+        assertTrue(voucherIdx.containsKey("partyPhone"))
+        assertTrue(voucherIdx.containsKey("partyGstin"))
+        assertTrue(voucherIdx.containsKey("gstRate"))
+        val itemIdx = vyapar.indexesByKind.getValue(CsvTransferManager.TableKind.VOUCHER_ITEM)
+        assertEquals("9608", vyapar.dataRows[0][itemIdx.getValue("hsnCode")])
+        assertEquals(1, vyapar.dataRows.size)
+
+        // Khatabook-style khata: You Gave = debit, You Got = credit.
+        val khata = CsvTransferManager.parseTable(
+            "Khata",
+            listOf(
+                listOf("Date", "Customer Name", "You Gave", "You Got", "Notes"),
+                listOf("01/04/2026", "Acme", "5000", "0", "goods sold")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.LEDGER_ENTRY, khata.kind)
+        assertTrue(khata.fieldIndex.containsKey("debit"))
+        assertTrue(khata.fieldIndex.containsKey("credit"))
+
+        assertEquals("SALE", TransferParsing.normalizeVoucherType("Sales Invoice"))
+        assertEquals("9608", TransferParsing.normalizeHsn("9608.0"))
+        assertEquals("851712", TransferParsing.normalizeHsn("HSN 8517 12"))
+        assertEquals("", TransferParsing.normalizeHsn(""))
     }
 
     @Test

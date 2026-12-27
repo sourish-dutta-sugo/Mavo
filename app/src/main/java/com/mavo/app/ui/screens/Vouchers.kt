@@ -453,7 +453,6 @@ fun VouchersScreenContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .verticalFadeEdges(voucherListState)
                         ) {
                             voucherGroupedListItems(
                                 groupedVouchers = groupedVouchers,
@@ -494,7 +493,6 @@ fun VouchersScreenContent(
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
-                        .verticalFadeEdges(voucherListState)
                 ) {
                     item(key = "segmented_tabs") {
                         Spacer(modifier = Modifier.height(16.dp))

@@ -482,7 +482,6 @@ fun DashboardScreenContent(
                     }
                 )
                 .verticalScroll(scrollState)
-                .verticalFadeEdges(scrollState, topFadeHeight = 48.dp, bottomFadeHeight = 120.dp)
         ) {
             // Header
             Column(
@@ -1065,7 +1064,8 @@ private fun DashboardRecentTransactionsSection(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 elevation = CardDefaults.cardElevation(0.dp),
-                shape = if (isTablet) RoundedCornerShape(24.dp) else ShapeTokens.card
+                shape = if (isTablet) RoundedCornerShape(24.dp) else ShapeTokens.card,
+                border = BorderStroke(1.dp, if (isTablet) AppColors.border else Surface.cardBorder)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Fixed column header (grey), like the Parties list: the

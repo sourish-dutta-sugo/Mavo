@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.room.withTransaction
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppRepository
 import com.mavo.app.data.LedgerAccount
@@ -18,7 +19,10 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.VoucherSaveExtras
-import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.xml.sax.Attributes
+import org.xml.sax.helpers.DefaultHandler
 import java.io.BufferedInputStream
 import java.io.BufferedWriter
 import java.io.ByteArrayInputStream
@@ -31,10 +35,10 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.Charset
 import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -42,10 +46,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.xml.XMLConstants
 import javax.xml.parsers.SAXParserFactory
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.xml.sax.Attributes
-import org.xml.sax.helpers.DefaultHandler
 
 enum class TransferFormat(val extension: String, val mimeType: String, val label: String) {
     CSV("csv", "text/csv", "CSV"),
@@ -124,7 +124,7 @@ object TransferParsing {
                     .toInstant().toEpochMilli()
             }
         }
-        runCatching { return java.time.Instant.parse(s).toEpochMilli() }
+        runCatching { return Instant.parse(s).toEpochMilli() }
         return null
     }
 
@@ -133,7 +133,7 @@ object TransferParsing {
             .replace(Regex("[^A-Z0-9]+"), "_").trim('_').replace(Regex("_+"), "_")
         return when {
             t.isBlank() -> ""
-            t == "SALES" || t.endsWith("SALE_INVOICE") || t == "TAX_INVOICE" || t == "INVOICE" || t == "SALE" -> "SALE"
+            t == "SALES" || t.endsWith("SALE_INVOICE") || t == "SALES_INVOICE" || t == "SALES_BILL" || t == "TAX_INVOICE" || t == "INVOICE" || t == "SALE" -> "SALE"
             t == "PURCHASE_INVOICE" || t == "PURCHASES" || t == "PURCHASE" -> "PURCHASE"
             t == "CREDIT" || t.contains("CREDIT_NOTE") -> "CREDIT_NOTE"
             t == "DEBIT" || t.contains("DEBIT_NOTE") -> "DEBIT_NOTE"
@@ -173,6 +173,16 @@ object TransferParsing {
 
     fun normalizeStatus(raw: String): String =
         if (raw.trim().uppercase(Locale.ENGLISH).contains("DRAFT")) "DRAFT" else "POSTED"
+
+    /** "HSN 8517 12", 9608.0 (numeric Excel cell) -> "851712" / "9608"; blank stays blank. */
+    fun normalizeHsn(raw: String?): String {
+        var s = raw.orEmpty().trim().uppercase(Locale.ENGLISH)
+            .removePrefix("HSN").removePrefix("SAC").trim().replace(Regex("[^0-9A-Z]"), "")
+        if (Regex("^\\d+0$").containsMatchIn(s) && s.length > 4 && raw.orEmpty().contains('.')) {
+            s = s.dropLast(1)
+        }
+        return s
+    }
 
     fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
     fun qty(value: Double): String = stripZeros(value)
@@ -1163,7 +1173,7 @@ object CsvTransferManager {
                             "amount in $badProductAmount is not a number"
                         ); continue
                     }
-                    val hsn = value(row, table, "hsnCode")
+                    val hsn = TransferParsing.normalizeHsn(value(row, table, "hsnCode"))
                     val existing = productsByKey[productKey(name, hsn)]
                         ?: if (hsn.isBlank()) productsByName[TransferParsing.normalizeName(name)] else null
                     if (existing == null) {
@@ -1363,19 +1373,23 @@ object CsvTransferManager {
                     }
 
                     val partyName = value(row, table, "partyName")
-                    var party = partiesByName[TransferParsing.normalizeName(partyName)]
+                    val partyGstin =
+                        value(row, table, "partyGstin").ifBlank { value(row, table, "gstin") }
+                    val partyPhone =
+                        value(row, table, "partyPhone").ifBlank { value(row, table, "phone") }
+                    var party = findParty(partyName, partyGstin, partyPhone)
                     if (party == null && partyName.isNotBlank()) {
                         party = Party(
                             id = UUID.randomUUID().toString(),
                             name = partyName,
                             type = if (type.startsWith("PURCHASE")) "SUPPLIER" else "CUSTOMER",
-                            phone = "",
-                            email = "",
+                            phone = partyPhone,
+                            email = value(row, table, "partyEmail"),
                             address = "",
                             city = "",
                             state = "",
                             stateCode = "",
-                            gstin = null,
+                            gstin = partyGstin.ifBlank { null },
                             pan = null,
                             openingBalance = 0.0,
                             balanceType = "DR"
@@ -1459,14 +1473,17 @@ object CsvTransferManager {
                         val qty = TransferParsing.parseAmount(value(row, table, "qty"))
                         val rate = TransferParsing.parseAmount(value(row, table, "rate"))
                         if (productName.isNotBlank() && qty != 0.0) {
-                            var product = productsByName[TransferParsing.normalizeName(productName)]
+                            val rowHsn = TransferParsing.normalizeHsn(value(row, table, "hsnCode"))
+                            var product = productsByKey[productKey(productName, rowHsn)]
+                                ?: productsByName[TransferParsing.normalizeName(productName)]
                             val rowGstRate =
-                                TransferParsing.parseAmountOrNull(value(row, table, "gstRate"))
+                                value(row, table, "gstRate").takeIf { it.isNotBlank() }
+                                    ?.let { TransferParsing.parseAmountOrNull(it) }
                             if (product == null) {
                                 product = Product(
                                     id = UUID.randomUUID().toString(),
                                     name = productName,
-                                    hsnCode = "",
+                                    hsnCode = rowHsn,
                                     unit = value(row, table, "productUnit").ifBlank { "PCS" },
                                     saleRate = rate,
                                     purchaseRate = 0.0,
@@ -1474,6 +1491,17 @@ object CsvTransferManager {
                                     openingStock = 0.0
                                 )
                                 repo.insertProduct(product, fyCode); registerProduct(product)
+                            } else if (product.hsnCode.isBlank() && rowHsn.isNotBlank() ||
+                                product.gstRate == 0.0 && (rowGstRate ?: 0.0) != 0.0
+                            ) {
+                                val merged = product.copy(
+                                    hsnCode = product.hsnCode.ifBlank { rowHsn },
+                                    gstRate = if (product.gstRate == 0.0) rowGstRate
+                                        ?: 0.0 else product.gstRate
+                                )
+                                db.productDao()
+                                    .insertProduct(merged); registerProduct(merged); product =
+                                    merged
                             }
                             val lineTaxable = qty * rate
                             val gstRate = rowGstRate ?: product.gstRate
@@ -1483,11 +1511,17 @@ object CsvTransferManager {
                                 voucherId = voucherId,
                                 productId = product.id,
                                 productName = product.name,
-                                hsnCode = product.hsnCode,
+                                hsnCode = rowHsn.ifBlank { product.hsnCode },
                                 qty = qty,
-                                unit = product.unit,
+                                unit = value(row, table, "productUnit").ifBlank { product.unit },
                                 rate = rate,
-                                discount = 0.0,
+                                discount = TransferParsing.parseAmount(
+                                    value(
+                                        row,
+                                        table,
+                                        "discount"
+                                    )
+                                ),
                                 discountType = "PERCENT",
                                 taxableAmount = lineTaxable,
                                 gstRate = gstRate,
@@ -1604,7 +1638,7 @@ object CsvTransferManager {
                         ); continue
                     }
 
-                    val hsn = value(row, table, "hsnCode")
+                    val hsn = TransferParsing.normalizeHsn(value(row, table, "hsnCode"))
                     var product = productsByKey[productKey(productName, hsn)]
                         ?: productsByName[TransferParsing.normalizeName(productName)]
                     val rowGstRate = value(row, table, "gstRate").takeIf { it.isNotBlank() }
@@ -1618,8 +1652,39 @@ object CsvTransferManager {
                             openingStock = 0.0
                         )
                         repo.insertProduct(product, fyCode); registerProduct(product)
+                    } else if (product.hsnCode.isBlank() && hsn.isNotBlank() ||
+                        product.gstRate == 0.0 && (rowGstRate ?: 0.0) != 0.0
+                    ) {
+                        val merged = product.copy(
+                            hsnCode = product.hsnCode.ifBlank { hsn },
+                            gstRate = if (product.gstRate == 0.0) rowGstRate
+                                ?: 0.0 else product.gstRate
+                        )
+                        db.productDao().insertProduct(merged); registerProduct(merged); product =
+                            merged
                     }
                     val gstRate = rowGstRate ?: product.gstRate
+                    // Files often give only GST % (no CGST/SGST split): derive it so
+                    // the item total and PDF GST breakup are not understated.
+                    val fileCgst = TransferParsing.parseAmount(value(row, table, "cgstAmount"))
+                    val fileSgst = TransferParsing.parseAmount(value(row, table, "sgstAmount"))
+                    val fileIgst = TransferParsing.parseAmount(value(row, table, "igstAmount"))
+                    val derivedTax = taxable * gstRate / 100.0
+                    val cgstAmt = when {
+                        fileCgst != 0.0 || fileSgst != 0.0 || fileIgst != 0.0 -> fileCgst
+                        voucher.isIgst -> 0.0
+                        else -> derivedTax / 2
+                    }
+                    val sgstAmt = when {
+                        fileCgst != 0.0 || fileSgst != 0.0 || fileIgst != 0.0 -> fileSgst
+                        voucher.isIgst -> 0.0
+                        else -> derivedTax / 2
+                    }
+                    val igstAmt = when {
+                        fileCgst != 0.0 || fileSgst != 0.0 || fileIgst != 0.0 -> fileIgst
+                        voucher.isIgst -> derivedTax
+                        else -> 0.0
+                    }
                     db.voucherItemDao().insertItems(
                         listOf(
                             VoucherItem(
@@ -1645,27 +1710,9 @@ object CsvTransferManager {
                                 ).ifBlank { "PERCENT" },
                                 taxableAmount = taxable,
                                 gstRate = gstRate,
-                                cgstAmount = TransferParsing.parseAmount(
-                                    value(
-                                        row,
-                                        table,
-                                        "cgstAmount"
-                                    )
-                                ),
-                                sgstAmount = TransferParsing.parseAmount(
-                                    value(
-                                        row,
-                                        table,
-                                        "sgstAmount"
-                                    )
-                                ),
-                                igstAmount = TransferParsing.parseAmount(
-                                    value(
-                                        row,
-                                        table,
-                                        "igstAmount"
-                                    )
-                                ),
+                                cgstAmount = cgstAmt,
+                                sgstAmount = sgstAmt,
+                                igstAmount = igstAmt,
                                 totalAmount = TransferParsing.parseAmount(
                                     value(
                                         row,
@@ -1673,7 +1720,8 @@ object CsvTransferManager {
                                         "totalAmount"
                                     )
                                 )
-                                    .takeIf { it != 0.0 } ?: taxable,
+                                    .takeIf { it != 0.0 }
+                                    ?: (taxable + cgstAmt + sgstAmt + igstAmt),
                                 financialYearCode = fyCode
                             )))
                     itemKeys += key
@@ -1831,8 +1879,8 @@ object CsvTransferManager {
         }
 
         private fun sameDay(a: Long, b: Long): Boolean =
-            LocalDate.ofInstant(java.time.Instant.ofEpochMilli(a), ZoneId.systemDefault()) ==
-                    LocalDate.ofInstant(java.time.Instant.ofEpochMilli(b), ZoneId.systemDefault())
+            LocalDate.ofInstant(Instant.ofEpochMilli(a), ZoneId.systemDefault()) ==
+                    LocalDate.ofInstant(Instant.ofEpochMilli(b), ZoneId.systemDefault())
 
         private fun value(row: List<String>, table: ParsedTable, field: String): String {
             val idx = table.fieldIndex[field] ?: return ""
@@ -1894,6 +1942,7 @@ object CsvTransferManager {
             "voucherNo" to listOf(
                 "voucherno",
                 "invoiceno",
+                "invoicenumber",
                 "invoice",
                 "billno",
                 "billnumber",
@@ -1908,7 +1957,8 @@ object CsvTransferManager {
                 "vchnumber",
                 "voucher",
                 "txnno",
-                "transactionno"
+                "transactionno",
+                "transactionid"
             ),
             "type" to listOf(
                 "type",
@@ -1941,8 +1991,21 @@ object CsvTransferManager {
                 "buyer",
                 "seller",
                 "nameofparty",
-                "partyledgername"
+                "partyledgername",
+                "clientname",
+                "client",
+                "billedto",
+                "billedparty"
             ),
+            "partyPhone" to listOf(
+                "partyphone", "phone", "phoneno", "phonenumber", "mobile", "mobileno",
+                "mobilenumber", "contactno", "contactnumber", "whatsappnumber"
+            ),
+            "partyGstin" to listOf("partygstin", "gstin", "gstno", "gstnumber", "gstinuin", "gst"),
+            "partyEmail" to listOf("partyemail", "email", "emailid"),
+            "hsnCode" to listOf("hsncode", "hsn", "sac", "hsnsac", "hsnsaccode", "hscode"),
+            "gstRate" to listOf("gstrate", "gstpercent", "gstpct", "taxrate", "taxratepct", "gst"),
+            "discount" to listOf("discount", "discountamount", "disc"),
             "netAmount" to listOf(
                 "netamount",
                 "amount",
@@ -1952,6 +2015,10 @@ object CsvTransferManager {
                 "nettotal",
                 "billamount",
                 "invoiceamount",
+                "invoicevalue",
+                "amountpayable",
+                "totalpayable",
+                "billedamount",
                 "value"
             ),
             "paymentMode" to listOf("paymentmode", "mode", "paymode", "paymenttype"),
@@ -1972,16 +2039,22 @@ object CsvTransferManager {
                 "taxable",
                 "subtotal"
             ),
-            "paidAmount" to listOf("paidamount", "paid"),
-            "dueAmount" to listOf("dueamount", "due", "outstandingamount", "outstanding"),
-            "taxAmount" to listOf("taxamount", "tax"),
+            "paidAmount" to listOf(
+                "paidamount", "paid", "amountreceived", "amountpaid", "received",
+                "paymentreceived"
+            ),
+            "dueAmount" to listOf(
+                "dueamount", "due", "outstandingamount", "outstanding", "balancedue",
+                "balanceamount", "outstandingbalance"
+            ),
+            "taxAmount" to listOf("taxamount", "tax", "gstamount", "totaltax"),
             "cgst" to listOf("cgst", "cgstamount"),
             "sgst" to listOf("sgst", "sgstamount"),
             "igst" to listOf("igst", "igstamount"),
             "productName" to listOf("productname", "product", "itemname", "item"),
             "itemName" to listOf("itemname", "item"),
-            "qty" to listOf("qty", "quantity"),
-            "rate" to listOf("rate", "unitprice"),
+            "qty" to listOf("qty", "quantity", "qtynos", "quantitynos"),
+            "rate" to listOf("rate", "unitprice", "unitpriceinr", "priceperunit"),
             "productUnit" to listOf("productunit"),
             "roundOff" to listOf("roundoff", "rounding", "roundoffamount"),
             "referenceNo" to listOf(
@@ -1999,11 +2072,14 @@ object CsvTransferManager {
             "voucherNo" to listOf(
                 "voucherno",
                 "invoiceno",
+                "invoicenumber",
                 "invoice",
                 "billno",
+                "billnumber",
                 "documentno",
                 "refno",
-                "voucherid"
+                "voucherid",
+                "transactionid"
             ),
             "productName" to listOf(
                 "productname",
@@ -2013,13 +2089,20 @@ object CsvTransferManager {
                 "particulars",
                 "description"
             ),
-            "hsnCode" to listOf("hsncode", "hsn", "sac"),
+            "hsnCode" to listOf("hsncode", "hsn", "sac", "hsnsac", "hsnsaccode", "hscode"),
             "unit" to listOf("unit", "uom", "productunit"),
-            "qty" to listOf("qty", "quantity", "qnty"),
-            "rate" to listOf("rate", "unitprice", "price", "saleprice"),
+            "qty" to listOf("qty", "quantity", "qnty", "qtynos", "quantitynos"),
+            "rate" to listOf(
+                "rate",
+                "unitprice",
+                "price",
+                "saleprice",
+                "unitpriceinr",
+                "priceperunit"
+            ),
             "discount" to listOf("discount", "discountamount", "disc"),
             "discountType" to listOf("discounttype", "disctype"),
-            "gstRate" to listOf("gstrate", "gst", "taxrate", "gstpercent"),
+            "gstRate" to listOf("gstrate", "gst", "taxrate", "gstpercent", "gstpct", "taxratepct"),
             "taxableAmount" to listOf("taxableamount", "taxablevalue", "taxable", "amount"),
             "cgstAmount" to listOf("cgstamount", "cgst"),
             "sgstAmount" to listOf("sgstamount", "sgst"),
@@ -2036,20 +2119,25 @@ object CsvTransferManager {
                 "accountname",
                 "contactname",
                 "party",
-                "firmname"
+                "firmname",
+                "clientname",
+                "client"
             ),
             "type" to listOf("type", "partytype", "category"),
             "phone" to listOf(
                 "phone",
                 "phoneno",
+                "phonenumber",
                 "mobile",
                 "mobileno",
+                "mobilenumber",
                 "contactno",
                 "contactnumber",
-                "telephone"
+                "telephone",
+                "whatsappnumber"
             ),
             "email" to listOf("email", "emailid", "mail"),
-            "gstin" to listOf("gstin", "gstno", "gstnumber", "gst"),
+            "gstin" to listOf("gstin", "gstno", "gstnumber", "gst", "gstinuin"),
             "pan" to listOf("pan", "panno"),
             "openingBalance" to listOf(
                 "openingbalance",
@@ -2074,9 +2162,10 @@ object CsvTransferManager {
                 "item",
                 "product",
                 "stockitem",
-                "particulars"
+                "particulars",
+                "itemdescription"
             ),
-            "hsnCode" to listOf("hsncode", "hsn", "sac", "hsnsac"),
+            "hsnCode" to listOf("hsncode", "hsn", "sac", "hsnsac", "hsnsaccode", "hscode"),
             "unit" to listOf("unit", "uom", "units", "stockunit"),
             "saleRate" to listOf("salerate", "saleprice", "sellingprice", "price", "rate", "mrp"),
             "purchaseRate" to listOf(
@@ -2144,11 +2233,20 @@ object CsvTransferManager {
                 "head",
                 "partyname",
                 "party",
-                "name"
+                "name",
+                "customername",
+                "suppliername",
+                "clientname"
             ),
             "date" to listOf("date", "transactiondate", "entrydate", "vchdate"),
-            "debit" to listOf("debit", "debitamount", "dr", "dramount", "debitamt"),
-            "credit" to listOf("credit", "creditamount", "cr", "cramount", "creditamt"),
+            "debit" to listOf(
+                "debit", "debitamount", "dr", "dramount", "debitamt", "yougave",
+                "youllget", "youwillget", "willget"
+            ),
+            "credit" to listOf(
+                "credit", "creditamount", "cr", "cramount", "creditamt", "yougot",
+                "youllgive", "youwillgive", "willgive"
+            ),
             "narration" to listOf(
                 "narration",
                 "description",
@@ -2538,7 +2636,7 @@ object XlsxSupport {
     private const val MAX_ZIP_ENTRY_BYTES = 20L * 1024L * 1024L
     private const val MAX_ZIP_TOTAL_BYTES = 50L * 1024L * 1024L
 
-    fun readWorkbook(input: java.io.InputStream): List<SheetData> {
+    fun readWorkbook(input: InputStream): List<SheetData> {
         val entries = mutableMapOf<String, ByteArray>()
         var totalBytes = 0L
         var entryCount = 0
@@ -2604,7 +2702,7 @@ object XlsxSupport {
                 }
 
                 override fun characters(ch: CharArray, start: Int, length: Int) {
-                    current?.append(ch, start, length)
+                    current?.appendRange(ch, start, start + length)
                 }
 
                 override fun endElement(uri: String, local: String, qName: String) {
@@ -2681,10 +2779,10 @@ object XlsxSupport {
             }
 
             override fun characters(ch: CharArray, start: Int, length: Int) {
-                if (inT) inline?.append(ch, start, length) else if (inV) text?.append(
+                if (inT) inline?.appendRange(ch, start, start + length) else if (inV) text?.appendRange(
                     ch,
                     start,
-                    length
+                    start + length
                 )
             }
 
@@ -2823,7 +2921,7 @@ object ExportStorageManager {
         displayName: String,
         mimeType: String,
         target: ExportTarget,
-        writer: (java.io.OutputStream) -> Unit
+        writer: (OutputStream) -> Unit
     ): ExportResult {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
