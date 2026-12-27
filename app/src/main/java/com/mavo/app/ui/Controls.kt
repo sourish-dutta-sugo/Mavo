@@ -1300,8 +1300,7 @@ fun SegmentedTabs(
     MaterialSurface(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeTokens.pillShape,
-        color = Surface.sectionHeaderBg,
-        border = BorderStroke(DimensionTokens.borderThin, Surface.cardBorder)
+        color = Surface.sectionHeaderBg
     ) {
         BoxWithConstraints(
             modifier = Modifier

@@ -1063,6 +1063,24 @@ private fun FinancialYearSettingsSection(
     }
 }
 
+// Border-less, shadow-less group surface on the canvas: one flat light
+// tone, one tonal step from the canvas (same as the KPI/list content
+// surfaces on Home/Vouchers/Parties), so each group reads as its own
+// area without a boxed Card outline. Main Settings menu only.
+@Composable
+private fun SettingsGroupSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ShapeTokens.card)
+            .background(AppColors.cardBg),
+        content = content
+    )
+}
+
 @Composable
 fun SettingsMenuSection(
     viewModel: AppViewModel,
@@ -1122,13 +1140,8 @@ fun SettingsMenuSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = outerHPad),
-            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            border = BorderStroke(1.dp, AppColors.border),
-            shape = ShapeTokens.card
+        SettingsGroupSurface(
+            modifier = Modifier.padding(horizontal = outerHPad)
         ) {
             Row(
                 modifier = Modifier
@@ -1196,26 +1209,16 @@ fun SettingsMenuSection(
                 .fillMaxWidth()
                 .background(Color.Transparent)
                 .padding(horizontal = outerHPad),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column {
+            SettingsGroupSurface {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsRow(
                         icon = AppIcons.User,
                         title = "Business Profile",
                         subtitle = profile?.businessName?.ifBlank { null },
                         isTablet = isTablet,
                         onClick = { onSelect("BUSINESS") }
-                    )
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Bank,
@@ -1227,13 +1230,7 @@ fun SettingsMenuSection(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
+            SettingsGroupSurface {
                 SettingsRow(
                     icon = AppIcons.CalendarMonth,
                     title = "Financial Year",
@@ -1243,14 +1240,8 @@ fun SettingsMenuSection(
                 )
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column {
+            SettingsGroupSurface {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1312,10 +1303,6 @@ fun SettingsMenuSection(
                             )
                         )
                     }
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
-                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1365,10 +1352,6 @@ fun SettingsMenuSection(
                     // code kept intact below for later re-enabling.
                     val appLockUiEnabled = false
                     if (appLockUiEnabled) {
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
-                    )
                     var appLockEnabled by remember { mutableStateOf(false) }
                     var showSetPinDialog by remember { mutableStateOf(false) }
                     var pinDialogIsDisable by remember { mutableStateOf(false) }
@@ -1520,23 +1503,13 @@ fun SettingsMenuSection(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column {
+            SettingsGroupSurface {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsRow(
                         icon = AppIcons.Database,
                         title = "Data Management",
                         isTablet = isTablet,
                         onClick = { onSelect("DATA") }
-                    )
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     SettingsRow(
                         icon = AppIcons.Info,

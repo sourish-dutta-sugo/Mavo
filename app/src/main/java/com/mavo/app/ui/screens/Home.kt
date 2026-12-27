@@ -921,8 +921,7 @@ private fun DashboardNotificationsSection(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
             elevation = CardDefaults.cardElevation(0.dp),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, AppColors.border)
+            shape = RoundedCornerShape(24.dp)
         ) {
             if (notifications.isEmpty()) {
                 Box(
@@ -1038,19 +1037,19 @@ private fun DashboardRecentTransactionsSection(
                 onRetry = onRetry
             )
         } else if (recentTransactions.isEmpty()) {
-            ZbCard {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = if (isTablet) 32.dp else 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No recent items yet.",
-                        fontSize = if (isTablet) 16.sp else 13.sp,
-                        color = AppColors.textTertiary
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ShapeTokens.card)
+                    .background(AppColors.cardBg)
+                    .padding(vertical = if (isTablet) 32.dp else 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No recent items yet.",
+                    fontSize = if (isTablet) 16.sp else 13.sp,
+                    color = AppColors.textTertiary
+                )
             }
         } else {
             // Same scroll wheel as the Parties list: LazyColumn +
@@ -1066,8 +1065,7 @@ private fun DashboardRecentTransactionsSection(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                 elevation = CardDefaults.cardElevation(0.dp),
-                shape = if (isTablet) RoundedCornerShape(24.dp) else ShapeTokens.card,
-                border = BorderStroke(1.dp, if (isTablet) AppColors.border else Surface.cardBorder)
+                shape = if (isTablet) RoundedCornerShape(24.dp) else ShapeTokens.card
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Fixed column header (grey), like the Parties list: the
@@ -1341,11 +1339,7 @@ private fun DashboardQuickActionItem(
             modifier = Modifier
                 .size(if (isTablet) 88.dp else 60.dp)
                 .clip(ShapeTokens.card)
-                .background(if (hero) Lime.lime400 else Surface.card)
-                .then(
-                    if (hero) Modifier
-                    else Modifier.border(1.dp, Surface.cardBorder, ShapeTokens.card)
-                ),
+                .background(if (hero) Lime.lime400 else AppColors.sectionHeaderBg),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1427,8 +1421,7 @@ private fun CompactKpiCard(
                 .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
             shape = ShapeTokens.card,
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = BorderStroke(1.dp, Surface.cardBorder)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -1541,8 +1534,7 @@ private fun CompactKpiCard(
                 .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
             shape = ShapeTokens.card,
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = BorderStroke(1.dp, Surface.cardBorder)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier

@@ -117,7 +117,6 @@ import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
-import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.createMorphEnter
 import com.mavo.app.ui.lazyListScrollbar
@@ -485,10 +484,6 @@ fun PartiesScreenContent(
                                 ) {
                                     Card(
                                         shape = RoundedCornerShape(16.dp),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            AppColors.border
-                                        ),
                                         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                                     ) {
                                         Text(
@@ -752,10 +747,6 @@ fun PartiesScreenContent(
                             ) {
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        AppColors.border
-                                    ),
                                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
                                 ) {
                                     Text(
@@ -884,7 +875,6 @@ private fun PartyCollectPaySummaryRow(
                     .weight(1f)
                     .premiumClickable(onClick = onClick, shape = ShapeTokens.card),
                 shape = ShapeTokens.card,
-                border = BorderStroke(1.dp, Surface.cardBorder),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
             ) {
                 Column(
@@ -934,9 +924,11 @@ private fun GroupedPartySurface(
             partyListState.canScrollForward || partyListState.canScrollBackward
         }
     }
-    ZbCard(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = 0
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ShapeTokens.card)
+            .background(AppColors.cardBg)
     ) {
         if (selectionController.isSelectionActive) {
             Row(
