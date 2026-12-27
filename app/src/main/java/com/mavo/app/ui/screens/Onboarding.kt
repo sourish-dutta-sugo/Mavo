@@ -39,11 +39,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -80,6 +82,7 @@ import com.google.android.gms.location.LocationServices
 import com.mavo.app.R
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.Utils
+import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
@@ -303,30 +306,12 @@ private fun OnboardingNotesScreen(
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top sliding animation / indicator row with card background and proper distinction
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                elevation = CardDefaults.cardElevation(0.dp)
+            // Carousel dots only, sitting directly on the screen above the pager
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Step ${pagerState.currentPage + 1} of ${notes.size}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.textPrimary
-                    )
-                    OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
-                }
+                OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
             }
 
             // HorizontalPager for smooth sideways liquid scrolling of quick notes
@@ -341,7 +326,8 @@ private fun OnboardingNotesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(vertical = 24.dp),
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier.size(128.dp),
@@ -385,9 +371,15 @@ private fun OnboardingNotesScreen(
             ) {
                 Checkbox(
                     checked = agreementsAccepted,
-                    onCheckedChange = { agreementsAccepted = it }
+                    onCheckedChange = { agreementsAccepted = it },
+                    modifier = Modifier.graphicsLayer { scaleX = 1.35f; scaleY = 1.35f },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = AppColors.textPrimary,
+                        checkmarkColor = Color.White,
+                        uncheckedColor = AppColors.textSecondary
+                    )
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -396,26 +388,26 @@ private fun OnboardingNotesScreen(
                 ) {
                     Text(
                         text = "I accept ",
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
                     )
                     Text(
                         text = "Terms & Conditions",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primaryText,
+                        color = AppColors.textPrimary,
                         modifier = Modifier.clickable { readingDoc = "terms" }
                     )
                     Text(
                         text = " & ",
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
                     )
                     Text(
                         text = "Privacy Policy",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primaryText,
+                        color = AppColors.textPrimary,
                         modifier = Modifier.clickable { readingDoc = "privacy" }
                     )
                 }
@@ -476,7 +468,7 @@ private fun OnboardingDots(
                     modifier = Modifier
                         .width(24.dp)
                         .height(8.dp)
-                        .background(AppColors.primary, RoundedCornerShape(8.dp))
+                        .background(AppColors.textPrimary, RoundedCornerShape(8.dp))
                 )
             } else {
                 Box(
@@ -636,8 +628,6 @@ fun SetupBasicScreen(
 
     WizardScaffold(
         title = "Basic details",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 1 of 3",
         stepProgress = 1,
         onBack = onBack,
         onNext = onNext,
@@ -669,6 +659,8 @@ fun SetupBasicScreen(
                     imeAction = ImeAction.Next
                 )
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             if (showAltPhone || draft.altPhone.isNotBlank()) {
                 MavoTextField(
@@ -706,14 +698,14 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Alternate Phone Number",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
@@ -752,19 +744,19 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Email Address",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
 
-            HorizontalDivider(color = AppColors.divider)
+            Spacer(modifier = Modifier.height(16.dp))
             ChoiceRow(
                 label = "Type of Business",
                 options = BUSINESS_TYPES,
@@ -895,8 +887,6 @@ fun SetupLocationScreen(
 
     WizardScaffold(
         title = "Where you are",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 2 of 3",
         stepProgress = 2,
         onBack = onBack,
         onNext = {
@@ -998,7 +988,7 @@ fun SetupLocationScreen(
                                     "Dismiss",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.primaryText,
+                                    color = AppColors.textPrimary,
                                     modifier = Modifier.clickable {
                                         stateSuggestionsDismissed = true
                                     }
@@ -1049,6 +1039,8 @@ fun SetupLocationScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1056,8 +1048,8 @@ fun SetupLocationScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Registered under GST",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
                     Text(
@@ -1115,12 +1107,54 @@ fun SetupTaxBankScreen(
     var showBankBranch by rememberSaveable { mutableStateOf(draft.bankBranch.isNotBlank()) }
     var showPan by rememberSaveable { mutableStateOf(draft.pan.isNotBlank()) }
 
+    // Finish-setup choices: Start (clean) / Test Data (sample) save the profile
+    // and enter the dashboard; Import first picks and imports the user's own
+    // CSV/Excel file, then saves — saving first would end setup and dispose
+    // this screen (and its file picker) before the import could run.
+    val finishScope = rememberCoroutineScope()
+    fun finishWith(loadSampleData: Boolean) {
+        if (isSaving) return
+        isSaving = true
+        askForSampleData = false
+        onFinish(
+            loadSampleData,
+            { isSaving = false },
+            { err ->
+                isSaving = false
+                android.widget.Toast.makeText(
+                    context,
+                    err.message ?: "Failed to save profile",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            finishWith(false)
+        } else {
+            finishScope.launch {
+                try {
+                    CsvTransferManager.importFile(context, uri, viewModel.financialYear.value)
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Import failed: ${e.message ?: "could not read file"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+                finishWith(false)
+            }
+        }
+    }
+
     val canFinish =
         (!draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true)) && panValid && ifscValid
     WizardScaffold(
         title = "Tax & bank",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 3 of 3",
         stepProgress = 3,
         onBack = onBack,
         onNext = { if (!isSaving) askForSampleData = true },
@@ -1137,13 +1171,6 @@ fun SetupTaxBankScreen(
     ) {
         // Bank Details first
         SetupCard {
-            Text(
-                text = "Bank Details for Invoice Payments",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.primaryText
-            )
-
             // Bank Name first (open text field)
             MavoTextField(
                 value = draft.bankName,
@@ -1195,14 +1222,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Account Number",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
@@ -1256,14 +1283,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add IFSC Code",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
@@ -1280,7 +1307,7 @@ fun SetupTaxBankScreen(
             )
 
             if (ifscMessage.isNotBlank()) {
-                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 13.sp)
+                Text(text = ifscMessage, color = AppColors.textPrimary, fontSize = 13.sp)
             }
 
             // Optional Bank Branch
@@ -1315,29 +1342,23 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Bank Branch",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
         }
 
-        // Tax Details second (if GST enabled)
+        // GSTIN/PAN second (if GST enabled), its own group below the bank fields
         if (draft.gstEnabled) {
+            Spacer(modifier = Modifier.height(16.dp))
             SetupCard {
-                Text(
-                    text = "Tax Details (GST)",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.primaryText
-                )
-
                 // GSTIN remains open
                 MavoTextField(
                     value = draft.gstin,
@@ -1425,14 +1446,14 @@ fun SetupTaxBankScreen(
                         Icon(
                             imageVector = AppIcons.Add,
                             contentDescription = null,
-                            tint = AppColors.primaryText,
+                            tint = AppColors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Add PAN",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = AppColors.primaryText
+                            color = AppColors.textPrimary
                         )
                     }
                 }
@@ -1442,74 +1463,86 @@ fun SetupTaxBankScreen(
 
     if (askForSampleData) {
         AlertDialog(
-            onDismissRequest = { askForSampleData = false },
+            onDismissRequest = { if (!isSaving) askForSampleData = false },
             containerColor = AppColors.cardBg,
             titleContentColor = AppColors.textPrimary,
             textContentColor = AppColors.textSecondary,
             title = {
                 Text(
-                    "Explore with Sample Data?",
+                    "Namaste! Welcome to Mavo",
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
             },
             text = {
-                Text(
-                    "Would you like to load sample products, parties, and vouchers to instantly see how the charts, outstanding balances, and GST summary ledger reports operate?",
-                    color = AppColors.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isSaving,
-                    onClick = {
-                        if (!isSaving) {
-                            isSaving = true
-                            askForSampleData = false
-                            onFinish(
-                                true,
-                                { isSaving = false },
-                                { err ->
-                                    isSaving = false
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        err.message ?: "Failed to save profile",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Welcome to Mavo — your business books, vouchers, parties, stock and GST reports in one place. How would you like to begin?",
+                        color = AppColors.textSecondary,
+                        fontSize = 14.sp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "•  Start fresh with a new, clean dashboard.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "•  Import your own data from a CSV or Excel file.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "•  Or use the test data to see how the app and its charts work.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            enabled = !isSaving,
+                            onClick = { finishWith(false) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.gold,
+                                contentColor = Color.Black
                             )
+                        ) {
+                            Text("Start", fontWeight = FontWeight.Bold)
                         }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
-                ) {
-                    Text("Yes, Import")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !isSaving,
-                    onClick = {
-                        if (!isSaving) {
-                            isSaving = true
-                            askForSampleData = false
-                            onFinish(
-                                false,
-                                { isSaving = false },
-                                { err ->
-                                    isSaving = false
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        err.message ?: "Failed to save profile",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                        TextButton(
+                            enabled = !isSaving,
+                            onClick = {
+                                askForSampleData = false
+                                importLauncher.launch(CsvTransferManager.importMimeTypes)
+                            }
+                        ) {
+                            Text(
+                                "Import",
+                                color = AppColors.textPrimary,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                ) {
-                    Text("No, Start Clean", color = AppColors.primaryText)
+                    OutlinedButton(
+                        enabled = !isSaving,
+                        onClick = { finishWith(true) },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.5.dp, AppColors.error),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = AppColors.textPrimary
+                        )
+                    ) {
+                        Text("Test Data", fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
+            },
+            confirmButton = {},
+            dismissButton = {}
         )
     }
 }
