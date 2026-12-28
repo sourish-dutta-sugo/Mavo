@@ -100,7 +100,6 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.Lime
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.ShapeTokens
@@ -137,16 +136,22 @@ private fun ChoiceRow(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(1.dp, Surface.borderLight),
                     colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = Lime.lime100,
-                        activeContentColor = Lime.lime900,
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
                         inactiveContainerColor = Surface.card,
                         inactiveContentColor = AppColors.textSecondary,
-                        disabledActiveContainerColor = Lime.lime100,
-                        disabledActiveContentColor = Lime.lime900,
+                        disabledActiveContainerColor = ThemeColors.chipSelectedBg,
+                        disabledActiveContentColor = ThemeColors.chipSelectedContent,
                         disabledInactiveContainerColor = Surface.card,
                         disabledInactiveContentColor = AppColors.textSecondary
                     ),
-                    label = { Text(option, fontSize = 13.sp) }
+                    label = {
+                        Text(
+                            option,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected == option) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 )
             }
         }

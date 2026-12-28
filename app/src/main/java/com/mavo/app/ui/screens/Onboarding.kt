@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -92,6 +94,7 @@ import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.PremiumFadeSpec
 import com.mavo.app.ui.PremiumSpringSpec
 import com.mavo.app.ui.StateDropdownMenu
+import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.WizardScaffold
 import com.mavo.app.ui.normalizeIfsc
 import com.mavo.app.ui.parseGstinInput
@@ -306,10 +309,10 @@ private fun OnboardingNotesScreen(
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Carousel dots only, sitting directly on the screen above the pager
+            // Carousel dots only, at the top-right corner above the pager
             Box(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.CenterEnd
             ) {
                 OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
             }
@@ -372,14 +375,14 @@ private fun OnboardingNotesScreen(
                 Checkbox(
                     checked = agreementsAccepted,
                     onCheckedChange = { agreementsAccepted = it },
-                    modifier = Modifier.graphicsLayer { scaleX = 1.35f; scaleY = 1.35f },
+                    modifier = Modifier.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f },
                     colors = CheckboxDefaults.colors(
                         checkedColor = AppColors.textPrimary,
                         checkmarkColor = Color.White,
                         uncheckedColor = AppColors.textSecondary
                     )
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -582,11 +585,32 @@ private fun ChoiceRow(
         )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, option ->
+                val isSelected = selected == option
                 SegmentedButton(
-                    selected = selected == option,
+                    selected = isSelected,
                     onClick = { onSelect(option) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    label = { Text(option, fontSize = 13.sp) }
+                    border = BorderStroke(1.dp, AppColors.border),
+                    // Selected segment gets the dark chip fill + white bold
+                    // text (same tokens as SegmentedTabs) so the choice is
+                    // obvious by contrast alone, never by hue.
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
+                        inactiveContainerColor = AppColors.cardBg,
+                        inactiveContentColor = AppColors.textSecondary,
+                        disabledActiveContainerColor = ThemeColors.chipSelectedBg,
+                        disabledActiveContentColor = ThemeColors.chipSelectedContent,
+                        disabledInactiveContainerColor = AppColors.cardBg,
+                        disabledInactiveContentColor = AppColors.textSecondary
+                    ),
+                    label = {
+                        Text(
+                            option,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 )
             }
         }
@@ -857,16 +881,19 @@ fun SetupLocationScreen(
                         showLocationPopup = false
                         locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text("Allow Location")
+                    Text("Allow Location", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showLocationPopup = false
                 }) {
-                    Text("Enter Manually", color = AppColors.primaryText)
+                    Text("Enter Manually", color = AppColors.textPrimary)
                 }
             }
         )
@@ -1058,6 +1085,7 @@ fun SetupLocationScreen(
                         color = AppColors.textSecondary
                     )
                 }
+                Spacer(modifier = Modifier.width(16.dp))
                 Switch(
                     checked = draft.gstEnabled,
                     onCheckedChange = { checked -> updateDraft { d -> d.copy(gstEnabled = checked) } },
@@ -1459,6 +1487,36 @@ fun SetupTaxBankScreen(
                 }
             }
         }
+        // GST-off note: clearly separated from the bank fields above it and
+        // centred in the empty area where GSTIN/PAN would have been —
+        // caution icon on top, explanation centred under it.
+        if (!draft.gstEnabled) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 40.dp, bottom = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Warning,
+                        contentDescription = "Caution",
+                        tint = AppColors.error,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = "Tax details are not shown because GST was not enabled on the previous screen.",
+                        fontSize = 13.sp,
+                        color = AppColors.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
+            }
+        }
     }
 
     if (askForSampleData) {
@@ -1469,7 +1527,7 @@ fun SetupTaxBankScreen(
             textContentColor = AppColors.textSecondary,
             title = {
                 Text(
-                    "Namaste! Welcome to Mavo",
+                    "Namaste, Welcome!",
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
@@ -1477,13 +1535,13 @@ fun SetupTaxBankScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Welcome to Mavo — your business books, vouchers, parties, stock and GST reports in one place. How would you like to begin?",
+                        "Welcome to Mavo. Your business books, vouchers, parties, stock and GST reports in one place.",
                         color = AppColors.textSecondary,
                         fontSize = 14.sp
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "•  Start fresh with a new, clean dashboard.",
+                            "•  Start fresh with a new dashboard.",
                             color = AppColors.textSecondary,
                             fontSize = 14.sp
                         )
@@ -1493,55 +1551,77 @@ fun SetupTaxBankScreen(
                             fontSize = 14.sp
                         )
                         Text(
-                            "•  Or use the test data to see how the app and its charts work.",
+                            "•  Or use the test data to see how the app works.",
                             color = AppColors.textSecondary,
                             fontSize = 14.sp
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                }
+            },
+            confirmButton = {
+                // One row, one centre line, right-aligned cluster:
+                // "!" immediately left of Import, then Start.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Hidden test-data entry: black outlined circle with "!",
+                    // same line just left of Import and a touch lower.
+                    // Black (like Import), not red, so it doesn't shout
+                    // "touch me" — it's a quiet testing entry point.
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(48.dp)
+                            .clickable(enabled = !isSaving) { finishWith(true) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Button(
-                            enabled = !isSaving,
-                            onClick = { finishWith(false) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.gold,
-                                contentColor = Color.Black
-                            )
-                        ) {
-                            Text("Start", fontWeight = FontWeight.Bold)
-                        }
-                        TextButton(
-                            enabled = !isSaving,
-                            onClick = {
-                                askForSampleData = false
-                                importLauncher.launch(CsvTransferManager.importMimeTypes)
-                            }
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .border(1.5.dp, AppColors.textPrimary, CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Import",
+                                text = "!",
                                 color = AppColors.textPrimary,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                     OutlinedButton(
                         enabled = !isSaving,
-                        onClick = { finishWith(true) },
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.5.dp, AppColors.error),
+                        onClick = {
+                            askForSampleData = false
+                            importLauncher.launch(CsvTransferManager.importMimeTypes)
+                        },
+                        modifier = Modifier.width(104.dp),
+                        border = BorderStroke(1.5.dp, AppColors.textPrimary),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = AppColors.textPrimary
                         )
                     ) {
-                        Text("Test Data", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Import",
+                            color = AppColors.textPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Button(
+                        enabled = !isSaving,
+                        onClick = { finishWith(false) },
+                        modifier = Modifier.width(122.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Start", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             },
-            confirmButton = {},
             dismissButton = {}
         )
     }

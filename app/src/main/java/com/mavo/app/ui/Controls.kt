@@ -980,12 +980,34 @@ fun MavoTextField(
             .fillMaxWidth()
             .border(1.dp, borderColor, shape),
         label = {
-            // Bolder + a little bottom padding so the heading stays distinct
-            // from the value text and the box gets extra breathing room.
+            // Resting (empty + unfocused): larger, but medium weight in the
+            // secondary (grey) colour — reads as a hint/placeholder, never
+            // like text that's already filled in.
+            // Floated up inside the field once focused or filled: drops to
+            // normal weight, same secondary colour, like the Parties/Product
+            // creation fields. Weight animates over the label's slide up so
+            // it never stays bold while the field is live.
+            val floated = focused || value.isNotEmpty()
+            val labelColor by animateColorAsState(
+                targetValue = when {
+                    isError -> Semantic.error
+                    else -> AppColors.textSecondary
+                },
+                animationSpec = tween(durationMillis = 160),
+                label = "mavo_label_color"
+            )
+            val labelWeight by animateFloatAsState(
+                targetValue = if (floated) 400f else 500f,
+                animationSpec = tween(durationMillis = 160),
+                label = "mavo_label_weight"
+            )
             Text(
                 text = label,
                 modifier = Modifier.padding(bottom = 4.dp),
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight(
+                    (labelWeight / 100f).toInt().coerceIn(4, 5) * 100
+                ),
+                color = labelColor
             )
         },
         placeholder = placeholder?.let {
