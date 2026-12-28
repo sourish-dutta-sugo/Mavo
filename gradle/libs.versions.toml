@@ -26,6 +26,7 @@ datastorePreferences = "1.1.7"
 playServicesMlkitTextRecognition = "19.0.1"
 playServicesMlkitBarcodeScanning = "18.3.1"
 sqlite = "2.7.1"
+sqlcipherAndroid = "4.22.0"
 lucide = "1.1.0"
 desugarJdkLibs = "2.1.5"
 testExtJunit = "1.2.1"
@@ -65,6 +66,12 @@ play-services-mlkit-barcode-scanning = { group = "com.google.android.gms", name 
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinxCoroutinesAndroid" }
 androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
+androidx-sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "sqlite" }
+androidx-sqlite-ktx = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "sqlite" }
+sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipherAndroid" }
+# KMP multiplatform readiness (future iOS / macOS / Windows / Linux targets share Room KMP + SQLiteDriver)
+androidx-room-runtime-kmp = { group = "androidx.room", name = "room-runtime", version.ref = "roomRuntime" }
+androidx-room-compiler-kmp = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "testExtJunit" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }

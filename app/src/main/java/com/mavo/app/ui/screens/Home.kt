@@ -45,6 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,6 +95,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.mavo.app.R
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Product
@@ -103,6 +105,7 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
+import com.mavo.app.ui.DashboardHeaderState
 import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.Lime
@@ -124,8 +127,8 @@ import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -242,6 +245,53 @@ internal fun computeDashboardBalanceSnapshot(
     return DashboardBalanceSnapshot(cash, bank, rec, pay)
 }
 
+/** Same balance calculation over grouped SQL totals, not every ledger row. */
+internal fun computeDashboardBalanceSnapshotFromTotals(
+    balances: List<DashboardLedgerAmount>,
+    parties: List<Party>,
+    ledgerAccounts: List<com.mavo.app.data.LedgerAccount> = emptyList()
+): DashboardBalanceSnapshot {
+    var cash = 0.0
+    var bank = 0.0
+    ledgerAccounts.forEach { account ->
+        val opening =
+            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
+        when (account.name) {
+            "Cash" -> cash += opening
+            "Bank" -> bank += opening
+        }
+    }
+    val validPartyIds = parties.mapTo(HashSet()) { it.id }
+    val legacyPartyIds = parties.groupBy { "Party: ${it.name}" }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, matches) -> matches.first().id }
+    val partyBalances = parties.associate { party ->
+        party.id to if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+    }.toMutableMap()
+
+    balances.forEach { balance ->
+        when {
+            balance.accountHead == "Cash" -> cash += balance.amount
+            balance.accountHead == "Bank" -> bank += balance.amount
+            balance.partyId != null && balance.partyId in validPartyIds ->
+                partyBalances[balance.partyId] =
+                    (partyBalances[balance.partyId] ?: 0.0) + balance.amount
+
+            balance.accountHead.startsWith("Party:") -> {
+                val partyId = legacyPartyIds[balance.accountHead]
+                if (partyId != null) partyBalances[partyId] =
+                    (partyBalances[partyId] ?: 0.0) + balance.amount
+            }
+        }
+    }
+    var receivable = 0.0
+    var payable = 0.0
+    partyBalances.values.forEach { balance ->
+        if (balance > 0.0) receivable += balance else if (balance < 0.0) payable += abs(balance)
+    }
+    return DashboardBalanceSnapshot(cash, bank, receivable, payable)
+}
+
 @Immutable
 data class KpiDetails(
     val title: String,
@@ -332,27 +382,51 @@ fun DashboardScreenContent(
     val pagePadding = if (isTablet) (if (isPortraitWindow) 32.dp else 24.dp) else 16.dp
     val pagePaddingEnd = if (isTablet) (if (isPortraitWindow) 32.dp else 40.dp) else 16.dp
 
-    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-    val productsReadState by viewModel.productsUiState.collectAsState()
+    val vouchersReadState by viewModel.dashboardRecentVouchersUiState.collectAsState()
+    val voucherMetricsState by viewModel.dashboardVoucherMetricsUiState.collectAsState()
+    val ledgerBalancesState by viewModel.dashboardBalancesUiState.collectAsState()
+    val lowStockState by viewModel.dashboardLowStockUiState.collectAsState()
+    val inventoryValueState by viewModel.dashboardInventoryValueUiState.collectAsState()
     val profileReadState by viewModel.profileUiState.collectAsState()
-    val vouchers = vouchersReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val products = productsReadState.valueOrEmpty()
+    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
+    val recentTransactions = vouchersReadState.valueOrEmpty()
+    val lowStockProducts = lowStockState.valueOrEmpty()
+    val parties = partiesReadState.valueOrEmpty()
+    val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
     val profile = when (val state = profileReadState) {
         is UiLoadState.Content -> state.value
         is UiLoadState.Empty -> state.value
         is UiLoadState.Error -> state.cachedValue
         UiLoadState.Loading -> null
     }
-    val parties by viewModel.parties.collectAsState(initial = emptyList())
-    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState(initial = emptyList())
+    val voucherMetrics = when (val state = voucherMetricsState) {
+        is UiLoadState.Content -> state.value
+        is UiLoadState.Empty -> state.value
+        is UiLoadState.Error -> state.cachedValue
+        UiLoadState.Loading -> null
+    }
+    val ledgerBalances = ledgerBalancesState.valueOrEmpty()
+    val inventoryValue = when (val state = inventoryValueState) {
+        is UiLoadState.Content -> state.value
+        is UiLoadState.Empty -> state.value
+        is UiLoadState.Error -> state.cachedValue ?: 0.0
+        UiLoadState.Loading -> 0.0
+    }
+    var vouchers by remember { mutableStateOf(emptyList<Voucher>()) }
+    var ledgerEntries by remember { mutableStateOf(emptyList<LedgerEntry>()) }
+    var products by remember { mutableStateOf(emptyList<Product>()) }
+    var analyticsReady by remember { mutableStateOf(false) }
     val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
     val readStates = listOf(
         vouchersReadState,
-        ledgerEntriesReadState,
-        productsReadState,
-        profileReadState
+        voucherMetricsState,
+        ledgerBalancesState,
+        lowStockState,
+        inventoryValueState,
+        profileReadState,
+        partiesReadState,
+        ledgerAccountsReadState
     )
     val isInitialLoading = readStates.any { it == UiLoadState.Loading }
     val hasUncachedError = readStates.any { it is UiLoadState.Error && !it.hasCachedValue }
@@ -362,7 +436,14 @@ fun DashboardScreenContent(
         is UiLoadState.Error -> !state.hasCachedValue
         else -> false
     }
-    val headerState by dashboardViewModel.headerState.collectAsState()
+    val currentFinancialYear by viewModel.financialYear.collectAsState()
+    val headerState = remember(profile, currentFinancialYear) {
+        DashboardHeaderState(
+            fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: currentFinancialYear,
+            businessName = profile?.businessName.orEmpty(),
+            gstin = profile?.gstin.orEmpty()
+        )
+    }
 
     var currentDateText by remember {
         mutableStateOf(SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date()))
@@ -377,36 +458,40 @@ fun DashboardScreenContent(
     var selectedAnalyticsCard by remember { mutableStateOf<KpiDetails?>(null) }
     var analyticsFilterByCard by remember { mutableStateOf(mapOf<String, AnalyticsFilter>()) }
     var analyticsChartTypeByCard by remember { mutableStateOf(mapOf<String, ChartType>()) }
+    LaunchedEffect(selectedAnalyticsCard) {
+        if (selectedAnalyticsCard == null) {
+            analyticsReady = false
+            return@LaunchedEffect
+        }
+        analyticsReady = false
+        combine(
+            viewModel.vouchersUiState,
+            viewModel.productsUiState,
+            viewModel.ledgerEntriesUiState
+        ) { voucherState, productState, ledgerState ->
+            Triple(voucherState, productState, ledgerState)
+        }.collect { (voucherState, productState, ledgerState) ->
+            vouchers = voucherState.valueOrEmpty()
+            products = productState.valueOrEmpty()
+            ledgerEntries = ledgerState.valueOrEmpty()
+            analyticsReady = listOf(voucherState, productState, ledgerState)
+                .none { it == UiLoadState.Loading }
+        }
+    }
 
     val scrollState = rememberScrollState()
 
-    val calendar = Calendar.getInstance()
-    calendar.set(Calendar.HOUR_OF_DAY, 0)
-    calendar.set(Calendar.MINUTE, 0)
-    calendar.set(Calendar.SECOND, 0)
-    calendar.set(Calendar.MILLISECOND, 0)
-    calendar.set(Calendar.DAY_OF_MONTH, 1)
-    val firstDayOfMonth = calendar.timeInMillis
-    val firstDayOfNextMonth = Calendar.getInstance().apply {
-        timeInMillis = firstDayOfMonth
-        add(Calendar.MONTH, 1)
-    }.timeInMillis
-
-    val voucherSummary by remember(vouchers, firstDayOfMonth, firstDayOfNextMonth) {
-        derivedStateOf {
-            computeDashboardVoucherSummary(vouchers, firstDayOfMonth, firstDayOfNextMonth)
-        }
+    val voucherSummary = DashboardVoucherSummary(
+        thisMonthSales = voucherMetrics?.sales ?: 0.0,
+        thisMonthPurchases = voucherMetrics?.purchases ?: 0.0,
+        netProfit = (voucherMetrics?.taxableSales ?: 0.0) - (voucherMetrics?.taxablePurchases
+            ?: 0.0),
+        gstValue = voucherMetrics?.gst ?: 0.0
+    )
+    val balanceSnapshot = remember(ledgerBalances, parties, ledgerAccounts) {
+        computeDashboardBalanceSnapshotFromTotals(ledgerBalances, parties, ledgerAccounts)
     }
 
-    val balanceSnapshot by remember(ledgerEntries, parties, ledgerAccounts) {
-        derivedStateOf {
-            computeDashboardBalanceSnapshot(ledgerEntries, parties, ledgerAccounts)
-        }
-    }
-
-    val lowStockProducts = remember(products) {
-        products.filter { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
-    }
     var showNotifications by remember { mutableStateOf(false) }
 
     val notifications = remember(lowStockProducts, balanceSnapshot) {
@@ -451,14 +536,7 @@ fun DashboardScreenContent(
     ) { mutableStateOf(emptySet<String>()) }
     val unreadNotificationCount = notifications.count { it.key !in readNotificationKeys }
 
-    val recentTransactions by remember(vouchers) {
-        derivedStateOf { vouchers.sortedByDescending { it.date }.take(25) }
-    }
-
     val showGstCard by remember(profile) { derivedStateOf { profile?.gstin?.isNotBlank() == true } }
-    val inventoryValue by remember(products) {
-        derivedStateOf { products.sumOf { it.currentStock * it.purchaseRate } }
-    }
 
     BackHandler(enabled = selectedAnalyticsCard != null) { selectedAnalyticsCard = null }
 
@@ -829,7 +907,7 @@ fun DashboardScreenContent(
             }
         }
 
-        if (selectedAnalyticsCard != null) {
+        if (selectedAnalyticsCard != null && analyticsReady) {
             KpiAnalyticsPopup(
                 card = selectedAnalyticsCard!!,
                 vouchers = vouchers,
@@ -850,6 +928,19 @@ fun DashboardScreenContent(
                 },
                 onDismiss = { selectedAnalyticsCard = null }
             )
+        } else if (selectedAnalyticsCard != null) {
+            Dialog(onDismissRequest = { selectedAnalyticsCard = null }) {
+                Card(colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)) {
+                    Row(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator()
+                        Text("Loading analytics...", color = AppColors.textPrimary)
+                    }
+                }
+            }
         }
     }
 }
@@ -1349,7 +1440,7 @@ private fun DashboardQuickActionItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (hero && !isTablet) Color(0xFF121212) else AppColors.textPrimary,
+                tint = if (hero && !isTablet) com.mavo.app.ui.OverlayTokens.onAccentDark else AppColors.textPrimary,
                 modifier = Modifier
                     .size(if (isTablet) 38.dp else 26.dp)
                     .graphicsLayer { rotationZ = heroRotation }

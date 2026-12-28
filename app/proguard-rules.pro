@@ -16,6 +16,9 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# SQLCipher for Android (preserve native JNI hooks and OpenHelper classes in release builds)
+-keep class net.zetetic.** { *; }
+-keepclassmembers class net.zetetic.** { *; }
+
+# Keep stack trace line numbers for offline CrashLogger exports
+-keepattributes SourceFile,LineNumberTable

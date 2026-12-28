@@ -1087,6 +1087,20 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     }
 }
 
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_financialYearCode_date ON vouchers(financialYearCode, date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_vouchers_type_financialYearCode_date ON vouchers(type, financialYearCode, date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_entries_financialYearCode_date ON ledger_entries(financialYearCode, date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_entries_accountHead_financialYearCode ON ledger_entries(accountHead, financialYearCode)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_cash_transactions_financialYearCode_mode_date ON bank_cash_transactions(financialYearCode, mode, date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_accounts_partyId ON ledger_accounts(partyId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_accounts_name ON ledger_accounts(name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_expenses_fyLabel_date ON expenses(fyLabel, date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_incomes_fyLabel_date ON incomes(fyLabel, date)")
+    }
+}
+
 /** Fast onOpen guard: runs only missing raw extension columns or empty FY seed. */
 fun ensureExtensionColumnsIfMissing(db: SupportSQLiteDatabase) {
     ensureVoucherNoUniqueIndex(db)

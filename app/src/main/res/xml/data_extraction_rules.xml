@@ -5,21 +5,33 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude database containing PII, financial history, and credentials from cloud backups -->
-        <exclude domain="database" path="Mavo.db"/>
-        <exclude domain="database" path="Mavo.db-shm"/>
-        <exclude domain="database" path="Mavo.db-wal"/>
-        <exclude domain="database" path="ZeroBook.db"/>
-        <exclude domain="database" path="ZeroBook.db-shm"/>
-        <exclude domain="database" path="ZeroBook.db-wal"/>
+        <!-- Exclude all databases, preferences, datastore, and crash logs from cloud backups -->
+        <exclude
+            domain="database"
+            path="." />
+        <exclude
+            domain="sharedpref"
+            path="." />
+        <exclude
+            domain="file"
+            path="datastore/" />
+        <exclude
+            domain="file"
+            path="crash_logs/" />
     </cloud-backup>
     <device-transfer>
-        <!-- Exclude database containing PII, financial history, and credentials from device-to-device transfer -->
-        <exclude domain="database" path="Mavo.db"/>
-        <exclude domain="database" path="Mavo.db-shm"/>
-        <exclude domain="database" path="Mavo.db-wal"/>
-        <exclude domain="database" path="ZeroBook.db"/>
-        <exclude domain="database" path="ZeroBook.db-shm"/>
-        <exclude domain="database" path="ZeroBook.db-wal"/>
+        <!-- Exclude all databases, preferences, datastore, and crash logs from device-to-device transfer -->
+        <exclude
+            domain="database"
+            path="." />
+        <exclude
+            domain="sharedpref"
+            path="." />
+        <exclude
+            domain="file"
+            path="datastore/" />
+        <exclude
+            domain="file"
+            path="crash_logs/" />
     </device-transfer>
 </data-extraction-rules>

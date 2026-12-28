@@ -3,6 +3,7 @@ package com.mavo.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -228,6 +229,17 @@ fun PartiesScreenContent(
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeReceivablesPayablesScreen by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = selectionController.isSelectionActive) {
+        selectionController.exitSelection()
+    }
+    BackHandler(enabled = activeReceivablesPayablesScreen != null) {
+        activeReceivablesPayablesScreen = null
+    }
+    BackHandler(enabled = showAddPartyForm || editingPartyId != null) {
+        showAddPartyForm = false
+        editingPartyId = null
+    }
 
     // Computes dynamic balances keyed strictly by party.id (avoids same-name collisions)
     val partyBalances by remember(parties, ledgerEntries) {

@@ -3,6 +3,7 @@ package com.mavo.app.ui.screens
 import android.app.DatePickerDialog
 import android.view.ContextThemeWrapper
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -318,6 +319,10 @@ private fun ExpenseIncomeListScreen(
     }
 
     if (showForm || editingRow != null) {
+        BackHandler {
+            showForm = false
+            editingRow = null
+        }
         LedgerEntryScreen(
             kind = kind,
             viewModel = viewModel,

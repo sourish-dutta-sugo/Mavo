@@ -1,4 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mavo</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_vouchers">Vouchers</string>
+    <string name="nav_parties">Parties</string>
+    <string name="nav_more">More</string>
+
+    <!-- Common Actions -->
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_got_it">Got it</string>
+    <string name="action_later">Later</string>
+    <string name="action_retry_connection">Retry Connection</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="action_add_party">Add Party</string>
+    <string name="action_new_voucher">New Voucher</string>
+    <string name="action_close_and_switch">Close &amp; switch</string>
+
+    <!-- Database Initialization -->
+    <string name="db_initializing">Initializing Secure Database...</string>
+    <string name="db_connection_failed">Database Connection Failed</string>
+
+    <!-- Universal Search -->
+    <string name="search_placeholder_dashboard">Search vouchers, items, contacts, settings...</string>
+    <string name="search_placeholder_vouchers">Search vouchers &amp; types...</string>
+    <string name="search_placeholder_parties">Search customers &amp; suppliers...</string>
+    <string name="search_placeholder_settings">Search settings &amp; options...</string>
+
+    <!-- Financial Year Dialog -->
+    <string name="fy_dialog_title">New financial year</string>
+    <string name="fy_dialog_body">FY %1$s has ended. Close it and carry forward party, product and ledger balances into FY %2$s? The old year will be locked.</string>
+    <string name="fy_close_error">Could not close the financial year</string>
+
+    <!-- Changelog Dialog -->
+    <string name="changelog_title">What\'s New in Mavo %1$s</string>
+
+    <!-- App Lock -->
+    <string name="app_lock_title">Mavo is locked</string>
+    <string name="app_lock_subtitle">Enter your App Lock PIN to open your books.</string>
+    <string name="app_lock_pin_label">App Lock PIN</string>
+    <string name="app_lock_enter_pin">Enter your PIN</string>
+    <string name="app_lock_incorrect_pin">Incorrect PIN</string>
+    <string name="app_lock_incorrect_backoff">Incorrect PIN. Try again in %1$ds.</string>
+    <string name="app_lock_locked_countdown">Locked (%1$ds)</string>
+
+    <!-- Data Management & Export/Import -->
+    <string name="data_local_db">Local database</string>
+    <string name="data_backup_now">Backup now</string>
+    <string name="data_restore_backup">Restore from backup</string>
+    <string name="data_export_csv_excel">Export as CSV / Excel</string>
+    <string name="data_import_csv_excel">Import from CSV / Excel</string>
+    <string name="data_encrypted_backup">Encrypted backup</string>
 </resources>

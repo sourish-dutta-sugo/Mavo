@@ -141,6 +141,8 @@ data class Product(
     tableName = "vouchers",
     indices = [
         Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "date"]),
+        Index(value = ["type", "financialYearCode", "date"]),
         Index(value = ["partyId"]),
         Index(
             name = "index_vouchers_type_fy_no",
@@ -279,7 +281,9 @@ data class JournalDraftLine(
     indices = [
         Index(value = ["voucherId"]),
         Index(value = ["partyId"]),
-        Index(value = ["financialYearCode"])
+        Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "date"]),
+        Index(value = ["accountHead", "financialYearCode"])
     ]
 )
 data class LedgerEntry(
@@ -322,7 +326,8 @@ data class LedgerEntry(
     tableName = "bank_cash_transactions",
     indices = [
         Index(value = ["sourceVoucherId"]),
-        Index(value = ["financialYearCode"])
+        Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "mode", "date"])
     ]
 )
 data class BankCashTransaction(
@@ -360,7 +365,13 @@ data class ReceiptAllocation(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "ledger_accounts")
+@Entity(
+    tableName = "ledger_accounts",
+    indices = [
+        Index(value = ["partyId"]),
+        Index(value = ["name"])
+    ]
+)
 data class LedgerAccount(
     @PrimaryKey val id: String, // UUID
     val name: String,
@@ -455,7 +466,10 @@ data class FinancialYearAuditLog(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "expenses")
+@Entity(
+    tableName = "expenses",
+    indices = [Index(value = ["fyLabel", "date"])]
+)
 data class Expense(
     @PrimaryKey val id: String,
     val date: Long,
@@ -470,7 +484,10 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "incomes")
+@Entity(
+    tableName = "incomes",
+    indices = [Index(value = ["fyLabel", "date"])]
+)
 data class Income(
     @PrimaryKey val id: String,
     val date: Long,

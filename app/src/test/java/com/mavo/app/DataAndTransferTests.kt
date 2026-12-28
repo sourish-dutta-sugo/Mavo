@@ -550,6 +550,127 @@ class TransferFormatTest {
         }
     }
 
+    @Test
+    fun transferCategories_detectExpensesIncomesBankCashAndBills() {
+        val exp = CsvTransferManager.parseTable(
+            "Expenses",
+            listOf(
+                listOf("date", "category", "amount", "paymentMode"),
+                listOf("2026-04-10", "Rent", "12000", "BANK")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.EXPENSE, exp.kind)
+
+        val inc = CsvTransferManager.parseTable(
+            "Incomes",
+            listOf(
+                listOf("date", "category", "amount", "paymentMode"),
+                listOf("2026-04-11", "Interest", "500", "BANK")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.INCOME, inc.kind)
+
+        val bank = CsvTransferManager.parseTable(
+            "BankCash",
+            listOf(
+                listOf("type", "mode", "amount", "date", "partyName"),
+                listOf("RECEIPT", "UPI", "2500", "2026-04-12", "Amit")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.BANK_CASH, bank.kind)
+
+        val bills = CsvTransferManager.parseTable(
+            "BillsReceivable",
+            listOf(
+                listOf("voucherNo", "partyName", "originalAmount", "outstandingAmount"),
+                listOf("SAL-1", "Amit", "1000", "400")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.BILL_RECEIVABLE, bills.kind)
+
+        // Header-only detection for unique schemas when sheet name is generic "CSV".
+        val bankGeneric = CsvTransferManager.parseTable(
+            "CSV",
+            listOf(
+                listOf("type", "mode", "amount", "date"),
+                listOf("RECEIPT", "UPI", "2500", "2026-04-12")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.BANK_CASH, bankGeneric.kind)
+
+        val billsGeneric = CsvTransferManager.parseTable(
+            "CSV",
+            listOf(
+                listOf(
+                    "voucherNo",
+                    "partyName",
+                    "originalAmount",
+                    "paidAmount",
+                    "outstandingAmount"
+                ), listOf("SAL-1", "Amit", "1000", "250", "")
+            )
+        )
+        assertEquals(CsvTransferManager.TableKind.BILL_RECEIVABLE, billsGeneric.kind)
+
+        // Shared-header Expense vs Income relies on filename/sheet discriminator.
+        val expByName = CsvTransferManager.parseTable(
+            "Mavo_Expenses_2025-26",
+            listOf(listOf("date", "category", "amount"), listOf("2026-04-10", "Rent", "5000"))
+        )
+        assertEquals(CsvTransferManager.TableKind.EXPENSE, expByName.kind)
+
+        val incByName = CsvTransferManager.parseTable(
+            "Mavo_Incomes_2025-26",
+            listOf(listOf("date", "category", "amount"), listOf("2026-04-10", "Interest", "500"))
+        )
+        assertEquals(CsvTransferManager.TableKind.INCOME, incByName.kind)
+    }
+
+    @Test
+    fun sqlCipherReplace_preservesOriginalWhenReplacementFails() {
+        val dir = Files.createTempDirectory("mavo_rep_").toFile()
+        try {
+            val liveDb = File(dir, "Mavo.db")
+            liveDb.writeText("keep-me")
+            val missingReplacement = File(dir, "does_not_exist.enc_tmp")
+            val failed = runCatching {
+                com.mavo.app.data.SqlCipherSupport.replaceDatabaseAtomically(
+                    dir,
+                    liveDb,
+                    missingReplacement
+                )
+            }.isFailure
+            assertTrue(failed)
+            assertTrue(liveDb.exists())
+            assertEquals("keep-me", liveDb.readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sqlCipherHelpers_detectPlaintextHeaderAndLowerHex() {
+        val tmpPlain = File.createTempFile("mavo_plain_", ".db")
+        val tmpEnc = File.createTempFile("mavo_enc_", ".db")
+        try {
+            tmpPlain.writeBytes("SQLite format 3\u0000rest-of-page".toByteArray(Charsets.US_ASCII))
+            tmpEnc.writeBytes(ByteArray(32) { it.toByte() })
+            assertTrue(com.mavo.app.data.SqlCipherSupport.isPlaintextSqlite(tmpPlain))
+            assertTrue(!com.mavo.app.data.SqlCipherSupport.isPlaintextSqlite(tmpEnc))
+            assertEquals(
+                "000aff",
+                with(com.mavo.app.data.SqlCipherSupport) {
+                    byteArrayOf(0x00, 0x0a, 0xff.toByte()).let { bytes ->
+                        bytes.joinToString("") { "%02x".format(it) }
+                    }
+                }
+            )
+        } finally {
+            tmpPlain.delete()
+            tmpEnc.delete()
+        }
+    }
+
     private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->

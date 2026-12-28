@@ -1,5 +1,6 @@
 package com.mavo.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -163,6 +164,7 @@ fun BankCashScreenContent(
     }
 
     if (showAddForm) {
+        BackHandler { showAddForm = false }
         AddTransactionForm(
             viewModel = viewModel,
             parties = parties,

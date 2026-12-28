@@ -42,7 +42,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -73,6 +72,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,7 +100,9 @@ import com.mavo.app.ui.AppNavigationDestination
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.DashboardViewModel
+import com.mavo.app.ui.DimensionTokens
 import com.mavo.app.ui.FloatingSearchButton
+import com.mavo.app.ui.LayoutTokens
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
@@ -108,6 +110,7 @@ import com.mavo.app.ui.MavoTheme
 import com.mavo.app.ui.MorphOrigins
 import com.mavo.app.ui.NavTransitionKind
 import com.mavo.app.ui.SearchContext
+import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.ThemeRuntime
 import com.mavo.app.ui.ThemeViewModel
 import com.mavo.app.ui.UiLoadState
@@ -395,27 +398,28 @@ fun MainAppEntry(
 ) {
     val context = LocalContext.current
     val dbState by viewModel.dbInitState.collectAsState()
-
-    when (val state = dbState) {
-        is AppViewModel.DbInitState.Loading -> {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(AppColors.screenBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = AppColors.primaryText)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Initializing Secure Database...",
-                        fontSize = 13.sp,
-                        color = AppColors.textPrimary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+    val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
+    val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
+    val dashboardDataReady by viewModel.dashboardDataReady.collectAsState()
+    val startupReady = dbState is AppViewModel.DbInitState.Success &&
+            setupStatusResolved && (!isSetupCompleted || dashboardDataReady)
+    var showLoadingMessage by remember { mutableStateOf(false) }
+    LaunchedEffect(dbState, startupReady) {
+        showLoadingMessage = false
+        if (dbState !is AppViewModel.DbInitState.Error && !startupReady) {
+            delay(1_000)
+            showLoadingMessage = true
         }
+    }
+
+    if (dbState !is AppViewModel.DbInitState.Error && !startupReady) {
+        // Keep one branded splash visible. Show copy only after 1s of waiting.
+        SplashScreen(
+            onTimeout = {},
+            loadingMessage = if (showLoadingMessage) "Loading your data..." else null
+        )
+    } else when (val state = dbState) {
+        is AppViewModel.DbInitState.Loading -> Unit
 
         is AppViewModel.DbInitState.Error -> {
             Box(
@@ -428,14 +432,14 @@ fun MainAppEntry(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = ShapeTokens.card
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(LayoutTokens.xl),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Database Connection Failed",
+                            text = stringResource(R.string.db_connection_failed),
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = AppColors.error
@@ -451,13 +455,18 @@ fun MainAppEntry(
                         val retryInteractionSource =
                             remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Button(
-                            modifier = Modifier.pressScale(interactionSource = retryInteractionSource),
+                            modifier = Modifier
+                                .height(DimensionTokens.buttonHeightMedium)
+                                .pressScale(interactionSource = retryInteractionSource),
                             interactionSource = retryInteractionSource,
                             onClick = { viewModel.retryDbInit() },
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = ShapeTokens.button
                         ) {
-                            Text("Retry Connection", color = AppColors.textOnPrimary)
+                            Text(
+                                stringResource(R.string.action_retry_connection),
+                                color = AppColors.textOnPrimary
+                            )
                         }
                     }
                 }
@@ -508,9 +517,9 @@ private fun AppContent(
     val pendingFinancialYear by viewModel.pendingFinancialYearAdvance.collectAsState()
     val activeProfileForFy by viewModel.profile.collectAsState()
     val currentFinancialYear by viewModel.financialYear.collectAsState()
-    // rememberSaveable: never replay the splash on rotation/recreation -
-    // portrait <-> landscape should cross-fade layouts, not restart the app.
-    var showSplash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    // MainAppEntry already showed the branded splash while the DB opened.
+    // Do not replay it when the dashboard becomes ready.
+    var showSplash by remember { mutableStateOf(false) }
 
     Crossfade(
         targetState = showSplash,
@@ -897,10 +906,10 @@ private fun AppContent(
                             query = searchQuery,
                             onQueryChange = { dashboardViewModel.setSearchQuery(it) },
                             placeholder = when (searchContext) {
-                                SearchContext.DASHBOARD -> "Search vouchers, items, contacts, settings..."
-                                SearchContext.VOUCHERS -> "Search vouchers & types..."
-                                SearchContext.PARTIES -> "Search customers & suppliers..."
-                                SearchContext.SETTINGS -> "Search settings & options..."
+                                SearchContext.DASHBOARD -> stringResource(R.string.search_placeholder_dashboard)
+                                SearchContext.VOUCHERS -> stringResource(R.string.search_placeholder_vouchers)
+                                SearchContext.PARTIES -> stringResource(R.string.search_placeholder_parties)
+                                SearchContext.SETTINGS -> stringResource(R.string.search_placeholder_settings)
                             },
                             resultsContent = {
                                 if (isSearchActive) {
@@ -966,34 +975,40 @@ private fun AppContent(
                             ?: currentFinancialYear
                         AlertDialog(
                             onDismissRequest = { viewModel.dismissPendingFinancialYearAdvance() },
-                            title = { Text("New financial year") },
+                            title = { Text(stringResource(R.string.fy_dialog_title)) },
                             text = {
-                                Text(
-                                    "FY $sourceFy has ended. Close it and carry forward party, " +
-                                        "product and ledger balances into FY $targetFy? The old year will be locked."
-                                )
+                                Text(stringResource(R.string.fy_dialog_body, sourceFy, targetFy))
                             },
                             confirmButton = {
-                                Button(onClick = {
-                                    viewModel.closeFinancialYear(
-                                        sourceFinancialYearCode = sourceFy,
-                                        targetFinancialYearCode = targetFy,
-                                        lockSourceYear = true,
-                                        onSuccess = {
-                                            viewModel.switchFinancialYear(targetFy) {
+                                Button(
+                                    onClick = {
+                                        viewModel.closeFinancialYear(
+                                            sourceFinancialYearCode = sourceFy,
+                                            targetFinancialYearCode = targetFy,
+                                            lockSourceYear = true,
+                                            onSuccess = {
+                                                viewModel.switchFinancialYear(targetFy) {
+                                                    viewModel.dismissPendingFinancialYearAdvance()
+                                                }
+                                            },
+                                            onError = { error ->
                                                 viewModel.dismissPendingFinancialYearAdvance()
+                                                Toast.makeText(
+                                                    context,
+                                                    error.message
+                                                        ?: context.getString(R.string.fy_close_error),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
                                             }
-                                        },
-                                        onError = { error ->
-                                            viewModel.dismissPendingFinancialYearAdvance()
-                                            Toast.makeText(context, error.message ?: "Could not close the financial year", Toast.LENGTH_LONG).show()
-                                        }
-                                    )
-                                }) { Text("Close & switch") }
+                                        )
+                                    },
+                                    shape = ShapeTokens.button,
+                                    modifier = Modifier.height(DimensionTokens.buttonHeightMedium)
+                                ) { Text(stringResource(R.string.action_close_and_switch)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = { viewModel.dismissPendingFinancialYearAdvance() }) {
-                                    Text("Later")
+                                    Text(stringResource(R.string.action_later))
                                 }
                             }
                         )
@@ -1026,15 +1041,23 @@ private fun AppContent(
                                 onDismissRequest = dismissChangelog,
                                 confirmButton = {
                                     Button(
-                                        modifier = Modifier.pressScale(interactionSource = gotItInteractionSource),
+                                        modifier = Modifier
+                                            .height(DimensionTokens.buttonHeightMedium)
+                                            .pressScale(interactionSource = gotItInteractionSource),
                                         interactionSource = gotItInteractionSource,
+                                        shape = ShapeTokens.button,
                                         onClick = dismissChangelog
                                     ) {
-                                        Text("Got it")
+                                        Text(stringResource(R.string.action_got_it))
                                     }
                                 },
                                 title = {
-                                    Text("What's New in Mavo ${changelogData?.version.orEmpty()}")
+                                    Text(
+                                        stringResource(
+                                            R.string.changelog_title,
+                                            changelogData?.version.orEmpty()
+                                        )
+                                    )
                                 },
                                 text = {
                                     Column(
@@ -1387,10 +1410,10 @@ private fun AppLockGateScreen(
                 .fillMaxWidth()
                 .widthIn(max = 400.dp),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            shape = RoundedCornerShape(24.dp)
+            shape = ShapeTokens.card
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(LayoutTokens.xl),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -1401,13 +1424,13 @@ private fun AppLockGateScreen(
                     modifier = Modifier.size(32.dp)
                 )
                 Text(
-                    text = "Mavo is locked",
+                    text = stringResource(R.string.app_lock_title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
                 Text(
-                    text = "Enter your App Lock PIN to open your books.",
+                    text = stringResource(R.string.app_lock_subtitle),
                     fontSize = 13.sp,
                     color = AppColors.textSecondary,
                     textAlign = TextAlign.Center
@@ -1418,7 +1441,7 @@ private fun AppLockGateScreen(
                         pin = it.filter { ch -> ch.isDigit() }.take(8)
                         errorMessage = null
                     },
-                    label = { Text("App Lock PIN") },
+                    label = { Text(stringResource(R.string.app_lock_pin_label)) },
                     singleLine = true,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -1440,7 +1463,7 @@ private fun AppLockGateScreen(
                 Button(
                     onClick = {
                         if (pin.length < 4) {
-                            errorMessage = "Enter your PIN"
+                            errorMessage = context.getString(R.string.app_lock_enter_pin)
                         } else {
                             scope.launch {
                                 if (AppPreferences.verifyAppLockPin(context, pin)) {
@@ -1455,10 +1478,13 @@ private fun AppLockGateScreen(
                                         )
                                         lockedUntilMs =
                                             System.currentTimeMillis() + backoffSeconds * 1000
-                                        errorMessage =
-                                            "Incorrect PIN. Try again in ${backoffSeconds}s."
+                                        errorMessage = context.getString(
+                                            R.string.app_lock_incorrect_backoff,
+                                            backoffSeconds
+                                        )
                                     } else {
-                                        errorMessage = "Incorrect PIN"
+                                        errorMessage =
+                                            context.getString(R.string.app_lock_incorrect_pin)
                                     }
                                 }
                             }
@@ -1468,12 +1494,16 @@ private fun AppLockGateScreen(
                     interactionSource = unlockInteractionSource,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(DimensionTokens.buttonHeightLarge)
                         .pressScale(interactionSource = unlockInteractionSource),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = ShapeTokens.button
                 ) {
                     Text(
-                        if (lockedRemainingSeconds > 0) "Locked (${lockedRemainingSeconds}s)"
-                        else "Unlock"
+                        if (lockedRemainingSeconds > 0) stringResource(
+                            R.string.app_lock_locked_countdown,
+                            lockedRemainingSeconds
+                        )
+                        else stringResource(R.string.action_unlock)
                     )
                 }
             }

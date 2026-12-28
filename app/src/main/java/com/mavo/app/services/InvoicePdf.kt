@@ -31,7 +31,6 @@ import com.mavo.app.services.DocumentHtmlComponents.escapeHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -40,19 +39,16 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.text.DecimalFormat
-import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 object InvoiceGenerator {
     data class VoucherRenderExtras(
@@ -555,16 +551,16 @@ object InvoiceGenerator {
             "PETTY_CASH"
         )
         val showSignature =
-            business.showSignature && !business.signaturePath.isNullOrBlank() && File(business.signaturePath!!).exists()
+            business.showSignature && !business.signaturePath.isNullOrBlank() && File(business.signaturePath).exists()
         val isIntrastate = !voucher.isIgst
         val showLogo =
-            business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath!!).exists()
+            business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath).exists()
         val dueDateValue = document.dueDateLabel.ifBlank { "-" }
         val referenceValue = document.referenceNo.ifBlank { "-" }
         val otherReferencesValue = document.otherReferences.ifBlank { "-" }
         val heading = document.displayTitle
         val signatureHtml = if (showSignature) {
-            "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+            "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
@@ -844,7 +840,7 @@ object InvoiceGenerator {
         append("<div class='buyer-name'>${escapeHtml(buyer?.name ?: "Cash / Walk-in Customer")}</div>")
         if (!buyer?.address.isNullOrBlank()) append(
             "<div>${
-                escapeHtml(buyer!!.address).replace(
+                escapeHtml(buyer.address).replace(
                     "\n",
                     "<br/>"
                 )
@@ -852,17 +848,17 @@ object InvoiceGenerator {
         )
         if (!buyer?.city.isNullOrBlank() || !buyer?.pin.isNullOrBlank()) {
             append(
-                "<div>${escapeHtml(buyer?.city.orEmpty())}${
-                    if (!buyer?.pin.isNullOrBlank()) " - ${
+                "<div>${escapeHtml(buyer.city.orEmpty())}${
+                    if (!buyer.pin.isNullOrBlank()) " - ${
                         escapeHtml(
-                            buyer!!.pin
+                            buyer.pin
                         )
                     }" else ""
                 }</div>"
             )
         }
-        if (!buyer?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(buyer!!.phone)}</div>")
-        if (!buyer?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(buyer!!.gstin!!)}</div>")
+        if (!buyer?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(buyer.phone)}</div>")
+        if (!buyer?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(buyer.gstin)}</div>")
         append("<div>Place of Supply: ${escapeHtml(buyer?.state?.ifBlank { business.state } ?: business.state)}</div>")
         append("<div>State Code: ${escapeHtml(buyer?.stateCode?.ifBlank { business.stateCode } ?: business.stateCode)}</div>")
     }
@@ -1248,7 +1244,7 @@ object InvoiceGenerator {
     private suspend fun loadHtmlIntoWebView(webView: WebView, html: String) {
         suspendCancellableCoroutine<Unit> { continuation ->
             continuation.invokeOnCancellation { runCatching { webView.stopLoading() } }
-            webView.webViewClient = object : WebViewClient() {
+            webView.webViewClient = object : RestrictedInvoiceWebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     val target = view ?: return
                     target.postVisualStateCallback(
@@ -1567,9 +1563,9 @@ object InvoiceGenerator {
 fun configureInvoiceWebView(webView: WebView) {
     webView.settings.apply {
         allowFileAccess = true
-        allowContentAccess = true
+        allowContentAccess = false
         @Suppress("DEPRECATION")
-        allowFileAccessFromFileURLs = true
+        allowFileAccessFromFileURLs = false
         @Suppress("DEPRECATION")
         allowUniversalAccessFromFileURLs = false
         javaScriptEnabled = false
@@ -1579,6 +1575,17 @@ fun configureInvoiceWebView(webView: WebView) {
         loadWithOverviewMode = true
         useWideViewPort = true
     }
+}
+
+/** Blocks any external navigation attempts from locally rendered invoice HTML. */
+open class RestrictedInvoiceWebViewClient : WebViewClient() {
+    override fun shouldOverrideUrlLoading(
+        view: WebView?,
+        request: android.webkit.WebResourceRequest?
+    ): Boolean = true
+
+    @Deprecated("Deprecated in Java")
+    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = true
 }
 
 fun printInvoice(

@@ -1,6 +1,7 @@
 package com.mavo.app.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -187,6 +188,12 @@ fun VouchersScreenContent(
     val selectionController = remember { UniversalSelectionController() }
     LaunchedEffect(selectionController.isSelectionActive) {
         viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+    }
+    BackHandler(enabled = selectionController.isSelectionActive) {
+        selectionController.exitSelection()
+    }
+    BackHandler(enabled = showTypePicker) {
+        showTypePicker = false
     }
     DisposableEffect(Unit) {
         onDispose { viewModel.shellSelectionActive.value = false }

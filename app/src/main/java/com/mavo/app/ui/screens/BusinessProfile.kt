@@ -1,7 +1,6 @@
 package com.mavo.app.ui.screens
 
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,6 +94,7 @@ import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
@@ -1508,21 +1508,41 @@ private fun ImageCropDialog(
                                                 scale = scale,
                                                 offset = offset,
                                                 containerW = containerSize.width,
-                                                containerH = containerSize.height
+                                                containerH = containerSize.height,
+                                                outWidth = if (isLogo) 768 else 512
                                             )
                                             val prefix =
                                                 if (isLogo) "business_logo_" else "business_signature_"
+                                            val isApiR =
+                                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                                            val (format, quality, ext) = if (isLogo) {
+                                                val webpFormat = if (isApiR) {
+                                                    android.graphics.Bitmap.CompressFormat.WEBP_LOSSY
+                                                } else {
+                                                    @Suppress("DEPRECATION")
+                                                    android.graphics.Bitmap.CompressFormat.WEBP
+                                                }
+                                                Triple(webpFormat, 85, "webp")
+                                            } else if (isApiR) {
+                                                Triple(
+                                                    android.graphics.Bitmap.CompressFormat.WEBP_LOSSLESS,
+                                                    100,
+                                                    "webp"
+                                                )
+                                            } else {
+                                                Triple(
+                                                    android.graphics.Bitmap.CompressFormat.PNG,
+                                                    100,
+                                                    "png"
+                                                )
+                                            }
                                             val fileName =
-                                                "${prefix}${System.currentTimeMillis()}.png"
+                                                "${prefix}${System.currentTimeMillis()}.$ext"
                                             val dir = java.io.File(context.filesDir, "Mavo")
                                             dir.mkdirs()
                                             val destFile = java.io.File(dir, fileName)
                                             java.io.FileOutputStream(destFile).use { out ->
-                                                cropped.compress(
-                                                    android.graphics.Bitmap.CompressFormat.PNG,
-                                                    100,
-                                                    out
-                                                )
+                                                cropped.compress(format, quality, out)
                                             }
                                             destFile.absolutePath
                                         }
@@ -1553,11 +1573,11 @@ private fun cropBitmapWithShape(
     scale: Float,
     offset: Offset,
     containerW: Float,
-    containerH: Float
+    containerH: Float,
+    outWidth: Int = 768
 ): android.graphics.Bitmap {
     val targetRatio = shape.aspectRatio
-    val outWidth = 1024
-    val outHeight = (1024 / targetRatio).toInt()
+    val outHeight = (outWidth / targetRatio).toInt()
 
     val output = android.graphics.Bitmap.createBitmap(
         outWidth,
@@ -1783,17 +1803,24 @@ private fun InvoicePreviewScreen(
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 configureInvoiceWebView(this)
-                                webViewClient = WebViewClient()
+                                webViewClient = RestrictedInvoiceWebViewClient()
                             }
                         },
                         update = { webView ->
-                            webView.loadDataWithBaseURL(
-                                "file:///",
-                                html,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
+                            if (webView.tag != html) {
+                                webView.tag = html
+                                webView.loadDataWithBaseURL(
+                                    "file:///",
+                                    html,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.stopLoading()
+                            webView.destroy()
                         }
                     )
                 }

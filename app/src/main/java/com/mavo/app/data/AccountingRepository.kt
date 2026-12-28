@@ -1,18 +1,15 @@
 package com.mavo.app.data
 
-import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
-import androidx.sqlite.db.SimpleSQLiteQuery
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AppRepository(private val db: AppDatabase) {
     data class FinancialYearCloseResult(
@@ -67,6 +64,25 @@ class AppRepository(private val db: AppDatabase) {
 
     fun observeVouchers(financialYearCode: String): Flow<List<Voucher>> =
         db.voucherDao().getAllVouchersForYear(financialYearCode)
+
+    fun observeRecentVouchers(financialYearCode: String): Flow<List<Voucher>> =
+        db.voucherDao().getRecentVouchersForYear(financialYearCode)
+
+    fun observeDashboardVoucherMetrics(
+        financialYearCode: String,
+        fromDate: Long,
+        toDate: Long
+    ): Flow<DashboardVoucherMetrics> =
+        db.voucherDao().getDashboardVoucherMetrics(financialYearCode, fromDate, toDate)
+
+    fun observeDashboardBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>> =
+        db.ledgerDao().getDashboardBalances(financialYearCode)
+
+    fun observeDashboardLowStockProducts(): Flow<List<DashboardLowStockProduct>> =
+        db.productDao().getDashboardLowStockProducts()
+
+    fun observeDashboardInventoryValue(financialYearCode: String): Flow<Double> =
+        db.productDao().getDashboardInventoryValue(financialYearCode)
 
     fun observeLedgerEntries(financialYearCode: String): Flow<List<LedgerEntry>> =
         db.ledgerDao().getAllLedgerEntriesForYear(financialYearCode)

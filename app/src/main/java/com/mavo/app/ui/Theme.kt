@@ -599,6 +599,19 @@ object Semantic {
     val chartNeutral get() = TextColors.secondary
 }
 
+/**
+ * Centralized overlay, scrim, and print-ticket tokens so zero inline hex colors
+ * live outside Theme.kt.
+ */
+object OverlayTokens {
+    val darkScrimTop = Color(0xFF0A0A0E)
+    val darkScrimMid = Color(0xFF14141A)
+    val backupButtonBg = Color(0xFF16181D)
+    val backupButtonContent = Color(0xFFFFFFFF)
+    val ticketMutedLight = Color(0xFF666666)
+    val onAccentDark = Color(0xFF121212)
+}
+
 object Surface {
     // 60% Dominant — elevation ladder, theme-aware.
     // Light: Soft Off-White canvas -> white card -> Elev-2 wells -> Elev-3 inputs.

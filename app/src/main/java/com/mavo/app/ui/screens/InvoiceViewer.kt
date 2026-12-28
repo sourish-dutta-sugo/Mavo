@@ -3,7 +3,6 @@ package com.mavo.app.ui.screens
 import android.content.Intent
 import android.content.res.Configuration
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
@@ -283,7 +283,7 @@ fun InvoiceScreenContent(
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 configureInvoiceWebView(this)
-                                webViewClient = WebViewClient()
+                                webViewClient = RestrictedInvoiceWebViewClient()
                                 webViewRef = this
                             }
                         },

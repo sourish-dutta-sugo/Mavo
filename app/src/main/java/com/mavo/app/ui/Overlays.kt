@@ -280,9 +280,9 @@ fun UniversalSearchOverlay(
             val backdropBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
                 colors = if (overlayDark) {
                     listOf(
-                        Color(0xFF0A0A0E).copy(alpha = 0.88f),
-                        Color(0xFF14141A).copy(alpha = 0.85f),
-                        Color(0xFF0A0A0E).copy(alpha = 0.90f)
+                        OverlayTokens.darkScrimTop.copy(alpha = 0.88f),
+                        OverlayTokens.darkScrimMid.copy(alpha = 0.85f),
+                        OverlayTokens.darkScrimTop.copy(alpha = 0.90f)
                     )
                 } else {
                     listOf(
@@ -1250,8 +1250,8 @@ fun DeleteAllDataDialogs(
                         onBackup()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF16181D),
-                        contentColor = Color.White
+                        containerColor = OverlayTokens.backupButtonBg,
+                        contentColor = OverlayTokens.backupButtonContent
                     )
                 ) { Text("Backup my data first") }
             }

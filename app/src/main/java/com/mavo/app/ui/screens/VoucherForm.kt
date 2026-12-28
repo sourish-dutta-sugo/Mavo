@@ -3,7 +3,6 @@ package com.mavo.app.ui.screens
 import android.app.DatePickerDialog
 import android.view.ContextThemeWrapper
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -130,6 +129,7 @@ import com.mavo.app.data.VoucherSaveExtras
 import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
@@ -3473,7 +3473,7 @@ fun NewVoucherScreen(
                                                     Card(
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = CardDefaults.cardColors(
-                                                            containerColor = Color(0xFFFFFFFF)
+                                                            containerColor = Surface.card
                                                         ),
                                                         border = BorderStroke(
                                                             1.dp,
@@ -4341,7 +4341,7 @@ fun NewVoucherScreen(
                                                                                         false
                                                                                 },
                                                                                 modifier = Modifier.background(
-                                                                                    Color(0xFFFFFFFF)
+                                                                                    Surface.card
                                                                                 )
                                                                             ) {
                                                                                 chargeTypes.forEach { type ->
@@ -4943,7 +4943,7 @@ fun NewVoucherScreen(
                                 factory = { ctx ->
                                     WebView(ctx).apply {
                                         configureInvoiceWebView(this)
-                                        webViewClient = WebViewClient()
+                                        webViewClient = RestrictedInvoiceWebViewClient()
                                     }
                                 },
                                 update = { webView ->
@@ -5405,7 +5405,7 @@ fun NewVoucherScreen(
     if (showReturnInvoiceSheet) {
         ModalBottomSheet(
             onDismissRequest = { showReturnInvoiceSheet = false },
-            containerColor = Color(0xFFFFFFFF)
+            containerColor = Surface.card
         ) {
             Column(
                 modifier = Modifier
@@ -5433,8 +5433,8 @@ fun NewVoucherScreen(
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFFFFFFF),
-                        unfocusedContainerColor = Color(0xFFFFFFFF),
+                        focusedContainerColor = Surface.card,
+                        unfocusedContainerColor = Surface.card,
                         focusedTextColor = AppColors.textPrimary,
                         unfocusedTextColor = AppColors.textPrimary
                     )
@@ -5453,7 +5453,7 @@ fun NewVoucherScreen(
                         .heightIn(max = 420.dp)
                         .nestedScroll(returnListBlocker)
                         .padding(end = if (returnScrollable) 12.dp else 0.dp)
-                        .verticalFadeEdges(returnInvoicesListState, fadeColor = Color(0xFFFFFFFF))
+                        .verticalFadeEdges(returnInvoicesListState, fadeColor = Surface.card)
                         .lazyListScrollbar(returnInvoicesListState),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -5468,9 +5468,12 @@ fun NewVoucherScreen(
                                         showReturnInvoiceSheet = false
                                     }
                                 },
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFFFFFFFF),
-                            border = BorderStroke(1.dp, AppColors.inputBorder)
+                            shape = ShapeTokens.input,
+                            color = Surface.card,
+                            border = BorderStroke(
+                                com.mavo.app.ui.DimensionTokens.borderThin,
+                                AppColors.inputBorder
+                            )
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),

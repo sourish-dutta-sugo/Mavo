@@ -8,22 +8,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppRepository
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.data.MIGRATION_16_17
-import com.mavo.app.data.MIGRATION_1_16
-import com.mavo.app.data.MIGRATION_2_16
-import com.mavo.app.data.MIGRATION_3_16
-import com.mavo.app.data.MIGRATION_4_5
-import com.mavo.app.data.MIGRATION_5_6
-import com.mavo.app.data.MIGRATION_6_7
-import com.mavo.app.data.MIGRATION_7_8
-import com.mavo.app.data.MIGRATION_8_9
-import com.mavo.app.data.MIGRATION_9_10
-import com.mavo.app.data.MIGRATION_10_11
-import com.mavo.app.data.MIGRATION_11_12
-import com.mavo.app.data.MIGRATION_12_13
-import com.mavo.app.data.MIGRATION_13_14
-import com.mavo.app.data.MIGRATION_14_15
-import com.mavo.app.data.MIGRATION_15_16
 import com.mavo.app.data.Party
 import com.mavo.app.data.ReceiptAllocation
 import com.mavo.app.data.Voucher
@@ -31,7 +15,6 @@ import com.mavo.app.data.VoucherItem
 import com.mavo.app.ui.isSqliteFile
 import com.mavo.app.ui.isZipFile
 import com.mavo.app.ui.validateBackupDatabase
-import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -42,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -370,13 +354,7 @@ class AuditRoomRepositoryTests {
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, "migtest.db")
             .allowMainThreadQueries()
-            .addMigrations(
-                MIGRATION_1_16, MIGRATION_2_16, MIGRATION_3_16,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-                MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
-                MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                MIGRATION_16_17
-            )
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
             .build()
         try {
             db.openHelper.writableDatabase
@@ -389,6 +367,24 @@ class AuditRoomRepositoryTests {
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_vouchers_type_fy_no'"
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
             assertEquals(1, indexCount)
+            val newIndexes = listOf(
+                "index_vouchers_financialYearCode_date",
+                "index_vouchers_type_financialYearCode_date",
+                "index_ledger_entries_financialYearCode_date",
+                "index_ledger_entries_accountHead_financialYearCode",
+                "index_bank_cash_transactions_financialYearCode_mode_date",
+                "index_ledger_accounts_partyId",
+                "index_ledger_accounts_name",
+                "index_expenses_fyLabel_date",
+                "index_incomes_fyLabel_date"
+            )
+            newIndexes.forEach { name ->
+                val count = db.openHelper.readableDatabase.query(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?",
+                    arrayOf(name)
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+                assertEquals("Missing index $name", 1, count)
+            }
         } finally {
             db.close()
         }
@@ -414,5 +410,30 @@ class AuditRoomRepositoryTests {
         }
         assertTrue(isZipFile(zip))
         assertFalse(isSqliteFile(zip))
+    }
+
+    @Test
+    fun sqlCipherRecovery_restoresPreEncBakWhenLiveDbMissing() {
+        val dir = java.nio.file.Files.createTempDirectory("mavo_rec_").toFile()
+        try {
+            val liveDb = File(dir, "Mavo.db")
+            val bakDb = File(dir, "Mavo.db.pre_enc_bak")
+            val encTmp = File(dir, "Mavo.db.enc_tmp")
+            bakDb.writeText("original-data")
+            encTmp.writeText("partial-enc")
+
+            com.mavo.app.data.SqlCipherSupport.recoverInterruptedEncryptionIfNeeded(
+                context,
+                dir,
+                liveDb
+            )
+
+            assertTrue(liveDb.exists())
+            assertEquals("original-data", liveDb.readText())
+            assertFalse(bakDb.exists())
+            assertFalse(encTmp.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

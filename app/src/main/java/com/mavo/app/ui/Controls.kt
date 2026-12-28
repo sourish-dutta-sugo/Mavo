@@ -398,7 +398,7 @@ fun PrimaryButton(
     }
 }
 
-private val LimeTextOnAccent = Color(0xFF121212)
+private val LimeTextOnAccent = OverlayTokens.onAccentDark
 
 @Composable
 fun SecondaryButton(
@@ -2012,20 +2012,61 @@ fun IfscVerifyEffect(
     }
 }
 
-suspend fun fetchPinLookup(pinCode: String): PinLookupResult? = withContext(Dispatchers.IO) {
-    runCatching {
-        val url = java.net.URL("https://api.postalpincode.in/pincode/$pinCode")
-        val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 5000
-            readTimeout = 5000
-        }
-        val response = try {
-            if (connection.responseCode !in 200..299) return@runCatching null
-            connection.inputStream.bufferedReader().use { it.readText() }
+suspend fun httpGetWithRetry(
+    urlString: String,
+    maxAttempts: Int = 3,
+    initialDelayMs: Long = 400L,
+    timeoutMs: Int = 5000,
+    maxResponseBytes: Int = 1024 * 1024
+): String? = withContext(Dispatchers.IO) {
+    val parsedUrl = runCatching { java.net.URL(urlString) }.getOrNull() ?: return@withContext null
+    if (!parsedUrl.protocol.equals("https", ignoreCase = true)) return@withContext null
+    var delayMs = initialDelayMs
+    for (attempt in 1..maxAttempts) {
+        var connection: java.net.HttpURLConnection? = null
+        try {
+            connection = (parsedUrl.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                instanceFollowRedirects = true
+            }
+            val code = connection.responseCode
+            if (code in 200..299) {
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                connection.inputStream.use { input ->
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        if (out.size() + read > maxResponseBytes) return@withContext null
+                        out.write(buf, 0, read)
+                    }
+                }
+                return@withContext out.toString(Charsets.UTF_8.name())
+            }
+            if (code !in 500..599 && code != 429) {
+                return@withContext null
+            }
+        } catch (e: java.io.IOException) {
+            if (attempt == maxAttempts) return@withContext null
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
+        if (attempt < maxAttempts) {
+            delay(delayMs)
+            delayMs *= 2
+        }
+    }
+    null
+}
+
+suspend fun fetchPinLookup(pinCode: String): PinLookupResult? = withContext(Dispatchers.IO) {
+    val sanitized = pinCode.trim()
+    if (!sanitized.matches(Regex("^[1-9][0-9]{5}$"))) return@withContext null
+    runCatching {
+        val response = httpGetWithRetry("https://api.postalpincode.in/pincode/$sanitized")
+            ?: return@runCatching null
         val root = JSONArray(response).optJSONObject(0) ?: return@runCatching null
         if (!root.optString("Status").equals("Success", ignoreCase = true)) return@runCatching null
         val postOffice =

@@ -11,6 +11,10 @@ import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppRepository
+import com.mavo.app.data.BankCashTransaction
+import com.mavo.app.data.BillReceivable
+import com.mavo.app.data.Expense
+import com.mavo.app.data.Income
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
@@ -320,7 +324,11 @@ object CsvTransferManager {
         ledgerAccounts: List<LedgerAccount>,
         partyLookup: Map<String, String>,
         voucherItems: List<VoucherItem> = emptyList(),
-        voucherExtrasById: Map<String, VoucherSaveExtras> = emptyMap()
+        voucherExtrasById: Map<String, VoucherSaveExtras> = emptyMap(),
+        expenses: List<Expense> = emptyList(),
+        incomes: List<Income> = emptyList(),
+        bankCashTransactions: List<BankCashTransaction> = emptyList(),
+        billsReceivable: List<BillReceivable> = emptyList()
     ): List<TableSpec> {
         val voucherNoById = vouchers.associate { it.id to it.voucherNo }
         val balances = partyBalances(parties, ledgerEntries)
@@ -534,6 +542,118 @@ object CsvTransferManager {
                     }
                 )
             )
+            if (expenses.isNotEmpty()) {
+                add(
+                    TableSpec(
+                        "Expenses",
+                        listOf(
+                            "date",
+                            "category",
+                            "description",
+                            "amount",
+                            "paymentMode",
+                            "referenceNo",
+                            "voucherNo"
+                        ),
+                        expenses.map {
+                            listOf(
+                                millisToDate(it.date),
+                                it.category,
+                                it.description,
+                                TransferParsing.money(it.amount),
+                                it.paymentMode,
+                                it.referenceNo,
+                                it.voucherNo
+                            )
+                        }
+                    )
+                )
+            }
+            if (incomes.isNotEmpty()) {
+                add(
+                    TableSpec(
+                        "Incomes",
+                        listOf(
+                            "date",
+                            "category",
+                            "description",
+                            "amount",
+                            "paymentMode",
+                            "referenceNo",
+                            "voucherNo"
+                        ),
+                        incomes.map {
+                            listOf(
+                                millisToDate(it.date),
+                                it.category,
+                                it.description,
+                                TransferParsing.money(it.amount),
+                                it.paymentMode,
+                                it.referenceNo,
+                                it.voucherNo
+                            )
+                        }
+                    )
+                )
+            }
+            if (bankCashTransactions.isNotEmpty()) {
+                add(
+                    TableSpec(
+                        "BankCash",
+                        listOf(
+                            "type",
+                            "mode",
+                            "amount",
+                            "date",
+                            "partyName",
+                            "narration",
+                            "chequeNo",
+                            "bankName"
+                        ),
+                        bankCashTransactions.map {
+                            listOf(
+                                it.type,
+                                it.mode,
+                                TransferParsing.money(it.amount),
+                                millisToDate(it.date),
+                                it.partyName ?: partyLookup[it.partyId].orEmpty(),
+                                it.narration,
+                                it.chequeNo.orEmpty(),
+                                it.bankName.orEmpty()
+                            )
+                        }
+                    )
+                )
+            }
+            if (billsReceivable.isNotEmpty()) {
+                add(
+                    TableSpec(
+                        "BillsReceivable",
+                        listOf(
+                            "voucherNo",
+                            "partyName",
+                            "billDate",
+                            "dueDate",
+                            "originalAmount",
+                            "paidAmount",
+                            "outstandingAmount",
+                            "status"
+                        ),
+                        billsReceivable.map {
+                            listOf(
+                                it.voucherNo.orEmpty(),
+                                it.partyName ?: partyLookup[it.partyId].orEmpty(),
+                                millisToDate(it.billDate),
+                                it.dueDate?.let(::millisToDate).orEmpty(),
+                                TransferParsing.money(it.originalAmount),
+                                TransferParsing.money(it.paidAmount),
+                                TransferParsing.money(it.outstandingAmount),
+                                it.status
+                            )
+                        }
+                    )
+                )
+            }
             // Report-only sheets. The importer ignores sheet names starting with
             // "Report", so exporting and re-importing the same workbook is safe.
             addAll(dayReport("Report Sales by Day", vouchers.filter { it.type == "SALE" }))
@@ -644,6 +764,10 @@ object CsvTransferManager {
         voucherItems: List<VoucherItem> = emptyList(),
         format: TransferFormat = TransferFormat.CSV,
         voucherExtrasById: Map<String, VoucherSaveExtras> = emptyMap(),
+        expenses: List<Expense> = emptyList(),
+        incomes: List<Income> = emptyList(),
+        bankCashTransactions: List<BankCashTransaction> = emptyList(),
+        billsReceivable: List<BillReceivable> = emptyList(),
         onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
     ): List<ExportStorageManager.ExportResult> {
         val stamp = financialYearLabel.replace("/", "-")
@@ -655,7 +779,11 @@ object CsvTransferManager {
             ledgerAccounts,
             partyLookup,
             voucherItems,
-            voucherExtrasById
+            voucherExtrasById,
+            expenses,
+            incomes,
+            bankCashTransactions,
+            billsReceivable
         )
         val total = tables.sumOf { it.rows.size }
         return when (format) {
@@ -765,16 +893,32 @@ object CsvTransferManager {
         financialYearCode: String,
         onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
     ): ImportSummary = withContext(Dispatchers.IO) {
+        val displayName = queryDisplayName(context, uri)
         val (_, tables, csvWarnings) = context.contentResolver.openInputStream(uri)
             ?.use { rawStream ->
-                readTablesStream(BufferedInputStream(rawStream))
+                readTablesStream(BufferedInputStream(rawStream), displayName)
             } ?: throw IllegalArgumentException("Could not read the selected file.")
         val importer =
             Importer(AppDatabase.getDatabase(context), financialYearCode, onProgress, csvWarnings)
         importer.importAll(tables)
     }
 
-    private fun readTablesStream(input: BufferedInputStream): Triple<String, List<XlsxSupport.SheetData>, List<String>> {
+    private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+        }
+    }.getOrNull()
+
+    private fun readTablesStream(
+        input: BufferedInputStream,
+        csvDisplayName: String? = null
+    ): Triple<String, List<XlsxSupport.SheetData>, List<String>> {
         input.mark(8192)
         val header = ByteArray(4096)
         val headerLen = input.read(header).coerceAtLeast(0)
@@ -805,9 +949,11 @@ object CsvTransferManager {
                 val bytes = readBoundedBytes(input, MAX_IMPORT_FILE_BYTES)
                 val text = decodeText(bytes)
                 val parseResult = parseCsvTextDetailed(text)
+                val sheetName =
+                    csvDisplayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "CSV"
                 Triple(
                     "CSV file",
-                    listOf(XlsxSupport.SheetData("CSV", parseResult.rows)),
+                    listOf(XlsxSupport.SheetData(sheetName, parseResult.rows)),
                     parseResult.warnings
                 )
             }
@@ -919,6 +1065,10 @@ object CsvTransferManager {
                         TableKind.VOUCHER -> importVouchers(kindTable)
                         TableKind.VOUCHER_ITEM -> importVoucherItems(kindTable)
                         TableKind.LEDGER_ENTRY -> importLedgerEntries(kindTable)
+                        TableKind.EXPENSE -> importExpenses(kindTable)
+                        TableKind.INCOME -> importIncomes(kindTable)
+                        TableKind.BANK_CASH -> importBankCash(kindTable)
+                        TableKind.BILL_RECEIVABLE -> importBillsReceivable(kindTable)
                         TableKind.UNKNOWN -> Counters()
                     }
                     val key = "${kind.label}|${table.sheetName}"
@@ -941,7 +1091,11 @@ object CsvTransferManager {
             }
             countersByKey.forEach { (key, counters) ->
                 val (kindLabel, sheet) = key.split("|", limit = 2)
-                val where = if (sheet == "CSV") kindLabel else "$kindLabel ($sheet)"
+                val where = if (sheet == "CSV" || sheet.equals(kindLabel, ignoreCase = true)) {
+                    kindLabel
+                } else {
+                    "$kindLabel ($sheet)"
+                }
                 if (counters.imported + counters.merged + counters.skipped > 0) {
                     detailLines += "$where: ${counters.imported} imported" +
                             (if (counters.merged > 0) ", ${counters.merged} merged with existing" else "") +
@@ -1853,6 +2007,345 @@ object CsvTransferManager {
             return c
         }
 
+        private fun localDayKey(millis: Long): String =
+            LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault()).toString()
+
+        private suspend fun importExpenses(table: ParsedTable): Counters {
+            val c = Counters()
+            val existingKeys = db.expenseDao().getExpensesSync(fyCode)
+                .map {
+                    "${localDayKey(it.date)}|${TransferParsing.normalizeName(it.category)}|" +
+                            "${TransferParsing.money(it.amount)}|${TransferParsing.normalizeName(it.voucherNo)}"
+                }
+                .toMutableSet()
+            for ((rowIndex, row) in table.dataRows.withIndex()) {
+                tick(table.kind.label)
+                try {
+                    val category = value(row, table, "category").ifBlank { "General Expense" }
+                    val amount = TransferParsing.parseAmountOrNull(value(row, table, "amount"))
+                    if (amount == null || amount <= 0.0) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "invalid or empty amount"
+                        ); continue
+                    }
+                    val dateRaw = value(row, table, "date")
+                    val date = TransferParsing.parseDateMillisOrNull(dateRaw)
+                    if (date == null) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "date '$dateRaw' is not recognised"
+                        ); continue
+                    }
+                    val voucherNo = value(row, table, "voucherNo")
+                    val key = "${localDayKey(date)}|${TransferParsing.normalizeName(category)}|" +
+                            "${TransferParsing.money(amount)}|${
+                                TransferParsing.normalizeName(
+                                    voucherNo
+                                )
+                            }"
+                    if (!existingKeys.add(key)) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "duplicate expense row"
+                        ); continue
+                    }
+                    db.expenseDao().insertExpense(
+                        Expense(
+                            id = UUID.randomUUID().toString(),
+                            date = date,
+                            category = category,
+                            description = value(row, table, "description"),
+                            amount = amount,
+                            paymentMode = TransferParsing.normalizePaymentMode(
+                                value(
+                                    row,
+                                    table,
+                                    "paymentMode"
+                                )
+                            ).ifBlank { "CASH" },
+                            referenceNo = value(row, table, "referenceNo"),
+                            voucherNo = voucherNo,
+                            fyLabel = fyCode
+                        )
+                    )
+                    c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    c.skipped++; problem(
+                        table,
+                        rowIndex,
+                        value(row, table, "category"),
+                        e.message ?: "could not save expense"
+                    )
+                }
+            }
+            return c
+        }
+
+        private suspend fun importIncomes(table: ParsedTable): Counters {
+            val c = Counters()
+            val existingKeys = db.incomeDao().getIncomesSync(fyCode)
+                .map {
+                    "${localDayKey(it.date)}|${TransferParsing.normalizeName(it.category)}|" +
+                            "${TransferParsing.money(it.amount)}|${TransferParsing.normalizeName(it.voucherNo)}"
+                }
+                .toMutableSet()
+            for ((rowIndex, row) in table.dataRows.withIndex()) {
+                tick(table.kind.label)
+                try {
+                    val category = value(row, table, "category").ifBlank { "General Income" }
+                    val amount = TransferParsing.parseAmountOrNull(value(row, table, "amount"))
+                    if (amount == null || amount <= 0.0) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "invalid or empty amount"
+                        ); continue
+                    }
+                    val dateRaw = value(row, table, "date")
+                    val date = TransferParsing.parseDateMillisOrNull(dateRaw)
+                    if (date == null) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "date '$dateRaw' is not recognised"
+                        ); continue
+                    }
+                    val voucherNo = value(row, table, "voucherNo")
+                    val key = "${localDayKey(date)}|${TransferParsing.normalizeName(category)}|" +
+                            "${TransferParsing.money(amount)}|${
+                                TransferParsing.normalizeName(
+                                    voucherNo
+                                )
+                            }"
+                    if (!existingKeys.add(key)) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            category,
+                            "duplicate income row"
+                        ); continue
+                    }
+                    db.incomeDao().insertIncome(
+                        Income(
+                            id = UUID.randomUUID().toString(),
+                            date = date,
+                            category = category,
+                            description = value(row, table, "description"),
+                            amount = amount,
+                            paymentMode = TransferParsing.normalizePaymentMode(
+                                value(
+                                    row,
+                                    table,
+                                    "paymentMode"
+                                )
+                            ).ifBlank { "CASH" },
+                            referenceNo = value(row, table, "referenceNo"),
+                            voucherNo = voucherNo,
+                            fyLabel = fyCode
+                        )
+                    )
+                    c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    c.skipped++; problem(
+                        table,
+                        rowIndex,
+                        value(row, table, "category"),
+                        e.message ?: "could not save income"
+                    )
+                }
+            }
+            return c
+        }
+
+        private suspend fun importBankCash(table: ParsedTable): Counters {
+            val c = Counters()
+            val partyNameById = db.partyDao().getAllPartiesSync().associate { it.id to it.name }
+            val existingKeys = db.bankCashDao().getAllTransactionsForYearSync(fyCode)
+                .map {
+                    val resolvedParty = it.partyName ?: partyNameById[it.partyId].orEmpty()
+                    "${it.date}|${it.type}|${it.mode}|${it.amount}|${
+                        TransferParsing.normalizeName(
+                            resolvedParty
+                        )
+                    }"
+                }
+                .toMutableSet()
+            for ((rowIndex, row) in table.dataRows.withIndex()) {
+                tick(table.kind.label)
+                try {
+                    val amount = TransferParsing.parseAmountOrNull(value(row, table, "amount"))
+                    if (amount == null || amount <= 0.0) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            "",
+                            "invalid or empty amount"
+                        ); continue
+                    }
+                    val dateRaw = value(row, table, "date")
+                    val date = TransferParsing.parseDateMillisOrNull(dateRaw)
+                    if (date == null) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            "",
+                            "date '$dateRaw' is not recognised"
+                        ); continue
+                    }
+                    val typeRaw = value(row, table, "type").uppercase(Locale.ENGLISH)
+                    val type =
+                        if (typeRaw.contains("PAY") || typeRaw.contains("OUT") || typeRaw.contains("DEBIT")) "PAYMENT" else "RECEIPT"
+                    val mode = TransferParsing.normalizePaymentMode(value(row, table, "mode"))
+                        .ifBlank { "CASH" }
+                    val partyName = value(row, table, "partyName")
+                    val key =
+                        "$date|$type|$mode|$amount|${TransferParsing.normalizeName(partyName)}"
+                    if (!existingKeys.add(key)) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            partyName,
+                            "duplicate bank/cash transaction"
+                        ); continue
+                    }
+                    val party = partiesByName[TransferParsing.normalizeName(partyName)]
+                    db.bankCashDao().insertTransaction(
+                        BankCashTransaction(
+                            id = UUID.randomUUID().toString(),
+                            type = type,
+                            mode = mode,
+                            amount = amount,
+                            date = date,
+                            partyId = party?.id,
+                            partyName = partyName.ifBlank { null },
+                            narration = value(row, table, "narration"),
+                            chequeNo = value(row, table, "chequeNo").ifBlank { null },
+                            chequeDate = null,
+                            bankName = value(row, table, "bankName").ifBlank { null },
+                            financialYearCode = fyCode
+                        )
+                    )
+                    c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    c.skipped++; problem(
+                        table,
+                        rowIndex,
+                        value(row, table, "partyName"),
+                        e.message ?: "could not save bank/cash row"
+                    )
+                }
+            }
+            return c
+        }
+
+        private suspend fun importBillsReceivable(table: ParsedTable): Counters {
+            val c = Counters()
+            val partyNameById = db.partyDao().getAllPartiesSync().associate { it.id to it.name }
+            val existingKeys = db.billReceivableDao().getAllBillsSync(fyCode)
+                .map {
+                    val resolvedParty = it.partyName ?: partyNameById[it.partyId].orEmpty()
+                    "${TransferParsing.normalizeName(it.voucherNo.orEmpty())}|${
+                        TransferParsing.normalizeName(
+                            resolvedParty
+                        )
+                    }|${it.originalAmount}"
+                }
+                .toMutableSet()
+            for ((rowIndex, row) in table.dataRows.withIndex()) {
+                tick(table.kind.label)
+                try {
+                    val voucherNo = value(row, table, "voucherNo")
+                    val partyName = value(row, table, "partyName")
+                    val originalAmount =
+                        TransferParsing.parseAmountOrNull(value(row, table, "originalAmount"))
+                    if (originalAmount == null || originalAmount <= 0.0) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            voucherNo.ifBlank { partyName },
+                            "invalid original amount"
+                        ); continue
+                    }
+                    val billDate =
+                        TransferParsing.parseDateMillisOrNull(value(row, table, "billDate"))
+                            ?: System.currentTimeMillis()
+                    val dueDate =
+                        TransferParsing.parseDateMillisOrNull(value(row, table, "dueDate"))
+                    val paidAmount = TransferParsing.parseAmount(value(row, table, "paidAmount"))
+                    val outstandingRaw = value(row, table, "outstandingAmount")
+                    val outstandingAmount = if (outstandingRaw.isBlank()) {
+                        (originalAmount - paidAmount).coerceAtLeast(0.0)
+                    } else {
+                        TransferParsing.parseAmountOrNull(outstandingRaw)
+                            ?: (originalAmount - paidAmount).coerceAtLeast(0.0)
+                    }
+                    val key = "${TransferParsing.normalizeName(voucherNo)}|${
+                        TransferParsing.normalizeName(partyName)
+                    }|$originalAmount"
+                    if (!existingKeys.add(key)) {
+                        c.skipped++; problem(
+                            table,
+                            rowIndex,
+                            voucherNo.ifBlank { partyName },
+                            "duplicate bill receivable"
+                        ); continue
+                    }
+                    val voucherId = voucherIdByNoOnly[voucherNo.trim().lowercase(Locale.ENGLISH)]
+                        ?: UUID.randomUUID().toString()
+                    val partyId = partiesByName[TransferParsing.normalizeName(partyName)]?.id ?: ""
+                    val status = value(row, table, "status").uppercase(Locale.ENGLISH).ifBlank {
+                        when {
+                            outstandingAmount <= 0.005 -> "PAID"
+                            paidAmount > 0.0 -> "PARTIAL"
+                            else -> "UNPAID"
+                        }
+                    }
+                    db.billReceivableDao().insertBill(
+                        BillReceivable(
+                            id = UUID.randomUUID().toString(),
+                            voucherId = voucherId,
+                            voucherNo = voucherNo.ifBlank { null },
+                            partyId = partyId,
+                            partyName = partyName.ifBlank { null },
+                            billDate = billDate,
+                            dueDate = dueDate,
+                            originalAmount = originalAmount,
+                            paidAmount = paidAmount,
+                            outstandingAmount = outstandingAmount,
+                            status = status,
+                            financialYearCode = fyCode
+                        )
+                    )
+                    c.imported++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    c.skipped++; problem(
+                        table,
+                        rowIndex,
+                        value(row, table, "voucherNo"),
+                        e.message ?: "could not save bill receivable"
+                    )
+                }
+            }
+            return c
+        }
+
         private suspend fun alreadyPostedByVoucher(
             voucherRef: String,
             accountHead: String,
@@ -1927,7 +2420,9 @@ object CsvTransferManager {
     enum class TableKind(val label: String, val importOrder: Int) {
         PARTY("Parties", 0), PRODUCT("Products", 1), LEDGER_ACCOUNT("Ledger accounts", 2),
         VOUCHER("Vouchers", 3), VOUCHER_ITEM("Voucher items", 4),
-        LEDGER_ENTRY("Ledger entries", 5), UNKNOWN("Unknown", 9)
+        LEDGER_ENTRY("Ledger entries", 5), EXPENSE("Expenses", 6), INCOME("Incomes", 7),
+        BANK_CASH("Bank & Cash", 8), BILL_RECEIVABLE("Bills receivable", 9),
+        UNKNOWN("Unknown", 10)
     }
 
     internal data class ParsedTable(
@@ -2268,6 +2763,92 @@ object CsvTransferManager {
                 "vchno",
                 "voucher"
             )
+        ),
+        TableKind.EXPENSE to mapOf(
+            "date" to listOf("date", "expensedate", "txndate", "billdate"),
+            "category" to listOf(
+                "category",
+                "expensecategory",
+                "head",
+                "accounthead",
+                "type",
+                "name"
+            ),
+            "description" to listOf(
+                "description",
+                "narration",
+                "details",
+                "remarks",
+                "notes",
+                "particulars"
+            ),
+            "amount" to listOf("amount", "expenseamount", "total", "totalamount", "value"),
+            "paymentMode" to listOf("paymentmode", "mode", "paidvia", "method"),
+            "referenceNo" to listOf("referenceno", "refno", "reference", "chequeno"),
+            "voucherNo" to listOf("voucherno", "billno", "invoiceno", "docno")
+        ),
+        TableKind.INCOME to mapOf(
+            "date" to listOf("date", "incomedate", "txndate", "receiptdate"),
+            "category" to listOf(
+                "category",
+                "incomecategory",
+                "source",
+                "head",
+                "accounthead",
+                "type",
+                "name"
+            ),
+            "description" to listOf(
+                "description",
+                "narration",
+                "details",
+                "remarks",
+                "notes",
+                "particulars"
+            ),
+            "amount" to listOf("amount", "incomeamount", "total", "totalamount", "value"),
+            "paymentMode" to listOf("paymentmode", "mode", "receivedvia", "method"),
+            "referenceNo" to listOf("referenceno", "refno", "reference", "chequeno"),
+            "voucherNo" to listOf("voucherno", "receiptno", "invoiceno", "docno")
+        ),
+        TableKind.BANK_CASH to mapOf(
+            "type" to listOf("type", "txntype", "transactiontype", "direction"),
+            "mode" to listOf("mode", "paymentmode", "account", "channel", "method"),
+            "amount" to listOf("amount", "txnamount", "total", "value"),
+            "date" to listOf("date", "txndate", "transactiondate", "valuedate"),
+            "partyName" to listOf(
+                "partyname",
+                "party",
+                "name",
+                "customer",
+                "supplier",
+                "payee",
+                "payer"
+            ),
+            "narration" to listOf("narration", "description", "remarks", "notes", "particulars"),
+            "chequeNo" to listOf("chequeno", "checkno", "chqno", "utr", "refno"),
+            "bankName" to listOf("bankname", "bank")
+        ),
+        TableKind.BILL_RECEIVABLE to mapOf(
+            "voucherNo" to listOf("voucherno", "invoiceno", "billno", "refno"),
+            "partyName" to listOf("partyname", "party", "customer", "customername", "name"),
+            "billDate" to listOf("billdate", "invoicedate", "date"),
+            "dueDate" to listOf("duedate", "paymentduedate"),
+            "originalAmount" to listOf(
+                "originalamount",
+                "billamount",
+                "invoiceamount",
+                "totalamount",
+                "amount"
+            ),
+            "paidAmount" to listOf("paidamount", "receivedamount", "paid"),
+            "outstandingAmount" to listOf(
+                "outstandingamount",
+                "balance",
+                "dueamount",
+                "pendingamount"
+            ),
+            "status" to listOf("status", "paymentstatus", "billstatus")
         )
     )
 
@@ -2347,6 +2928,14 @@ object CsvTransferManager {
                     )
                 ) 2 else 0
 
+                TableKind.EXPENSE -> if (n.contains("expense")) 4 else 0
+                TableKind.INCOME -> if (n.contains("income")) 4 else 0
+                TableKind.BANK_CASH -> if (n.contains("bank") || n.contains("cash")) 4 else 0
+                TableKind.BILL_RECEIVABLE -> if (n.contains("bill") && n.contains("receiv")) 4 else if (n.contains(
+                        "receivable"
+                    )
+                ) 2 else 0
+
                 else -> 0
             }
         }
@@ -2354,6 +2943,10 @@ object CsvTransferManager {
         val priority = listOf(
             TableKind.VOUCHER_ITEM,
             TableKind.VOUCHER,
+            TableKind.EXPENSE,
+            TableKind.INCOME,
+            TableKind.BANK_CASH,
+            TableKind.BILL_RECEIVABLE,
             TableKind.LEDGER_ENTRY,
             TableKind.LEDGER_ACCOUNT,
             TableKind.PARTY,
@@ -2375,6 +2968,20 @@ object CsvTransferManager {
                 TableKind.LEDGER_ENTRY -> indexes.containsKey("accountHead") && (indexes.containsKey(
                     "debit"
                 ) || indexes.containsKey("credit") || indexes.containsKey("amount")) && indexes.size >= 3
+
+                TableKind.EXPENSE, TableKind.INCOME ->
+                    indexes.containsKey("amount") && indexes.containsKey("category") && sheetBonus(
+                        kind
+                    ) > 0
+
+                TableKind.BANK_CASH ->
+                    indexes.containsKey("amount") && indexes.containsKey("mode") &&
+                            (sheetBonus(kind) > 0 || !allIndexes.getValue(TableKind.VOUCHER)
+                                .containsKey("voucherNo"))
+
+                TableKind.BILL_RECEIVABLE ->
+                    indexes.containsKey("originalAmount") &&
+                            (indexes.containsKey("voucherNo") || indexes.containsKey("partyName"))
 
                 else -> indexes.containsKey("name") && indexes.size >= 2
             }

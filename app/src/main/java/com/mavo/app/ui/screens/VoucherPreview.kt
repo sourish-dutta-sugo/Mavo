@@ -668,7 +668,8 @@ fun VoucherTicketPreview(
     val ticketIsDark = LocalAppTheme.current.isDark
     val ticketBg = ticketScheme.surface
     val ticketText = if (ticketIsDark) ticketScheme.onSurface else Color.Black
-    val ticketMuted = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color(0xFF666666)
+    val ticketMuted =
+        if (ticketIsDark) ticketScheme.onSurfaceVariant else com.mavo.app.ui.OverlayTokens.ticketMutedLight
     val ticketBorder = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color.Black
     val ticketDivider = ticketText.copy(alpha = 0.3f)
 
@@ -1405,15 +1406,23 @@ fun VoucherTicketPreview(
 private suspend fun recognizeTextFromBitmap(bitmap: Bitmap): String =
     suspendCancellableCoroutine { continuation ->
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
-                continuation.resume(result.text)
-                recognizer.close()
-            }
-            .addOnFailureListener {
-                continuation.resume("")
-                recognizer.close()
-            }
+        try {
+            recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { result ->
+                    if (continuation.isActive) continuation.resume(result.text)
+                }
+                .addOnFailureListener {
+                    if (continuation.isActive) continuation.resume("")
+                }
+                .addOnCompleteListener {
+                    recognizer.close()
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+        } catch (e: Exception) {
+            recognizer.close()
+            if (!bitmap.isRecycled) bitmap.recycle()
+            if (continuation.isActive) continuation.resume("")
+        }
     }
 
 internal suspend fun extractBillText(file: File): String {
@@ -1434,15 +1443,17 @@ internal suspend fun extractBillText(file: File): String {
                                 page.height * scale,
                                 Bitmap.Config.ARGB_8888
                             )
+                            var handedOff = false
                             try {
                                 page.render(
                                     bitmap, null, null,
                                     PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
                                 )
+                                handedOff = true
                                 append(recognizeTextFromBitmap(bitmap))
                                 append('\n')
                             } finally {
-                                bitmap.recycle()
+                                if (!handedOff && !bitmap.isRecycled) bitmap.recycle()
                             }
                         }
                     }
@@ -1454,7 +1465,17 @@ internal suspend fun extractBillText(file: File): String {
             pfd.close()
         }
     } else {
-        val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val maxDim = 1600
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+            sampleSize *= 2
+        }
+        val bitmap = BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        ) ?: return ""
         recognizeTextFromBitmap(bitmap)
     }
 }

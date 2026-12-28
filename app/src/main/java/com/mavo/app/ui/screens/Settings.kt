@@ -177,13 +177,25 @@ fun SettingsScreenContent(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
     val origProfile by viewModel.profile.collectAsState()
     val currentTheme by themeViewModel.currentTheme.collectAsState()
-    val vouchersState by viewModel.vouchersUiState.collectAsState()
-    val partiesState by viewModel.partiesUiState.collectAsState()
-    val productsState by viewModel.productsUiState.collectAsState()
-    val ledgerState by viewModel.ledgerEntriesUiState.collectAsState()
-    val ledgerAccountsState by viewModel.ledgerAccountsUiState.collectAsState()
+    var vouchersState by remember { mutableStateOf(viewModel.vouchersUiState.value) }
+    var partiesState by remember { mutableStateOf(viewModel.partiesUiState.value) }
+    var productsState by remember { mutableStateOf(viewModel.productsUiState.value) }
+    var ledgerState by remember { mutableStateOf(viewModel.ledgerEntriesUiState.value) }
+    var ledgerAccountsState by remember { mutableStateOf(viewModel.ledgerAccountsUiState.value) }
+
+    // Settings menu and profile pages do not need full books. Subscribe to
+    // export datasets only while Data Management is open, then cancel on exit.
+    LaunchedEffect(activeSubMode) {
+        if (activeSubMode != "DATA") return@LaunchedEffect
+        launch { viewModel.vouchersUiState.collect { vouchersState = it } }
+        launch { viewModel.partiesUiState.collect { partiesState = it } }
+        launch { viewModel.productsUiState.collect { productsState = it } }
+        launch { viewModel.ledgerEntriesUiState.collect { ledgerState = it } }
+        launch { viewModel.ledgerAccountsUiState.collect { ledgerAccountsState = it } }
+    }
 
     val vouchersForExport = vouchersState.valueOrEmpty()
     val partiesForExport = partiesState.valueOrEmpty()
@@ -229,7 +241,6 @@ fun SettingsScreenContent(
         }
     }
 
-    var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
     val settingsConfig = LocalConfiguration.current
     var menuWidthDp by rememberDividerWidth(
         "settings_menu",
@@ -275,8 +286,13 @@ fun SettingsScreenContent(
                     val snapshotLedger = ledgerForExport
                     val snapshotAccounts = ledgerAccountsForExport
                     val results = withContext(Dispatchers.IO) {
-                        val snapshotItems = AppDatabase.getDatabase(context).voucherItemDao()
-                            .getAllItemsForYearSync(viewModel.financialYear.value)
+                        val db = AppDatabase.getDatabase(context)
+                        val fy = viewModel.financialYear.value
+                        val snapshotItems = db.voucherItemDao().getAllItemsForYearSync(fy)
+                        val snapshotExpenses = db.expenseDao().getExpensesSync(fy)
+                        val snapshotIncomes = db.incomeDao().getIncomesSync(fy)
+                        val snapshotBankCash = db.bankCashDao().getAllTransactionsForYearSync(fy)
+                        val snapshotBills = db.billReceivableDao().getAllBillsSync(fy)
                         CsvTransferManager.exportAll(
                             context = context,
                             vouchers = snapshotVouchers,
@@ -284,10 +300,14 @@ fun SettingsScreenContent(
                             products = snapshotProducts,
                             ledgerEntries = snapshotLedger,
                             partyLookup = snapshotParties.associate { it.id to it.name },
-                            financialYearLabel = viewModel.financialYear.value,
+                            financialYearLabel = fy,
                             ledgerAccounts = snapshotAccounts,
                             voucherItems = snapshotItems,
-                            format = format
+                            format = format,
+                            expenses = snapshotExpenses,
+                            incomes = snapshotIncomes,
+                            bankCashTransactions = snapshotBankCash,
+                            billsReceivable = snapshotBills
                         ) { processed, total, label ->
                             settingsScope.launch(Dispatchers.Main) {
                                 if (transferProgress != null) transferProgress =
@@ -688,6 +708,7 @@ private fun AboutSettingsSection(
     }
 
     if (readingDoc != null && isDesktop) {
+        BackHandler { readingDoc = null }
         AboutPanePopup(
             title = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
             onDismiss = { readingDoc = null }
@@ -1695,6 +1716,14 @@ private fun AboutSocialButton(
     }
 }
 
+/** Human-readable byte size: B / KB / MB / GB, one decimal. */
+private fun formatDbSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024 -> "%.1f KB".format(Locale.US, bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(Locale.US, bytes / (1024.0 * 1024))
+    else -> "%.2f GB".format(Locale.US, bytes / (1024.0 * 1024 * 1024))
+}
+
 @Composable
 private fun DataManagementContent(
     viewModel: AppViewModel,
@@ -1719,7 +1748,13 @@ private fun DataManagementContent(
         context.getDatabasePath("Mavo.db")
             .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
     }
-    val dbSizeMb = dbFile.length() / (1024.0 * 1024.0)
+    // On-disk footprint incl. WAL/SHM side files (live data sits in -wal
+    // until a checkpoint, so the .db file alone underreports).
+    val dbSizeBytes = listOf(
+        dbFile,
+        File(dbFile.path + "-wal"),
+        File(dbFile.path + "-shm")
+    ).sumOf { if (it.exists()) it.length() else 0L }
     var showExportFormat by remember { mutableStateOf(false) }
     var showBackupFormat by remember { mutableStateOf(false) }
     var backupChoice by remember { mutableStateOf("DB") }
@@ -1732,7 +1767,13 @@ private fun DataManagementContent(
     fun runDbBackup() {
         val password = backupPassword.takeIf { it.isNotBlank() }
         scope.launch(Dispatchers.IO) {
-            val result = viewModel.backupDatabase(context, password)
+            var errorMessage: String? = null
+            val result = try {
+                viewModel.backupDatabase(context, password)
+            } catch (e: IllegalStateException) {
+                errorMessage = e.message
+                null
+            }
             withContext(Dispatchers.Main) {
                 if (result != null) {
                     val now = System.currentTimeMillis()
@@ -1744,7 +1785,11 @@ private fun DataManagementContent(
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
-                    Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        errorMessage ?: "Backup failed",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
@@ -1801,13 +1846,13 @@ private fun DataManagementContent(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(AppColors.primary),
+                                .background(AppColors.borderLight),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = AppIcons.Database,
                                 contentDescription = null,
-                                tint = AppColors.textOnPrimary,
+                                tint = AppColors.textPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1822,7 +1867,7 @@ private fun DataManagementContent(
                                 color = AppColors.textPrimary
                             )
                             Text(
-                                text = "$recordCount records · %.1f MB".format(Locale.US, dbSizeMb),
+                                text = "$recordCount records · ${formatDbSize(dbSizeBytes)}",
                                 fontSize = 13.sp,
                                 color = AppColors.textSecondary
                             )
