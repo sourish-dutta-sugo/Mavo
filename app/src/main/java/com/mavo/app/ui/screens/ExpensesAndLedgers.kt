@@ -42,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1035,8 +1036,16 @@ private fun LedgerEntryScreen(
                     .height(48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = AppColors.textOnPrimary,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
-                    kind.saveButtonLabel,
+                    if (isSaving) "Saving..." else kind.saveButtonLabel,
                     color = AppColors.textOnPrimary,
                     fontWeight = FontWeight.Bold
                 )

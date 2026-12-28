@@ -92,6 +92,7 @@ import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.Badge
 import com.mavo.app.ui.CircleIconButton
+import com.mavo.app.ui.ElevationTokens
 import com.mavo.app.ui.Lime
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.NumericFontFamily
@@ -1874,7 +1875,7 @@ internal fun TradingAndPLView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = ElevationTokens.card)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -1981,7 +1982,7 @@ internal fun TradingAndPLView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = ElevationTokens.card)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -2354,7 +2355,7 @@ fun GSTSummaryView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = ElevationTokens.card)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -2396,7 +2397,7 @@ fun GSTSummaryView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = ElevationTokens.card)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -2438,7 +2439,7 @@ fun GSTSummaryView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = ElevationTokens.card)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),

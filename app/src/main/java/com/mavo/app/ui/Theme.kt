@@ -376,11 +376,8 @@ object LayoutTokens {
 }
 
 /**
- * Corner radii and shape design tokens. Radii sit on the same 8pt grid
- * as spacing (8 / 16 / 24 / 32, plus fully-rounded pills).
- * Concentric rule: inner radius = outer radius − padding, so nested
- * corners stay parallel — card 24 with 16 padding → inner 8 ([xs]);
- * dialog/sheet 32 with 16 padding → inner 16 ([inputRadius]).
+ * Corner radii and shape design tokens. Small scale on the 8pt grid:
+ * cards 16, dialogs/sheets 24, inputs 16, plus fully-rounded pills.
  * Pressable controls (buttons, chips, nav indicators) are pills.
  */
 object ShapeTokens {
@@ -394,13 +391,13 @@ object ShapeTokens {
     val xxl: Dp = 32.dp
     val pill: Dp = 999.dp
 
-    val cardRadius: Dp = large
+    val cardRadius: Dp = medium
     val buttonRadius: Dp = pill
     val inputRadius: Dp = 16.dp
     val chipRadius: Dp = pill
     val badgeRadius: Dp = pill
-    val dialogRadius: Dp = xxl
-    val sheetRadius: Dp = xxl
+    val dialogRadius: Dp = large
+    val sheetRadius: Dp = large
     val barRadius: Dp = xxl
 
     val card: Shape = RoundedCornerShape(cardRadius)

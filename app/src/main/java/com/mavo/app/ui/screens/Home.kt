@@ -1022,12 +1022,9 @@ private fun DashboardNotificationsSection(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            elevation = CardDefaults.cardElevation(0.dp),
-            shape = RoundedCornerShape(24.dp)
-        ) {
+        // Flat section (no card): heading + divider-separated rows already
+        // group this; the card added no interaction of its own.
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (notifications.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -1049,21 +1046,18 @@ private fun DashboardNotificationsSection(
                         .fillMaxWidth()
                         .heightIn(max = 480.dp)
                         .verticalScroll(scrollState)
-                        .verticalFadeEdges(scrollState, fadeColor = AppColors.cardBg)
+                        .verticalFadeEdges(scrollState, fadeColor = AppColors.screenBg)
                 ) {
                     notifications.forEachIndexed { index, notification ->
                         if (index > 0) {
-                            HorizontalDivider(
-                                color = AppColors.divider,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            HorizontalDivider(color = AppColors.divider)
                         }
                         val isUnread = notification.key !in readKeys
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .premiumClickable { onItemClick(notification) }
-                                .padding(horizontal = 32.dp, vertical = 16.dp),
+                                .padding(vertical = 16.dp),
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {

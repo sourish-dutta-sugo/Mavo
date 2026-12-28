@@ -1845,6 +1845,7 @@ fun ProductEditorScreenContent(
                     },
                     onClick = onSave,
                     enabled = !isSaving,
+                    isLoading = isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("save_product_button")

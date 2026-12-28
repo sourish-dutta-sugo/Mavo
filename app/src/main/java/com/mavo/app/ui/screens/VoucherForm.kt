@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -2107,7 +2108,13 @@ fun NewVoucherScreen(
                         // Inset padding inside the surface: the background
                         // fills to the physical bottom edge and
                         // only the buttons are lifted clear of the nav bar.
-                        Column(modifier = Modifier.navigationBarsPadding()) {
+                        // imePadding lifts Post/Continue above the keyboard
+                        // (edge-to-edge: Scaffold insets here are zero, so
+                        // nothing else does). Content area shrinks by the
+                        // grown bar, so the focused field scrolls into view.
+                        Column(modifier = Modifier
+                            .navigationBarsPadding()
+                            .imePadding()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2179,6 +2186,7 @@ fun NewVoucherScreen(
                                     PrimaryButton(
                                         label = if (isSaving) "Saving..." else if (isEditMode) "Update" else "Post",
                                         enabled = canPostLandscape,
+                                        isLoading = isSaving,
                                         onClick = { validateAndSave(false) },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2194,6 +2202,9 @@ fun NewVoucherScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            // Edge-to-edge + systemBars-only Scaffold insets
+                            // would leave this bar under the keyboard.
+                            .imePadding()
                     ) {
                         Column {
                             Box(
@@ -2257,6 +2268,7 @@ fun NewVoucherScreen(
                                         PrimaryButton(
                                             label = if (isSaving) "Saving..." else if (isEditMode) "Update" else "Post",
                                             enabled = !isSaving,
+                                            isLoading = isSaving,
                                             onClick = { validateAndSave(false) },
                                             modifier = Modifier
                                                 .fillMaxWidth()

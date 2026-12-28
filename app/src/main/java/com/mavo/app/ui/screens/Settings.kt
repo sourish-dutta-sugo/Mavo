@@ -80,7 +80,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -667,12 +666,13 @@ private fun AboutSettingsSection(
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
+            // Section heading: leading-edge (Start in RTL) like every other
+            // heading on this screen, not centered across the full width.
             Text(
                 text = "Built for Indian retailers",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))

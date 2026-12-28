@@ -671,13 +671,22 @@ private fun AddTransactionForm(
                         .testTag("save_manual_tx_button"),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = if (isTablet) 8.dp else 8.dp)
-                    )
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .padding(end = if (isTablet) 8.dp else 8.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = AppIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = if (isTablet) 8.dp else 8.dp)
+                        )
+                    }
                     Text(
-                        "Commit Transaction",
+                        if (isSaving) "Saving..." else "Commit Transaction",
                         fontWeight = FontWeight.Bold,
                         fontSize = if (isTablet) 16.sp else MaterialTheme.typography.labelLarge.fontSize
                     )

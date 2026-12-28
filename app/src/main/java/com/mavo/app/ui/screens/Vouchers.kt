@@ -34,8 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -449,9 +447,7 @@ fun VouchersScreenContent(
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            VoucherEmptySearchCard(
-                                withBorder = true
-                            )
+                            VoucherEmptySearchCard()
                         }
                     } else {
                         LazyColumn(
@@ -588,9 +584,7 @@ fun VouchersScreenContent(
                                     .padding(vertical = 48.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                VoucherEmptySearchCard(
-                                    withBorder = false
-                                )
+                                VoucherEmptySearchCard()
                             }
                         }
                     } else {
@@ -869,39 +863,37 @@ private fun VoucherSelectionToggleRow(
     }
 }
 
+// Flat empty state: a card here added no grouping or interaction — the
+// message itself stays centered (short standalone message, correct use).
 @Composable
-private fun VoucherEmptySearchCard(
-    withBorder: Boolean
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+private fun VoucherEmptySearchCard() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(24.dp)
-        ) {
-            Icon(
-                imageVector = AppIcons.Search,
-                contentDescription = null,
-                tint = AppColors.textTertiary,
-                modifier = Modifier.size(44.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "No vouchers found.",
-                color = AppColors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Try adjusting your filters.",
-                color = AppColors.textSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
-            )
-        }
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = null,
+            tint = AppColors.textTertiary,
+            modifier = Modifier.size(44.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "No vouchers found.",
+            color = AppColors.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "Try adjusting your filters.",
+            color = AppColors.textSecondary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

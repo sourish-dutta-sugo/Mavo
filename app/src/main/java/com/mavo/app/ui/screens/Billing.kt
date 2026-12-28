@@ -25,6 +25,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -65,6 +66,7 @@ import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.ElevationTokens
 import com.mavo.app.ui.LayoutTokens
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
@@ -215,7 +217,7 @@ fun BillingScreen(
             ElevatedCard(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.elevatedCardColors(containerColor = theme.backgroundSecondary),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = ElevationTokens.card),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -670,7 +672,7 @@ fun BillingScreen(
                             colors = CardDefaults.elevatedCardColors(
                                 containerColor = theme.accentLight
                             ),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = ElevationTokens.card),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -792,13 +794,20 @@ fun BillingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    AppIcons.PointOfSale,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                if (isSaving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        AppIcons.PointOfSale,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Text(
-                                    "GENERATE BILL",
+                                    if (isSaving) "Saving..." else "GENERATE BILL",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
                                     letterSpacing = 0.5.sp

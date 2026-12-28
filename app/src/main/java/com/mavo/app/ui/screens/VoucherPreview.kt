@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -1697,6 +1698,11 @@ fun StickyBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            // As a Scaffold bottomBar this lifts Save/Print above the
+            // keyboard; as an overlay it lifts them by the same inset the
+            // overlay box already reserves — never applied twice because
+            // imePadding is inset-based, not additive padding here.
+            .imePadding()
     ) {
         Column {
             if (onSaveDraft != null) {
@@ -1720,6 +1726,7 @@ fun StickyBottomBar(
                         label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(2f)
                             .testTag("save_and_exit_button")
@@ -1728,6 +1735,7 @@ fun StickyBottomBar(
                         label = "Print",
                         onClick = { onSaveClick(true) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("save_and_print_button")
@@ -1737,6 +1745,7 @@ fun StickyBottomBar(
                         label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("save_voucher_button")

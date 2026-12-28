@@ -318,18 +318,26 @@ fun WizardHeader(
         } else {
             Spacer(modifier = Modifier.width(48.dp))
         }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(16.dp))
         val displayText = title.ifBlank { stepLabel }
         if (displayText.isNotBlank()) {
+            // Leading-edge aligned (resolves to Start in RTL): long titles
+            // wrap/ellipsis inside the remaining width instead of pushing
+            // the close button off narrow screens.
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
         }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(16.dp))
         if (onClose != null) {
             CircleIconButton(
                 icon = AppIcons.Close,
@@ -372,20 +380,24 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
     // Intermediate steps (Continue/Review) pass the dark utility colours;
     // the final committing action (Post/Save) keeps the default lime.
     containerColor: Color = Lime.lime500,
     contentColor: Color = LimeTextOnAccent
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    // isLoading forces disabled so a pending save cannot double-submit;
+    // callers still pass their own enabled = !isSaving as the source of truth.
+    val effectiveEnabled = enabled && !isLoading
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .height(DimensionTokens.buttonHeightLarge)
-            .pressScale(enabled = enabled, interactionSource = interactionSource),
+            .pressScale(enabled = effectiveEnabled, interactionSource = interactionSource),
         interactionSource = interactionSource,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         shape = ShapeTokens.button,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -394,6 +406,17 @@ fun PrimaryButton(
             disabledContentColor = AppColors.textTertiary
         )
     ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                // Loading forces the disabled (grey) container, so spin in
+                // onSurface — contentColor (white on utility buttons) would
+                // vanish on grey.
+                color = MaterialTheme.colorScheme.onSurface,
+                strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(LayoutTokens.medium))
+        }
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -405,18 +428,20 @@ fun SecondaryButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isLoading: Boolean = false
 ) {
     // Utility action: flat tonal Elev-2 pill (Samsung secondary-button pattern).
     val interactionSource = remember { MutableInteractionSource() }
+    val effectiveEnabled = enabled && !isLoading
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .height(DimensionTokens.buttonHeightLarge)
-            .pressScale(enabled = enabled, interactionSource = interactionSource),
+            .pressScale(enabled = effectiveEnabled, interactionSource = interactionSource),
         interactionSource = interactionSource,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         shape = ShapeTokens.button,
         colors = ButtonDefaults.buttonColors(
             containerColor = Surface.sectionHeaderBg,
@@ -425,6 +450,14 @@ fun SecondaryButton(
             disabledContentColor = AppColors.textTertiary
         )
     ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(LayoutTokens.medium))
+        }
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }
 }
