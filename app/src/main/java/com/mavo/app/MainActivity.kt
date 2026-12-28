@@ -399,10 +399,11 @@ fun MainAppEntry(
     val context = LocalContext.current
     val dbState by viewModel.dbInitState.collectAsState()
     val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
-    val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
-    val dashboardDataReady by viewModel.dashboardDataReady.collectAsState()
-    val startupReady = dbState is AppViewModel.DbInitState.Success &&
-            setupStatusResolved && (!isSetupCompleted || dashboardDataReady)
+    // Open the app as soon as the DB is unlocked and the one-row profile
+    // resolves (first-run vs Home). Dashboard aggregates warm in the
+    // background and fill Home in; gating on them held the splash until
+    // every warm query - incl. full party/ledger lists - had finished.
+    val startupReady = dbState is AppViewModel.DbInitState.Success && setupStatusResolved
     var showLoadingMessage by remember { mutableStateOf(false) }
     LaunchedEffect(dbState, startupReady) {
         showLoadingMessage = false

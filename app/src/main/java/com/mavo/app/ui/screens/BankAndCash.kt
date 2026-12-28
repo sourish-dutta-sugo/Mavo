@@ -103,30 +103,28 @@ fun BankCashScreenContent(
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
     val transactionsReadState by viewModel.transactionsUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
     val transactions = transactionsReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
 
     var activeTab by remember { mutableStateOf("CASH") }
     var showAddForm by remember { mutableStateOf(false) }
     var deleteTargetTx by remember { mutableStateOf<BankCashTransaction?>(null) }
 
-    val (cashTotal, bankTotal) = remember(ledgerAccounts, ledgerEntries) {
+    val (cashTotal, bankTotal) = remember(ledgerAccounts, ledgerTotals) {
         var cash = ledgerAccounts.filter { it.name == "Cash" }.sumOf {
             if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
         }
         var bank = ledgerAccounts.filter { it.name == "Bank" }.sumOf {
             if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
         }
-        ledgerEntries.forEach { entry ->
-            val delta = entry.debit - entry.credit
-            if (entry.accountHead == "Cash") {
-                cash += delta
-            } else if (entry.accountHead == "Bank") {
-                bank += delta
+        ledgerTotals.forEach { total ->
+            when (total.accountHead) {
+                "Cash" -> cash += total.amount
+                "Bank" -> bank += total.amount
             }
         }
         cash to bank
@@ -294,7 +292,7 @@ fun BankCashScreenContent(
                     Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
 
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
-                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                    UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
                     if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
                         Box(
                             modifier = Modifier

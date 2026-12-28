@@ -428,7 +428,13 @@ fun DashboardScreenContent(
         partiesReadState,
         ledgerAccountsReadState
     )
-    val isInitialLoading = readStates.any { it == UiLoadState.Loading }
+    // KPI grid waits only for the fast aggregates above; the full
+    // parties/ledger-account lists fill balances in when they land instead
+    // of blanking the whole grid until the slowest list finishes.
+    val isInitialLoading = listOf(
+        vouchersReadState, voucherMetricsState, ledgerBalancesState,
+        lowStockState, inventoryValueState, profileReadState
+    ).any { it == UiLoadState.Loading }
     val hasUncachedError = readStates.any { it is UiLoadState.Error && !it.hasCachedValue }
     val hasCachedError = readStates.any { it is UiLoadState.Error && it.hasCachedValue }
     val isVoucherDataUnavailable = when (val state = vouchersReadState) {
@@ -757,7 +763,11 @@ fun DashboardScreenContent(
                     )
                 }
 
-                val cardList = buildList {
+                // Remembered: this block sits in the scrolling column and
+                // re-ran 9 BigDecimal currency formats on every recomposition
+                // (each arriving flow repainted the whole screen).
+                val cardList = remember(voucherSummary, balanceSnapshot, inventoryValue, showGstCard) {
+                    buildList {
                     add(
                         KpiDetails(
                             "Sales",
@@ -822,6 +832,7 @@ fun DashboardScreenContent(
                                 AppColors.kpiPositive
                             )
                         )
+                    }
                     }
                 }
 

@@ -80,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.data.BusinessProfile
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Product
@@ -224,6 +225,32 @@ internal fun computeFinancialReportSnapshot(
     ledgerEntries: List<LedgerEntry>,
     products: List<Product>,
     ledgerAccounts: List<com.mavo.app.data.LedgerAccount> = emptyList()
+): FinancialReportSnapshot =
+    computeFinancialReportSnapshotFromTotals(
+        parties,
+        ledgerEntries
+            .groupBy { it.accountHead to it.partyId }
+            .map { (headAndParty, entries) ->
+                DashboardLedgerAmount(
+                    headAndParty.first,
+                    headAndParty.second,
+                    entries.sumOf { it.debit - it.credit }
+                )
+            },
+        products,
+        ledgerAccounts
+    )
+
+/**
+ * Same snapshot as [computeFinancialReportSnapshot] but driven by
+ * SQL-grouped ledger totals (GROUP BY accountHead, partyId) instead of
+ * every ledger row - identical per-group routing below.
+ */
+internal fun computeFinancialReportSnapshotFromTotals(
+    parties: List<Party>,
+    totals: List<DashboardLedgerAmount>,
+    products: List<Product>,
+    ledgerAccounts: List<com.mavo.app.data.LedgerAccount> = emptyList()
 ): FinancialReportSnapshot {
     val balances = mutableMapOf<String, Double>()
     STANDARD_REPORT_HEADS.forEach { balances[it] = 0.0 }
@@ -246,20 +273,20 @@ internal fun computeFinancialReportSnapshot(
         partyBalancesById[p.id] = if (p.balanceType == "DR") p.openingBalance else -p.openingBalance
     }
 
-    ledgerEntries.forEach { entry ->
-        val change = entry.debit - entry.credit
+    totals.forEach { total ->
+        val change = total.amount
         val resolvedPartyId = when {
-            entry.partyId != null && entry.partyId in validPartyIds -> entry.partyId
-            entry.partyId == null && entry.accountHead.startsWith("Party:") ->
-                unambiguousLegacyHeadToId[entry.accountHead]
+            total.partyId != null && total.partyId in validPartyIds -> total.partyId
+            total.partyId == null && total.accountHead.startsWith("Party:") ->
+                unambiguousLegacyHeadToId[total.accountHead]
 
             else -> null
         }
         if (resolvedPartyId != null) {
             partyBalancesById[resolvedPartyId] =
                 (partyBalancesById[resolvedPartyId] ?: 0.0) + change
-        } else if (!entry.accountHead.startsWith("Party:")) {
-            balances[entry.accountHead] = (balances[entry.accountHead] ?: 0.0) + change
+        } else if (!total.accountHead.startsWith("Party:")) {
+            balances[total.accountHead] = (balances[total.accountHead] ?: 0.0) + change
         }
     }
 
@@ -510,12 +537,13 @@ fun ReportsScreenContent(
     val profile by viewModel.profile.collectAsState()
     // GST surfaces only exist for GST-registered businesses (GSTIN saved).
     val showGstReport = profile?.gstin?.isNotBlank() == true
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    // Financial snapshot runs on SQL-grouped ledger totals, not every row.
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
     val productsReadState by viewModel.productsUiState.collectAsState()
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
     val products = productsReadState.valueOrEmpty()
     val vouchers = vouchersReadState.valueOrEmpty()
@@ -531,8 +559,8 @@ fun ReportsScreenContent(
 
     val context = LocalContext.current
 
-    val snapshot = remember(ledgerEntries, parties, products, ledgerAccounts) {
-        computeFinancialReportSnapshot(parties, ledgerEntries, products, ledgerAccounts)
+    val snapshot = remember(ledgerTotals, parties, products, ledgerAccounts) {
+        computeFinancialReportSnapshotFromTotals(parties, ledgerTotals, products, ledgerAccounts)
     }
     val ledgerBalances = snapshot.ledgerBalances
     val debtorsList = snapshot.debtorsList
@@ -551,7 +579,7 @@ fun ReportsScreenContent(
     val bankVal = snapshot.bankVal
 
     val reportReadStates = listOf(
-        ledgerEntriesReadState,
+        ledgerTotalsReadState,
         partiesReadState,
         productsReadState,
         vouchersReadState
@@ -559,7 +587,7 @@ fun ReportsScreenContent(
     // Vouchers only feed the Payables report (and menu sparklines); a voucher
     // read failure must not blank Trial Balance / P&L / Balance Sheet / GST.
     val blockingReadStates = listOf(
-        ledgerEntriesReadState,
+        ledgerTotalsReadState,
         partiesReadState,
         productsReadState
     ).filter { it.blocksContent() } + if (activeReport == "PAYABLES" &&
@@ -2748,18 +2776,23 @@ fun AgedBillsListView(
 
     // Bill-wise outstanding can be zero while parties still owe opening
     // balances; surface those here instead of claiming everything is paid.
-    val ledgerEntriesForDues by viewModel.ledgerEntries.collectAsState()
-    val partyDues = remember(parties, ledgerEntriesForDues) {
-        val entriesByPartyId =
-            ledgerEntriesForDues.filter { it.partyId != null }.groupBy { it.partyId!! }
-        val entriesByLegacyHead =
-            ledgerEntriesForDues.filter { it.partyId == null }.groupBy { it.accountHead }
+    val ledgerTotalsForDuesState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotalsForDues = ledgerTotalsForDuesState.valueOrEmpty()
+    val partyDues = remember(parties, ledgerTotalsForDues) {
+        val totalsByPartyId = ledgerTotalsForDues
+            .filter { it.partyId != null }
+            .groupBy { it.partyId!! }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
+        val totalsByLegacyHead = ledgerTotalsForDues
+            .filter { it.partyId == null }
+            .groupBy { it.accountHead }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
         parties.mapNotNull { party ->
             val opening =
                 if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
             val movement =
-                (entriesByPartyId[party.id].orEmpty() + entriesByLegacyHead["Party: ${party.name}"].orEmpty())
-                .sumOf { it.debit - it.credit }
+                (totalsByPartyId[party.id] ?: 0.0) +
+                        (totalsByLegacyHead["Party: ${party.name}"] ?: 0.0)
             val balance = opening + movement
             if (balance > 0.005) party to balance else null
         }.sortedByDescending { it.second }

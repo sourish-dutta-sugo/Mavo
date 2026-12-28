@@ -33,7 +33,6 @@ import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.InvoiceGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,7 +49,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -412,8 +410,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 launch { dashboardBalancesUiState.first { it !is UiLoadState.Loading } }
                                 launch { dashboardLowStockUiState.first { it !is UiLoadState.Loading } }
                                 launch { dashboardInventoryValueUiState.first { it !is UiLoadState.Loading } }
-                                launch { partiesUiState.first { it !is UiLoadState.Loading } }
-                                launch { ledgerAccountsUiState.first { it !is UiLoadState.Loading } }
+                                // ponytail: full parties/ledger-account lists are NOT warmed here;
+                                // Home subscribes to them itself and Parties/Vouchers load on visit.
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -455,27 +453,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .flatMapLatest { financialYearCode ->
                 val key = UiDataKey(dataset, financialYearCode)
                 flow { emitAll(source(financialYearCode)) }
-                    // Progressive lists: a large dataset first paints its
-                    // head (visible rows) and streams the rest in growing
-                    // chunks behind it, instead of one giant emission the
-                    // UI has to absorb all at once. The full value is in
-                    // the cache immediately, so revisits open complete.
-                    .transform { value ->
-                        val fullState = cache.update(key, value, isEmpty)
-                        val list = value as? List<*>
-                        if (list == null || list.size <= 250) {
-                            emit(fullState)
-                        } else {
-                            var end = 250
-                            while (end < list.size) {
-                                @Suppress("UNCHECKED_CAST")
-                                emit(UiLoadState.Content(List(end) { list[it] } as T))
-                                end = minOf(list.size, end * 2)
-                                delay(16)
-                            }
-                            emit(fullState)
-                        }
-                    }
+                    // One emission per query result. The old progressive
+                    // chunking re-emitted 250/500/1000... rows, forcing every
+                    // collecting screen to recompose and recompute its
+                    // filtering/grouping/sorting on each chunk - the list
+                    // looked like it was still loading long after the data
+                    // had arrived. Room has already loaded the full result
+                    // before the first emission, so chunking never saved
+                    // any query time; LazyColumn only composes visible rows.
+                    .map { value -> cache.update(key, value, isEmpty) }
                     .onStart { emit(cache.currentState(key, isEmpty)) }
                     .catch { cause -> emit(cache.error(key, cause)) }
                     .flowOn(Dispatchers.IO)
@@ -711,6 +697,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun getJournalLinesForVoucher(voucherId: String) =
         repository.getJournalLinesForVoucher(voucherId)
+
+    /** On-demand counts for delete confirmations - screens must not subscribe
+     *  to the full ledger just to show "N entries will be removed". */
+    suspend fun countLedgerEntriesForVouchers(voucherIds: List<String>): Int =
+        repository.countLedgerEntriesForVouchers(voucherIds)
+
+    suspend fun countLedgerEntriesForParties(
+        partyIds: List<String>,
+        legacyHeads: List<String>
+    ): Int = repository.countLedgerEntriesForParties(partyIds, legacyHeads)
+
+    fun ledgerEntriesForParty(partyId: String, legacyHead: String) =
+        repository.observeEntriesForParty(partyId, legacyHead)
 
     fun saveVoucher(
         voucher: Voucher,

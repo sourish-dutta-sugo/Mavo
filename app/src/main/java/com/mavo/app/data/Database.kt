@@ -473,6 +473,21 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE voucherId = :voucherId")
     suspend fun getLedgerEntriesByVoucherId(voucherId: String): List<LedgerEntry>
 
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE voucherId IN (:voucherIds)")
+    suspend fun countByVoucherIds(voucherIds: List<String>): Int
+
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE partyId IN (:partyIds) OR accountHead IN (:legacyHeads)")
+    suspend fun countByParties(partyIds: List<String>, legacyHeads: List<String>): Int
+
+    @Query(
+        """
+        SELECT * FROM ledger_entries
+        WHERE partyId = :partyId OR (partyId IS NULL AND accountHead = :legacyHead)
+        ORDER BY date ASC, createdAt DESC
+        """
+    )
+    fun getEntriesForParty(partyId: String, legacyHead: String): Flow<List<LedgerEntry>>
+
     @Query("SELECT COUNT(*) FROM ledger_entries WHERE partyId = :partyId")
     suspend fun countByPartyId(partyId: String): Int
 

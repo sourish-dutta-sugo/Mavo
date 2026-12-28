@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
 import com.mavo.app.data.Utils
@@ -129,6 +131,39 @@ import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+/**
+ * Per-party signed balance (FY opening + ledger movements) keyed strictly by
+ * party.id, computed from SQL-grouped ledger totals
+ * (GROUP BY accountHead, partyId) instead of every ledger row. Legacy
+ * entries with no partyId fall back to the "Party: <name>" head only when
+ * that name is unambiguous - a deleted party's entries must not re-attach
+ * to a new party sharing the name.
+ */
+internal fun computePartyBalancesFromTotals(
+    parties: List<Party>,
+    totals: List<DashboardLedgerAmount>
+): Map<String, Double> {
+    val validPartyIds = parties.mapTo(HashSet()) { it.id }
+    val unambiguousLegacyHeadToId = parties
+        .groupBy { "Party: ${it.name}" }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, list) -> list.first().id }
+    val movementsById = mutableMapOf<String, Double>()
+    totals.forEach { total ->
+        val resolvedId = when {
+            total.partyId != null && total.partyId in validPartyIds -> total.partyId
+            total.partyId == null -> unambiguousLegacyHeadToId[total.accountHead]
+            else -> null
+        } ?: return@forEach
+        movementsById[resolvedId] = (movementsById[resolvedId] ?: 0.0) + total.amount
+    }
+    return parties.associate { party ->
+        val openingBalance =
+            if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+        party.id to (openingBalance + (movementsById[party.id] ?: 0.0))
+    }
+}
 
 /**
  * Dispatcher router for PartiesScreen.
@@ -198,11 +233,15 @@ fun PartiesScreenContent(
     onNavigateBack: () -> Unit = {}
 ) {
     val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    // Balances come from the SQL-grouped totals (already warmed for Home),
+    // never from subscribing to the full-year ledger entry list.
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
     val parties = partiesReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val partyContentBlocked =
-        partiesReadState.blocksContent() || ledgerEntriesReadState.blocksContent()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
+    var ledgerDeleteCount by remember { mutableIntStateOf(0) }
+    // List paints as soon as parties land; balances fill in from the grouped
+    // totals instead of skeleton-blocking on the full-year ledger load.
+    val partyContentBlocked = partiesReadState.blocksContent()
     val partiesById by remember(parties) {
         derivedStateOf { parties.associateBy { it.id } }
     }
@@ -228,6 +267,14 @@ fun PartiesScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(deleteConfirmPartyIds, parties) {
+        ledgerDeleteCount = if (deleteConfirmPartyIds.isEmpty()) 0 else {
+            val legacyHeads = deleteConfirmPartyIds.mapNotNull { id ->
+                parties.firstOrNull { it.id == id }?.let { "Party: ${it.name}" }
+            }
+            viewModel.countLedgerEntriesForParties(deleteConfirmPartyIds, legacyHeads)
+        }
+    }
     var activeReceivablesPayablesScreen by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = selectionController.isSelectionActive) {
@@ -241,36 +288,11 @@ fun PartiesScreenContent(
         editingPartyId = null
     }
 
-    // Computes dynamic balances keyed strictly by party.id (avoids same-name collisions)
-    val partyBalances by remember(parties, ledgerEntries) {
-        derivedStateOf {
-            val validPartyIds = parties.map { it.id }.toSet()
-            val unambiguousLegacyHeadToId = parties
-                .groupBy { "Party: ${it.name}" }
-                .filterValues { it.size == 1 }
-                .mapValues { (_, list) -> list.first().id }
-            val movementsById = mutableMapOf<String, Double>()
-            ledgerEntries.forEach { entry ->
-                val resolvedId = when {
-                    entry.partyId != null && entry.partyId in validPartyIds -> entry.partyId
-                    // Legacy name fallback only for entries with no party id:
-                    // a deleted party's entries must not re-attach to a new
-                    // party that happens to share the name.
-                    entry.partyId == null -> unambiguousLegacyHeadToId[entry.accountHead]
-                    else -> null
-                }
-                if (resolvedId != null) {
-                    movementsById[resolvedId] =
-                        (movementsById[resolvedId] ?: 0.0) + (entry.debit - entry.credit)
-                }
-            }
-            parties.associate { party ->
-                val openingBalance =
-                    if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
-                val ledgerBalance = movementsById[party.id] ?: 0.0
-                party.id to (openingBalance + ledgerBalance)
-            }
-        }
+    // Computes dynamic balances keyed strictly by party.id (avoids same-name
+    // collisions) from SQL-grouped ledger totals - same result as summing
+    // every ledger row, without loading them all.
+    val partyBalances by remember(parties, ledgerTotals) {
+        derivedStateOf { computePartyBalancesFromTotals(parties, ledgerTotals) }
     }
 
     val filteredParties by remember(parties, selectedTypeFilter, partyBalances) {
@@ -485,7 +507,7 @@ fun PartiesScreenContent(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                            UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                            UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
                             if (partyContentBlocked) {
                                 Spacer(modifier = Modifier.weight(1f))
                             } else if (filteredParties.isEmpty()) {
@@ -746,7 +768,7 @@ fun PartiesScreenContent(
                         )
 
                         UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                        UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                        UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
 
                         if (partyContentBlocked) {
                             Box(modifier = Modifier.fillMaxWidth())
@@ -817,9 +839,6 @@ fun PartiesScreenContent(
 
     if (deleteConfirmPartyIds.isNotEmpty()) {
         val deleteCount = deleteConfirmPartyIds.size
-        val deleteNames =
-            deleteConfirmPartyIds.mapNotNull { id -> parties.firstOrNull { it.id == id }?.name }
-                .toSet()
         PartyDeleteSheet(
             visible = true,
             count = deleteCount,
@@ -828,10 +847,7 @@ fun PartiesScreenContent(
                     partyBalances[it] ?: 0.0
                 )
             },
-            ledgerEntryCount = ledgerEntries.count { entry ->
-                entry.partyId in deleteConfirmPartyIds ||
-                        deleteNames.any { entry.accountHead == "Party: $it" }
-            },
+            ledgerEntryCount = ledgerDeleteCount,
             onConfirm = {
                 val idsToDelete = deleteConfirmPartyIds
                 selectionController.exitSelection()
@@ -2118,7 +2134,6 @@ fun PartyDetailScreenContent(
     val partiesReadState by viewModel.partiesUiState.collectAsState()
     val parties = partiesReadState.valueOrEmpty()
     val profile by viewModel.profile.collectAsState()
-    val ledgerEntries by viewModel.ledgerEntries.collectAsState()
     val party = remember(parties, partyId) {
         parties.firstOrNull { it.id == partyId }
     }
@@ -2186,17 +2201,14 @@ fun PartyDetailScreenContent(
             var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.MotionSettings.immersive) }
             LaunchedEffect(Unit) { headerVisible = true }
 
-            // Computes dynamic ledger flow statements (match by partyId so renamed
-            // parties keep history; fall back to the legacy "Party: <name>" head)
+            // This party's statement rows only, queried by partyId (renamed
+            // parties keep history); legacy "Party: <name>" head included only
+            // when the name is unambiguous ("" matches nothing otherwise).
             val detailScope = rememberCoroutineScope()
-            val matchedEntries = remember(ledgerEntries, p.id, pName, parties) {
-                val nameIsUnambiguous = parties.count { it.name == pName } == 1
-                ledgerEntries.filter { entry ->
-                    entry.partyId == p.id ||
-                            (entry.partyId == null && nameIsUnambiguous &&
-                                    entry.accountHead == "Party: $pName")
-                }.sortedBy { it.date }
-            }
+            val legacyHead =
+                if (parties.count { it.name == pName } == 1) "Party: $pName" else ""
+            val matchedEntries by viewModel.ledgerEntriesForParty(p.id, legacyHead)
+                .collectAsState(initial = emptyList())
             var showEditParty by remember { mutableStateOf(false) }
             var showDeleteParty by remember { mutableStateOf(false) }
 

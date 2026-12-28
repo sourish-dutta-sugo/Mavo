@@ -149,6 +149,7 @@ import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
+import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
@@ -432,7 +433,9 @@ fun NewVoucherScreen(
     val profile by viewModel.profile.collectAsState()
     val parties by viewModel.parties.collectAsState()
     val products by viewModel.products.collectAsState()
-    val ledgerEntries by viewModel.ledgerEntries.collectAsState()
+    // Picker balances run on SQL-grouped totals, not the full ledger list.
+    val ledgerTotalsState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotals = ledgerTotalsState.valueOrEmpty()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
     val vouchers by viewModel.vouchers.collectAsState()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsState()
@@ -933,11 +936,14 @@ fun NewVoucherScreen(
             }
         }
     }
-    val partyBalanceMap = remember(visibleParties, ledgerEntries) {
-        val entriesByParty = ledgerEntries.filter { it.partyId != null }.groupBy { it.partyId!! }
+    val partyBalanceMap = remember(visibleParties, ledgerTotals) {
+        val totalsByParty = ledgerTotals
+            .filter { it.partyId != null }
+            .groupBy { it.partyId!! }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
         visibleParties.associate { party ->
             val openingSign = if (party.balanceType == "CR") -1 else 1
-            val runningBalance = entriesByParty[party.id].orEmpty().sumOf { it.debit - it.credit }
+            val runningBalance = totalsByParty[party.id] ?: 0.0
             party.id to (party.openingBalance * openingSign + runningBalance)
         }
     }

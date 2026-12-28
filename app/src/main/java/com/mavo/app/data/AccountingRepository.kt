@@ -87,6 +87,20 @@ class AppRepository(private val db: AppDatabase) {
     fun observeLedgerEntries(financialYearCode: String): Flow<List<LedgerEntry>> =
         db.ledgerDao().getAllLedgerEntriesForYear(financialYearCode)
 
+    /** One party's statement rows only - never the full-year ledger. */
+    fun observeEntriesForParty(partyId: String, legacyHead: String): Flow<List<LedgerEntry>> =
+        db.ledgerDao().getEntriesForParty(partyId, legacyHead)
+
+    suspend fun countLedgerEntriesForVouchers(voucherIds: List<String>): Int =
+        if (voucherIds.isEmpty()) 0 else db.ledgerDao().countByVoucherIds(voucherIds)
+
+    suspend fun countLedgerEntriesForParties(
+        partyIds: List<String>,
+        legacyHeads: List<String>
+    ): Int =
+        if (partyIds.isEmpty() && legacyHeads.isEmpty()) 0
+        else db.ledgerDao().countByParties(partyIds, legacyHeads)
+
     fun observeTransactions(financialYearCode: String): Flow<List<BankCashTransaction>> =
         db.bankCashDao().getAllTransactionsForYear(financialYearCode)
 

@@ -146,8 +146,14 @@ object Utils {
         if (value % 1.0 == 0.0) value.toLong().toString()
         else String.format(Locale.ENGLISH, "%.3f", value).trimEnd('0').trimEnd('.')
 
+    // Reused per thread: constructing SimpleDateFormat per call is slow and
+    // this is called for every date label on screen.
+    private val dateFormatter = ThreadLocal.withInitial {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH)
+    }
+
     fun formatDate(timestamp: Long): String {
-        return SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(timestamp))
+        return dateFormatter.get().format(Date(timestamp))
     }
 
     fun parseShorthandDate(input: String): Long? {

@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mavo.app.R
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.Expense
 import com.mavo.app.data.Income
 import com.mavo.app.data.LedgerAccount
@@ -1084,6 +1085,46 @@ internal fun computeLedgerAccountBalances(
     return balances
 }
 
+/**
+ * Same balances as [computeLedgerAccountBalances] but from SQL-grouped
+ * totals (GROUP BY accountHead, partyId) - identical routing per group:
+ * partyId rows go to that party's account, legacy "Party: <name>" rows to
+ * the unambiguous party account, everything else by account name.
+ */
+internal fun computeLedgerAccountBalancesFromTotals(
+    accounts: List<LedgerAccount>,
+    totals: List<DashboardLedgerAmount>
+): Map<String, Double> {
+    val balances = mutableMapOf<String, Double>()
+    accounts.forEach { account ->
+        val opening =
+            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
+        balances[account.id] = (balances[account.id] ?: 0.0) + opening
+    }
+    val partyAccountIdByPartyId = accounts.mapNotNull { account ->
+        account.partyId?.let { it to account.id }
+    }.toMap()
+    val nonPartyAccountByName = accounts
+        .filter { it.partyId == null }
+        .associateBy { it.name }
+    val unambiguousLegacyPartyAccountIdByName = accounts
+        .filter { it.partyId != null }
+        .groupBy { it.name }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, list) -> list.first().id }
+    totals.forEach { total ->
+        val accountId = when {
+            total.partyId != null -> partyAccountIdByPartyId[total.partyId]
+            total.accountHead.startsWith("Party: ") ->
+                unambiguousLegacyPartyAccountIdByName[total.accountHead.removePrefix("Party: ")]
+
+            else -> nonPartyAccountByName[total.accountHead]?.id
+        } ?: return@forEach
+        balances[accountId] = (balances[accountId] ?: 0.0) + total.amount
+    }
+    return balances
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerListScreen(
@@ -1095,11 +1136,11 @@ fun LedgerListScreen(
     // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
     val isTabletScale = LocalUseTabletScreens.current
     val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    // Balances from SQL-grouped totals, not the full-year ledger list.
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val contentBlocked =
-        ledgerAccountsReadState.blocksContent() || ledgerEntriesReadState.blocksContent()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
+    val contentBlocked = ledgerAccountsReadState.blocksContent()
     var viewingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var editingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var deletingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
@@ -1120,8 +1161,8 @@ fun LedgerListScreen(
         }
     }
 
-    val balanceMap = remember(ledgerAccounts, ledgerEntries) {
-        computeLedgerAccountBalances(ledgerAccounts, ledgerEntries)
+    val balanceMap = remember(ledgerAccounts, ledgerTotals) {
+        computeLedgerAccountBalancesFromTotals(ledgerAccounts, ledgerTotals)
     }
 
     val groupedAccounts = remember(ledgerAccounts) {
@@ -1193,7 +1234,7 @@ fun LedgerListScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 UiLoadStateNotice(ledgerAccountsReadState, viewModel::retryFailedReads)
-                UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
 
                 if (contentBlocked) {
                     Spacer(modifier = Modifier.weight(1f))

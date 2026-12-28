@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -166,10 +167,11 @@ fun VouchersScreenContent(
 ) {
     val vouchersReadState by viewModel.vouchersUiState.collectAsState()
     val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
     val vouchers = vouchersReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
+    // Delete-confirmation entry count is fetched on demand (SQL COUNT);
+    // this screen must not subscribe to the full ledger list for it.
+    var ledgerDeleteCount by remember { mutableIntStateOf(0) }
     val cachedVoucherError = (vouchersReadState as? UiLoadState.Error<*>)?.hasCachedValue == true
     val context = LocalContext.current
     val partyNameById by remember(parties) {
@@ -203,6 +205,10 @@ fun VouchersScreenContent(
     val exportSelectedVouchers =
         rememberTableExporter(context) { selectionController.exitSelection() }
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(deleteConfirmVoucherIds) {
+        ledgerDeleteCount = if (deleteConfirmVoucherIds.isEmpty()) 0
+        else viewModel.countLedgerEntriesForVouchers(deleteConfirmVoucherIds)
+    }
     var statusTab by remember { mutableStateOf(0) }
 
     val filteredVouchers by remember(vouchers, appliedFilterOption) {
@@ -411,7 +417,6 @@ fun VouchersScreenContent(
                     HorizontalDivider(color = ScreenBorder)
                     Spacer(modifier = Modifier.height(16.dp))
                     UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
                     if (cachedVoucherError) {
                         UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
                     }
@@ -547,7 +552,6 @@ fun VouchersScreenContent(
                         HorizontalDivider(color = ScreenBorder)
                         Spacer(modifier = Modifier.height(16.dp))
                         UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                        UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
                         if (cachedVoucherError) {
                             UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
                         }
@@ -700,7 +704,7 @@ fun VouchersScreenContent(
         visible = deleteConfirmVoucherIds.isNotEmpty(),
         count = deleteConfirmVoucherIds.size,
         totalValue = vouchers.filter { it.id in deleteConfirmVoucherIds }.sumOf { it.netAmount },
-        ledgerEntryCount = ledgerEntries.count { it.voucherId in deleteConfirmVoucherIds },
+        ledgerEntryCount = ledgerDeleteCount,
         onConfirm = {
             val ids = deleteConfirmVoucherIds
             val deleteCount = ids.size
@@ -1088,6 +1092,20 @@ private fun VoucherTypePickerPane(
     }
 }
 
+// SimpleDateFormat construction parses the pattern + builds a calendar per
+// call, and the list grouping called this once per voucher. Reuse instances
+// per thread (grouping/renders run on the main thread; thread-local keeps
+// any background caller safe too - SimpleDateFormat is not thread-safe).
+private val headerDayFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMMM", Locale.ENGLISH)
+}
+private val headerFullFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH)
+}
+private val voucherTimeFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("h:mm a", Locale.ENGLISH)
+}
+
 private fun formatChronologicalHeader(timestamp: Long): String {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -1095,18 +1113,13 @@ private fun formatChronologicalHeader(timestamp: Long): String {
     return when {
         date == today -> "Today"
         date == today.minusDays(1) -> "Yesterday"
-        date.year == today.year -> SimpleDateFormat(
-            "d MMMM",
-            Locale.ENGLISH
-        ).format(Date(timestamp))
-
-        else -> SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(timestamp))
+        date.year == today.year -> headerDayFormatter.get().format(Date(timestamp))
+        else -> headerFullFormatter.get().format(Date(timestamp))
     }
 }
 
 private fun voucherTime(timestamp: Long): String =
-    SimpleDateFormat("h:mm a", Locale.ENGLISH)
-        .format(Date(timestamp)).lowercase()
+    voucherTimeFormatter.get().format(Date(timestamp)).lowercase()
 
 private fun voucherTypeIcon(type: String): ImageVector = when (type) {
     "QUOTATION", "INQUIRY" -> AppIcons.RequestQuote
@@ -1249,10 +1262,14 @@ fun VoucherDetailScreen(
     val vouchers by viewModel.vouchers.collectAsState()
     val parties by viewModel.parties.collectAsState()
     val profile by viewModel.profile.collectAsState()
-    val ledgerEntries by viewModel.ledgerEntries.collectAsState()
     val itemsFlow = remember(voucherId) { viewModel.getItemsForVoucher(voucherId) }
     val items by itemsFlow.collectAsState(initial = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
+    var ledgerDeleteCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showDeleteSheet, voucherId) {
+        ledgerDeleteCount = if (showDeleteSheet)
+            viewModel.countLedgerEntriesForVouchers(listOf(voucherId)) else 0
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -1419,7 +1436,7 @@ fun VoucherDetailScreen(
         visible = showDeleteSheet,
         count = 1,
         totalValue = voucher.netAmount,
-        ledgerEntryCount = ledgerEntries.count { it.voucherId == voucher.id },
+        ledgerEntryCount = ledgerDeleteCount,
         onConfirm = {
             showDeleteSheet = false
             scope.launch {
