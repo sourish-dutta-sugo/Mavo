@@ -89,6 +89,7 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.IfscVerifyEffect
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.PremiumFadeSpec
@@ -146,7 +147,10 @@ fun SplashScreen(
             }
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_mavo_logo),
+                painter = painterResource(
+                    if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                    else R.drawable.ic_mavo_logo
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(72.dp)
             )

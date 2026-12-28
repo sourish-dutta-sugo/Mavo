@@ -106,6 +106,7 @@ import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.DashboardViewModel
 import com.mavo.app.ui.InterFontFamily
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MorphOrigins
@@ -496,7 +497,10 @@ fun DashboardScreenContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_mavo_logo),
+                        painter = painterResource(
+                            if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                            else R.drawable.ic_mavo_logo
+                        ),
                         contentDescription = "Mavo Logo",
                         modifier = Modifier.size(if (isTablet) 60.dp else 52.dp)
                     )

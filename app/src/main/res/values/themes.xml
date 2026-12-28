@@ -19,10 +19,10 @@
     <style name="Theme.Mavo.Splash"
         parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">
-            #FAF8F5
+            #F9F9F6
         </item>
         <item name="windowSplashScreenAnimatedIcon">
-            @drawable/ic_mavo_logo
+            @drawable/ic_mavo_splash_icon
         </item>
         <item name="windowSplashScreenIconBackgroundColor">
             @android:color/transparent

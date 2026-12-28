@@ -106,6 +106,7 @@ import com.mavo.app.ui.DeleteAllDataDialogs
 import com.mavo.app.ui.ExportFormatDialog
 import com.mavo.app.ui.ImportSummaryDialog
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.MotionSettings
@@ -614,7 +615,10 @@ private fun AboutSettingsSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_mavo_logo),
+                        painter = painterResource(
+                            if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                            else R.drawable.ic_mavo_logo
+                        ),
                         contentDescription = "Mavo",
                         modifier = Modifier.size(44.dp),
                         contentScale = ContentScale.Fit
