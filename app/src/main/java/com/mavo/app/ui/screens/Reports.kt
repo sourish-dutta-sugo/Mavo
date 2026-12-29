@@ -58,7 +58,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
@@ -471,7 +471,7 @@ private fun ReportDetailHost(
 
         "RECEIVABLES" -> {
             var mSelectedTab by remember { mutableStateOf("BILLS") }
-            val billsReceivableReadState by viewModel.billsReceivableUiState.collectAsState()
+            val billsReceivableReadState by viewModel.billsReceivableUiState.collectAsStateWithLifecycle()
             val billsReceivable = billsReceivableReadState.valueOrEmpty()
             val billsReceivableError = billsReceivableReadState as? UiLoadState.Error<*>
 
@@ -535,20 +535,20 @@ fun ReportsScreenContent(
     navigateToNewVoucher: (String?) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val profile by viewModel.profile.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     // GST surfaces only exist for GST-registered businesses (GSTIN saved).
     val showGstReport = profile?.gstin?.isNotBlank() == true
     // Financial snapshot runs on SQL-grouped ledger totals, not every row.
-    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
-    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val productsReadState by viewModel.productsUiState.collectAsState()
-    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
+    val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
+    val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
+    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
+    val vouchersReadState by viewModel.vouchersUiState.collectAsStateWithLifecycle()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
     val products = productsReadState.valueOrEmpty()
     val vouchers = vouchersReadState.valueOrEmpty()
-    val financialYear by viewModel.financialYear.collectAsState()
+    val financialYear by viewModel.financialYear.collectAsStateWithLifecycle()
 
     var activeReport by remember { mutableStateOf(if (isDesktop) "TRIAL" else "MENU") }
     var desktopCategory by remember { mutableStateOf("All") }
@@ -2777,7 +2777,7 @@ fun AgedBillsListView(
 
     // Bill-wise outstanding can be zero while parties still owe opening
     // balances; surface those here instead of claiming everything is paid.
-    val ledgerTotalsForDuesState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotalsForDuesState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerTotalsForDues = ledgerTotalsForDuesState.valueOrEmpty()
     val partyDues = remember(parties, ledgerTotalsForDues) {
         val totalsByPartyId = ledgerTotalsForDues

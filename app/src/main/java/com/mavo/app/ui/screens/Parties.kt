@@ -65,7 +65,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
@@ -250,10 +250,10 @@ fun PartiesScreenContent(
     onPartySelected: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
-    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsState()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
     // Balances come from the SQL-grouped totals (already warmed for Home),
     // never from subscribing to the full-year ledger entry list.
-    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val parties = partySummariesReadState.valueOrEmpty()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
@@ -270,7 +270,7 @@ fun PartiesScreenContent(
         editingParty = null
         editingParty = editingPartyId?.let { viewModel.getPartyByIdSync(it) }
     }
-    val openCreateParty by viewModel.openCreateParty.collectAsState()
+    val openCreateParty by viewModel.openCreateParty.collectAsStateWithLifecycle()
     LaunchedEffect(openCreateParty) {
         if (openCreateParty) {
             showAddPartyForm = true
@@ -1388,7 +1388,7 @@ private fun PartyFormBody(
     val context = LocalContext.current
     val isEdit = existingParty != null
     val stateKey = existingParty?.id ?: "ADD"
-    val existingParties by viewModel.parties.collectAsState()
+    val existingParties by viewModel.parties.collectAsStateWithLifecycle()
 
     var name by remember(stateKey) { mutableStateOf(existingParty?.name.orEmpty()) }
     var type by remember(stateKey) { mutableStateOf(existingParty?.type ?: "CUSTOMER") }
@@ -2214,9 +2214,9 @@ fun PartyDetailScreenContent(
     embedded: Boolean = false
 ) {
     val context = LocalContext.current
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
     val parties = partiesReadState.valueOrEmpty()
-    val profile by viewModel.profile.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val party = remember(parties, partyId) {
         parties.firstOrNull { it.id == partyId }
     }
@@ -2291,7 +2291,7 @@ fun PartyDetailScreenContent(
             val legacyHead =
                 if (parties.count { it.name == pName } == 1) "Party: $pName" else ""
             val matchedEntries by viewModel.ledgerEntriesForParty(p.id, legacyHead)
-                .collectAsState(initial = emptyList())
+                .collectAsStateWithLifecycle(initialValue = emptyList())
             var showEditParty by remember { mutableStateOf(false) }
             var showDeleteParty by remember { mutableStateOf(false) }
 

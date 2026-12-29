@@ -127,6 +127,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Fold the WAL back into the main DB file without blocking readers
+         * (PASSIVE). Called when the app leaves the foreground so a later
+         * process kill leaves a small, fully-checkpointed file behind.
+         * No-op when the DB was never opened — never opens it just to checkpoint.
+         */
+        fun checkpointWalIfOpen() {
+            val db = INSTANCE ?: return
+            Thread {
+                runCatching {
+                    db.openHelper.writableDatabase
+                        .query("PRAGMA wal_checkpoint(PASSIVE)").use { it.moveToFirst() }
+                }
+            }.start()
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val dbFile = context.getDatabasePath("Mavo.db")
@@ -141,6 +157,11 @@ abstract class AppDatabase : RoomDatabase() {
                     "Mavo.db"
                 )
                     .openHelperFactory(factory)
+                    // AUTOMATIC = WAL on every supported API (minSdk 24): committed
+                    // transactions live in the -wal file and survive a process
+                    // kill/crash (replayed on next open); a rollback journal can
+                    // never leave a half-written main file.
+                    .setJournalMode(JournalMode.AUTOMATIC)
                     .addMigrations(*ALL_MIGRATIONS)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
@@ -435,6 +456,9 @@ interface VoucherDao {
         toDate: Long
     ): Flow<DashboardVoucherMetrics>
 
+    @Query("SELECT COUNT(*) FROM vouchers WHERE financialYearCode = :financialYearCode")
+    suspend fun countVouchersForYear(financialYearCode: String): Int
+
     @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getAllVouchersForYearSync(financialYearCode: String): List<Voucher>
 
@@ -521,6 +545,22 @@ interface LedgerDao {
     """
     )
     fun getDashboardBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>>
+
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE financialYearCode = :financialYearCode")
+    suspend fun countLedgerEntriesForYear(financialYearCode: String): Int
+
+    /** Net (debit - credit) for one party up to [date], excluding one voucher — in SQL, not by loading the year's ledger into RAM. */
+    @Query(
+        """SELECT COALESCE(SUM(debit - credit), 0) FROM ledger_entries
+           WHERE partyId = :partyId AND voucherId != :excludeVoucherId
+             AND date <= :date AND financialYearCode = :financialYearCode"""
+    )
+    suspend fun sumPartyBalanceUpTo(
+        partyId: String,
+        excludeVoucherId: String,
+        date: Long,
+        financialYearCode: String
+    ): Double
 
     @Query("SELECT * FROM ledger_entries WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getAllLedgerEntriesForYearSync(financialYearCode: String): List<LedgerEntry>

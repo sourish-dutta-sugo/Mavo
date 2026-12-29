@@ -59,7 +59,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.R
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
@@ -415,13 +415,13 @@ fun DashboardScreenContent(
     val pagePadding = if (isTablet) (if (isPortraitWindow) 32.dp else 24.dp) else 16.dp
     val pagePaddingEnd = if (isTablet) (if (isPortraitWindow) 32.dp else 40.dp) else 16.dp
 
-    val vouchersReadState by viewModel.dashboardRecentVouchersUiState.collectAsState()
-    val voucherMetricsState by viewModel.dashboardVoucherMetricsUiState.collectAsState()
-    val ledgerBalancesState by viewModel.dashboardBalancesUiState.collectAsState()
-    val inventoryValueState by viewModel.dashboardInventoryValueUiState.collectAsState()
-    val profileReadState by viewModel.profileUiState.collectAsState()
-    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsState()
-    val cashBankOpeningsReadState by viewModel.dashboardCashBankOpeningsUiState.collectAsState()
+    val vouchersReadState by viewModel.dashboardRecentVouchersUiState.collectAsStateWithLifecycle()
+    val voucherMetricsState by viewModel.dashboardVoucherMetricsUiState.collectAsStateWithLifecycle()
+    val ledgerBalancesState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
+    val inventoryValueState by viewModel.dashboardInventoryValueUiState.collectAsStateWithLifecycle()
+    val profileReadState by viewModel.profileUiState.collectAsStateWithLifecycle()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
+    val cashBankOpeningsReadState by viewModel.dashboardCashBankOpeningsUiState.collectAsStateWithLifecycle()
     val recentTransactions = vouchersReadState.valueOrEmpty()
     // Notifications are disconnected for now; skip collecting lowStock rows on Home startup.
     val lowStockProducts = emptyList<com.mavo.app.data.DashboardLowStockProduct>()
@@ -450,7 +450,7 @@ fun DashboardScreenContent(
     var ledgerEntries by remember { mutableStateOf(emptyList<LedgerEntry>()) }
     var products by remember { mutableStateOf(emptyList<Product>()) }
     var voucherItems by remember { mutableStateOf(emptyList<com.mavo.app.data.VoucherItem>()) }
-    val partyNameMap by viewModel.partyNameMap.collectAsState()
+    val partyNameMap by viewModel.partyNameMap.collectAsStateWithLifecycle()
     val readStates = listOf(
         vouchersReadState,
         voucherMetricsState,
@@ -473,7 +473,7 @@ fun DashboardScreenContent(
         is UiLoadState.Error -> !state.hasCachedValue
         else -> false
     }
-    val currentFinancialYear by viewModel.financialYear.collectAsState()
+    val currentFinancialYear by viewModel.financialYear.collectAsStateWithLifecycle()
     val headerState = remember(profile, currentFinancialYear) {
         DashboardHeaderState(
             fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: currentFinancialYear,

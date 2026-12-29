@@ -149,7 +149,7 @@ object DocumentHtmlComponents {
         // keep the decimal point fixed regardless of device locale.
         return DecimalFormat(
             "#,##0.00",
-            java.text.DecimalFormatSymbols(java.util.Locale.US)
+            java.text.DecimalFormatSymbols(Locale.US)
         ).format(value)
     }
 
@@ -157,7 +157,7 @@ object DocumentHtmlComponents {
      * Format quantity with 3 decimal places.
      */
     fun formatQty(value: Double): String {
-        return String.format(java.util.Locale.ENGLISH, "%.3f", value)
+        return String.format(Locale.ENGLISH, "%.3f", value)
     }
 
     /**
@@ -449,9 +449,9 @@ class CreditNoteGenerator : DocumentGenerator {
         val title = documentType.displayName
         val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
-                && java.io.File(business.logoPath!!).exists()
+                && java.io.File(business.logoPath).exists()
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
-                && java.io.File(business.signaturePath!!).exists()
+                && java.io.File(business.signaturePath).exists()
 
         // Calculate totals
         val totalTaxableAmount =
@@ -490,7 +490,7 @@ class CreditNoteGenerator : DocumentGenerator {
 
         // Signature html
         val signatureHtml = if (showSignature) {
-            "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+            "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
@@ -692,9 +692,9 @@ class DeliveryChallanGenerator : DocumentGenerator {
         val title = documentType.displayName
         val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
-                && java.io.File(business.logoPath!!).exists()
+                && java.io.File(business.logoPath).exists()
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
-                && java.io.File(business.signaturePath!!).exists()
+                && java.io.File(business.signaturePath).exists()
 
         // Build item rows
         val itemRows = items.mapIndexed { index, item ->
@@ -718,7 +718,7 @@ class DeliveryChallanGenerator : DocumentGenerator {
 
         // Signature html
         val signatureHtml = if (showSignature) {
-            "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+            "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
@@ -920,9 +920,9 @@ internal fun quotationFamilyHtml(
 ): String {
     val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
     val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
-            && java.io.File(business.logoPath!!).exists()
+            && java.io.File(business.logoPath).exists()
     val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
-            && java.io.File(business.signaturePath!!).exists()
+            && java.io.File(business.signaturePath).exists()
 
     // Calculate totals
     val totalTaxableAmount = items.sumOf { it.taxableAmount }
@@ -958,7 +958,7 @@ internal fun quotationFamilyHtml(
 
     // Signature html
     val signatureHtml = if (showSignature) {
-        "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+        "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
     } else {
         "<div style='height:62px;'></div>"
     }
@@ -1129,7 +1129,7 @@ class SalesOrderGenerator : DocumentGenerator {
         val title = documentType.displayName
         val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
-                && java.io.File(business.logoPath!!).exists()
+                && java.io.File(business.logoPath).exists()
 
         // Calculate totals
         val grandTotal = items.sumOf { it.totalAmount }
@@ -1283,9 +1283,9 @@ class TaxInvoiceGenerator : DocumentGenerator {
         val title = getDocumentTitle(voucher, business)
         val isIntrastate = !voucher.isIgst
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
-                && java.io.File(business.logoPath!!).exists()
+                && java.io.File(business.logoPath).exists()
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
-                && java.io.File(business.signaturePath!!).exists()
+                && java.io.File(business.signaturePath).exists()
 
         val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
 
@@ -1363,7 +1363,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
 
         // Signature html
         val signatureHtml = if (showSignature) {
-            "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+            "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
@@ -1563,7 +1563,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
         append("<div class='buyer-name'>${escapeHtml(party?.name ?: "Cash / Walk-in Customer")}</div>")
         if (!party?.address.isNullOrBlank()) append(
             "<div>${
-                escapeHtml(party!!.address).replace(
+                escapeHtml(party.address).replace(
                     "\n",
                     "<br/>"
                 )
@@ -1571,16 +1571,16 @@ class TaxInvoiceGenerator : DocumentGenerator {
         )
         if (!party?.city.isNullOrBlank() || !party?.pin.isNullOrBlank()) {
             append(
-                "<div>${escapeHtml(party?.city.orEmpty())}${
-                    if (!party?.pin.isNullOrBlank()) " - ${
+                "<div>${escapeHtml(party.city.orEmpty())}${
+                    if (!party.pin.isNullOrBlank()) " - ${
                         escapeHtml(
-                            party!!.pin
+                            party.pin
                         )
                     }" else ""
                 }</div>"
             )
         }
-        if (!party?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(party!!.phone)}</div>")
+        if (!party?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(party.phone)}</div>")
         append("<div>Place of Supply: ${escapeHtml(party?.state?.ifBlank { business.state } ?: business.state)}</div>")
         append("<div>State Code: ${escapeHtml(party?.stateCode?.ifBlank { business.stateCode } ?: business.stateCode)}</div>")
     }

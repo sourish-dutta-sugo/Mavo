@@ -65,7 +65,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +88,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.HsnLookup
 import com.mavo.app.data.HsnResult
 import com.mavo.app.data.Product
@@ -593,7 +593,7 @@ fun ProductsScreenContent(
     val isLandscapeWindow = productsConfig.screenWidthDp > productsConfig.screenHeightDp
     val useTwoColGrid = isTablet && isLandscapeWindow
 
-    val productsReadState by viewModel.productsUiState.collectAsState()
+    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
     val products = productsReadState.valueOrEmpty()
     var searchQuery by remember { mutableStateOf("") }
     val productsListState = rememberLazyListState()
@@ -604,7 +604,7 @@ fun ProductsScreenContent(
     var hasSavedScroll by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf<ProductSheetMode?>(null) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
-    val openCreateProduct by viewModel.openCreateProduct.collectAsState()
+    val openCreateProduct by viewModel.openCreateProduct.collectAsStateWithLifecycle()
     LaunchedEffect(openCreateProduct) {
         if (openCreateProduct) {
             sheetMode = ProductSheetMode.ADD
@@ -1213,7 +1213,7 @@ fun ProductEditorScreenContent(
 ) {
     val context = LocalContext.current
     // Tax rate only applies to GST-registered businesses (GSTIN saved).
-    val productProfile by viewModel.profile.collectAsState()
+    val productProfile by viewModel.profile.collectAsStateWithLifecycle()
     val showGstField = productProfile?.gstin?.isNotBlank() == true
     var editorState by remember(existingProduct?.id) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())

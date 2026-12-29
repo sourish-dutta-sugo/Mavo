@@ -70,7 +70,12 @@ object MotionSettings {
         private set
 
     fun refreshAnimationScale(context: android.content.Context) {
-        animationScale = Settings.Global.getFloat(
+        // Battery saver (incl. maximum saver): treat as reduced motion. The
+        // immersive paths already short-circuit on animationScale == 0, so the
+        // app stays fully usable with settles/crossfades instead of springs.
+        val powerSave = (context.getSystemService(android.content.Context.POWER_SERVICE)
+                as? android.os.PowerManager)?.isPowerSaveMode == true
+        animationScale = if (powerSave) 0f else Settings.Global.getFloat(
             context.contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
             1f

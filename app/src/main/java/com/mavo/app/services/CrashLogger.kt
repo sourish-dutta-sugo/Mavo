@@ -57,7 +57,10 @@ object CrashLogger {
             appendLine()
             append(stackTrace)
         }
-        file.writeText(content)
+        // Atomic: a second crash during this write must not leave a torn log.
+        val tmp = File(dir, "${file.name}.tmp")
+        tmp.writeText(content)
+        if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true).also { tmp.delete() }
         val files = listLogs(context)
         if (files.size > MAX_LOG_FILES) {
             files.drop(MAX_LOG_FILES).forEach { it.delete() }

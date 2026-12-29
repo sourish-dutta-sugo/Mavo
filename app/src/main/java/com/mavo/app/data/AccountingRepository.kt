@@ -191,8 +191,8 @@ class AppRepository(private val db: AppDatabase) {
         db.financialYearDao().getFinancialYearByCode(financialYearCode)
 
     suspend fun hasFinancialYearData(financialYearCode: String): Boolean =
-        db.voucherDao().getAllVouchersForYearSync(financialYearCode).isNotEmpty() ||
-                db.ledgerDao().getAllLedgerEntriesForYearSync(financialYearCode).isNotEmpty()
+        db.voucherDao().countVouchersForYear(financialYearCode) > 0 ||
+                db.ledgerDao().countLedgerEntriesForYear(financialYearCode) > 0
 
     private suspend fun requireFinancialYearNotLocked(financialYearCode: String) {
         val yearState = db.financialYearDao().getFinancialYearByCode(financialYearCode)

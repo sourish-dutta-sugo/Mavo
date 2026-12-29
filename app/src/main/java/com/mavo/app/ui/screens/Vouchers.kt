@@ -46,7 +46,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.services.InvoiceGenerator
@@ -162,8 +162,8 @@ fun VouchersScreenContent(
     onNavigateBack: () -> Unit = {},
     isTablet: Boolean = false
 ) {
-    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsState()
-    val partyNameById by viewModel.partyNameMap.collectAsState()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
+    val partyNameById by viewModel.partyNameMap.collectAsStateWithLifecycle()
     // Delete-confirmation entry count is fetched on demand (SQL COUNT);
     // this screen must not subscribe to the full ledger list for it.
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
@@ -216,7 +216,7 @@ fun VouchersScreenContent(
     var voucherLimit by remember(statusFilter, typeFilter) {
         mutableIntStateOf(AppViewModel.LIST_PAGE_SIZE)
     }
-    val firstPageReadState by viewModel.vouchersFirstPageUiState.collectAsState()
+    val firstPageReadState by viewModel.vouchersFirstPageUiState.collectAsStateWithLifecycle()
     val isDefaultFirstPage = usePagedVouchers && statusFilter.isEmpty() &&
             typeFilter.isEmpty() && voucherLimit == AppViewModel.LIST_PAGE_SIZE
     val pagedVouchersFlow =
@@ -227,9 +227,9 @@ fun VouchersScreenContent(
                 null
             }
         }
-    val pagedVouchers by (pagedVouchersFlow?.collectAsState(initial = null)
+    val pagedVouchers by (pagedVouchersFlow?.collectAsStateWithLifecycle(initialValue = null)
         ?: remember { mutableStateOf<List<Voucher>?>(null) })
-    val fullVouchersReadState by (if (!usePagedVouchers) viewModel.vouchersUiState.collectAsState()
+    val fullVouchersReadState by (if (!usePagedVouchers) viewModel.vouchersUiState.collectAsStateWithLifecycle()
     else remember { mutableStateOf<UiLoadState<List<Voucher>>>(UiLoadState.Empty(emptyList())) })
     // Retain the last displayed slice while a new filter/limit query runs so tabs
     // never flash unfiltered page 1 or blank rows mid-switch.
@@ -1347,9 +1347,9 @@ fun VoucherDetailScreen(
     ) {
         value = voucher?.partyId?.let { viewModel.getPartyByIdSync(it) }
     }
-    val profile by viewModel.profile.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val itemsFlow = remember(voucherId) { viewModel.getItemsForVoucher(voucherId) }
-    val items by itemsFlow.collectAsState(initial = emptyList())
+    val items by itemsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(showDeleteSheet, voucherId) {

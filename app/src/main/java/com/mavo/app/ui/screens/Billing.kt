@@ -46,7 +46,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +59,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
@@ -92,11 +92,11 @@ fun BillingScreen(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
-    val productsReadState by viewModel.productsUiState.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
+    val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
     val products = productsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
-    val profile by viewModel.profile.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val cart = remember { mutableStateListOf<VoucherItem>() }
     var selectedUnitFilter by remember { mutableStateOf("ALL") }
     var walkInCustomer by remember { mutableStateOf(true) }

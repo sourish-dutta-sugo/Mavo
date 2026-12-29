@@ -210,10 +210,12 @@ object InvoiceGenerator {
             val balType = fyBalance?.balanceType ?: party.balanceType
             val signedOpening =
                 if (balType.equals("CR", ignoreCase = true)) -openingBal else openingBal
-            val partyEntries = db.ledgerDao()
-                .getAllLedgerEntriesForYearSync(voucher.financialYearCode)
-                .filter { it.partyId == party.id && it.voucherId != voucher.id && it.date <= voucher.date }
-            val netBefore = signedOpening + partyEntries.sumOf { it.debit - it.credit }
+            val netBefore = signedOpening + db.ledgerDao().sumPartyBalanceUpTo(
+                partyId = party.id,
+                excludeVoucherId = voucher.id,
+                date = voucher.date,
+                financialYearCode = voucher.financialYearCode
+            )
             netBefore.coerceAtLeast(0.0)
         } else {
             0.0

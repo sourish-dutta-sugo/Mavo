@@ -58,7 +58,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +80,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.R
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.Expense
@@ -253,7 +253,7 @@ fun ExpensesScreenContent(
     modifier: Modifier = Modifier,
     isTablet: Boolean = false
 ) {
-    val expenseReadState by viewModel.expensesUiState.collectAsState()
+    val expenseReadState by viewModel.expensesUiState.collectAsStateWithLifecycle()
     val expenses = expenseReadState.valueOrEmpty()
     ExpenseIncomeListScreen(
         ExpenseKind,
@@ -287,7 +287,7 @@ fun IncomesScreenContent(
     modifier: Modifier = Modifier,
     isTablet: Boolean = false
 ) {
-    val incomeReadState by viewModel.incomesUiState.collectAsState()
+    val incomeReadState by viewModel.incomesUiState.collectAsStateWithLifecycle()
     val incomes = incomeReadState.valueOrEmpty()
     ExpenseIncomeListScreen(
         IncomeKind,
@@ -1145,9 +1145,9 @@ fun LedgerListScreen(
     val windowSizeClass = LocalAppWindowSizeClass.current
     // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
     val isTabletScale = LocalUseTabletScreens.current
-    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
+    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsStateWithLifecycle()
     // Balances from SQL-grouped totals, not the full-year ledger list.
-    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val contentBlocked = ledgerAccountsReadState.blocksContent()
@@ -1155,7 +1155,7 @@ fun LedgerListScreen(
     var editingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var deletingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     val ledgerScope = rememberCoroutineScope()
-    val openCreateLedger by viewModel.openCreateLedger.collectAsState()
+    val openCreateLedger by viewModel.openCreateLedger.collectAsStateWithLifecycle()
     LaunchedEffect(openCreateLedger) {
         if (openCreateLedger) {
             editingLedger = LedgerAccount(

@@ -60,7 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.mavo.app.BuildConfig
 import com.mavo.app.R
@@ -177,8 +177,8 @@ fun SettingsScreenContent(
 ) {
     val context = LocalContext.current
     var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
-    val origProfile by viewModel.profile.collectAsState()
-    val currentTheme by themeViewModel.currentTheme.collectAsState()
+    val origProfile by viewModel.profile.collectAsStateWithLifecycle()
+    val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
     var vouchersState by remember { mutableStateOf(viewModel.vouchersUiState.value) }
     var partiesState by remember { mutableStateOf(viewModel.partiesUiState.value) }
     var productsState by remember { mutableStateOf(viewModel.productsUiState.value) }
@@ -803,8 +803,8 @@ private fun FinancialYearSettingsSection(
     onBackToMenu: () -> Unit
 ) {
     val context = LocalContext.current
-    val currentFyLabel = viewModel.financialYear.collectAsState().value
-    val fyRecords by viewModel.financialYearRecords.collectAsState()
+    val currentFyLabel = viewModel.financialYear.collectAsStateWithLifecycle().value
+    val fyRecords by viewModel.financialYearRecords.collectAsStateWithLifecycle()
     var showSwitchPopup by remember { mutableStateOf(false) }
     var selectedFyToSwitch by remember { mutableStateOf(currentFyLabel) }
     var showAllHistory by remember { mutableStateOf(false) }
@@ -1119,8 +1119,8 @@ fun SettingsMenuSection(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val profile by viewModel.profile.collectAsState()
-    val currentFy = viewModel.financialYear.collectAsState().value
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val currentFy = viewModel.financialYear.collectAsStateWithLifecycle().value
     val fyDisplayLabel = FinancialYearUtils.toDisplayLabel(currentFy)
 
     val outerHPad = if (isTablet) 24.dp else 20.dp

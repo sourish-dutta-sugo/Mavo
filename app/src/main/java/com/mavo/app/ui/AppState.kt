@@ -457,16 +457,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 launch { dashboardInventoryValueUiState.first { it !is UiLoadState.Loading } }
                             }
                             dashboardDataReady.value = true
-                            // Warm list datasets after Home is ready so opening Vouchers,
-                            // Products, Ledgers, Reports, Bank/Cash, or Expenses shows rows on frame 1.
+                            // Warm only the small/first-page datasets. Full-year lists
+                            // (products, transactions, expenses, incomes, bills) load
+                            // lazily on first visit: subscribing StateFlows to them here
+                            // pinned every table in RAM from launch on, which is what
+                            // made the process a low-memory-kill target on large books.
                             coroutineScope {
                                 launch { vouchersFirstPageUiState.first { it !is UiLoadState.Loading } }
-                                launch { productsUiState.first { it !is UiLoadState.Loading } }
                                 launch { ledgerAccountsUiState.first { it !is UiLoadState.Loading } }
-                                launch { transactionsUiState.first { it !is UiLoadState.Loading } }
-                                launch { expensesUiState.first { it !is UiLoadState.Loading } }
-                                launch { incomesUiState.first { it !is UiLoadState.Loading } }
-                                launch { billsReceivableUiState.first { it !is UiLoadState.Loading } }
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -1548,7 +1546,10 @@ sealed interface UiLoadState<out T> {
     ) : UiLoadState<T>
 }
 
-class UiDataCache<T>(private val maxEntries: Int = 3) {
+// ponytail: one snapshot per dataset. 3 kept a full copy of every full-year list
+// for up to 3 financial years in RAM at once (the OOM path on large books);
+// switching back to an older year now reloads it from SQLite instead.
+class UiDataCache<T>(private val maxEntries: Int = 1) {
     private data class Snapshot<T>(val value: T)
 
     private val lock = Any()

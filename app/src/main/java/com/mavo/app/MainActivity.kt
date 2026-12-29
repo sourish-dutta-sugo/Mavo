@@ -53,14 +53,12 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +84,7 @@ import androidx.compose.ui.zIndex
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -210,6 +209,28 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
+        // Battery saver ON: drop any high-refresh preference so the panel falls
+        // back to the system saver rate instead of a forced 120/144Hz.
+        val powerSave = (getSystemService(POWER_SERVICE)
+                as? android.os.PowerManager)?.isPowerSaveMode == true
+        if (powerSave && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching {
+                val params = window.attributes
+                if (params.preferredDisplayModeId != 0) {
+                    params.preferredDisplayModeId = 0
+                    window.attributes = params
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        // Leaving the foreground: fold the WAL into the main DB file (passive,
+        // off-thread) so the process can be killed without leaving a large
+        // un-checkpointed -wal behind. Committed data is safe either way;
+        // this only bounds file growth.
+        com.mavo.app.data.AppDatabase.checkpointWalIfOpen()
+        super.onStop()
     }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -238,7 +259,9 @@ class MainActivity : ComponentActivity() {
         // (up to 144Hz): Compose animations are vsync-driven, so this lets
         // the Layer 1–3 motion run at full panel rate instead of a capped
         // 60Hz. No-op below API 30 or when no higher mode exists.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        val batterySaverOn = (getSystemService(POWER_SERVICE)
+                as? android.os.PowerManager)?.isPowerSaveMode == true
+        if (!batterySaverOn && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             try {
                 val currentMode = display?.mode
                 val bestMode = display?.supportedModes
@@ -257,7 +280,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            val currentTheme by themeViewModel.currentTheme.collectAsState()
+            val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
 
             // Dark-mode toggle reveal: theme flips instantly; a disc of the
@@ -421,8 +444,8 @@ fun MainAppEntry(
     revealRadius: Animatable<Float, *> = remember { Animatable(0f) }
 ) {
     val context = LocalContext.current
-    val dbState by viewModel.dbInitState.collectAsState()
-    val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
+    val dbState by viewModel.dbInitState.collectAsStateWithLifecycle()
+    val setupStatusResolved by viewModel.setupStatusResolved.collectAsStateWithLifecycle()
     // Open the app as soon as the DB is unlocked and the one-row profile
     // resolves (first-run vs Home). Dashboard aggregates warm in the
     // background and fill Home in; gating on them held the splash until
@@ -544,11 +567,11 @@ private fun AppContent(
     val isPhoneLandscape = !isTabletWindow &&
         appConfig.screenWidthDp > appConfig.screenHeightDp
     val showBottomBar = (!isTabletWindow || isPortraitTabletWindow) && !isPhoneLandscape
-    val isSetupCompleted by viewModel.isSetupCompleted.collectAsState()
-    val setupStatusResolved by viewModel.setupStatusResolved.collectAsState()
-    val pendingFinancialYear by viewModel.pendingFinancialYearAdvance.collectAsState()
-    val activeProfileForFy by viewModel.profile.collectAsState()
-    val currentFinancialYear by viewModel.financialYear.collectAsState()
+    val isSetupCompleted by viewModel.isSetupCompleted.collectAsStateWithLifecycle()
+    val setupStatusResolved by viewModel.setupStatusResolved.collectAsStateWithLifecycle()
+    val pendingFinancialYear by viewModel.pendingFinancialYearAdvance.collectAsStateWithLifecycle()
+    val activeProfileForFy by viewModel.profile.collectAsStateWithLifecycle()
+    val currentFinancialYear by viewModel.financialYear.collectAsStateWithLifecycle()
     // MainAppEntry already showed the branded splash while the DB opened.
     // Keep no extra root Crossfade container in front of the app tree.
     Box(modifier = modifier) {
@@ -626,26 +649,14 @@ private fun AppContent(
                     LaunchedEffect(activeTabRoute) {
                         viewModel.shellSelectionActive.value = false
                     }
-                    // Pre-mount Vouchers and Parties hidden after Home's first frames so
-                    // switching tabs flips an already-measured layer instead of rebuilding UI.
-                    LaunchedEffect(Unit) {
-                        withFrameNanos {}
-                        delay(250)
-                        if (Routes.Vouchers !in mountedTabs) mountedTabs =
-                            mountedTabs + Routes.Vouchers
-                        withFrameNanos {}
-                        delay(120)
-                        if (Routes.Parties !in mountedTabs) mountedTabs =
-                            mountedTabs + Routes.Parties
-                        withFrameNanos {}
-                        delay(120)
-                        if (Routes.Settings !in mountedTabs) mountedTabs =
-                            mountedTabs + Routes.Settings
-                    }
+                    // Tabs mount on first visit (selectTab adds them) and stay
+                    // mounted after that. Pre-mounting all four hidden tabs at
+                    // launch composed every screen + its full-list subscriptions
+                    // in RAM before the user opened any of them.
 
-                    val isSearchActive by dashboardViewModel.isSearchActive.collectAsState()
-                    val searchQuery by dashboardViewModel.searchQuery.collectAsState()
-                    val searchContext by dashboardViewModel.searchContext.collectAsState()
+                    val isSearchActive by dashboardViewModel.isSearchActive.collectAsStateWithLifecycle()
+                    val searchQuery by dashboardViewModel.searchQuery.collectAsStateWithLifecycle()
+                    val searchContext by dashboardViewModel.searchContext.collectAsStateWithLifecycle()
 
                     BackHandler(
                         enabled = !isSearchActive && isTopLevel && activeTabRoute != Routes.Dashboard
@@ -662,7 +673,7 @@ private fun AppContent(
                         }
                     }
 
-                    val shellSelectionActive by viewModel.shellSelectionActive.collectAsState()
+                    val shellSelectionActive by viewModel.shellSelectionActive.collectAsStateWithLifecycle()
 
                     // Phone landscape: keep every screen clear of the camera
                     // cutout (punch-hole/notch) on the side edge - the inset
@@ -987,10 +998,12 @@ private fun AppContent(
                             },
                             resultsContent = {
                                 if (isSearchActive) {
-                                    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-                                    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-                                    val productsReadState by viewModel.productsUiState.collectAsState()
-                                    val parties by viewModel.parties.collectAsState(initial = emptyList())
+                                    val vouchersReadState by viewModel.vouchersUiState.collectAsStateWithLifecycle()
+                                    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsStateWithLifecycle()
+                                    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
+                                    val parties by viewModel.parties.collectAsStateWithLifecycle(
+                                        initialValue = emptyList()
+                                    )
                                     val partyNameMap =
                                         remember(parties) { parties.associate { it.id to it.name } }
                                     val vouchers = when (val state = vouchersReadState) {
@@ -1314,7 +1327,7 @@ private fun MavoNavHost(
                     val active = activeTabRoute == Routes.Settings
                     CompositionLocalProvider(LocalTabActive provides (isTopLevel && active)) {
                         Box(modifier = tabModifier(active)) {
-                            val pendingSettingsAction by dashboardViewModel.pendingSettingsAction.collectAsState()
+                            val pendingSettingsAction by dashboardViewModel.pendingSettingsAction.collectAsStateWithLifecycle()
                             SettingsScreen(
                                 viewModel = viewModel,
                                 themeViewModel = themeViewModel,
@@ -1399,7 +1412,7 @@ private fun MavoNavHost(
 
             composable(Routes.Products) {
                 Box(modifier = pushedBackdrop) {
-                    val pendingProductFocusId by dashboardViewModel.pendingProductFocusId.collectAsState()
+                    val pendingProductFocusId by dashboardViewModel.pendingProductFocusId.collectAsStateWithLifecycle()
                     ProductsScreen(
                         viewModel = viewModel,
                         onNavigateBack = { navController.popBackStack() },
@@ -1416,7 +1429,7 @@ private fun MavoNavHost(
 
             composable(Routes.LowStock) {
                 Box(modifier = pushedBackdrop) {
-                    val products by viewModel.products.collectAsState()
+                    val products by viewModel.products.collectAsStateWithLifecycle()
                     LowStockScreen(
                         products = products,
                         onBack = { navController.popBackStack() },

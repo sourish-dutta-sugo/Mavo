@@ -84,8 +84,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -117,6 +117,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.R
 import com.mavo.app.data.AdditionalCharge
 import com.mavo.app.data.BusinessProfile
@@ -152,9 +153,13 @@ import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -431,15 +436,15 @@ fun NewVoucherScreen(
     onNavigateBack: () -> Unit,
     onNavigateToInvoice: (String) -> Unit
 ) {
-    val profile by viewModel.profile.collectAsState()
-    val parties by viewModel.parties.collectAsState()
-    val products by viewModel.products.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val parties by viewModel.parties.collectAsStateWithLifecycle()
+    val products by viewModel.products.collectAsStateWithLifecycle()
     // Picker balances run on SQL-grouped totals, not the full ledger list.
-    val ledgerTotalsState by viewModel.dashboardBalancesUiState.collectAsState()
+    val ledgerTotalsState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerTotals = ledgerTotalsState.valueOrEmpty()
-    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
-    val vouchers by viewModel.vouchers.collectAsState()
-    val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsState()
+    val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
+    val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+    val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Tablet columns only on tablet-class devices; a phone in landscape
     // keeps phone sizing.
@@ -524,6 +529,7 @@ fun NewVoucherScreen(
     var removingChargeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun resetDraft() {
+        if (!isEditMode) com.mavo.app.services.DraftStore.clear(context)
         voucherNoTouched = false
         loadedVoucherPartyId = null
         selectedParty = null
@@ -582,6 +588,260 @@ fun NewVoucherScreen(
             partialAmountPaidText.isNotBlank() || creditDueDateText.isNotBlank() ||
             advanceForText.isNotBlank() || isAdvanceReceipt || financialAmount > 0.0 ||
             journalRows.any { it.accountHead.isNotBlank() || it.debitText.isNotBlank() || it.creditText.isNotBlank() }
+
+    // --- Crash-safe draft autosave (NEW vouchers only; edits keep the DB row as truth) ---
+    // Compose `remember` state dies with the process (OOM kill, crash, swipe-away),
+    // so the form snapshot is flushed to disk atomically every few seconds while
+    // dirty: a kill loses at most ~5s of typing, never the whole invoice, and a
+    // torn write can never replace the last good draft (see DraftStore).
+    var draftSuppressed by remember { mutableStateOf(false) }
+
+    fun isDraftDirty(): Boolean =
+        selectedParty != null || lineItems.isNotEmpty() || narration.isNotBlank() ||
+                chequeNo.isNotBlank() || bankName.isNotBlank() || bankIfsc.isNotBlank() ||
+                bankAccountHolder.isNotBlank() || bankNameDetail.isNotBlank() ||
+                memoNumber.isNotBlank() || branchName.isNotBlank() ||
+                transportName.isNotBlank() || transportVehicle.isNotBlank() || transportLrNo.isNotBlank() ||
+                transportGstin.isNotBlank() || transportDestination.isNotBlank() ||
+                saleReferenceNo.isNotBlank() || saleOtherReferences.isNotBlank() ||
+                additionalCharges.isNotEmpty() || attachmentUri != null || savedAttachmentPath != null ||
+                partialAmountPaidText.isNotBlank() || creditDueDateText.isNotBlank() ||
+                advanceForText.isNotBlank() || isAdvanceReceipt || financialAmount > 0.0 ||
+                journalRows.any { it.accountHead.isNotBlank() || it.debitText.isNotBlank() || it.creditText.isNotBlank() }
+
+    fun draftSnapshotJson(): String {
+        val root = JSONObject()
+        root.put("selectedType", selectedType)
+        root.put("voucherNo", voucherNo)
+        root.put("voucherDate", voucherDate)
+        root.put("formStep", formStep)
+        root.put("paymentMode", paymentMode)
+        root.put("financialCategory", financialCategory)
+        root.put("partialAmountPaidText", partialAmountPaidText)
+        root.put("partialPaymentSubmode", partialPaymentSubmode)
+        root.put("creditDueDateText", creditDueDateText)
+        root.put("isAdvanceReceipt", isAdvanceReceipt)
+        root.put("advanceForText", advanceForText)
+        root.put("narration", narration)
+        root.put("returnReason", returnReason)
+        root.put("selectedSourceVoucherId", selectedSourceVoucherId ?: "")
+        root.put("chequeNo", chequeNo)
+        root.put("chequeDate", chequeDate)
+        root.put("bankName", bankName)
+        root.put("bankIfsc", bankIfsc)
+        root.put("bankAccountHolder", bankAccountHolder)
+        root.put("bankNameDetail", bankNameDetail)
+        root.put("memoNumber", memoNumber)
+        root.put("branchName", branchName)
+        root.put("transportName", transportName)
+        root.put("transportVehicle", transportVehicle)
+        root.put("transportLrNo", transportLrNo)
+        root.put("transportGstin", transportGstin)
+        root.put("transportDestination", transportDestination)
+        root.put("saleReferenceNo", saleReferenceNo)
+        root.put("saleOtherReferences", saleOtherReferences)
+        root.put("financialAmount", financialAmount)
+        root.put("directAmountText", directAmountText)
+        root.put("partyId", selectedParty?.id ?: "")
+        root.put("savedAttachmentPath", savedAttachmentPath ?: "")
+        val itemsArray = JSONArray()
+        lineItems.forEach { item ->
+            itemsArray.put(JSONObject().apply {
+                put("id", item.id); put("productId", item.productId)
+                put("productName", item.productName); put("hsnCode", item.hsnCode)
+                put("qty", item.qty); put("unit", item.unit); put("rate", item.rate)
+                put("discount", item.discount); put("discountType", item.discountType)
+                put("taxableAmount", item.taxableAmount); put("gstRate", item.gstRate)
+                put("cgstAmount", item.cgstAmount); put("sgstAmount", item.sgstAmount)
+                put("igstAmount", item.igstAmount); put("totalAmount", item.totalAmount)
+                put("financialYearCode", item.financialYearCode)
+            })
+        }
+        root.put("lineItems", itemsArray)
+        val chargesArray = JSONArray()
+        additionalCharges.forEachIndexed { index, charge ->
+            chargesArray.put(JSONObject().apply {
+                put("label", charge.label); put("amount", charge.amount)
+                put("isTaxable", charge.isTaxable); put("gstRate", charge.gstRate)
+                put("gstAmount", charge.gstAmount)
+                put("rowId", chargeRowIds.getOrNull(index) ?: "")
+                put(
+                    "amountText",
+                    chargeRowIds.getOrNull(index)?.let { chargeAmountTexts[it] } ?: "")
+            })
+        }
+        root.put("additionalCharges", chargesArray)
+        val journalArray = JSONArray()
+        journalRows.forEach { row ->
+            journalArray.put(JSONObject().apply {
+                put("accountHead", row.accountHead); put("debitText", row.debitText)
+                put("creditText", row.creditText)
+            })
+        }
+        root.put("journalRows", journalArray)
+        val checksObject = JSONObject()
+        pendingInvoiceChecks.forEach { (invoiceId, checked) ->
+            checksObject.put(
+                invoiceId,
+                checked
+            )
+        }
+        root.put("pendingInvoiceChecks", checksObject)
+        return root.toString()
+    }
+
+    LaunchedEffect(Unit) {
+        if (isEditMode) return@LaunchedEffect
+        val raw = withContext(Dispatchers.IO) { com.mavo.app.services.DraftStore.read(context) }
+            ?: return@LaunchedEffect
+        runCatching {
+            val draft = JSONObject(raw)
+            selectedType = draft.optString("selectedType", selectedType)
+            voucherNo = draft.optString("voucherNo")
+            if (voucherNo.isNotBlank()) voucherNoTouched = true
+            voucherDate = draft.optLong("voucherDate", voucherDate)
+            dateText = Utils.formatDate(voucherDate)
+            formStep = draft.optInt("formStep", 1).coerceIn(1, 3)
+            paymentMode = draft.optString("paymentMode", paymentMode)
+            financialCategory = draft.optString("financialCategory")
+            partialAmountPaidText = draft.optString("partialAmountPaidText")
+            partialPaymentSubmode = draft.optString("partialPaymentSubmode", partialPaymentSubmode)
+            creditDueDateText = draft.optString("creditDueDateText")
+            isAdvanceReceipt = draft.optBoolean("isAdvanceReceipt")
+            advanceForText = draft.optString("advanceForText")
+            narration = draft.optString("narration")
+            returnReason = draft.optString("returnReason", returnReason)
+            selectedSourceVoucherId = draft.optString("selectedSourceVoucherId").ifBlank { null }
+            chequeNo = draft.optString("chequeNo")
+            chequeDate = draft.optLong("chequeDate", chequeDate)
+            bankName = draft.optString("bankName")
+            bankIfsc = draft.optString("bankIfsc")
+            bankAccountHolder = draft.optString("bankAccountHolder")
+            bankNameDetail = draft.optString("bankNameDetail")
+            memoNumber = draft.optString("memoNumber")
+            branchName = draft.optString("branchName")
+            transportName = draft.optString("transportName")
+            transportVehicle = draft.optString("transportVehicle")
+            transportLrNo = draft.optString("transportLrNo")
+            transportGstin = draft.optString("transportGstin")
+            transportDestination = draft.optString("transportDestination")
+            saleReferenceNo = draft.optString("saleReferenceNo")
+            saleOtherReferences = draft.optString("saleOtherReferences")
+            financialAmount = draft.optDouble("financialAmount", 0.0)
+            directAmountText = draft.optString("directAmountText")
+            // Reuse the loaded-voucher party resolution effect (fires when parties load).
+            loadedVoucherPartyId = draft.optString("partyId").ifBlank { null }
+            savedAttachmentPath = draft.optString("savedAttachmentPath").ifBlank { null }
+            attachmentName = savedAttachmentPath?.let { File(it).name }.orEmpty()
+            val itemsArray = draft.optJSONArray("lineItems")
+            if (itemsArray != null) {
+                lineItems.clear()
+                for (i in 0 until itemsArray.length()) {
+                    val item = itemsArray.optJSONObject(i) ?: continue
+                    lineItems.add(
+                        VoucherItem(
+                            id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            voucherId = "",
+                            productId = item.optString("productId"),
+                            productName = item.optString("productName"),
+                            hsnCode = item.optString("hsnCode"),
+                            qty = item.optDouble("qty"),
+                            unit = item.optString("unit"),
+                            rate = item.optDouble("rate"),
+                            discount = item.optDouble("discount"),
+                            discountType = item.optString("discountType", "PERCENT"),
+                            taxableAmount = item.optDouble("taxableAmount"),
+                            gstRate = item.optDouble("gstRate"),
+                            cgstAmount = item.optDouble("cgstAmount"),
+                            sgstAmount = item.optDouble("sgstAmount"),
+                            igstAmount = item.optDouble("igstAmount"),
+                            totalAmount = item.optDouble("totalAmount"),
+                            financialYearCode = item.optString(
+                                "financialYearCode",
+                                com.mavo.app.data.FinancialYearUtils.currentFinancialYearCode()
+                            )
+                        )
+                    )
+                }
+            }
+            val chargesArray = draft.optJSONArray("additionalCharges")
+            if (chargesArray != null) {
+                additionalCharges.clear(); chargeRowIds.clear(); chargeAmountTexts.clear()
+                for (i in 0 until chargesArray.length()) {
+                    val charge = chargesArray.optJSONObject(i) ?: continue
+                    additionalCharges.add(
+                        AdditionalCharge(
+                            label = charge.optString("label"),
+                            amount = charge.optDouble("amount"),
+                            isTaxable = charge.optBoolean("isTaxable"),
+                            gstRate = charge.optDouble("gstRate"),
+                            gstAmount = charge.optDouble("gstAmount")
+                        )
+                    )
+                    val rowId = charge.optString("rowId").ifBlank { UUID.randomUUID().toString() }
+                    chargeRowIds.add(rowId)
+                    chargeAmountTexts[rowId] = charge.optString("amountText")
+                }
+            }
+            val journalArray = draft.optJSONArray("journalRows")
+            if (journalArray != null && journalArray.length() > 0) {
+                journalRows.clear()
+                for (i in 0 until journalArray.length()) {
+                    val row = journalArray.optJSONObject(i) ?: continue
+                    journalRows.add(
+                        JournalUiRow(
+                            accountHead = row.optString("accountHead"),
+                            debitText = row.optString("debitText"),
+                            creditText = row.optString("creditText")
+                        )
+                    )
+                }
+            }
+            val checksObject = draft.optJSONObject("pendingInvoiceChecks")
+            if (checksObject != null) {
+                pendingInvoiceChecks.clear()
+                checksObject.keys().forEach { invoiceId ->
+                    pendingInvoiceChecks[invoiceId] = checksObject.optBoolean(invoiceId)
+                }
+            }
+            step = 2
+        }
+    }
+
+    // Flush at most every 5s while dirty and changed: bounds crash loss to ~5s
+    // of typing without a disk write per keystroke (battery/flash wear).
+    LaunchedEffect(isEditMode) {
+        if (isEditMode) return@LaunchedEffect
+        var lastWritten: String? = null
+        while (true) {
+            delay(5_000)
+            if (draftSuppressed || !isDraftDirty()) continue
+            val snapshot = runCatching { draftSnapshotJson() }.getOrNull() ?: continue
+            if (snapshot == lastWritten) continue
+            lastWritten = snapshot
+            withContext(Dispatchers.IO) {
+                runCatching { com.mavo.app.services.DraftStore.write(context, snapshot) }
+            }
+        }
+    }
+
+    // Flush immediately when leaving the foreground: the system may kill the
+    // cached process seconds later with no further chance to write.
+    val draftLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(draftLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE && !isEditMode && !draftSuppressed && isDraftDirty()) {
+                val snapshot = runCatching { draftSnapshotJson() }.getOrNull()
+                if (snapshot != null) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        runCatching { com.mavo.app.services.DraftStore.write(context, snapshot) }
+                    }
+                }
+            }
+        }
+        draftLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { draftLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Load existing data if editing (suspend DAO read so process death restores cleanly)
     LaunchedEffect(voucherId) {
@@ -1420,6 +1680,8 @@ fun NewVoucherScreen(
                 lines = lines,
                 onSuccess = {
                     isSaving = false
+                    draftSuppressed = true
+                    com.mavo.app.services.DraftStore.clear(context)
                     onNavigateBack()
                 },
                 onError = { error ->
@@ -1559,6 +1821,8 @@ fun NewVoucherScreen(
                 allocations = intendedAllocations,
                 onSuccess = {
                     isSaving = false
+                    draftSuppressed = true
+                    com.mavo.app.services.DraftStore.clear(context)
                     val completeSaveFlow = {
                         if (shouldPrint) {
                             printedVoucherId = finalId
@@ -1812,7 +2076,7 @@ fun NewVoucherScreen(
     } else {
         // Step 2: Main Entry layout
         if (selectedType == "BILLS_RECEIVABLE") {
-            val billsReceivable by viewModel.billsReceivable.collectAsState()
+            val billsReceivable by viewModel.billsReceivable.collectAsStateWithLifecycle()
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
@@ -1973,7 +2237,7 @@ fun NewVoucherScreen(
             }
         } else {
         val listState = rememberLazyListState()
-        val financialYearState by viewModel.financialYear.collectAsState()
+            val financialYearState by viewModel.financialYear.collectAsStateWithLifecycle()
         val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: financialYearState
         // ponytail: wizard chrome only — list/detail screens keep voucherTypeLabel wording.
         val wizardName = when (selectedType) {

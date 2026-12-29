@@ -54,7 +54,9 @@ class UiDataCacheTest {
 
     @Test
     fun keepsFinancialYearSnapshotsIsolated() {
-        val cache = UiDataCache<List<String>>()
+        // Explicit capacity: the production default is 1 (RAM bound — see
+        // UiDataCache), this test pins per-year isolation semantics only.
+        val cache = UiDataCache<List<String>>(maxEntries = 3)
         val currentYear = UiDataKey("vouchers", "2025-26")
         val priorYear = UiDataKey("vouchers", "2024-25")
 
