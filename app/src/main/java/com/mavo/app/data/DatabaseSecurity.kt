@@ -36,6 +36,10 @@ object DatabaseKeyManager {
     private const val KEY_WRAPPED_RAW_KEY = "db_raw_key_wrapped"
     private const val KEY_RAW_KEY_IV = "db_raw_key_iv"
     private const val KEY_RAW_KEY_SALT = "db_raw_key_salt"
+    private const val KEY_RAW_KEY_WRAPPED_PREFIX = "db_raw_key_wrapped_"
+    private const val KEY_RAW_KEY_IV_PREFIX = "db_raw_key_iv_"
+    private const val KEY_RAW_KEY_SALT_PREFIX = "db_raw_key_salt_"
+    private const val PRIMARY_DB_NAME = "Mavo.db"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val MASTER_KEY_ALIAS = "mavo_db_master_key_v1"
     private const val KEY_BYTES = 32
@@ -49,10 +53,39 @@ object DatabaseKeyManager {
     fun getOrCreatePassphraseBytes(context: Context): ByteArray =
         getOrCreatePassphraseString(context).toByteArray(Charsets.UTF_8)
 
+    internal fun rawKeyPrefKeys(dbFileName: String): Triple<String, String, String> {
+        val safeName = dbFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return Triple(
+            "$KEY_RAW_KEY_SALT_PREFIX$safeName",
+            "$KEY_RAW_KEY_WRAPPED_PREFIX$safeName",
+            "$KEY_RAW_KEY_IV_PREFIX$safeName"
+        )
+    }
+
+    internal fun wrapWithMasterKey(context: Context, plainBytes: ByteArray): Pair<String, String> =
+        synchronized(lock) {
+            val masterKey = getOrCreateMasterKey(context.applicationContext)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, masterKey)
+            val encrypted = cipher.doFinal(plainBytes)
+            Base64.encodeToString(encrypted, Base64.NO_WRAP) to
+                    Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        }
+
+    internal fun unwrapWithMasterKey(
+        context: Context,
+        wrappedB64: String,
+        ivB64: String
+    ): ByteArray = synchronized(lock) {
+        val masterKey = getOrCreateMasterKey(context.applicationContext)
+        decryptWithMasterKey(masterKey, wrappedB64, ivB64)
+    }
+
     /**
      * Returns SQLCipher's exact derived 256-bit raw key (`x'<64-hex>'`) wrapped in
      * the same Keystore AES-256-GCM master key so pooled WAL connections skip
      * repeating 256k PBKDF2-HMAC-SHA512 iterations on every cold start.
+     * Cached per database filename so secondary/tertiary/archive DBs never thrash.
      * Falls back to the passphrase whenever the DB is new, unverified, or its salt changed.
      */
     internal fun getOpenKeyBytes(context: Context, dbFile: File?): ByteArray {
@@ -64,12 +97,14 @@ object DatabaseKeyManager {
         val salt = readDbSalt(dbFile) ?: return getOrCreatePassphraseBytes(context)
         val saltHex = salt.toLowerHex()
         val appContext = context.applicationContext
+        val (saltKey, wrappedKey, ivKey) = rawKeyPrefKeys(dbFile.name)
+        val isPrimaryDb = dbFile.name == PRIMARY_DB_NAME
         synchronized(lock) {
             val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val masterKey = getOrCreateMasterKey(appContext)
-            val cachedSalt = prefs.getString(KEY_RAW_KEY_SALT, null)
-            val cachedWrapped = prefs.getString(KEY_WRAPPED_RAW_KEY, null)
-            val cachedIv = prefs.getString(KEY_RAW_KEY_IV, null)
+            val cachedSalt = prefs.getString(saltKey, null)
+            val cachedWrapped = prefs.getString(wrappedKey, null)
+            val cachedIv = prefs.getString(ivKey, null)
             if (cachedSalt == saltHex && !cachedWrapped.isNullOrBlank() && !cachedIv.isNullOrBlank()) {
                 val cached = runCatching {
                     decryptWithMasterKey(masterKey, cachedWrapped, cachedIv)
@@ -80,6 +115,32 @@ object DatabaseKeyManager {
                 cached?.fill(0)
             }
 
+            // Legacy single-slot migration for Mavo.db.
+            if (isPrimaryDb) {
+                val legacySalt = prefs.getString(KEY_RAW_KEY_SALT, null)
+                val legacyWrapped = prefs.getString(KEY_WRAPPED_RAW_KEY, null)
+                val legacyIv = prefs.getString(KEY_RAW_KEY_IV, null)
+                if (legacySalt == saltHex && !legacyWrapped.isNullOrBlank() && !legacyIv.isNullOrBlank()) {
+                    val legacy = runCatching {
+                        decryptWithMasterKey(masterKey, legacyWrapped, legacyIv)
+                    }.getOrNull()
+                    if (legacy != null && isValidRawKeySpec(legacy)) {
+                        runCatching {
+                            prefs.edit()
+                                .putString(saltKey, legacySalt)
+                                .putString(wrappedKey, legacyWrapped)
+                                .putString(ivKey, legacyIv)
+                                .remove(KEY_RAW_KEY_SALT)
+                                .remove(KEY_WRAPPED_RAW_KEY)
+                                .remove(KEY_RAW_KEY_IV)
+                                .apply()
+                        }
+                        return legacy
+                    }
+                    legacy?.fill(0)
+                }
+            }
+
             val passphrase = getOrCreatePassphraseStringLocked(appContext, prefs, masterKey)
             val derived = deriveRawKeySpec(passphrase, salt)
             if (derived != null && verifyRawKeyOpensDb(dbFile, derived)) {
@@ -87,20 +148,36 @@ object DatabaseKeyManager {
                     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                     cipher.init(Cipher.ENCRYPT_MODE, masterKey)
                     val encrypted = cipher.doFinal(derived)
-                    prefs.edit()
-                        .putString(KEY_RAW_KEY_SALT, saltHex)
+                    val editor = prefs.edit()
+                        .putString(saltKey, saltHex)
                         .putString(
-                            KEY_WRAPPED_RAW_KEY,
+                            wrappedKey,
                             Base64.encodeToString(encrypted, Base64.NO_WRAP)
                         )
-                        .putString(KEY_RAW_KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-                        .apply()
+                        .putString(ivKey, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                    if (isPrimaryDb) {
+                        editor.remove(KEY_RAW_KEY_SALT)
+                            .remove(KEY_WRAPPED_RAW_KEY)
+                            .remove(KEY_RAW_KEY_IV)
+                    }
+                    editor.apply()
                 }
                 return derived
             }
             derived?.fill(0)
             return passphrase.toByteArray(Charsets.UTF_8)
         }
+    }
+
+    internal fun clearCachedRawKey(context: Context, dbFileName: String) = synchronized(lock) {
+        val prefs =
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val (saltKey, wrappedKey, ivKey) = rawKeyPrefKeys(dbFileName)
+        prefs.edit()
+            .remove(saltKey)
+            .remove(wrappedKey)
+            .remove(ivKey)
+            .apply()
     }
 
     internal fun getOrCreatePassphraseString(context: Context): String = synchronized(lock) {
@@ -361,10 +438,17 @@ object SqlCipherSupport {
      * and restored on any new device, iOS, macOS, Windows, or Linux install.
      */
     fun exportPortableSnapshot(context: Context, outputFile: File) {
+        exportPortableSnapshot(context, context.getDatabasePath("Mavo.db"), outputFile)
+    }
+
+    /**
+     * Exports a portable, single-file unencrypted SQLite snapshot from any
+     * SQLCipher-encrypted database file (e.g. `Mavo.db`, `mavo_ops.db`, `archive_<FY>.db`).
+     */
+    fun exportPortableSnapshot(context: Context, dbFile: File, outputFile: File) {
         ensureLoaded()
-        val dbFile = context.getDatabasePath("Mavo.db")
-        if (!dbFile.exists()) throw IOException("Database file not found.")
-        val passphraseBytes = DatabaseKeyManager.getOrCreatePassphraseBytes(context)
+        if (!dbFile.exists()) throw IOException("Database file not found: ${dbFile.name}")
+        val keyBytes = DatabaseKeyManager.getOpenKeyBytes(context, dbFile)
         outputFile.delete()
         try {
             if (isPlaintextSqlite(dbFile)) {
@@ -373,7 +457,7 @@ object SqlCipherSupport {
             }
             val encryptedDb = SQLiteDatabase.openDatabase(
                 dbFile.absolutePath,
-                passphraseBytes,
+                keyBytes,
                 null,
                 SQLiteDatabase.OPEN_READWRITE,
                 null,
@@ -402,7 +486,41 @@ object SqlCipherSupport {
             }
             verifyPlaintextVersion(outputFile, userVersion)
         } finally {
-            passphraseBytes.fill(0)
+            keyBytes.fill(0)
+        }
+    }
+
+    /**
+     * Verifies `PRAGMA integrity_check == "ok"` on a SQLCipher-encrypted database file
+     * using this device's [DatabaseKeyManager].
+     */
+    fun verifyEncryptedDatabaseReadable(context: Context, dbFile: File): Boolean {
+        if (!dbFile.exists() || dbFile.length() == 0L) return false
+        return try {
+            ensureLoaded()
+            val keyBytes = DatabaseKeyManager.getOpenKeyBytes(context, dbFile)
+            try {
+                val db = SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    keyBytes,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY,
+                    null,
+                    null
+                )
+                try {
+                    db.rawQuery("PRAGMA integrity_check", null).use { c ->
+                        c.count == 1 && c.moveToFirst() &&
+                                c.getString(0).equals("ok", ignoreCase = true)
+                    }
+                } finally {
+                    db.close()
+                }
+            } finally {
+                keyBytes.fill(0)
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 

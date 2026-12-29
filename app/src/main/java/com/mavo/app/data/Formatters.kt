@@ -2,8 +2,7 @@ package com.mavo.app.data
 
 import android.content.Context
 import android.net.Uri
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.ParsePosition
@@ -321,19 +320,28 @@ fun copyUriToInternalStorage(
     uri: Uri,
     fileName: String
 ): String? {
-    val dir = File(context.filesDir, "Mavo")
-    dir.mkdirs()
-    val destFile = File(dir, fileName)
     return try {
         val input = context.contentResolver.openInputStream(uri) ?: return null
-        input.use { src ->
-            FileOutputStream(destFile).use { output ->
-                src.copyTo(output)
-            }
+        val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        val ref = input.use { src ->
+            com.mavo.app.data.storage.EncryptedFileVault.store(
+                context = context,
+                logicalPath = fileName,
+                input = src,
+                originalName = fileName,
+                mimeType = mimeType
+            )
         }
-        destFile.absolutePath
+        // Index asynchronously into disposable mavo_ops.db without blocking callers.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.mavo.app.data.storage.EncryptedFileVault.indexIntoOpsDatabase(
+                context = context.applicationContext,
+                ref = ref,
+                legacyPlaintext = false
+            )
+        }
+        ref.token
     } catch (e: Exception) {
-        destFile.delete()
         e.printStackTrace()
         null
     }

@@ -18,6 +18,12 @@
         <exclude
             domain="file"
             path="crash_logs/" />
+        <exclude
+            domain="file"
+            path="vault/" />
+        <exclude
+            domain="file"
+            path="drafts/" />
     </cloud-backup>
     <device-transfer>
         <!-- Exclude all databases, preferences, datastore, and crash logs from device-to-device transfer -->
@@ -33,5 +39,11 @@
         <exclude
             domain="file"
             path="crash_logs/" />
+        <exclude
+            domain="file"
+            path="vault/" />
+        <exclude
+            domain="file"
+            path="drafts/" />
     </device-transfer>
 </data-extraction-rules>

@@ -939,6 +939,237 @@ object CsvTransferManager {
         importer.importAll(tables)
     }
 
+    data class StagedImportSummary(
+        val batchId: String,
+        val sourceFileName: String,
+        val totalRows: Int,
+        val validRows: Int,
+        val errorRows: Int,
+        val errors: List<String>
+    )
+
+    /**
+     * Parses a CSV/XLSX import into `mavo_staging.db` (`import_batches` + `import_rows`),
+     * validates each row, and returns a summary before touching `Mavo.db`.
+     */
+    suspend fun stageImportFile(
+        context: Context,
+        uri: Uri,
+        financialYearCode: String,
+        validator: (sheetName: String, headers: List<String>, row: List<String>) -> String? = ::defaultValidateImportRow
+    ): StagedImportSummary = withContext(Dispatchers.IO) {
+        val displayName = queryDisplayName(context, uri) ?: "import"
+        val rawBytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0L
+            while (true) {
+                val n = stream.read(buf)
+                if (n <= 0) break
+                total += n
+                require(total <= MAX_IMPORT_FILE_BYTES) { "Import file exceeds 25 MiB limit." }
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        } ?: throw IllegalArgumentException("Could not read the selected file.")
+        val sha256 = com.mavo.app.data.storage.EncryptedFileVault.sha256Hex(rawBytes)
+        val (sourceLabel, tables, _) = readTablesStream(
+            BufferedInputStream(ByteArrayInputStream(rawBytes)),
+            displayName
+        )
+        stageImportTables(
+            context = context,
+            sourceFileName = sourceLabel.ifBlank { displayName },
+            sourceSha256 = sha256,
+            format = if (displayName.endsWith(".xlsx", ignoreCase = true)) "XLSX" else "CSV",
+            financialYearCode = financialYearCode,
+            tables = tables,
+            validator = validator
+        )
+    }
+
+    /** Internal/testable staging entrypoint operating on already-parsed sheets. */
+    internal suspend fun stageImportTables(
+        context: Context,
+        sourceFileName: String,
+        sourceSha256: String,
+        format: String,
+        financialYearCode: String,
+        tables: List<XlsxSupport.SheetData>,
+        validator: (sheetName: String, headers: List<String>, row: List<String>) -> String? = ::defaultValidateImportRow
+    ): StagedImportSummary = withContext(Dispatchers.IO) {
+        val staging = com.mavo.app.data.storage.StagingDatabase.getDatabase(context)
+        val batchId = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val stagedRows = mutableListOf<com.mavo.app.data.storage.ImportRowEntity>()
+        val errorSamples = mutableListOf<String>()
+        var validCount = 0
+        var errorCount = 0
+
+        // SheetData.rows holds the header row at index 0 followed by data rows.
+        tables.forEach { sheet ->
+            val headers = sheet.rows.firstOrNull().orEmpty()
+            if (headers.isEmpty()) return@forEach
+            val headerJson = org.json.JSONArray(headers).toString()
+            stagedRows += com.mavo.app.data.storage.ImportRowEntity(
+                batchId = batchId,
+                sheetName = sheet.name,
+                rowIndex = -1,
+                rawJson = headerJson,
+                status = com.mavo.app.data.storage.ImportRowStatus.VALID
+            )
+            sheet.rows.drop(1).forEachIndexed { idx, row ->
+                val error = validator(sheet.name, headers, row)
+                val rowJson = org.json.JSONArray(row).toString()
+                if (error == null) {
+                    validCount++
+                } else {
+                    errorCount++
+                    if (errorSamples.size < 25) {
+                        errorSamples += "${sheet.name}#${idx + 1}: $error"
+                    }
+                }
+                stagedRows += com.mavo.app.data.storage.ImportRowEntity(
+                    batchId = batchId,
+                    sheetName = sheet.name,
+                    rowIndex = idx,
+                    rawJson = rowJson,
+                    validationError = error,
+                    status = if (error == null) {
+                        com.mavo.app.data.storage.ImportRowStatus.VALID
+                    } else {
+                        com.mavo.app.data.storage.ImportRowStatus.ERROR
+                    }
+                )
+            }
+        }
+
+        val totalDataRows = validCount + errorCount
+        val batchStatus = when {
+            totalDataRows == 0 -> com.mavo.app.data.storage.ImportBatchStatus.FAILED
+            else -> com.mavo.app.data.storage.ImportBatchStatus.VALIDATED
+        }
+        staging.importBatchDao().upsert(
+            com.mavo.app.data.storage.ImportBatchEntity(
+                batchId = batchId,
+                sourceFileName = sourceFileName,
+                sourceSha256 = sourceSha256,
+                format = format,
+                financialYearCode = financialYearCode,
+                status = batchStatus,
+                totalRows = totalDataRows,
+                validRows = validCount,
+                errorRows = errorCount,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        if (stagedRows.isNotEmpty()) {
+            staging.importRowDao().insertAll(stagedRows)
+        }
+        StagedImportSummary(
+            batchId = batchId,
+            sourceFileName = sourceFileName,
+            totalRows = totalDataRows,
+            validRows = validCount,
+            errorRows = errorCount,
+            errors = errorSamples
+        )
+    }
+
+    /**
+     * Commits ONLY validated rows from a staged batch into `Mavo.db` inside a single
+     * Room transaction via the existing [Importer], marks the batch `COMMITTED`,
+     * purges staged rows, and checkpoints `mavo_staging.db`.
+     */
+    suspend fun commitStagedBatch(
+        context: Context,
+        batchId: String,
+        targetDb: AppDatabase = AppDatabase.getDatabase(context),
+        onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
+    ): ImportSummary = withContext(Dispatchers.IO) {
+        val staging = com.mavo.app.data.storage.StagingDatabase.getDatabase(context)
+        val batch = staging.importBatchDao().getById(batchId)
+            ?: throw IllegalArgumentException("Staged import batch not found: $batchId")
+        val validRows = staging.importRowDao().getRowsByStatus(
+            batchId,
+            com.mavo.app.data.storage.ImportRowStatus.VALID
+        )
+        val bySheet = validRows.groupBy { it.sheetName }
+        val sheets = bySheet.mapNotNull { (sheetName, rows) ->
+            val headerRow = rows.firstOrNull { it.rowIndex == -1 } ?: return@mapNotNull null
+            val headers = jsonArrayToList(headerRow.rawJson)
+            val dataRows = rows.filter { it.rowIndex >= 0 }
+                .sortedBy { it.rowIndex }
+                .map { jsonArrayToList(it.rawJson) }
+            if (dataRows.isEmpty()) return@mapNotNull null
+            XlsxSupport.SheetData(name = sheetName, rows = listOf(headers) + dataRows)
+        }
+
+        val summary = targetDb.withTransaction {
+            val importer = Importer(
+                targetDb,
+                batch.financialYearCode,
+                onProgress,
+                emptyList(),
+                batch.sourceFileName
+            )
+            importer.importAll(sheets)
+        }
+        staging.importBatchDao().updateStatus(
+            batchId = batchId,
+            status = com.mavo.app.data.storage.ImportBatchStatus.COMMITTED,
+            validRows = batch.validRows,
+            errorRows = batch.errorRows,
+            updatedAt = System.currentTimeMillis()
+        )
+        staging.importRowDao().deleteForBatch(batchId)
+        com.mavo.app.data.storage.StagingDatabase.checkpointAndVacuum(context)
+        summary
+    }
+
+    private fun jsonArrayToList(raw: String): List<String> {
+        val arr = org.json.JSONArray(raw)
+        return List(arr.length()) { idx -> arr.optString(idx, "") }
+    }
+
+    private fun defaultValidateImportRow(
+        sheetName: String,
+        headers: List<String>,
+        row: List<String>
+    ): String? {
+        if (row.all { it.isBlank() }) return "Blank row"
+        val index = headers.mapIndexed { i, h -> TransferParsing.normalizeHeader(h) to i }.toMap()
+        val sheetKey = sheetName.lowercase(Locale.ENGLISH)
+        // Check amount fields parse cleanly when non-blank.
+        for (key in listOf(
+            "netamount",
+            "taxableamount",
+            "cgst",
+            "sgst",
+            "igst",
+            "amount",
+            "rate",
+            "salerate",
+            "purchaserate",
+            "openingbalance"
+        )) {
+            val idx = index[key] ?: continue
+            val cell = row.getOrNull(idx)?.trim().orEmpty()
+            if (cell.isNotBlank() && TransferParsing.parseAmountOrNull(cell) == null) {
+                return "Invalid number in $key: '$cell'"
+            }
+        }
+        // Require non-blank party/product name when importing master sheets.
+        if (sheetKey.contains("part") || sheetKey.contains("product")) {
+            val nameIdx = index["name"] ?: index["partyname"] ?: index["productname"]
+            if (nameIdx != null && row.getOrNull(nameIdx).isNullOrBlank()) {
+                return "Missing required name"
+            }
+        }
+        return null
+    }
+
     private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
         context.contentResolver.query(
             uri,

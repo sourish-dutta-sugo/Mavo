@@ -244,34 +244,36 @@ object InvoiceGenerator {
         voucherId: String
     ): InvoiceRenderBundle? {
         val documentData = loadInvoiceDocumentData(context, voucherId) ?: return null
-        val document = buildInvoiceDocument(documentData)
+        val renderProfile = materializeProfileImagesForRender(context, documentData.profile)
+        val effectiveData = documentData.copy(profile = renderProfile)
+        val document = buildInvoiceDocument(effectiveData)
         validateInvoiceDocument(document)
 
         // Get the document type from voucher type
-        val documentType = DocumentType.fromVoucherType(documentData.voucher.type)
+        val documentType = DocumentType.fromVoucherType(effectiveData.voucher.type)
 
         // Check if we have a registered generator for this document type
         if (DocumentGeneratorRegistry.hasGenerator(documentType)) {
             // Use the document-specific generator
             val generator = DocumentGeneratorRegistry.getGenerator(documentType)
             val html = generator.generateHtml(
-                voucher = documentData.voucher,
-                items = documentData.items,
-                business = documentData.profile,
-                party = documentData.party,
-                extras = documentData.extras
+                voucher = effectiveData.voucher,
+                items = effectiveData.items,
+                business = effectiveData.profile,
+                party = effectiveData.party,
+                extras = effectiveData.extras
             )
             val fileName = generator.getExportFileName(
-                documentData.voucher,
-                documentData.voucher.financialYearCode
+                effectiveData.voucher,
+                effectiveData.voucher.financialYearCode
             )
             val cacheKey = sha256("${document.voucherId}|${document.invoiceNumber}|$html")
 
             return InvoiceRenderBundle(
                 document = document.copy(
                     displayTitle = generator.getDocumentTitle(
-                        documentData.voucher,
-                        documentData.profile
+                        effectiveData.voucher,
+                        effectiveData.profile
                     )
                 ),
                 html = html,
@@ -370,6 +372,44 @@ object InvoiceGenerator {
         return buildInvoiceHtml(document)
     }
 
+    /**
+     * Decrypts vault-backed logo/signature into `cacheDir/mavo-invoice-render/` so
+     * WebView HTML rendering can load them via `file://`. Cleaned up after PDF/print.
+     */
+    internal fun materializeProfileImagesForRender(
+        context: Context,
+        profile: BusinessProfile
+    ): BusinessProfile {
+        val logo = profile.logoPath?.let { path ->
+            com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                context = context,
+                pathOrToken = path,
+                cacheSubDir = "mavo-invoice-render",
+                fileNameHint = "render_logo"
+            )?.absolutePath ?: path
+        }
+        val sig = profile.signaturePath?.let { path ->
+            com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                context = context,
+                pathOrToken = path,
+                cacheSubDir = "mavo-invoice-render",
+                fileNameHint = "render_signature"
+            )?.absolutePath ?: path
+        }
+        return profile.copy(logoPath = logo, signaturePath = sig)
+    }
+
+    /** Deletes temporary decrypted logo/signature files from `cacheDir/mavo-invoice-render/`. */
+    internal fun cleanupDecryptedRenderImages(context: Context) {
+        val cacheDir = File(context.cacheDir, "mavo-invoice-render")
+        if (!cacheDir.exists()) return
+        cacheDir.listFiles { f ->
+            f.isFile && (f.name.startsWith("render_logo") || f.name.startsWith("render_signature") || f.name.startsWith(
+                "blob_"
+            ))
+        }?.forEach { it.delete() }
+    }
+
     suspend fun renderBundleToPdf(
         context: Context,
         bundle: InvoiceRenderBundle
@@ -393,6 +433,8 @@ object InvoiceGenerator {
         } catch (e: Exception) {
             tmpFile.delete()
             throw e
+        } finally {
+            cleanupDecryptedRenderImages(context)
         }
         // Keep cache bounded to the 20 most recent PDFs.
         cacheDir.listFiles { f -> f.isFile && f.extension == "pdf" }

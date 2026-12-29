@@ -937,8 +937,17 @@ fun BusinessProfileSettingsSection(
                                     }
                                 }
 
-                                val logoFile = logoPath?.let { java.io.File(it) }
-                                if (logoFile != null && logoFile.exists()) {
+                                val logoExists = !logoPath.isNullOrBlank() &&
+                                        com.mavo.app.data.storage.EncryptedFileVault.exists(
+                                            context,
+                                            logoPath
+                                        )
+                                val logoName =
+                                    com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                                        logoPath
+                                    )
+                                val logoExt = logoName.substringAfterLast('.', "")
+                                if (logoExists) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -948,7 +957,7 @@ fun BusinessProfileSettingsSection(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
-                                        if (logoFile.extension.equals("pdf", ignoreCase = true)) {
+                                        if (logoExt.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(8.dp),
@@ -965,7 +974,7 @@ fun BusinessProfileSettingsSection(
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = logoFile.name,
+                                                    text = logoName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -979,8 +988,21 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
+                                            val logoModel = remember(logoPath) {
+                                                if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                        logoPath
+                                                    )
+                                                ) {
+                                                    com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                        context,
+                                                        logoPath
+                                                    )
+                                                } else {
+                                                    logoPath?.let { java.io.File(it) }
+                                                }
+                                            }
                                             AsyncImage(
-                                                model = logoFile,
+                                                model = logoModel,
                                                 contentDescription = "Logo Preview",
                                                 modifier = Modifier
                                                     .size(56.dp)
@@ -990,7 +1012,7 @@ fun BusinessProfileSettingsSection(
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = logoFile.name,
+                                                    text = logoName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -1076,8 +1098,17 @@ fun BusinessProfileSettingsSection(
                                     }
                                 }
 
-                                val sigFile = uploadedSignaturePath?.let { java.io.File(it) }
-                                if (sigFile != null && sigFile.exists()) {
+                                val sigExists = !uploadedSignaturePath.isNullOrBlank() &&
+                                        com.mavo.app.data.storage.EncryptedFileVault.exists(
+                                            context,
+                                            uploadedSignaturePath
+                                        )
+                                val sigName =
+                                    com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                                        uploadedSignaturePath
+                                    )
+                                val sigExt = sigName.substringAfterLast('.', "")
+                                if (sigExists) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1087,7 +1118,7 @@ fun BusinessProfileSettingsSection(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
-                                        if (sigFile.extension.equals("pdf", ignoreCase = true)) {
+                                        if (sigExt.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(8.dp),
@@ -1104,7 +1135,7 @@ fun BusinessProfileSettingsSection(
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = sigFile.name,
+                                                    text = sigName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -1118,8 +1149,21 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
+                                            val sigModel = remember(uploadedSignaturePath) {
+                                                if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                        uploadedSignaturePath
+                                                    )
+                                                ) {
+                                                    com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                        context,
+                                                        uploadedSignaturePath
+                                                    )
+                                                } else {
+                                                    uploadedSignaturePath?.let { java.io.File(it) }
+                                                }
+                                            }
                                             AsyncImage(
-                                                model = sigFile,
+                                                model = sigModel,
                                                 contentDescription = "Signature Preview",
                                                 modifier = Modifier
                                                     .height(56.dp)
@@ -1130,7 +1174,7 @@ fun BusinessProfileSettingsSection(
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = sigFile.name,
+                                                    text = sigName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,

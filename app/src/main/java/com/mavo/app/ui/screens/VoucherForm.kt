@@ -732,7 +732,9 @@ fun NewVoucherScreen(
             // Reuse the loaded-voucher party resolution effect (fires when parties load).
             loadedVoucherPartyId = draft.optString("partyId").ifBlank { null }
             savedAttachmentPath = draft.optString("savedAttachmentPath").ifBlank { null }
-            attachmentName = savedAttachmentPath?.let { File(it).name }.orEmpty()
+            attachmentName = savedAttachmentPath?.let {
+                com.mavo.app.data.storage.EncryptedFileVault.displayName(it)
+            }.orEmpty()
             val itemsArray = draft.optJSONArray("lineItems")
             if (itemsArray != null) {
                 lineItems.clear()
@@ -870,7 +872,9 @@ fun NewVoucherScreen(
             chequeDate = voucher.chequeDate ?: voucher.date
             bankName = voucher.bankName.orEmpty()
             savedAttachmentPath = voucher.attachmentPath
-            attachmentName = voucher.attachmentPath?.let { File(it).name }.orEmpty()
+            attachmentName = voucher.attachmentPath?.let {
+                com.mavo.app.data.storage.EncryptedFileVault.displayName(it)
+            }.orEmpty()
             bankIfsc = voucher.bankIfsc.orEmpty()
             bankAccountHolder = voucher.bankAccountHolder.orEmpty()
             bankNameDetail = voucher.bankNameDetail.orEmpty()
@@ -3139,7 +3143,11 @@ fun NewVoucherScreen(
                                                     Button(
                                                         onClick = {
                                                             val attachmentFile =
-                                                                savedAttachmentPath?.let(::File)
+                                                                com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                                                                    context = context,
+                                                                    pathOrToken = savedAttachmentPath,
+                                                                    cacheSubDir = "mavo-ocr-temp"
+                                                                )
                                                             if (attachmentFile == null || !attachmentFile.exists()) {
                                                                 billExtractMessage =
                                                                     "Bill attached for reference. Add items manually."

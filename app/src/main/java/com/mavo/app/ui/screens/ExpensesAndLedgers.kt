@@ -114,7 +114,6 @@ import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.launch
-import java.io.File
 import java.util.Calendar
 import java.util.UUID
 
@@ -230,9 +229,9 @@ private val ExpenseKind = LedgerKind(
     delete = { viewModel, id -> viewModel.deleteExpense(id) }
 )
 
-private fun deleteAttachmentFile(path: String) {
+private fun deleteAttachmentFile(context: android.content.Context, path: String) {
     if (path.isNotBlank()) {
-        runCatching { File(path).delete() }
+        runCatching { com.mavo.app.data.storage.EncryptedFileVault.delete(context, path) }
     }
 }
 
@@ -390,6 +389,7 @@ private fun ExpenseIncomeListScreen(
     }
 
     deleteTargetRow?.let { row ->
+        val deleteContext = LocalContext.current
         AlertDialog(
             onDismissRequest = { deleteTargetRow = null },
             containerColor = AppColors.cardBg,
@@ -400,7 +400,7 @@ private fun ExpenseIncomeListScreen(
             confirmButton = {
                 TextButton(onClick = {
                     kind.delete(viewModel, row.id)
-                    deleteAttachmentFile(row.attachmentPath)
+                    deleteAttachmentFile(deleteContext, row.attachmentPath)
                     deleteTargetRow = null
                 }) { Text("Delete", color = AppColors.error, fontWeight = FontWeight.Bold) }
             },
@@ -961,7 +961,11 @@ private fun LedgerEntryScreen(
                 )
             ) {
                 Icon(AppIcons.Paperclip, contentDescription = null, tint = AppColors.textPrimary)
-                Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name)
+                Text(
+                    if (attachmentPath.isBlank()) "Upload Receipt" else com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                        attachmentPath
+                    )
+                )
             }
             Button(
                 enabled = !isSaving,
@@ -1017,7 +1021,7 @@ private fun LedgerEntryScreen(
                                 if (replacedAttachment.isNotBlank() &&
                                     replacedAttachment != attachmentPath
                                 ) {
-                                    deleteAttachmentFile(replacedAttachment)
+                                    deleteAttachmentFile(context, replacedAttachment)
                                 }
                                 onDismiss()
                             },

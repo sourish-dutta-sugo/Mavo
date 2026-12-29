@@ -54,7 +54,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.time.LocalDate
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -397,8 +396,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val dbFile = File(dbDir, "Mavo.db")
         val bakFile = File(dbDir, "Mavo.db.bak")
         if (!bakFile.exists()) return
-        val dbValid = dbFile.exists() && validateBackupDatabase(dbFile)
-        val bakValid = validateBackupDatabase(bakFile)
+        val dbValid = dbFile.exists() && isDatabaseReadable(context, dbFile)
+        val bakValid = isDatabaseReadable(context, bakFile)
         if (bakValid && !dbValid) {
             listOf("Mavo.db", "Mavo.db-wal", "Mavo.db-shm").forEach { name ->
                 val bak = File(dbDir, "$name.bak")
@@ -413,9 +412,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 File(dbDir, "$name.bak").delete()
             }
         }
-        // If neither validates, leave both files alone: Room reports the error
+        // Also recover orphaned vault blobs backup if present.
+        val vaultBlobsDir = com.mavo.app.data.storage.EncryptedFileVault.blobsDir(context)
+        val vaultBlobsBak = File(context.filesDir, "vault/blobs.bak")
+        if (vaultBlobsBak.exists()) {
+            val hasBlobs = vaultBlobsDir.exists() &&
+                    vaultBlobsDir.listFiles()?.isNotEmpty() == true
+            if (!hasBlobs) {
+                vaultBlobsDir.deleteRecursively()
+                vaultBlobsBak.renameTo(vaultBlobsDir)
+            } else {
+                vaultBlobsBak.deleteRecursively()
+            }
+        }
+        // If neither DB copy validates, leave both files alone: Room reports the error
         // instead of us silently discarding either copy.
     }
+
+    private fun isDatabaseReadable(context: Context, file: File): Boolean =
+        if (com.mavo.app.data.SqlCipherSupport.isPlaintextSqlite(file)) {
+            validateBackupDatabase(file)
+        } else {
+            com.mavo.app.data.SqlCipherSupport.verifyEncryptedDatabaseReadable(context, file)
+        }
 
     private fun initializeDatabaseAsync() {
         dbInitState.value = DbInitState.Loading
@@ -984,8 +1003,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         context: Context,
         password: String? = null
     ): ExportStorageManager.ExportResult? {
-        val snapshotFile = File(context.cacheDir, "mavo_backup_snapshot.db")
-        val zipFile = File(context.cacheDir, "mavo_backup_${System.currentTimeMillis()}.zip")
+        val ts = System.currentTimeMillis()
+        val isEncrypted = !password.isNullOrBlank()
+        val ext = if (isEncrypted) "zip.enc" else "zip"
+        val displayName = "Mavo_Backup_$ts.$ext"
+        val bundleFile = File(context.cacheDir, "mavo_backup_$ts.$ext")
+        val legacySnapshotFile = File(context.cacheDir, "mavo_backup_snapshot.db")
         return try {
             // Flush the write-ahead log into the main file so the copy includes recent writes.
             // Busy (first result column = 1) means the WAL was not fully checkpointed:
@@ -997,260 +1020,84 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val dbFile = context.getDatabasePath("Mavo.db")
                 .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
             if (!dbFile.exists()) return null
-            // Export a portable single-file SQLite snapshot from the live SQLCipher DB.
-            // When the user sets a backup password, the outer `.zip.enc` is AES-256-GCM encrypted,
-            // keeping the backup strongly protected AND restorable on any new device/OS.
-            snapshotFile.delete()
-            com.mavo.app.data.SqlCipherSupport.exportPortableSnapshot(context, snapshotFile)
-            if (!isSqliteFile(snapshotFile)) return null
-            // One archive: the database plus user assets (logos, signatures,
-            // receipt images, attachments) under filesDir/Mavo.
-            // Enforce the same limits restoreDatabase checks so exported archives
-            // are always restorable.
-            val assetsDir = File(context.filesDir, "Mavo")
-            val assetFiles = if (assetsDir.exists()) {
-                assetsDir.walkTopDown().filter { it.isFile }.toList()
-            } else {
-                emptyList()
-            }
-            val dbBytes = snapshotFile.length()
-            if (dbBytes > BACKUP_MAX_ENTRY_BYTES) {
-                throw IllegalStateException("Backup exceeds the 100 MiB per-file restore limit.")
-            }
-            var entryCount = 1
-            var totalBytes = dbBytes
-            for (asset in assetFiles) {
-                entryCount++
-                if (entryCount > BACKUP_MAX_ENTRIES) {
-                    throw IllegalStateException("Backup exceeds the $BACKUP_MAX_ENTRIES file restore limit.")
-                }
-                val assetBytes = asset.length()
-                if (assetBytes > BACKUP_MAX_ENTRY_BYTES) {
-                    throw IllegalStateException("Backup asset '${asset.name}' exceeds the 100 MiB per-file restore limit.")
-                }
-                totalBytes += assetBytes
-                if (totalBytes > BACKUP_MAX_TOTAL_BYTES) {
-                    throw IllegalStateException("Backup exceeds the 250 MiB total restore limit.")
+
+            val bundleResult = com.mavo.app.data.storage.BackupBundleManager.exportBundle(
+                context = context,
+                outputFile = bundleFile,
+                password = password
+            )
+            val exported = ExportStorageManager.exportFile(
+                context = context,
+                sourceFile = bundleResult.file,
+                displayName = displayName,
+                mimeType = if (isEncrypted) "application/octet-stream" else "application/zip",
+                target = ExportTarget.Backups
+            )
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.mavo.app.data.storage.OpsDatabase.getDatabase(context)
+                        .backupHistoryDao()
+                        .insert(
+                            com.mavo.app.data.storage.BackupHistoryEntity(
+                                direction = com.mavo.app.data.storage.BackupDirection.EXPORT,
+                                provider = com.mavo.app.data.storage.BackupProvider.LOCAL_SAF,
+                                bundleName = displayName,
+                                remoteFileId = exported.uri.toString(),
+                                bundleSha256 = bundleResult.sha256,
+                                sizeBytes = bundleResult.sizeBytes,
+                                dbSchemaVersion = bundleResult.schemaVersion,
+                                status = "SUCCESS"
+                            )
+                        )
                 }
             }
-            java.util.zip.ZipOutputStream(FileOutputStream(zipFile)).use { zip ->
-                zip.putNextEntry(java.util.zip.ZipEntry("Mavo.db"))
-                FileInputStream(snapshotFile).use { input -> input.copyTo(zip) }
-                zip.closeEntry()
-                assetFiles.forEach { asset ->
-                    val relative = asset.absolutePath
-                        .removePrefix(assetsDir.absolutePath.trimEnd(File.separatorChar) + File.separatorChar)
-                        .replace(File.separatorChar, '/')
-                    zip.putNextEntry(java.util.zip.ZipEntry("Mavo/$relative"))
-                    FileInputStream(asset).use { input -> input.copyTo(zip) }
-                    zip.closeEntry()
-                }
-            }
-            if (password.isNullOrBlank()) {
-                ExportStorageManager.exportFile(
-                    context = context,
-                    sourceFile = zipFile,
-                    displayName = "Mavo_Backup_${System.currentTimeMillis()}.zip",
-                    mimeType = "application/zip",
-                    target = ExportTarget.Backups
-                )
-            } else {
-                val encryptedFile =
-                    File(context.cacheDir, "mavo_backup_${System.currentTimeMillis()}.zip.enc")
-                try {
-                    FileInputStream(zipFile).use { input ->
-                        FileOutputStream(encryptedFile).use { output ->
-                            encryptBackupStream(input, output, password)
-                        }
-                    }
-                    ExportStorageManager.exportFile(
-                        context = context,
-                        sourceFile = encryptedFile,
-                        displayName = "Mavo_Backup_${System.currentTimeMillis()}.zip.enc",
-                        mimeType = "application/octet-stream",
-                        target = ExportTarget.Backups
-                    )
-                } finally {
-                    encryptedFile.delete()
-                }
-            }
+            exported
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
             e.printStackTrace()
             null
         } finally {
-            snapshotFile.delete()
-            zipFile.delete()
+            legacySnapshotFile.delete()
+            bundleFile.delete()
         }
     }
 
     fun restoreDatabase(context: Context, backupFile: File, password: String? = null): Boolean {
-        val dbDir = context.getDatabasePath("Mavo.db").parentFile ?: return false
-        val workDir = File(dbDir, "restore_work")
         return try {
-            workDir.deleteRecursively()
-            workDir.mkdirs()
-            var effectiveBackupFile = backupFile
-            if (isEncryptedBackupFile(backupFile)) {
-                if (password.isNullOrBlank()) return false
-                val decryptedZip = File(workDir, "restored.zip")
-                val decryptedOk = FileInputStream(backupFile).use { input ->
-                    FileOutputStream(decryptedZip).use { output ->
-                        decryptBackupStream(input, output, password)
-                    }
-                }
-                if (!decryptedOk) return false
-                effectiveBackupFile = decryptedZip
-            }
-            val isZip = isZipFile(effectiveBackupFile)
-            if (!isZip && !isSqliteFile(effectiveBackupFile)) return false
-            var assetStagingDir: File? = null
-            val sourceDb: File
-            if (isZip) {
-                val assetsDir = File(workDir, "assets")
-                val workDirCanonical = workDir.canonicalPath + File.separator
-                val assetsDirCanonical = assetsDir.canonicalPath + File.separator
-                val maxEntries = BACKUP_MAX_ENTRIES
-                val maxEntryBytes = BACKUP_MAX_ENTRY_BYTES
-                val maxTotalBytes = BACKUP_MAX_TOTAL_BYTES
-                var entryCount = 0
-                var totalBytes = 0L
-                val copyBuf = ByteArray(16 * 1024)
-                java.util.zip.ZipInputStream(FileInputStream(effectiveBackupFile)).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        entryCount++
-                        require(entryCount <= maxEntries) { "Backup archive has too many entries." }
-                        val entryName = entry.name.replace('\\', '/')
-                        if (!entry.isDirectory) {
-                            val outFile = when {
-                                entryName == "Mavo.db" -> File(workDir, "Mavo.db")
-                                entryName.startsWith("Mavo/") && !entryName.contains("..") -> {
-                                    val dest = File(assetsDir, entryName.removePrefix("Mavo/"))
-                                    if (dest.canonicalPath.startsWith(assetsDirCanonical)) dest else null
-                                }
-
-                                else -> null
-                            }
-                            if (outFile != null && (outFile.canonicalPath.startsWith(
-                                    workDirCanonical
-                                ))
-                            ) {
-                                outFile.parentFile?.mkdirs()
-                                var entryBytes = 0L
-                                FileOutputStream(outFile).use { output ->
-                                    while (true) {
-                                        val read = zip.read(copyBuf)
-                                        if (read <= 0) break
-                                        entryBytes += read
-                                        totalBytes += read
-                                        require(entryBytes <= maxEntryBytes && totalBytes <= maxTotalBytes) {
-                                            "Backup archive exceeds safe uncompressed size limit."
-                                        }
-                                        output.write(copyBuf, 0, read)
-                                    }
-                                }
-                            }
-                        }
-                        entry = zip.nextEntry
-                    }
-                }
-                sourceDb = File(workDir, "Mavo.db")
-                if (!sourceDb.exists()) return false
-                assetStagingDir =
-                    assetsDir.takeIf { it.exists() && it.listFiles()?.isNotEmpty() == true }
-            } else {
-                sourceDb = effectiveBackupFile
-            }
-            // Full standalone validation before touching the live database.
-            if (!validateBackupDatabase(sourceDb)) return false
-
-            val dbFile = File(dbDir, "Mavo.db")
-            val tempFile = File(dbDir, "Mavo_restore_tmp.db")
-            // Re-encrypt the portable backup snapshot with this device's Keystore-backed SQLCipher key,
-            // then validate and migrate the staged file against AppDatabase BEFORE touching the live DB.
-            com.mavo.app.data.SqlCipherSupport.prepareRestoredDatabase(context, sourceDb, tempFile)
-            try {
-                com.mavo.app.data.SqlCipherSupport.validateStagedRoomDatabase(context, tempFile)
-            } catch (validationError: Exception) {
-                listOf(
-                    tempFile,
-                    File(dbDir, "${tempFile.name}-wal"),
-                    File(dbDir, "${tempFile.name}-shm")
-                )
-                    .forEach { it.delete() }
-                throw validationError
-            }
-
-            AppDatabase.closeAndReset()
-            // Keep the current database as .bak until the restored file is
-            // verified; abort (and roll back) if any file cannot be moved aside.
-            val currentNames = listOf("Mavo.db", "Mavo.db-wal", "Mavo.db-shm")
-            val backedUp = mutableListOf<File>()
-            var moveFailed = false
-            currentNames.forEach { name ->
-                val file = File(dbDir, name)
-                if (file.exists()) {
-                    val bak = File(dbDir, "$name.bak")
-                    bak.delete()
-                    if (file.renameTo(bak)) backedUp += bak else moveFailed = true
+            val result = com.mavo.app.data.storage.BackupBundleManager.restoreBundle(
+                context = context,
+                backupFile = backupFile,
+                password = password
+            )
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.mavo.app.data.storage.OpsDatabase.getDatabase(context)
+                        .backupHistoryDao()
+                        .insert(
+                            com.mavo.app.data.storage.BackupHistoryEntity(
+                                direction = com.mavo.app.data.storage.BackupDirection.RESTORE,
+                                provider = com.mavo.app.data.storage.BackupProvider.LOCAL_SAF,
+                                bundleName = backupFile.name,
+                                sizeBytes = backupFile.length(),
+                                dbSchemaVersion = result.schemaVersion,
+                                status = if (result.success) "SUCCESS" else "FAILED",
+                                errorMessage = result.errorMessage
+                            )
+                        )
                 }
             }
-            if (moveFailed) {
-                backedUp.forEach { bak ->
-                    val target = File(dbDir, bak.name.removeSuffix(".bak"))
-                    if (!target.exists()) bak.renameTo(target)
-                }
-                tempFile.delete()
-                return false
-            }
-            try {
-                if (!tempFile.renameTo(dbFile)) {
-                    FileInputStream(tempFile).use { input ->
-                        FileOutputStream(dbFile).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    tempFile.delete()
-                }
-                AppDatabase.getDatabase(context).openHelper.writableDatabase
-                    .query("PRAGMA integrity_check").use { cursor ->
-                        require(cursor.moveToFirst() && cursor.getString(0) == "ok") { "Restored database failed integrity check." }
-                    }
-            } catch (restoreFailure: Exception) {
-                AppDatabase.closeAndReset()
-                currentNames.forEach { File(dbDir, it).delete() }
-                backedUp.forEach { bak ->
-                    val target = File(dbDir, bak.name.removeSuffix(".bak"))
-                    if (!target.exists()) bak.renameTo(target)
-                }
-                if (tempFile.exists()) tempFile.delete()
-                throw restoreFailure
-            }
-            // Database is verified: swap in any archived user assets.
-            if (assetStagingDir != null) {
-                val assetsTarget = File(context.filesDir, "Mavo")
-                assetsTarget.deleteRecursively()
-                assetStagingDir.copyRecursively(assetsTarget, overwrite = true)
-            }
-            backedUp.forEach { it.delete() }
-            listOf(
-                "ZeroBook.db", "ZeroBook.db-wal", "ZeroBook.db-shm"
-            ).forEach { File(dbDir, it).delete() }
-            if (backupFile.parentFile == File(
-                    context.filesDir,
-                    "Mavo"
-                ) || backupFile.name.startsWith("restore_backup")
+            if (result.success && (
+                        backupFile.parentFile == File(context.filesDir, "Mavo") ||
+                                backupFile.name.startsWith("restore_backup")
+                        )
             ) {
                 backupFile.delete()
             }
-            true
+            result.success
         } catch (e: Exception) {
             e.printStackTrace()
             false
-        } finally {
-            workDir.deleteRecursively()
         }
     }
 
@@ -1402,15 +1249,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
 private val backupCryptoMagic = "MAVOENC1".toByteArray(Charsets.US_ASCII)
 
-/** True when [file] starts with the encrypted-backup magic header. */
-internal fun isEncryptedBackupFile(file: File): Boolean = try {
-    FileInputStream(file).use { input ->
-        val header = ByteArray(backupCryptoMagic.size)
-        input.read(header) == header.size && header.contentEquals(backupCryptoMagic)
-    }
-} catch (e: Exception) {
-    false
-}
+/** True when [file] starts with the encrypted-backup magic header (`MAVOENC1` or `MAVOENC2`). */
+internal fun isEncryptedBackupFile(file: File): Boolean =
+    com.mavo.app.data.storage.BundleCrypto.isEncryptedFile(file)
 
 private fun backupKey(password: String, salt: ByteArray): javax.crypto.SecretKey {
     val spec = javax.crypto.spec.PBEKeySpec(

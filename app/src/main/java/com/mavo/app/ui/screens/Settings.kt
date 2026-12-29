@@ -92,7 +92,6 @@ import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.services.CrashLogger
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
@@ -1198,8 +1197,18 @@ fun SettingsMenuSection(
                 Spacer(modifier = Modifier.width(16.dp))
                 val logoPath = profile?.logoPath
                 if (!logoPath.isNullOrBlank()) {
+                    val logoModel = remember(logoPath) {
+                        if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(logoPath)) {
+                            com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                context,
+                                logoPath
+                            )
+                        } else {
+                            logoPath
+                        }
+                    }
                     AsyncImage(
-                        model = logoPath,
+                        model = logoModel,
                         contentDescription = "Business Logo",
                         modifier = Modifier
                             .size(logoSize)
@@ -2069,21 +2078,32 @@ private fun DataManagementContent(
                 Button(onClick = {
                     restoreUri.value = null
                     scope.launch(Dispatchers.IO) {
-                        val path = copyUriToInternalStorage(
-                            context, pendingUri, "restore_${System.currentTimeMillis()}.db"
+                        val tmpFile = File(
+                            context.cacheDir,
+                            "restore_${System.currentTimeMillis()}.db"
                         )
-                        val tmpFile = path?.let { File(it) }
-                        if (tmpFile != null && isEncryptedBackupFile(tmpFile)) {
+                        val copiedOk = runCatching {
+                            context.contentResolver.openInputStream(pendingUri)?.use { src ->
+                                tmpFile.outputStream().use { dst -> src.copyTo(dst) }
+                                true
+                            } ?: false
+                        }.getOrDefault(false)
+                        if (!copiedOk) tmpFile.delete()
+                        val effectiveFile = tmpFile.takeIf { copiedOk }
+                        if (effectiveFile != null && isEncryptedBackupFile(effectiveFile)) {
                             withContext(Dispatchers.Main) {
-                                pendingRestorePasswordFile = tmpFile
+                                pendingRestorePasswordFile = effectiveFile
                                 restorePassword = ""
                             }
                             return@launch
                         }
                         val ok = try {
-                            tmpFile != null && viewModel.restoreDatabase(context, tmpFile)
+                            effectiveFile != null && viewModel.restoreDatabase(
+                                context,
+                                effectiveFile
+                            )
                         } finally {
-                            tmpFile?.delete()
+                            effectiveFile?.delete()
                         }
                         withContext(Dispatchers.Main) { handleRestoreResult(ok) }
                     }

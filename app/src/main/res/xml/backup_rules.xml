@@ -17,4 +17,10 @@
     <exclude
         domain="file"
         path="crash_logs/" />
+    <exclude
+        domain="file"
+        path="vault/" />
+    <exclude
+        domain="file"
+        path="drafts/" />
 </full-backup-content>
