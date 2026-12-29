@@ -45,7 +45,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,7 +71,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -330,6 +328,42 @@ fun KpiAmountText(
     )
 }
 
+/** KPI cards whose value is a running balance, not a period flow. */
+internal val kpiBalanceTitles = setOf(
+    "Receivables", "Payables", "Cash Account", "Bank & UPI", "Inventory"
+)
+
+/**
+ * The one chart-colour rule shared by the tablet outer cards and the
+ * analytics popup (inner chart), so both always agree:
+ * Purchase/Payables are always red; a series sitting on zero is black ink;
+ * a negative series (balance below zero, or a flow period in loss) is red;
+ * everything else is green.
+ */
+internal fun kpiChartColor(title: String, series: List<Double>): Color = when {
+    title == "Purchase" || title == "Payables" -> AppColors.error
+    series.isEmpty() || series.all { it == 0.0 } -> AppColors.textPrimary
+    title in kpiBalanceTitles -> if ((series.lastOrNull()
+            ?: 0.0) < 0.0
+    ) AppColors.error else AppColors.success
+
+    else -> if (series.sum() < 0.0) AppColors.error else AppColors.success
+}
+
+/** Signed party openings keyed by party id only (never aliased, or a party counts twice). */
+internal fun analyticsPartyOpenings(
+    parties: List<PartySummary>
+): Map<String, Double> = parties.associate { party ->
+    party.id to if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
+}
+
+/** Legacy "Party: name" ledger heads -> party id, for unambiguous names only. */
+internal fun analyticsPartyHeadToId(
+    parties: List<PartySummary>
+): Map<String, String> = parties.groupBy { it.name }.values
+    .filter { it.size == 1 }
+    .associate { matches -> "Party: ${matches.single().name}" to matches.single().id }
+
 enum class ChartType { LINE, BAR }
 enum class AnalyticsFilter(val label: String) {
     TODAY("Today"), THIS_WEEK("This Week"), THIS_MONTH("This Month"),
@@ -415,7 +449,7 @@ fun DashboardScreenContent(
     var vouchers by remember { mutableStateOf(emptyList<Voucher>()) }
     var ledgerEntries by remember { mutableStateOf(emptyList<LedgerEntry>()) }
     var products by remember { mutableStateOf(emptyList<Product>()) }
-    var analyticsReady by remember { mutableStateOf(false) }
+    var voucherItems by remember { mutableStateOf(emptyList<com.mavo.app.data.VoucherItem>()) }
     val partyNameMap by viewModel.partyNameMap.collectAsState()
     val readStates = listOf(
         vouchersReadState,
@@ -461,24 +495,27 @@ fun DashboardScreenContent(
     var selectedAnalyticsCard by remember { mutableStateOf<KpiDetails?>(null) }
     var analyticsFilterByCard by remember { mutableStateOf(mapOf<String, AnalyticsFilter>()) }
     var analyticsChartTypeByCard by remember { mutableStateOf(mapOf<String, ChartType>()) }
-    LaunchedEffect(selectedAnalyticsCard) {
-        if (selectedAnalyticsCard == null) {
-            analyticsReady = false
-            return@LaunchedEffect
-        }
-        analyticsReady = false
+    // Lists are collected from the start on phone and tablet alike, so a KPI
+    // tap opens the analytics popup immediately (no loading dialog between
+    // the tap and the popup swipe-up); the series recomputes as flows emit.
+    LaunchedEffect(Unit) {
         combine(
-            viewModel.vouchersUiState,
-            viewModel.productsUiState,
-            viewModel.ledgerEntriesUiState
-        ) { voucherState, productState, ledgerState ->
-            Triple(voucherState, productState, ledgerState)
-        }.collect { (voucherState, productState, ledgerState) ->
+            combine(
+                viewModel.vouchersUiState,
+                viewModel.productsUiState,
+                viewModel.ledgerEntriesUiState
+            ) { voucherState, productState, ledgerState ->
+                Triple(voucherState, productState, ledgerState)
+            },
+            viewModel.voucherItemsUiState
+        ) { coreStates, itemsState ->
+            coreStates to itemsState
+        }.collect { (coreStates, itemsState) ->
+            val (voucherState, productState, ledgerState) = coreStates
             vouchers = voucherState.valueOrEmpty()
             products = productState.valueOrEmpty()
             ledgerEntries = ledgerState.valueOrEmpty()
-            analyticsReady = listOf(voucherState, productState, ledgerState)
-                .none { it == UiLoadState.Loading }
+            voucherItems = itemsState.valueOrEmpty()
         }
     }
 
@@ -493,6 +530,20 @@ fun DashboardScreenContent(
     )
     val balanceSnapshot = remember(ledgerBalances, partySummaries, cashBankOpenings) {
         computeDashboardBalanceSnapshotFromTotals(ledgerBalances, partySummaries, cashBankOpenings)
+    }
+    // Openings feeding the balance-card analytics series, so the last point
+    // of Receivables/Payables/Cash/Bank matches the card amount.
+    val analyticsCashOpening = remember(cashBankOpenings) {
+        cashBankOpenings.filter { it.accountHead == "Cash" }.sumOf { it.amount }
+    }
+    val analyticsBankOpening = remember(cashBankOpenings) {
+        cashBankOpenings.filter { it.accountHead == "Bank" }.sumOf { it.amount }
+    }
+    val analyticsPartyOpenings = remember(partySummaries) {
+        analyticsPartyOpenings(partySummaries)
+    }
+    val analyticsPartyHeadToId = remember(partySummaries) {
+        analyticsPartyHeadToId(partySummaries)
     }
 
     var showNotifications by remember { mutableStateOf(false) }
@@ -761,7 +812,7 @@ fun DashboardScreenContent(
                     )
                     add(
                         KpiDetails(
-                            "Gross margin",
+                            "Profit & Loss",
                             formatIfReady(voucherMetricsReady, voucherSummary.netProfit),
                             if (voucherSummary.netProfit >= 0) AppColors.kpiPositive else AppColors.kpiNegative
                         )
@@ -829,7 +880,13 @@ fun DashboardScreenContent(
                         vouchers = vouchers,
                         products = products,
                         ledgerEntries = ledgerEntries,
+                        voucherItems = voucherItems,
                         isTablet = isTablet,
+                        analyticsFilterByCard = analyticsFilterByCard,
+                        cashOpening = analyticsCashOpening,
+                        bankOpening = analyticsBankOpening,
+                        partyOpenings = analyticsPartyOpenings,
+                        partyHeadToId = analyticsPartyHeadToId,
                         onCardClick = { selectedAnalyticsCard = it }
                     )
                 }
@@ -891,12 +948,17 @@ fun DashboardScreenContent(
             }
         }
 
-        if (selectedAnalyticsCard != null && analyticsReady) {
+        if (selectedAnalyticsCard != null) {
             KpiAnalyticsPopup(
                 card = selectedAnalyticsCard!!,
                 vouchers = vouchers,
                 products = products,
                 ledgerEntries = ledgerEntries,
+                voucherItems = voucherItems,
+                cashOpening = analyticsCashOpening,
+                bankOpening = analyticsBankOpening,
+                partyOpenings = analyticsPartyOpenings,
+                partyHeadToId = analyticsPartyHeadToId,
                 analyticsFilter = analyticsFilterByCard[selectedAnalyticsCard?.title]
                     ?: AnalyticsFilter.THIS_MONTH,
                 chartType = analyticsChartTypeByCard[selectedAnalyticsCard?.title]
@@ -912,19 +974,6 @@ fun DashboardScreenContent(
                 },
                 onDismiss = { selectedAnalyticsCard = null }
             )
-        } else if (selectedAnalyticsCard != null) {
-            Dialog(onDismissRequest = { selectedAnalyticsCard = null }) {
-                Card(colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)) {
-                    Row(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator()
-                        Text("Loading analytics...", color = AppColors.textPrimary)
-                    }
-                }
-            }
         }
     }
 }
@@ -1460,9 +1509,15 @@ private fun DashboardKpiHorizontalGrid(
     vouchers: List<Voucher>,
     products: List<Product>,
     ledgerEntries: List<LedgerEntry>,
+    voucherItems: List<com.mavo.app.data.VoucherItem> = emptyList(),
     isTablet: Boolean,
     onCardClick: (KpiDetails) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    analyticsFilterByCard: Map<String, AnalyticsFilter> = emptyMap(),
+    cashOpening: Double = 0.0,
+    bankOpening: Double = 0.0,
+    partyOpenings: Map<String, Double> = emptyMap(),
+    partyHeadToId: Map<String, String> = emptyMap()
 ) {
     val listState = rememberLazyListState()
     LazyRow(
@@ -1480,6 +1535,14 @@ private fun DashboardKpiHorizontalGrid(
                 products = products,
                 ledgerEntries = ledgerEntries,
                 isTablet = isTablet,
+                // Outer line follows the chip chosen in that card's analytics popup
+                // (Month until the user picks otherwise).
+                analyticsFilter = analyticsFilterByCard[card.title] ?: AnalyticsFilter.THIS_MONTH,
+                cashOpening = cashOpening,
+                bankOpening = bankOpening,
+                partyOpenings = partyOpenings,
+                partyHeadToId = partyHeadToId,
+                voucherItems = voucherItems,
                 onClick = { onCardClick(card) }
             )
         }
@@ -1494,12 +1557,26 @@ private fun CompactKpiCard(
     products: List<Product>,
     ledgerEntries: List<LedgerEntry>,
     isTablet: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    analyticsFilter: AnalyticsFilter = AnalyticsFilter.THIS_MONTH,
+    cashOpening: Double = 0.0,
+    bankOpening: Double = 0.0,
+    partyOpenings: Map<String, Double> = emptyMap(),
+    partyHeadToId: Map<String, String> = emptyMap(),
+    voucherItems: List<com.mavo.app.data.VoucherItem> = emptyList()
 ) {
     if (isTablet) {
-        val series = remember(details.title, vouchers, products, ledgerEntries) {
+        val series = remember(
+            details.title, analyticsFilter, vouchers, products, ledgerEntries,
+            cashOpening, bankOpening, partyOpenings, partyHeadToId, voucherItems
+        ) {
             computeAnalyticsPoints(
-                details.title, AnalyticsFilter.THIS_MONTH, vouchers, products, ledgerEntries
+                details.title, analyticsFilter, vouchers, products, ledgerEntries,
+                cashOpening = cashOpening,
+                bankOpening = bankOpening,
+                partyOpenings = partyOpenings,
+                partyHeadToId = partyHeadToId,
+                voucherItems = voucherItems
             ).map { it.value }
         }
         Card(
@@ -1535,18 +1612,8 @@ private fun CompactKpiCard(
                     amount = details.amount,
                     fontSize = 39.sp
                 )
-                val chartColor = when (details.title) {
-                    "Profit", "Gross margin" -> if (details.amount.startsWith("-")) AppColors.error else AppColors.success
-                    "Sales" -> AppColors.primary
-                    "Receivables" -> AppColors.success
-                    "Purchase" -> AppColors.error
-                    "Payables" -> AppColors.error
-                    "Cash Account" -> AppColors.success
-                    "Bank & UPI" -> AppColors.primary
-                    "Inventory" -> AppColors.textSecondary
-                    "GST" -> AppColors.primary
-                    else -> AppColors.textSecondary
-                }
+                // Same rule as the popup chart: red/green by sign, black on zero.
+                val chartColor = kpiChartColor(details.title, series)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1593,21 +1660,8 @@ private fun CompactKpiCard(
                                     )
                                 }
                             }
-                            val areaPath = Path().apply {
-                                addPath(linePath)
-                                lineTo(size.width, size.height)
-                                lineTo(0f, size.height)
-                                close()
-                            }
-                            drawPath(
-                                areaPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        chartColor.copy(alpha = 0.28f),
-                                        chartColor.copy(alpha = 0.04f)
-                                    )
-                                )
-                            )
+                            // Line only, no gradient area fill under it (tablet cards):
+                            // a flat series sits on zero, a moving series traces its line.
                             drawPath(linePath, chartColor, style = Stroke(width = 3f))
                         }
                     }
@@ -1663,14 +1717,39 @@ private fun KpiAnalyticsPopup(
     onFilterChange: (AnalyticsFilter) -> Unit,
     onChartTypeChange: (ChartType) -> Unit,
     modifier: Modifier = Modifier,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    cashOpening: Double = 0.0,
+    bankOpening: Double = 0.0,
+    partyOpenings: Map<String, Double> = emptyMap(),
+    partyHeadToId: Map<String, String> = emptyMap(),
+    voucherItems: List<com.mavo.app.data.VoucherItem> = emptyList()
 ) {
-    val analyticsPoints = remember(card.title, analyticsFilter, vouchers, products, ledgerEntries) {
-        computeAnalyticsPoints(card.title, analyticsFilter, vouchers, products, ledgerEntries)
+    val analyticsPoints = remember(
+        card.title, analyticsFilter, vouchers, products, ledgerEntries,
+        cashOpening, bankOpening, partyOpenings, partyHeadToId, voucherItems
+    ) {
+        computeAnalyticsPoints(
+            card.title, analyticsFilter, vouchers, products, ledgerEntries,
+            cashOpening = cashOpening,
+            bankOpening = bankOpening,
+            partyOpenings = partyOpenings,
+            partyHeadToId = partyHeadToId,
+            voucherItems = voucherItems
+        )
     }
     val analyticsSeries = analyticsPoints.map { it.value }
 
-    val summaryDisplayValue = card.amount
+    // Headline follows the selected chip: period total for flow cards,
+    // closing balance for balance cards (Month matches the outer amount).
+    val summaryDisplayValue = when {
+        analyticsSeries.isEmpty() -> card.amount
+        card.title in kpiBalanceTitles ->
+            Utils.formatIndianCurrency(analyticsSeries.last())
+
+        else -> Utils.formatIndianCurrency(analyticsSeries.sum())
+    }
+    // Same sign rule as the outer card, so inner and outer always agree.
+    val chartHighlight = kpiChartColor(card.title, analyticsSeries)
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
     val averageValue = if (analyticsSeries.isNotEmpty()) analyticsSeries.average() else 0.0
@@ -1911,7 +1990,7 @@ private fun KpiAnalyticsPopup(
                             AnalyticsChart(
                                 points = analyticsPoints,
                                 chartType = chartType,
-                                highlight = card.highlight,
+                                highlight = chartHighlight,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(

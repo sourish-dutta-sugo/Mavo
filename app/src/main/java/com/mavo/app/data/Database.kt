@@ -491,6 +491,9 @@ interface VoucherItemDao {
     @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode")
     suspend fun getAllItemsForYearSync(financialYearCode: String): List<VoucherItem>
 
+    @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode")
+    fun getAllItemsForYear(financialYearCode: String): Flow<List<VoucherItem>>
+
     @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode AND productId IN (:productIds)")
     suspend fun getItemsForProductsForYearSync(
         financialYearCode: String,

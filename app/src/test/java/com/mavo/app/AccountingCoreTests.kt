@@ -264,12 +264,17 @@ class ReportAndDashboardAggregationTest {
             chequeDate = null, bankName = null, isIgst = false, status = "POSTED",
             outstandingAmount = 400.0
         )
+        // Receivables is a cumulative party balance from ledger entries,
+        // not the voucher's current outstandingAmount snapshot.
         val pts = computeAnalyticsPoints(
             title = "Receivables",
             filter = AnalyticsFilter.THIS_MONTH,
             vouchers = listOf(sale),
             products = emptyList(),
-            ledgerEntries = emptyList(),
+            ledgerEntries = listOf(
+                entry("Party: Ramesh", debit = 1000.0, partyId = "p1", date = now),
+                entry("Party: Ramesh", credit = 600.0, partyId = "p1", date = now)
+            ),
             nowMillis = now
         )
         assertEquals(400.0, pts.last().value, 0.001)

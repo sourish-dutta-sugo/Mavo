@@ -108,6 +108,9 @@ class AppRepository(private val db: AppDatabase) {
     fun observeLedgerEntries(financialYearCode: String): Flow<List<LedgerEntry>> =
         db.ledgerDao().getAllLedgerEntriesForYear(financialYearCode)
 
+    fun observeVoucherItems(financialYearCode: String): Flow<List<VoucherItem>> =
+        db.voucherItemDao().getAllItemsForYear(financialYearCode)
+
     /** One party's statement rows only - never the full-year ledger. */
     fun observeEntriesForParty(partyId: String, legacyHead: String): Flow<List<LedgerEntry>> =
         db.ledgerDao().getEntriesForParty(partyId, legacyHead)
@@ -2127,6 +2130,27 @@ class AppRepository(private val db: AppDatabase) {
         // The profile (and its FY label) survives, so the app stays set up.
         ensureFinancialYearExists(currentFinancialYearCode)
         seedLedgersIfEmpty()
+        // Reclaim the freed pages now (outside any transaction): without
+        // VACUUM the file keeps its old size and looks like data remains.
+        // The checkpoint must actually truncate (busy = 0) before VACUUM:
+        // active readers can make it a no-op, and surviving pre-delete WAL
+        // frames would replay over the vacuumed file on the next checkpoint,
+        // resurrecting the deleted rows. Retry briefly for readers to drain.
+        val sqlDb = db.openHelper.writableDatabase
+        suspend fun checkpointTruncate() {
+            repeat(20) {
+                val busy = sqlDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                    if (it.moveToFirst()) it.getInt(0) else 0
+                }
+                if (busy == 0) return
+                kotlinx.coroutines.delay(100)
+            }
+        }
+        checkpointTruncate()
+        sqlDb.query("VACUUM").use { it.moveToFirst() }
+        // VACUUM writes its rebuilt image through the WAL: fold it back and
+        // truncate so the side files shrink to zero as well.
+        checkpointTruncate()
     }
 
     private fun saveVoucherExtras(

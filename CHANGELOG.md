@@ -26,6 +26,17 @@
 - Removed unused `BarcodeScannerDialog.kt` and its unused imports from the product screens.
 ### Fixed
 
+- Import completion, progress and phone KPI tap (2026-12-29): tapping a KPI card on phone now opens
+  the analytics popup immediately (voucher/product/ledger lists are collected from dashboard load,
+  and the intermediate "Loading analytics..." dialog is gone — no flicker between tap and popup).
+  The transfer progress dialog now shows a stable determinate bar with record count and percent
+  instead of the stage label changing every few rows. The import-complete dialog is restructured:
+  title names the source ("Import complete — from Excel file" / "from CSV file"), then Imported
+  count, merged count when present, and a single Skipped heading split into Duplicates and Invalid
+  counts; duplicates show no list, invalid rows show a numbered scrollable list (row, voucher
+  reference, reason) with a "+N more" line past the cap. Onboarding import shows the same progress
+  and completion dialogs, and setup finishes only after the completion dialog is dismissed (Done or
+  tap-outside). DB migration: no.
 - Review fixes (2026-12-20): search overlay no longer leaks taps to the screen beneath; selected
   checkboxes, dark-mode tertiary/semantic text and transport fields now meet contrast rules;
   selection bar gained a working Select-all; Parties and Vouchers gained working search fields;

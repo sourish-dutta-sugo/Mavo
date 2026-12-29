@@ -986,12 +986,15 @@ fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Bo
     val body: @Composable () -> Unit = {
         Column {
             if (total > 0) {
+                // Stable text: the per-row stage label flaps between kinds, so
+                // only the count and percent change while the bar advances.
+                val fraction = (processed.toFloat() / total).coerceIn(0f, 1f)
                 LinearProgressIndicator(
-                    progress = { (processed.toFloat() / total).coerceIn(0f, 1f) },
+                    progress = { fraction },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("$label\n$processed of $total records")
+                Text("$processed of $total records · ${(fraction * 100).toInt()}%")
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -1093,14 +1096,48 @@ fun ImportSummaryDialog(
     onDismiss: () -> Unit,
     inPane: Boolean = false
 ) {
+    val sourceText = when {
+        summary.typeLabel.contains("Excel", ignoreCase = true) -> "from Excel file"
+        summary.typeLabel.contains("CSV", ignoreCase = true) -> "from CSV file"
+        else -> "from ${summary.typeLabel}"
+    }
+    val title = "Import complete — $sourceText"
     val body: @Composable () -> Unit = {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            Text("Imported: ${summary.importedCount}")
-            if (summary.mergedCount > 0) Text("Merged with existing: ${summary.mergedCount}")
-            if (summary.skippedCount > 0) Text("Skipped (duplicate/invalid): ${summary.skippedCount}")
-            if (summary.detail.isNotBlank()) {
+        // Bounded height: AlertDialog text and PaneDialog measure content
+        // with unbounded height, where a bare verticalScroll crashes.
+        Column(
+            modifier = Modifier
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text("Imported: ${summary.importedCount}", fontWeight = FontWeight.SemiBold)
+            if (summary.mergedCount > 0) {
+                Text("Merged with existing: ${summary.mergedCount}")
+            }
+            if (summary.skippedCount > 0) {
                 Spacer(Modifier.height(8.dp))
-                Text(summary.detail)
+                Text("Skipped: ${summary.skippedCount}", fontWeight = FontWeight.SemiBold)
+                // Duplicates need no explanation; invalid rows are listed below.
+                Text(
+                    "Duplicates: ${summary.duplicateCount}",
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+                Text(
+                    "Invalid: ${summary.invalidCount}",
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+            }
+            if (summary.invalidItems.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Invalid rows", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                summary.invalidItems.forEachIndexed { index, item ->
+                    Text("${index + 1}. $item", fontSize = 13.sp)
+                }
+                val remaining = summary.invalidCount - summary.invalidItems.size
+                if (remaining > 0) {
+                    Text("…and $remaining more invalid row(s)", fontSize = 13.sp)
+                }
             }
         }
     }
@@ -1108,11 +1145,11 @@ fun ImportSummaryDialog(
         Button(onClick = onDismiss) { Text("Done") }
     }
     if (inPane) {
-        PaneDialog("Import complete", onDismiss, body, done)
+        PaneDialog(title, onDismiss, body, done)
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Import complete") },
+            title = { Text(title) },
             text = { body() },
             confirmButton = { done() }
         )
@@ -1394,12 +1431,15 @@ private fun HoldToDeleteButton(
     }
 
     val fillErrorColor = AppColors.error
+    val isDark = LocalAppTheme.current.isDark
+    // Armed idle: near-black ground in dark mode (not a pale tint), light tint in light mode.
+    val armedIdleBg = if (isDark) Color(0xFF101214) else AppColors.errorBg
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (armed && !deleting) AppColors.errorBg else AppColors.error)
+            .background(if (armed && !deleting) armedIdleBg else AppColors.error)
             .drawBehind {
                 val p = progress.value
                 if (armed && !deleting && p > 0f) {
@@ -1454,8 +1494,10 @@ private fun HoldToDeleteButton(
                 isHolding -> "Keep holding… ${tenthsRemaining / 10}.${tenthsRemaining % 10}s"
                 else -> "Press and hold for 4 seconds to delete data"
             },
+            // White only once the red fill actually covers the centred text;
+            // before that, white on the light idle ground is invisible.
             color = if (armed && !deleting) {
-                if (isHolding) Color.White else AppColors.error
+                if (progress.value >= 0.5f || isDark) Color.White else AppColors.error
             } else Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,

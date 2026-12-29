@@ -492,6 +492,58 @@ class TransferFormatTest {
     }
 
     @Test
+    fun voucherLines_identicalRepeatedLineCountsOnce() {
+        // Flattened transaction dumps repeat the same voucher row verbatim:
+        // summing it twice doubles the voucher total.
+        val row = listOf("A/1", "118", "9", "9", "0", "100")
+        val rows = listOf(row, row, listOf("A/1", "59", "4.5", "4.5", "0", "50"))
+        val index = mapOf(
+            "voucherNo" to 0, "netAmount" to 1, "cgst" to 2, "sgst" to 3,
+            "igst" to 4, "taxableAmount" to 5
+        )
+        val sums = CsvTransferManager.aggregateVoucherAmounts(rows, index)
+        assertEquals(177.0, sums.getValue("a/1|SALE").net, 0.001)
+    }
+
+    @Test
+    fun amounts_rebuiltFromQtyRateWhenTotalsBlank() {
+        // Register leaves Subtotal/Tax/Total blank and Paid holds only a part
+        // payment (0 on credit bills): rebuild from qty x rate x GST%.
+        val index = mapOf(
+            "netAmount" to 0, "paidAmount" to 1, "dueAmount" to 2,
+            "qty" to 3, "rate" to 4, "gstRate" to 5
+        )
+        val credit = CsvTransferManager.amountsOfRow(
+            listOf("", "0", "", "83", "1500", "18"), index
+        )
+        assertEquals(124500.0, credit.taxable ?: 0.0, 0.001)
+        assertEquals(146910.0, credit.net, 0.001)
+        val partial = CsvTransferManager.amountsOfRow(
+            listOf("", "44073", "", "83", "1500", "18"), index
+        )
+        assertEquals(146910.0, partial.net, 0.001)
+        assertEquals(22410.0, partial.cgst + partial.sgst + partial.igst, 0.001)
+    }
+
+    @Test
+    fun transactionsLedgerSheet_isLedgerEntryNotVouchers() {
+        val rows = listOf(
+            listOf(
+                "Transaction_ID", "Transaction_Date", "Voucher_No", "Voucher_Type",
+                "Party_ID", "Party_Name", "Account_Head", "Entry_Type", "Amount",
+                "Cash_Flow_Impact", "Payment_Mode", "Status", "Remarks"
+            ),
+            listOf(
+                "TXN-1", "2026-06-01", "INV-1", "Tax Invoice", "P1", "Acme",
+                "Cash", "Debit", "1180", "-1180", "Cash", "Paid", "note"
+            )
+        )
+        val parsed = CsvTransferManager.parseTable("Transactions_Ledger", rows)
+        assertEquals(CsvTransferManager.TableKind.LEDGER_ENTRY, parsed.kind)
+        assertFalse(parsed.kinds.contains(CsvTransferManager.TableKind.VOUCHER))
+    }
+
+    @Test
     fun strictAmountParsing_flagsGarbageAndReadsLocalForms() {
         assertEquals(1234.56, TransferParsing.parseAmountOrNull("1,234.56/-")!!, 0.001)
         assertEquals(1234.56, TransferParsing.parseAmountOrNull("Rs 1234.56")!!, 0.001)

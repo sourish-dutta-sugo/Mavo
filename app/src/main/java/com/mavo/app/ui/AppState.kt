@@ -101,6 +101,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val vouchersUiState: StateFlow<UiLoadState<List<Voucher>>>
     val ledgerEntries: StateFlow<List<LedgerEntry>>
     val ledgerEntriesUiState: StateFlow<UiLoadState<List<LedgerEntry>>>
+    val voucherItemsUiState: StateFlow<UiLoadState<List<VoucherItem>>>
     val transactions: StateFlow<List<BankCashTransaction>>
     val transactionsUiState: StateFlow<UiLoadState<List<BankCashTransaction>>>
     val receiptAllocations: StateFlow<List<ReceiptAllocation>>
@@ -131,6 +132,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val productsCache = UiDataCache<List<Product>>()
     private val vouchersCache = UiDataCache<List<Voucher>>()
     private val ledgerEntriesCache = UiDataCache<List<LedgerEntry>>()
+    private val voucherItemsCache = UiDataCache<List<VoucherItem>>()
     private val transactionsCache = UiDataCache<List<BankCashTransaction>>()
     private val receiptAllocationsCache = UiDataCache<List<ReceiptAllocation>>()
     private val ledgerAccountsCache = UiDataCache<List<LedgerAccount>>()
@@ -266,6 +268,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             { repository.observeLedgerEntries(checkNotNull(it)) }, ledgerEntriesCache
         ) { it.isEmpty() }
         ledgerEntries = ledgerEntriesUiState.asCompatibilityState(emptyList())
+        voucherItemsUiState = cachedReadState(
+            "voucher-items", financialYear.asCacheKeyFlow(),
+            { repository.observeVoucherItems(checkNotNull(it)) }, voucherItemsCache
+        ) { it.isEmpty() }
         transactionsUiState = cachedReadState(
             "transactions", financialYear.asCacheKeyFlow(),
             { repository.observeTransactions(checkNotNull(it)) }, transactionsCache
@@ -967,6 +973,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun deleteAllBusinessData() = withContext(Dispatchers.IO) {
         repository.deleteAllBusinessData(financialYear.value)
+        // Raw-SQL deletes do not reliably invalidate Room flows: restart the
+        // dashboard/data reads so every screen shows the empty state at once.
+        retryFailedReads()
     }
 
     suspend fun hasBusinessData(): Boolean = withContext(Dispatchers.IO) {

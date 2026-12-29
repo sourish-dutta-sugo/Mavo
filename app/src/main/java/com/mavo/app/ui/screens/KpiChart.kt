@@ -75,8 +75,17 @@ data class AnalyticsPoint(
  * - This Quarter: 7-day buckets from the quarter start up to today
  * - This Year: every month of the current year up to now
  *
- * Values use the same per-title sums as before, so Profit (and Cash/Bank) can be
- * negative; [AnalyticsChart] plots those below the zero line.
+ * Values use the same per-title sums as the dashboard cards, so Profit & Loss
+ * (and Cash/Bank balances) can be negative; [AnalyticsChart] plots those
+ * below the zero line. Flow cards (Sales, Purchase, Profit & Loss, GST) are
+ * per-bucket sums; balance cards (Receivables, Payables, Cash Account,
+ * Bank & UPI, Inventory) are cumulative balances at each bucket end —
+ * opening balance + every flow before the period + flows up to that bucket —
+ * so the last point matches the card amount. Inventory is reconstructed
+ * from opening stock plus voucher-item stock movements at product purchase
+ * rate (purchases in, sales/returns out) when items are supplied; without
+ * items it falls back to purchase/return taxable values (sales depletion
+ * not deducted).
  */
 fun computeAnalyticsPoints(
     title: String,
@@ -84,7 +93,12 @@ fun computeAnalyticsPoints(
     vouchers: List<Voucher>,
     products: List<Product>,
     ledgerEntries: List<LedgerEntry>,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    cashOpening: Double = 0.0,
+    bankOpening: Double = 0.0,
+    partyOpenings: Map<String, Double> = emptyMap(),
+    partyHeadToId: Map<String, String> = emptyMap(),
+    voucherItems: List<com.mavo.app.data.VoucherItem> = emptyList()
 ): List<AnalyticsPoint> {
     val locale = Locale.ENGLISH
     fun calendarAt(block: Calendar.() -> Unit): Calendar =
@@ -180,28 +194,43 @@ fun computeAnalyticsPoints(
     val salesTaxable = DoubleArray(bucketCount)
     val purchaseTaxable = DoubleArray(bucketCount)
     val purchaseReturnTaxable = DoubleArray(bucketCount)
-    val receivableOutstanding = DoubleArray(bucketCount)
-    val payableOutstanding = DoubleArray(bucketCount)
     val cashFlow = DoubleArray(bucketCount)
     val bankFlow = DoubleArray(bucketCount)
     val gstSigned = DoubleArray(bucketCount)
+    // Pre-period flows seed the cumulative balances below.
+    var purchaseTaxablePre = 0.0
+    var purchaseReturnTaxablePre = 0.0
     vouchers.forEach { voucher ->
         if (voucher.status != "POSTED") return@forEach
+        if (voucher.date < starts.first()) {
+            when (voucher.type) {
+                "PURCHASE" -> purchaseTaxablePre += voucher.taxableAmount
+                "PURCHASE_RETURN" -> purchaseReturnTaxablePre += voucher.taxableAmount
+            }
+            return@forEach
+        }
         val index = bucketIndexOf(voucher.date) ?: return@forEach
         when (voucher.type) {
             "SALE" -> {
                 salesNet[index] += voucher.netAmount
                 salesTaxable[index] += voucher.taxableAmount
-                receivableOutstanding[index] += voucher.outstandingAmount
+            }
+
+            "SALE_RETURN" -> {
+                salesNet[index] -= voucher.netAmount
+                salesTaxable[index] -= voucher.taxableAmount
             }
 
             "PURCHASE" -> {
                 purchaseNet[index] += voucher.netAmount
                 purchaseTaxable[index] += voucher.taxableAmount
-                payableOutstanding[index] += voucher.outstandingAmount
             }
 
-            "PURCHASE_RETURN" -> purchaseReturnTaxable[index] += voucher.taxableAmount
+            "PURCHASE_RETURN" -> {
+                purchaseNet[index] -= voucher.netAmount
+                purchaseTaxable[index] -= voucher.taxableAmount
+                purchaseReturnTaxable[index] += voucher.taxableAmount
+            }
         }
         val tax = voucher.cgst + voucher.sgst + voucher.igst
         gstSigned[index] += when (voucher.type) {
@@ -210,28 +239,117 @@ fun computeAnalyticsPoints(
             else -> 0.0
         }
     }
+    var cashPre = 0.0
+    var bankPre = 0.0
+    val partyPre = mutableMapOf<String, Double>()
+    val partyFlowByBucket = List(bucketCount) { mutableMapOf<String, Double>() }
     ledgerEntries.forEach { entry ->
-        val index = bucketIndexOf(entry.date) ?: return@forEach
-        when (entry.accountHead) {
-            "Cash" -> cashFlow[index] += entry.debit - entry.credit
-            "Bank" -> bankFlow[index] += entry.debit - entry.credit
+        val change = entry.debit - entry.credit
+        val prePeriod = entry.date < starts.first()
+        val index = if (prePeriod) -1 else bucketIndexOf(entry.date) ?: return@forEach
+        when {
+            entry.accountHead == "Cash" ->
+                if (prePeriod) cashPre += change else cashFlow[index] += change
+
+            entry.accountHead == "Bank" ->
+                if (prePeriod) bankPre += change else bankFlow[index] += change
+
+            entry.partyId != null || entry.accountHead.startsWith("Party:") -> {
+                // Legacy heads resolve to their party id; openings are keyed
+                // by id only, so a party is never counted twice.
+                val key = entry.partyId ?: partyHeadToId[entry.accountHead] ?: entry.accountHead
+                // Mirror the dashboard balance snapshot: when the caller
+                // supplies the party universe, entries for unknown/ambiguous
+                // parties are excluded instead of inflating the totals.
+                if (partyOpenings.isEmpty() || key in partyOpenings) {
+                    if (prePeriod) {
+                        partyPre[key] = (partyPre[key] ?: 0.0) + change
+                    } else {
+                        val bucket = partyFlowByBucket[index]
+                        bucket[key] = (bucket[key] ?: 0.0) + change
+                    }
+                }
+            }
         }
     }
     val openingStockByBucket = DoubleArray(bucketCount)
+    var openingStockPre = 0.0
     products.forEach { product ->
+        val value = product.openingStock * product.purchaseRate
+        if (product.createdAt < starts.first()) {
+            openingStockPre += value
+            return@forEach
+        }
         val index = bucketIndexOf(product.createdAt) ?: return@forEach
-        openingStockByBucket[index] += product.openingStock * product.purchaseRate
+        openingStockByBucket[index] += value
+    }
+
+    // Cumulative balances at each bucket end.
+    val cashBalance = DoubleArray(bucketCount)
+    val bankBalance = DoubleArray(bucketCount)
+    val receivableBalance = DoubleArray(bucketCount)
+    val payableBalance = DoubleArray(bucketCount)
+    val inventoryBalance = DoubleArray(bucketCount)
+    var cashRun = cashOpening + cashPre
+    var bankRun = bankOpening + bankPre
+    val partyBalances = partyOpenings.toMutableMap()
+    partyPre.forEach { (key, change) -> partyBalances[key] = (partyBalances[key] ?: 0.0) + change }
+    // Stock movements from voucher items at product purchase rate, so sales
+    // deplete the balance (falls back to taxable purchases when no items).
+    val inventoryItemFlow = DoubleArray(bucketCount)
+    var inventoryItemPre = 0.0
+    if (voucherItems.isNotEmpty()) {
+        val voucherById = vouchers.filter { it.status == "POSTED" }.associateBy { it.id }
+        val purchaseRateByProduct = products.associateBy({ it.id }) { it.purchaseRate }
+        voucherItems.forEach { item ->
+            val voucher = voucherById[item.voucherId] ?: return@forEach
+            val sign = when (voucher.type) {
+                "PURCHASE", "SALE_RETURN" -> 1.0
+                "SALE", "PURCHASE_RETURN" -> -1.0
+                else -> return@forEach
+            }
+            val rate = purchaseRateByProduct[item.productId] ?: item.rate
+            val value = sign * item.qty * rate
+            if (voucher.date < starts.first()) {
+                inventoryItemPre += value
+                return@forEach
+            }
+            val index = bucketIndexOf(voucher.date) ?: return@forEach
+            inventoryItemFlow[index] += value
+        }
+    }
+    var inventoryRun = openingStockPre + inventoryItemPre +
+            if (voucherItems.isEmpty()) purchaseTaxablePre - purchaseReturnTaxablePre else 0.0
+    for (i in 0 until bucketCount) {
+        cashRun += cashFlow[i]
+        bankRun += bankFlow[i]
+        cashBalance[i] = cashRun
+        bankBalance[i] = bankRun
+        partyFlowByBucket[i].forEach { (key, change) ->
+            partyBalances[key] = (partyBalances[key] ?: 0.0) + change
+        }
+        var rec = 0.0
+        var pay = 0.0
+        partyBalances.values.forEach { balance ->
+            if (balance > 0.0) rec += balance else if (balance < 0.0) pay += abs(balance)
+        }
+        receivableBalance[i] = rec
+        payableBalance[i] = pay
+        inventoryRun += openingStockByBucket[i] +
+                if (voucherItems.isEmpty()) purchaseTaxable[i] - purchaseReturnTaxable[i]
+                else inventoryItemFlow[i]
+        inventoryBalance[i] = inventoryRun
     }
 
     fun valueFor(index: Int): Double = when (title) {
         "Sales" -> salesNet[index]
         "Purchase" -> purchaseNet[index]
-        "Profit", "Gross margin" -> salesTaxable[index] - purchaseTaxable[index]
-        "Receivables" -> receivableOutstanding[index]
-        "Payables" -> payableOutstanding[index]
-        "Cash Account" -> cashFlow[index]
-        "Bank & UPI" -> bankFlow[index]
-        "Inventory" -> openingStockByBucket[index] + purchaseTaxable[index] - purchaseReturnTaxable[index]
+        "Profit", "Gross margin", "Profit & Loss" -> salesTaxable[index] - purchaseTaxable[index]
+        "Receivables" -> receivableBalance[index]
+        "Payables" -> payableBalance[index]
+        "Cash Account" -> cashBalance[index]
+        "Bank & UPI" -> bankBalance[index]
+        "Inventory" -> inventoryBalance[index]
         "GST" -> gstSigned[index]
         else -> 0.0
     }

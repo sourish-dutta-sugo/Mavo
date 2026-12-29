@@ -89,6 +89,7 @@ import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.IfscVerifyEffect
+import com.mavo.app.ui.ImportSummaryDialog
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
@@ -96,6 +97,7 @@ import com.mavo.app.ui.PremiumFadeSpec
 import com.mavo.app.ui.PremiumSpringSpec
 import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.WizardScaffold
 import com.mavo.app.ui.normalizeIfsc
 import com.mavo.app.ui.parseGstinInput
@@ -1171,25 +1173,55 @@ fun SetupTaxBankScreen(
         )
     }
 
+    var importProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
+    var importing by remember { mutableStateOf(false) }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) {
             finishWith(false)
         } else {
+            importing = true
             finishScope.launch {
+                importProgress = Triple("Reading file", 0, 0)
                 try {
-                    CsvTransferManager.importFile(context, uri, viewModel.financialYear.value)
+                    val summary = CsvTransferManager.importFile(
+                        context, uri, viewModel.financialYear.value
+                    ) { processed, total, label ->
+                        finishScope.launch(Dispatchers.Main) {
+                            if (importProgress != null) importProgress =
+                                Triple(label, processed, total)
+                        }
+                    }
+                    importProgress = null
+                    importing = false
+                    // Same completion dialog as Settings; dismissing it (Done
+                    // or tapping outside) continues into the dashboard below.
+                    importSummary = summary
                 } catch (e: Exception) {
+                    importProgress = null
+                    importing = false
                     android.widget.Toast.makeText(
                         context,
                         "Import failed: ${e.message ?: "could not read file"}",
                         android.widget.Toast.LENGTH_LONG
                     ).show()
+                    finishWith(false)
                 }
-                finishWith(false)
             }
         }
+    }
+
+    importProgress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total)
+    }
+    importSummary?.let { summary ->
+        ImportSummaryDialog(summary, onDismiss = {
+            importSummary = null
+            finishWith(false)
+        })
     }
 
     val canFinish =
@@ -1198,9 +1230,9 @@ fun SetupTaxBankScreen(
         title = "Tax & bank",
         stepProgress = 3,
         onBack = onBack,
-        onNext = { if (!isSaving) askForSampleData = true },
+        onNext = { if (!isSaving && !importing) askForSampleData = true },
         nextLabel = if (isSaving) "Saving..." else "Finish Setup",
-        nextEnabled = canFinish && !isSaving,
+        nextEnabled = canFinish && !isSaving && !importing,
         hint = when {
             !ifscValid -> "Enter a valid 11-character IFSC code"
             !panValid -> "Enter a valid 10-character PAN"

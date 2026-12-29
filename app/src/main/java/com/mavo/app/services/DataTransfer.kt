@@ -217,7 +217,10 @@ object CsvTransferManager {
         val importedCount: Int,
         val skippedCount: Int,
         val mergedCount: Int = 0,
-        val detail: String = ""
+        val detail: String = "",
+        val duplicateCount: Int = 0,
+        val invalidCount: Int = 0,
+        val invalidItems: List<String> = emptyList()
     )
 
     private val exportDateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -272,10 +275,30 @@ object CsvTransferManager {
             }
         }
         val taxableRaw = field(row, fieldIndex, "taxableAmount")
+        // Some registers leave Subtotal/Tax/Total blank and fill only Paid (0 for
+        // credit bills): rebuild taxable/tax/net from qty x rate x GST% instead
+        // of importing a zero-value voucher.
+        val lineTaxable = TransferParsing.parseAmount(field(row, fieldIndex, "qty")) *
+                TransferParsing.parseAmount(field(row, fieldIndex, "rate"))
+        if (cgst == 0.0 && sgst == 0.0 && igst == 0.0 && taxableRaw.isBlank() && lineTaxable > 0.0) {
+            val rateTax = lineTaxable *
+                    TransferParsing.parseAmount(field(row, fieldIndex, "gstRate")) / 100.0
+            // Net may hold only the Paid part (partial/credit rows): never
+            // let it stay below the rebuilt line total.
+            val effectiveNet = maxOf(net, lineTaxable + rateTax)
+            val lineTax = effectiveNet - lineTaxable
+            if (lineTax > 0.0 || effectiveNet > net) {
+                if (isInterstate) igst = lineTax else {
+                    cgst = lineTax / 2; sgst = lineTax / 2
+                }
+                net = effectiveNet
+            }
+        }
         return VoucherAmounts(
             net = net,
             taxable = taxableRaw.takeIf { it.isNotBlank() }
-                ?.let { TransferParsing.parseAmount(it) },
+                ?.let { TransferParsing.parseAmount(it) }
+                ?: lineTaxable.takeIf { it > 0.0 && cgst + sgst + igst > 0.0 },
             cgst = cgst, sgst = sgst, igst = igst,
             roundOff = TransferParsing.parseAmount(field(row, fieldIndex, "roundOff")),
             paid = paid, due = due
@@ -303,6 +326,10 @@ object CsvTransferManager {
     ): Map<String, VoucherAmounts> {
         val voucherNoIdx = fieldIndex["voucherNo"] ?: return emptyMap()
         val sums = linkedMapOf<String, VoucherAmounts>()
+        // A repeated row carrying identical line amounts is the same line
+        // listed twice (common in flattened transaction dumps): count it
+        // once, or the voucher total doubles. Distinct lines still sum.
+        val seenLines = mutableSetOf<String>()
         rows.forEach { row ->
             val no = row.getOrNull(voucherNoIdx)?.trim().orEmpty()
             if (no.isBlank()) return@forEach
@@ -311,6 +338,12 @@ object CsvTransferManager {
                 .ifBlank { "SALE" }
             val key = "${no.lowercase(Locale.ENGLISH)}|$type"
             val amount = amountsOfRow(row, fieldIndex)
+            val lineSig = listOf(
+                key, amount.net, amount.taxable, amount.cgst, amount.sgst, amount.igst,
+                field(row, fieldIndex, "productName"), field(row, fieldIndex, "qty"),
+                field(row, fieldIndex, "rate")
+            ).joinToString("|")
+            if (!seenLines.add(lineSig)) return@forEach
             sums[key] = sums[key]?.let { it.plus(amount) } ?: amount
         }
         return sums
@@ -894,12 +927,15 @@ object CsvTransferManager {
         onProgress: (processed: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
     ): ImportSummary = withContext(Dispatchers.IO) {
         val displayName = queryDisplayName(context, uri)
-        val (_, tables, csvWarnings) = context.contentResolver.openInputStream(uri)
+        val (sourceLabel, tables, csvWarnings) = context.contentResolver.openInputStream(uri)
             ?.use { rawStream ->
                 readTablesStream(BufferedInputStream(rawStream), displayName)
             } ?: throw IllegalArgumentException("Could not read the selected file.")
         val importer =
-            Importer(AppDatabase.getDatabase(context), financialYearCode, onProgress, csvWarnings)
+            Importer(
+                AppDatabase.getDatabase(context), financialYearCode, onProgress, csvWarnings,
+                sourceLabel
+            )
         importer.importAll(tables)
     }
 
@@ -974,11 +1010,12 @@ object CsvTransferManager {
         return out.toByteArray()
     }
 
-    private class Importer(
+    internal class Importer(
         private val db: AppDatabase,
         private val fyCode: String,
         private val onProgress: (Int, Int, String) -> Unit,
-        private val preWarnings: List<String> = emptyList()
+        private val preWarnings: List<String> = emptyList(),
+        private val sourceLabel: String = ""
     ) {
         private val repo = AppRepository(db)
         private var processed = 0
@@ -989,6 +1026,8 @@ object CsvTransferManager {
         private val detailLines = mutableListOf<String>()
         private val problemLines = mutableListOf<String>()
         private var problemTotal = 0
+        private var duplicateTotal = 0
+        private val invalidItems = mutableListOf<String>()
 
         private val partiesByName = mutableMapOf<String, Party>()
         private val partiesByGstin = mutableMapOf<String, Party>()
@@ -1124,14 +1163,19 @@ object CsvTransferManager {
                     detailLines += "Note: the Sales/Purchase/Profit cards show this month only. Older imported vouchers still appear in Vouchers, reports, parties and receivables."
                 }
             }
-            val typeLabel =
-                if (dataTables.size == 1 && dataTables.first().name == "CSV") "CSV" else "Excel (${rawTables.size} sheet(s))"
+            val typeLabel = sourceLabel.ifBlank {
+                if (dataTables.size == 1 && dataTables.first().name == "CSV") "CSV file"
+                else "Excel (${rawTables.size} sheet(s))"
+            }
             return ImportSummary(
                 typeLabel,
                 importedTotal,
                 skippedTotal,
                 mergedTotal,
-                detailLines.joinToString("\n")
+                detailLines.joinToString("\n"),
+                duplicateCount = duplicateTotal,
+                invalidCount = (skippedTotal - duplicateTotal).coerceAtLeast(0),
+                invalidItems = invalidItems.toList()
             )
         }
 
@@ -1157,6 +1201,15 @@ object CsvTransferManager {
 
         private fun problem(table: ParsedTable, rowIndex: Int, label: String, reason: String) {
             problemTotal++
+            val lower = reason.lowercase(Locale.ENGLISH)
+            val isDuplicate = "already exist" in lower || "duplicate" in lower ||
+                    "already posted" in lower
+            if (isDuplicate) {
+                duplicateTotal++
+            } else if (invalidItems.size < 500) {
+                val who = label.ifBlank { "row" }
+                invalidItems += "Row ${rowIndex + 1} · $who — $reason"
+            }
             if (problemLines.size < 30) {
                 val who = label.ifBlank { "row" }
                 problemLines += "${table.sheetName} row ${rowIndex + 1} ($who): $reason"
@@ -1757,7 +1810,9 @@ object CsvTransferManager {
                             "voucher not found in this financial year"
                         ); continue
                     }
+                    // Flattened files may fill Item_Name while Product_Name stays blank.
                     val productName = value(row, table, "productName")
+                        .ifBlank { value(row, table, "itemName") }
                     if (productName.isBlank()) {
                         c.skipped++; problem(
                             table,
@@ -2584,6 +2639,7 @@ object CsvTransferManager {
                 "particulars",
                 "description"
             ),
+            "itemName" to listOf("itemname", "item"),
             "hsnCode" to listOf("hsncode", "hsn", "sac", "hsnsac", "hsnsaccode", "hscode"),
             "unit" to listOf("unit", "uom", "productunit"),
             "qty" to listOf("qty", "quantity", "qnty", "qtynos", "quantitynos"),
@@ -2986,7 +3042,12 @@ object CsvTransferManager {
                 else -> indexes.containsKey("name") && indexes.size >= 2
             }
             if (!valid) continue
-            val score = indexes.size + sheetBonus(kind)
+            // Entry_Type + Amount is a ledger sheet signature: a transactions
+            // ledger must not win as VOUCHER and spawn duplicate vouchers.
+            val ledgerBonus = if (kind == TableKind.LEDGER_ENTRY &&
+                indexes.containsKey("entryType")
+            ) 3 else 0
+            val score = indexes.size + sheetBonus(kind) + ledgerBonus
             if (score > bestScore2) {
                 bestScore2 = score; bestKind = kind; bestIndexes = indexes
             }
@@ -3009,6 +3070,7 @@ object CsvTransferManager {
             has(TableKind.PRODUCT, "openingStock", "purchaseRate", "saleRate", "currentStock")
         ) secondary += TableKind.PRODUCT
         if (bestKind != TableKind.VOUCHER && bestKind != TableKind.VOUCHER_ITEM &&
+            bestKind != TableKind.LEDGER_ENTRY &&
             allIndexes.getValue(TableKind.VOUCHER).containsKey("voucherNo") &&
             allIndexes.getValue(TableKind.VOUCHER).containsKey("netAmount")
         ) secondary += TableKind.VOUCHER

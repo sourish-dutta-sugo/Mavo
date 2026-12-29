@@ -2,6 +2,14 @@
   "show_once": true,
   "history": [
     {
+      "version": "Unreleased",
+      "changes": [
+        "FIXED: Tapping a KPI card on phone now opens analytics instantly — no loading flash between tap and popup.",
+        "CHANGED: Import progress bar is stable (record count and percent), and the import-complete dialog now shows the source type (Excel/CSV), imported count, and skipped split into duplicates vs invalid, with a numbered scrollable list of invalid rows and reasons.",
+        "CHANGED: Onboarding import now shows the same progress and completion dialogs; setup finishes after the dialog is dismissed."
+      ]
+    },
+    {
       "version": "0.0.01",
       "changes": [
         "ADDED: Initial release of Mavo.",

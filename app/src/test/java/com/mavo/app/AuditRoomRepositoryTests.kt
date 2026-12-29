@@ -117,6 +117,57 @@ class AuditRoomRepositoryTests {
     }
 
     @Test
+    fun importer_summarySplitsDuplicatesAndInvalidRows() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val headers = listOf(
+                "voucherNo", "type", "date", "partyName", "netAmount", "paymentMode", "status"
+            )
+            val rows = listOf(
+                headers,
+                listOf("SAL/1", "SALE", "2026-12-01", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/1", "SALE", "2026-12-01", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/2", "SALE", "not-a-date", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/3", "SALE", "2026-12-02", "Acme", "abc", "CASH", "POSTED")
+            )
+            val summary = com.mavo.app.services.CsvTransferManager.Importer(
+                db, fy, { _, _, _ -> }, emptyList(), "CSV file"
+            ).importAll(listOf(com.mavo.app.services.XlsxSupport.SheetData("Vouchers", rows)))
+
+            assertEquals("CSV file", summary.typeLabel)
+            assertEquals(1, db.voucherDao().getAllVouchersForYearSync(fy).size)
+            assertTrue("duplicates=${summary.duplicateCount}", summary.duplicateCount >= 1)
+            assertTrue("invalid=${summary.invalidCount}", summary.invalidCount >= 2)
+            assertTrue(summary.invalidItems.any { it.contains("SAL/2") })
+            assertTrue(summary.invalidItems.any { it.contains("SAL/3") })
+            assertTrue(summary.invalidItems.none { it.contains("SAL/1") })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deleteAllBusinessData_clearsEveryBusinessTable() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val repo = AppRepository(db)
+            repo.insertParty(party(), fy)
+            repo.saveAndPostVoucher(creditSale(), creditSaleItems(), "Ramesh")
+            assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isNotEmpty())
+
+            repo.deleteAllBusinessData(fy)
+
+            assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isEmpty())
+            assertTrue(db.partyDao().getAllPartiesSync().isEmpty())
+            assertTrue(db.ledgerDao().getAllLedgerEntriesForYearSync(fy).isEmpty())
+            assertTrue(db.voucherItemDao().getAllItemsForYearSync(fy).isEmpty())
+            assertTrue(db.billReceivableDao().getAllBillsSync(fy).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun receiptAllocation_survivesEditAndDeleteRestoresOutstanding() = runBlocking {
         val db = createInMemoryDb()
         try {
