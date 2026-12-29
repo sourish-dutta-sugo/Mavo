@@ -95,6 +95,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
+import com.mavo.app.data.PartySummary
 import com.mavo.app.data.Utils
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.ui.AppColors
@@ -142,6 +143,23 @@ import java.util.UUID
  */
 internal fun computePartyBalancesFromTotals(
     parties: List<Party>,
+    totals: List<DashboardLedgerAmount>
+): Map<String, Double> = computePartyBalancesFromSummaries(
+    parties = parties.map {
+        PartySummary(
+            it.id,
+            it.name,
+            it.type,
+            it.phone,
+            it.openingBalance,
+            it.balanceType
+        )
+    },
+    totals = totals
+)
+
+internal fun computePartyBalancesFromSummaries(
+    parties: List<PartySummary>,
     totals: List<DashboardLedgerAmount>
 ): Map<String, Double> {
     val validPartyIds = parties.mapTo(HashSet()) { it.id }
@@ -232,24 +250,26 @@ fun PartiesScreenContent(
     onPartySelected: (String) -> Unit,
     onNavigateBack: () -> Unit = {}
 ) {
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsState()
     // Balances come from the SQL-grouped totals (already warmed for Home),
     // never from subscribing to the full-year ledger entry list.
     val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsState()
-    val parties = partiesReadState.valueOrEmpty()
+    val parties = partySummariesReadState.valueOrEmpty()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
-    // List paints as soon as parties land; balances fill in from the grouped
-    // totals instead of skeleton-blocking on the full-year ledger load.
-    val partyContentBlocked = partiesReadState.blocksContent()
-    val partiesById by remember(parties) {
-        derivedStateOf { parties.associateBy { it.id } }
-    }
 
     val context = LocalContext.current
     var selectedTypeFilter by remember { mutableStateOf("ALL") } // "ALL", "CUSTOMER", "SUPPLIER"
+    var partyLimit by remember(selectedTypeFilter) {
+        mutableIntStateOf(AppViewModel.LIST_PAGE_SIZE)
+    }
     var showAddPartyForm by remember { mutableStateOf(false) }
     var editingPartyId by remember { mutableStateOf<String?>(null) }
+    var editingParty by remember { mutableStateOf<Party?>(null) }
+    LaunchedEffect(editingPartyId) {
+        editingParty = null
+        editingParty = editingPartyId?.let { viewModel.getPartyByIdSync(it) }
+    }
     val openCreateParty by viewModel.openCreateParty.collectAsState()
     LaunchedEffect(openCreateParty) {
         if (openCreateParty) {
@@ -257,9 +277,12 @@ fun PartiesScreenContent(
             viewModel.setOpenCreateParty(false)
         }
     }
+    val tabActive = com.mavo.app.ui.LocalTabActive.current
     val selectionController = remember { UniversalSelectionController() }
-    LaunchedEffect(selectionController.isSelectionActive) {
-        viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+    LaunchedEffect(tabActive, selectionController.isSelectionActive) {
+        if (tabActive) {
+            viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+        }
     }
     DisposableEffect(Unit) {
         onDispose { viewModel.shellSelectionActive.value = false }
@@ -277,33 +300,58 @@ fun PartiesScreenContent(
     }
     var activeReceivablesPayablesScreen by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = selectionController.isSelectionActive) {
+    BackHandler(enabled = tabActive && selectionController.isSelectionActive) {
         selectionController.exitSelection()
     }
-    BackHandler(enabled = activeReceivablesPayablesScreen != null) {
+    BackHandler(enabled = tabActive && activeReceivablesPayablesScreen != null) {
         activeReceivablesPayablesScreen = null
     }
-    BackHandler(enabled = showAddPartyForm || editingPartyId != null) {
+    BackHandler(enabled = tabActive && (showAddPartyForm || editingPartyId != null)) {
         showAddPartyForm = false
         editingPartyId = null
     }
+
+    // Reuse the warmed compact PartySummary list for filtering and totals so tab/filter
+    // switches run in memory with zero SQL flash or duplicate queries.
+    val partiesReadState = partySummariesReadState
+    val partyContentBlocked = partiesReadState.blocksContent()
 
     // Computes dynamic balances keyed strictly by party.id (avoids same-name
     // collisions) from SQL-grouped ledger totals - same result as summing
     // every ledger row, without loading them all.
     val partyBalances by remember(parties, ledgerTotals) {
-        derivedStateOf { computePartyBalancesFromTotals(parties, ledgerTotals) }
+        derivedStateOf { computePartyBalancesFromSummaries(parties, ledgerTotals) }
     }
-
-    val filteredParties by remember(parties, selectedTypeFilter, partyBalances) {
+    val partyTotals by remember(partyBalances) {
         derivedStateOf {
-            parties.filter { p ->
-                selectedTypeFilter == "ALL" || p.type == selectedTypeFilter || p.type == "BOTH" ||
-                        (selectedTypeFilter == "OVERDUE" && (partyBalances[p.id]
-                            ?: 0.0) > 0.005)
+            var receivables = 0.0
+            var payables = 0.0
+            partyBalances.values.forEach { bal ->
+                if (bal > 0.005) receivables += bal
+                else if (bal < -0.005) payables += -bal
+            }
+            receivables to payables
+        }
+    }
+    val totalReceivables = partyTotals.first
+    val totalPayables = partyTotals.second
+
+    val matchingParties by remember(parties, selectedTypeFilter, partyBalances) {
+        derivedStateOf {
+            when (selectedTypeFilter) {
+                "ALL" -> parties
+                "OVERDUE" -> parties.filter { (partyBalances[it.id] ?: 0.0) > 0.005 }
+                else -> parties.filter { it.type == selectedTypeFilter || it.type == "BOTH" }
             }
         }
     }
+    val usePagedParties = !selectionController.isSelectionActive && selectedTypeFilter != "OVERDUE"
+    val filteredParties by remember(matchingParties, partyLimit, usePagedParties) {
+        derivedStateOf {
+            if (usePagedParties) matchingParties.take(partyLimit) else matchingParties
+        }
+    }
+    val hasMoreParties = usePagedParties && matchingParties.size > filteredParties.size
 
     var selectedPartyId by remember { mutableStateOf<String?>(null) }
     // Landscape two-pane master width, adjustable via the divider drag handle
@@ -489,9 +537,6 @@ fun PartiesScreenContent(
                                 fontSize = if (isTablet) 13.sp else 13.sp
                             )
 
-                            val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
-                            val totalPayables =
-                                partyBalances.values.filter { it < -0.005 }.sumOf { -it }
                             PartyCollectPaySummaryRow(
                                 totalReceivables = totalReceivables,
                                 totalPayables = totalPayables,
@@ -507,7 +552,12 @@ fun PartiesScreenContent(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                            UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
+                            if (ledgerTotalsReadState is com.mavo.app.ui.UiLoadState.Error) {
+                                UiLoadStateNotice(
+                                    ledgerTotalsReadState,
+                                    viewModel::retryFailedReads
+                                )
+                            }
                             if (partyContentBlocked) {
                                 Spacer(modifier = Modifier.weight(1f))
                             } else if (filteredParties.isEmpty()) {
@@ -540,6 +590,8 @@ fun PartiesScreenContent(
                                     isTablet = isTablet,
                                     selectedPartyId = selectedPartyId,
                                     modifier = Modifier.weight(1f),
+                                    hasMore = hasMoreParties,
+                                    onLoadMore = { partyLimit += AppViewModel.LIST_PAGE_SIZE },
                                     onPartySelected = { pId ->
                                         selectedPartyId = pId
                                         showAddPartyForm = false
@@ -595,13 +647,18 @@ fun PartiesScreenContent(
                         embedded = true
                     )
                 } else if (editingPartyId != null) {
-                    EditPartyFormContent(
-                        viewModel = viewModel,
-                        party = editingPartyId?.let { partiesById[it] },
-                        isTablet = isTablet,
-                        onDismiss = { editingPartyId = null },
-                        embedded = true
-                    )
+                    val partyToEdit = editingParty
+                    if (partyToEdit != null) {
+                        EditPartyFormContent(
+                            viewModel = viewModel,
+                            party = partyToEdit,
+                            isTablet = isTablet,
+                            onDismiss = { editingPartyId = null },
+                            embedded = true
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize())
+                    }
                 } else {
                     selectedPartyId?.let { pId ->
                         PartyDetailScreenContent(
@@ -641,12 +698,19 @@ fun PartiesScreenContent(
                 onDismiss = { showAddPartyForm = false }
             )
         } else if (editingPartyId != null) {
-            EditPartyFormContent(
-                viewModel = viewModel,
-                party = editingPartyId?.let { partiesById[it] },
-                isTablet = isTablet,
-                onDismiss = { editingPartyId = null }
-            )
+            val partyToEdit = editingParty
+            if (partyToEdit != null) {
+                EditPartyFormContent(
+                    viewModel = viewModel,
+                    party = partyToEdit,
+                    isTablet = isTablet,
+                    onDismiss = { editingPartyId = null }
+                )
+            } else {
+                Box(modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppColors.screenBg))
+            }
         } else {
             Scaffold(
                 modifier = modifier.fillMaxSize(),
@@ -754,9 +818,6 @@ fun PartiesScreenContent(
                             fontSize = if (isTablet) 16.sp else 13.sp
                         )
 
-                        val totalReceivables = partyBalances.values.filter { it > 0.005 }.sum()
-                        val totalPayables =
-                            partyBalances.values.filter { it < -0.005 }.sumOf { -it }
                         PartyCollectPaySummaryRow(
                             totalReceivables = totalReceivables,
                             totalPayables = totalPayables,
@@ -768,7 +829,9 @@ fun PartiesScreenContent(
                         )
 
                         UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                        UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
+                        if (ledgerTotalsReadState is com.mavo.app.ui.UiLoadState.Error) {
+                            UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
+                        }
 
                         if (partyContentBlocked) {
                             Box(modifier = Modifier.fillMaxWidth())
@@ -827,6 +890,8 @@ fun PartiesScreenContent(
                                 selectionController = selectionController,
                                 isTablet = isTablet,
                                 modifier = Modifier.fillMaxWidth(),
+                                hasMore = hasMoreParties,
+                                onLoadMore = { partyLimit += AppViewModel.LIST_PAGE_SIZE },
                                 onPartySelected = { onPartySelected(it) },
                                 onAddPartyClick = { showAddPartyForm = true }
                             )
@@ -938,12 +1003,14 @@ private fun PartyCollectPaySummaryRow(
 
 @Composable
 private fun GroupedPartySurface(
-    partiesGroup: List<Party>,
+    partiesGroup: List<PartySummary>,
     partyBalances: Map<String, Double>,
     selectionController: UniversalSelectionController,
     isTablet: Boolean = false,
     modifier: Modifier = Modifier,
     selectedPartyId: String? = null,
+    hasMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
     onPartySelected: (String) -> Unit,
     onAddPartyClick: () -> Unit = {}
 ) {
@@ -952,6 +1019,18 @@ private fun GroupedPartySurface(
         derivedStateOf {
             partyListState.canScrollForward || partyListState.canScrollBackward
         }
+    }
+    val shouldLoadMore by remember(hasMore) {
+        derivedStateOf {
+            if (!hasMore) return@derivedStateOf false
+            val layoutInfo = partyListState.layoutInfo
+            val lastVisible =
+                layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+            lastVisible >= (layoutInfo.totalItemsCount - 10).coerceAtLeast(0)
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) onLoadMore()
     }
     ZbCard(
         modifier = modifier.fillMaxWidth(),
@@ -1038,7 +1117,7 @@ private fun GroupedPartySurface(
                     val currentBal = partyBalances[party.id] ?: 0.0
                     val isSelected =
                         selectedPartyId == party.id || selectionController.isSelected(party.id)
-                    Column(modifier = Modifier.animateItem()) {
+                    Column {
                         PartyListRow(
                             party = party,
                             currentBal = currentBal,
@@ -1069,7 +1148,7 @@ private fun GroupedPartySurface(
 
 @Composable
 private fun PartyListRow(
-    party: Party,
+    party: PartySummary,
     currentBal: Double,
     isSelected: Boolean,
     selectionActive: Boolean,
@@ -1081,7 +1160,11 @@ private fun PartyListRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (isSelected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
-            .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .premiumCombinedClickable(
+                animatePress = false,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .padding(
                 horizontal = if (isTablet) 16.dp else 16.dp,
                 vertical = if (isTablet) 16.dp else 16.dp

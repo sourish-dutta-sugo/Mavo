@@ -246,7 +246,8 @@ fun SettingsScreenContent(
         (settingsConfig.screenWidthDp * 0.46f).coerceIn(340f, 560f)
     )
     val motionPrefs = rememberPremiumMotionPrefs()
-    BackHandler(enabled = !isDesktop && activeSubMode != "MENU") {
+    val tabActive = com.mavo.app.ui.LocalTabActive.current
+    BackHandler(enabled = tabActive && !isDesktop && activeSubMode != "MENU") {
         activeSubMode = "MENU"
     }
     var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
@@ -708,7 +709,7 @@ private fun AboutSettingsSection(
     }
 
     if (readingDoc != null && isDesktop) {
-        BackHandler { readingDoc = null }
+        BackHandler(enabled = com.mavo.app.ui.LocalTabActive.current) { readingDoc = null }
         AboutPanePopup(
             title = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
             onDismiss = { readingDoc = null }

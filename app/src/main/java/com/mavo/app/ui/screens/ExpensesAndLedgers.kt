@@ -62,6 +62,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +113,7 @@ import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
 import com.mavo.app.ui.verticalListScrollbar
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 import java.util.UUID
@@ -594,7 +596,6 @@ private fun ExpenseIncomeListScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .animateItem()
                                     .then(
                                         if (isTablet) Modifier.border(
                                             1.dp,
@@ -603,7 +604,7 @@ private fun ExpenseIncomeListScreen(
                                         )
                                         else Modifier
                                     )
-                                    .premiumClickable { selectedRow = row },
+                                    .premiumClickable(animatePress = false) { selectedRow = row },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                 elevation = CardDefaults.cardElevation(if (isTablet) 1.dp else 0.dp)
@@ -1153,7 +1154,7 @@ fun LedgerListScreen(
     var viewingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var editingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var deletingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
-    val partiesForLedgerEdit by viewModel.parties.collectAsState(initial = emptyList())
+    val ledgerScope = rememberCoroutineScope()
     val openCreateLedger by viewModel.openCreateLedger.collectAsState()
     LaunchedEffect(openCreateLedger) {
         if (openCreateLedger) {
@@ -1413,26 +1414,31 @@ fun LedgerListScreen(
             onDismiss = { editingLedger = null },
             onSave = { updated ->
                 val partyId = updated.partyId
-                val party =
-                    partyId?.let { pid -> partiesForLedgerEdit.firstOrNull { it.id == pid } }
-                if (party != null) {
-                    // Party ledgers are owned by the Party row: edit that, and
-                    // the ledger account syncs from it.
-                    viewModel.saveParty(
-                        party.copy(
-                            name = updated.name,
-                            phone = updated.phone,
-                            email = updated.email,
-                            address = updated.address,
-                            gstin = updated.gstin.ifBlank { null },
-                            openingBalance = updated.openingBalance,
-                            balanceType = updated.balanceType
-                        )
-                    )
+                editingLedger = null
+                if (partyId != null) {
+                    ledgerScope.launch {
+                        val party = viewModel.getPartyByIdSync(partyId)
+                        if (party != null) {
+                            // Party ledgers are owned by the Party row: edit that, and
+                            // the ledger account syncs from it.
+                            viewModel.saveParty(
+                                party.copy(
+                                    name = updated.name,
+                                    phone = updated.phone,
+                                    email = updated.email,
+                                    address = updated.address,
+                                    gstin = updated.gstin.ifBlank { null },
+                                    openingBalance = updated.openingBalance,
+                                    balanceType = updated.balanceType
+                                )
+                            )
+                        } else {
+                            viewModel.insertLedgerAccount(updated)
+                        }
+                    }
                 } else {
                     viewModel.insertLedgerAccount(updated)
                 }
-                editingLedger = null
             }
         )
     }

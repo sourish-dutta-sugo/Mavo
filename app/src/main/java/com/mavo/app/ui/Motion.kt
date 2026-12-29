@@ -47,7 +47,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -67,6 +66,16 @@ private const val PressedScale = 0.97f
  */
 object MotionSettings {
     var immersive by mutableStateOf(true)
+    var animationScale by mutableStateOf(1f)
+        private set
+
+    fun refreshAnimationScale(context: android.content.Context) {
+        animationScale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ).coerceAtLeast(0f)
+    }
 }
 
 data class PremiumMotionPrefs(
@@ -81,14 +90,8 @@ data class PremiumMotionPrefs(
 fun rememberPremiumMotionPrefs(): PremiumMotionPrefs {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val context = LocalContext.current
-    val animationScale = remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ).coerceAtLeast(0f)
-    }
+    // Read cached scale instead of querying Settings.Global on every clickable row/transition.
+    val animationScale = MotionSettings.animationScale
     val isCompact = configuration.screenWidthDp <= 360 || configuration.screenHeightDp <= 640
     val isLowDensity = density.density < 2.1f
     val reducedMotion = animationScale == 0f || isCompact || isLowDensity
@@ -410,12 +413,18 @@ fun Modifier.premiumClickable(
     // spilling square over rounded corners. Full-bleed rows keep the
     // default rectangle.
     shape: Shape = RectangleShape,
+    animatePress: Boolean = true,
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val hapticPrefs = rememberPremiumMotionPrefs()
-    return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+    val base = if (animatePress) {
+        m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+    } else {
+        this
+    }
+    return base
         .clip(shape)
         .combinedClickable(
             enabled = enabled,
@@ -438,13 +447,19 @@ fun Modifier.premiumCombinedClickable(
     role: Role? = null,
     // See premiumClickable: ripple clip shape = component shape.
     shape: Shape = RectangleShape,
+    animatePress: Boolean = true,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val hapticPrefs = rememberPremiumMotionPrefs()
-    return m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+    val base = if (animatePress) {
+        m3SpringPress(enabled = enabled, interactionSource = interactionSource)
+    } else {
+        this
+    }
+    return base
         .clip(shape)
         .combinedClickable(
             enabled = enabled,
@@ -540,16 +555,21 @@ object MavoMotion {
     const val FabHiddenScale = 0.82f
 }
 
-/** Window-space rects captured by morph origins (search button, create FAB). */
+/** Window-space rects captured by morph origins (search button, create FAB).
+ *  Plain fields so onGloballyPositioned updates never recompose NavHost. */
 object MorphOrigins {
-    var searchButton by mutableStateOf<Rect?>(null)
-    var createFab by mutableStateOf<Rect?>(null)
+    @Volatile
+    var searchButton: Rect? = null
+    @Volatile
+    var createFab: Rect? = null
 }
 
 /** Records this element's window-space rect for a later container transform. */
 fun Modifier.captureMorphOrigin(onCapture: (Rect) -> Unit): Modifier =
     onGloballyPositioned { coordinates ->
         val topLeft = coordinates.positionInWindow()
+        // Ignore pre-mounted hidden tabs shifted off-screen.
+        if (topLeft.x < -10_000f || topLeft.x > 10_000f) return@onGloballyPositioned
         onCapture(
             Rect(
                 topLeft,
@@ -580,11 +600,15 @@ private fun morphPivot(origin: Rect): TransformOrigin {
  * overlay (same composition tree) uses a real rect morph instead.
  */
 @Composable
-fun morphEnterTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() -> EnterTransition {
+fun morphEnterTransition(originProvider: () -> Rect?): AnimatedContentTransitionScope<*>.() -> EnterTransition {
     val prefs = rememberPremiumMotionPrefs()
-    val pivot = origin?.let { morphPivot(it) }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }.coerceAtLeast(1f)
     return {
-        if (origin == null || pivot == null || !prefs.immersive || !prefs.animationsEnabled) {
+        val origin = originProvider()
+        if (origin == null || !prefs.immersive || !prefs.animationsEnabled) {
             fadeIn(
                 animationSpec = tween(
                     premiumDuration(MavoMotion.DurationFadeMs, prefs),
@@ -592,6 +616,10 @@ fun morphEnterTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() ->
                 )
             )
         } else {
+            val pivot = TransformOrigin(
+                pivotFractionX = (origin.center.x / screenWidthPx).coerceIn(0.05f, 0.95f),
+                pivotFractionY = (origin.center.y / screenHeightPx).coerceIn(0.05f, 0.95f)
+            )
             scaleIn(
                 animationSpec = tween(
                     premiumDuration(MavoMotion.DurationMorphEnterMs, prefs),
@@ -612,11 +640,15 @@ fun morphEnterTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() ->
 
 /** Layer 1 reverse: the outgoing screen shrinks back into the origin element. */
 @Composable
-fun morphExitTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() -> ExitTransition {
+fun morphExitTransition(originProvider: () -> Rect?): AnimatedContentTransitionScope<*>.() -> ExitTransition {
     val prefs = rememberPremiumMotionPrefs()
-    val pivot = origin?.let { morphPivot(it) }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }.coerceAtLeast(1f)
     return {
-        if (origin == null || pivot == null || !prefs.immersive || !prefs.animationsEnabled) {
+        val origin = originProvider()
+        if (origin == null || !prefs.immersive || !prefs.animationsEnabled) {
             fadeOut(
                 animationSpec = tween(
                     premiumDuration(MavoMotion.DurationFadeMs, prefs),
@@ -624,6 +656,10 @@ fun morphExitTransition(origin: Rect?): AnimatedContentTransitionScope<*>.() -> 
                 )
             )
         } else {
+            val pivot = TransformOrigin(
+                pivotFractionX = (origin.center.x / screenWidthPx).coerceIn(0.05f, 0.95f),
+                pivotFractionY = (origin.center.y / screenHeightPx).coerceIn(0.05f, 0.95f)
+            )
             scaleOut(
                 animationSpec = tween(
                     premiumDuration(MavoMotion.DurationContainerMs, prefs),

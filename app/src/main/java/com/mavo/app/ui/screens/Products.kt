@@ -963,7 +963,7 @@ fun ProductsScreenContent(
                             )
                         ) {
                             items(items = filteredProducts, key = { it.id }) { product ->
-                                Box(modifier = Modifier.animateItem()) {
+                                Box {
                                     ProductRow(
                                         product = product,
                                         isSelected = selectionController.isSelected(product.id),
@@ -1103,7 +1103,8 @@ private fun ProductRow(
             .premiumCombinedClickable(
                 onClick = onOpenDetail,
                 onLongClick = onLongPress,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                animatePress = false
             ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),

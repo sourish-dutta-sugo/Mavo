@@ -107,21 +107,18 @@ object Utils {
 
     /** Formats a non-negative integer string using Indian 3-2-2 grouping (1,00,000). */
     private fun formatIndianIntegerPart(intPart: String): String {
-        if (intPart.length <= 3) return intPart
-        val lastThree = intPart.takeLast(3)
-        val prefix = intPart.dropLast(3)
-        val sb = StringBuilder()
-        var i = prefix.length
-        val chunks = mutableListOf<String>()
-        while (i > 0) {
-            val start = maxOf(0, i - 2)
-            chunks += prefix.substring(start, i)
-            i = start
+        val len = intPart.length
+        if (len <= 3) return intPart
+        val prefixLen = len - 3
+        val sb = StringBuilder(len + (prefixLen + 1) / 2)
+        val firstGroup = if (prefixLen % 2 == 0) 2 else 1
+        sb.append(intPart, 0, firstGroup)
+        var i = firstGroup
+        while (i < prefixLen) {
+            sb.append(',').append(intPart, i, i + 2)
+            i += 2
         }
-        for (idx in chunks.indices.reversed()) {
-            sb.append(chunks[idx]).append(',')
-        }
-        sb.append(lastThree)
+        sb.append(',').append(intPart, prefixLen, len)
         return sb.toString()
     }
 

@@ -65,6 +65,27 @@ class AppRepository(private val db: AppDatabase) {
     fun observeVouchers(financialYearCode: String): Flow<List<Voucher>> =
         db.voucherDao().getAllVouchersForYear(financialYearCode)
 
+    fun observeVouchersPage(
+        financialYearCode: String,
+        statusFilter: String = "",
+        typeFilter: String = "",
+        limit: Int
+    ): Flow<List<Voucher>> =
+        db.voucherDao().getVouchersPageForYear(financialYearCode, statusFilter, typeFilter, limit)
+
+    fun observePartySummaries(financialYearCode: String): Flow<List<PartySummary>> =
+        db.partyDao().getPartySummaries(financialYearCode)
+
+    fun observePartiesPage(
+        financialYearCode: String,
+        typeFilter: String = "ALL",
+        limit: Int
+    ): Flow<List<PartySummary>> =
+        db.partyDao().getPartiesPage(financialYearCode, typeFilter, limit)
+
+    fun observeCashBankOpeningBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>> =
+        db.ledgerAccountDao().getCashBankOpeningBalances(financialYearCode)
+
     fun observeRecentVouchers(financialYearCode: String): Flow<List<Voucher>> =
         db.voucherDao().getRecentVouchersForYear(financialYearCode)
 
@@ -368,9 +389,10 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     suspend fun seedLedgersIfEmpty() {
+        // Avoid opening a write transaction and loading all party accounts on every launch.
+        if (db.ledgerAccountDao().hasAnyLedgerAccount() != null) return
         db.withTransaction {
-            val existing = db.ledgerAccountDao().getAllLedgerAccountsSync()
-            if (existing.isEmpty()) {
+            if (db.ledgerAccountDao().hasAnyLedgerAccount() == null) {
                 val systemLedgers = listOf(
                     LedgerAccount(
                         UUID.randomUUID().toString(),

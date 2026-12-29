@@ -294,14 +294,7 @@ fun BankCashScreenContent(
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
                     UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
                     if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = AppColors.primaryText)
-                        }
+                        Spacer(modifier = Modifier.weight(1f))
                     } else if (matchedTransactions.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -325,7 +318,7 @@ fun BankCashScreenContent(
                                 .verticalFadeEdges(txListState),
                             verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 8.dp)
                         ) {
-                            items(matchedTransactions) { tx ->
+                            items(matchedTransactions, key = { it.id }) { tx ->
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()

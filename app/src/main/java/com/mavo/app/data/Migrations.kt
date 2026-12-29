@@ -1103,17 +1103,25 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
 
 /** Fast onOpen guard: runs only missing raw extension columns or empty FY seed. */
 fun ensureExtensionColumnsIfMissing(db: SupportSQLiteDatabase) {
-    ensureVoucherNoUniqueIndex(db)
-    val hasPaymentMode = db.query("PRAGMA table_info(vouchers)").use { cursor ->
-        val idx = cursor.getColumnIndex("name")
-        var found = false
-        while (cursor.moveToNext()) {
-            if (cursor.getString(idx) == "payment_mode") found = true
-        }
-        found
+    // Check sqlite_master with a read query instead of executing DDL on every launch.
+    val hasUniqueIndex = db.query(
+        "SELECT 1 FROM sqlite_master WHERE type='index' AND name='index_vouchers_type_fy_no' LIMIT 1"
+    ).use { it.moveToFirst() }
+    if (!hasUniqueIndex) {
+        ensureVoucherNoUniqueIndex(db)
     }
-    if (!hasPaymentMode) {
-        ensureVoucherExtensionColumns(db)
+    if (db.version < 17) {
+        val hasPaymentMode = db.query("PRAGMA table_info(vouchers)").use { cursor ->
+            val idx = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(idx) == "payment_mode") found = true
+            }
+            found
+        }
+        if (!hasPaymentMode) {
+            ensureVoucherExtensionColumns(db)
+        }
     }
     val hasReminderTable = db.query(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reminder_schedules' LIMIT 1"

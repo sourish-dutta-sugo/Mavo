@@ -98,6 +98,7 @@ import com.mavo.app.R
 import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
+import com.mavo.app.data.PartySummary
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
@@ -245,20 +246,18 @@ internal fun computeDashboardBalanceSnapshot(
     return DashboardBalanceSnapshot(cash, bank, rec, pay)
 }
 
-/** Same balance calculation over grouped SQL totals, not every ledger row. */
+/** Same balance calculation over grouped SQL totals and compact party/account rows. */
 internal fun computeDashboardBalanceSnapshotFromTotals(
     balances: List<DashboardLedgerAmount>,
-    parties: List<Party>,
-    ledgerAccounts: List<com.mavo.app.data.LedgerAccount> = emptyList()
+    parties: List<PartySummary>,
+    cashBankOpenings: List<DashboardLedgerAmount> = emptyList()
 ): DashboardBalanceSnapshot {
     var cash = 0.0
     var bank = 0.0
-    ledgerAccounts.forEach { account ->
-        val opening =
-            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
-        when (account.name) {
-            "Cash" -> cash += opening
-            "Bank" -> bank += opening
+    cashBankOpenings.forEach { opening ->
+        when (opening.accountHead) {
+            "Cash" -> cash += opening.amount
+            "Bank" -> bank += opening.amount
         }
     }
     val validPartyIds = parties.mapTo(HashSet()) { it.id }
@@ -385,15 +384,15 @@ fun DashboardScreenContent(
     val vouchersReadState by viewModel.dashboardRecentVouchersUiState.collectAsState()
     val voucherMetricsState by viewModel.dashboardVoucherMetricsUiState.collectAsState()
     val ledgerBalancesState by viewModel.dashboardBalancesUiState.collectAsState()
-    val lowStockState by viewModel.dashboardLowStockUiState.collectAsState()
     val inventoryValueState by viewModel.dashboardInventoryValueUiState.collectAsState()
     val profileReadState by viewModel.profileUiState.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsState()
+    val cashBankOpeningsReadState by viewModel.dashboardCashBankOpeningsUiState.collectAsState()
     val recentTransactions = vouchersReadState.valueOrEmpty()
-    val lowStockProducts = lowStockState.valueOrEmpty()
-    val parties = partiesReadState.valueOrEmpty()
-    val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
+    // Notifications are disconnected for now; skip collecting lowStock rows on Home startup.
+    val lowStockProducts = emptyList<com.mavo.app.data.DashboardLowStockProduct>()
+    val partySummaries = partySummariesReadState.valueOrEmpty()
+    val cashBankOpenings = cashBankOpeningsReadState.valueOrEmpty()
     val profile = when (val state = profileReadState) {
         is UiLoadState.Content -> state.value
         is UiLoadState.Empty -> state.value
@@ -417,24 +416,22 @@ fun DashboardScreenContent(
     var ledgerEntries by remember { mutableStateOf(emptyList<LedgerEntry>()) }
     var products by remember { mutableStateOf(emptyList<Product>()) }
     var analyticsReady by remember { mutableStateOf(false) }
-    val partyNameMap = remember(parties) { parties.associate { it.id to it.name } }
+    val partyNameMap by viewModel.partyNameMap.collectAsState()
     val readStates = listOf(
         vouchersReadState,
         voucherMetricsState,
         ledgerBalancesState,
-        lowStockState,
         inventoryValueState,
         profileReadState,
-        partiesReadState,
-        ledgerAccountsReadState
+        partySummariesReadState,
+        cashBankOpeningsReadState
     )
-    // KPI grid waits only for the fast aggregates above; the full
-    // parties/ledger-account lists fill balances in when they land instead
-    // of blanking the whole grid until the slowest list finishes.
-    val isInitialLoading = listOf(
-        vouchersReadState, voucherMetricsState, ledgerBalancesState,
-        lowStockState, inventoryValueState, profileReadState
-    ).any { it == UiLoadState.Loading }
+    val voucherMetricsReady = voucherMetricsState != UiLoadState.Loading
+    val partyBalancesReady =
+        ledgerBalancesState != UiLoadState.Loading && partySummariesReadState != UiLoadState.Loading
+    val cashBankReady =
+        ledgerBalancesState != UiLoadState.Loading && cashBankOpeningsReadState != UiLoadState.Loading
+    val inventoryReady = inventoryValueState != UiLoadState.Loading
     val hasUncachedError = readStates.any { it is UiLoadState.Error && !it.hasCachedValue }
     val hasCachedError = readStates.any { it is UiLoadState.Error && it.hasCachedValue }
     val isVoucherDataUnavailable = when (val state = vouchersReadState) {
@@ -456,8 +453,8 @@ fun DashboardScreenContent(
     }
     LaunchedEffect(Unit) {
         while (true) {
-            currentDateText = SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date())
             delay(60_000L)
+            currentDateText = SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date())
         }
     }
 
@@ -494,46 +491,13 @@ fun DashboardScreenContent(
             ?: 0.0),
         gstValue = voucherMetrics?.gst ?: 0.0
     )
-    val balanceSnapshot = remember(ledgerBalances, parties, ledgerAccounts) {
-        computeDashboardBalanceSnapshotFromTotals(ledgerBalances, parties, ledgerAccounts)
+    val balanceSnapshot = remember(ledgerBalances, partySummaries, cashBankOpenings) {
+        computeDashboardBalanceSnapshotFromTotals(ledgerBalances, partySummaries, cashBankOpenings)
     }
 
     var showNotifications by remember { mutableStateOf(false) }
 
-    val notifications = remember(lowStockProducts, balanceSnapshot) {
-        buildList {
-            lowStockProducts.forEach { product ->
-                add(
-                    DashboardNotification(
-                        key = "stock:${product.id}",
-                        title = if (product.currentStock <= 0.0) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
-                        subtitle = "Stock ${product.currentStock} ${product.unit} · reorder at ${product.lowStockThreshold}",
-                        action = "LOW_STOCK"
-                    )
-                )
-            }
-            if (balanceSnapshot.outstandingReceivable > 0.0) {
-                add(
-                    DashboardNotification(
-                        key = "receivables",
-                        title = "Receivables outstanding",
-                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect",
-                        action = "PARTIES"
-                    )
-                )
-            }
-            if (balanceSnapshot.outstandingPayable > 0.0) {
-                add(
-                    DashboardNotification(
-                        key = "payables",
-                        title = "Payables outstanding",
-                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay",
-                        action = "PARTIES"
-                    )
-                )
-            }
-        }
-    }
+    val notifications = emptyList<DashboardNotification>()
     var readNotificationKeys by rememberSaveable(
         stateSaver = listSaver<Set<String>, String>(
             save = { it.toList() },
@@ -544,7 +508,10 @@ fun DashboardScreenContent(
 
     val showGstCard by remember(profile) { derivedStateOf { profile?.gstin?.isNotBlank() == true } }
 
-    BackHandler(enabled = selectedAnalyticsCard != null) { selectedAnalyticsCard = null }
+    val tabActive = com.mavo.app.ui.LocalTabActive.current
+    BackHandler(enabled = tabActive && selectedAnalyticsCard != null) {
+        selectedAnalyticsCard = null
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -763,64 +730,77 @@ fun DashboardScreenContent(
                     )
                 }
 
-                // Remembered: this block sits in the scrolling column and
-                // re-ran 9 BigDecimal currency formats on every recomposition
-                // (each arriving flow repainted the whole screen).
-                val cardList = remember(voucherSummary, balanceSnapshot, inventoryValue, showGstCard) {
+                // Remembered: render each KPI card as soon as its own query finishes
+                // instead of blanking the whole grid until the slowest query lands.
+                val cardList = remember(
+                    voucherSummary,
+                    balanceSnapshot,
+                    inventoryValue,
+                    showGstCard,
+                    voucherMetricsReady,
+                    partyBalancesReady,
+                    cashBankReady,
+                    inventoryReady
+                ) {
+                    fun formatIfReady(ready: Boolean, value: Double) =
+                        if (ready) Utils.formatIndianCurrency(value) else "\u2014"
                     buildList {
                     add(
                         KpiDetails(
                             "Sales",
-                            Utils.formatIndianCurrency(voucherSummary.thisMonthSales),
+                            formatIfReady(voucherMetricsReady, voucherSummary.thisMonthSales),
                             AppColors.kpiPositive
                         )
                     )
                     add(
                         KpiDetails(
                             "Purchase",
-                            Utils.formatIndianCurrency(voucherSummary.thisMonthPurchases),
+                            formatIfReady(voucherMetricsReady, voucherSummary.thisMonthPurchases),
                             AppColors.kpiNegative
                         )
                     )
                     add(
                         KpiDetails(
                             "Gross margin",
-                            Utils.formatIndianCurrency(voucherSummary.netProfit),
+                            formatIfReady(voucherMetricsReady, voucherSummary.netProfit),
                             if (voucherSummary.netProfit >= 0) AppColors.kpiPositive else AppColors.kpiNegative
                         )
                     )
                     add(
                         KpiDetails(
                             "Receivables",
-                            Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable),
+                            formatIfReady(
+                                partyBalancesReady,
+                                balanceSnapshot.outstandingReceivable
+                            ),
                             AppColors.kpiWarning
                         )
                     )
                     add(
                         KpiDetails(
                             "Payables",
-                            Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable),
+                            formatIfReady(partyBalancesReady, balanceSnapshot.outstandingPayable),
                             AppColors.kpiNegative
                         )
                     )
                     add(
                         KpiDetails(
                             "Cash Account",
-                            Utils.formatIndianCurrency(balanceSnapshot.cashBalance),
+                            formatIfReady(cashBankReady, balanceSnapshot.cashBalance),
                             AppColors.kpiCash
                         )
                     )
                     add(
                         KpiDetails(
                             "Bank & UPI",
-                            Utils.formatIndianCurrency(balanceSnapshot.bankBalance),
+                            formatIfReady(cashBankReady, balanceSnapshot.bankBalance),
                             AppColors.kpiBank
                         )
                     )
                     add(
                         KpiDetails(
                             "Inventory",
-                            Utils.formatIndianCurrency(inventoryValue),
+                            formatIfReady(inventoryReady, inventoryValue),
                             AppColors.primaryText
                         )
                     )
@@ -828,7 +808,7 @@ fun DashboardScreenContent(
                         add(
                             KpiDetails(
                                 "GST",
-                                Utils.formatIndianCurrency(voucherSummary.gstValue),
+                                formatIfReady(voucherMetricsReady, voucherSummary.gstValue),
                                 AppColors.kpiPositive
                             )
                         )
@@ -836,14 +816,7 @@ fun DashboardScreenContent(
                     }
                 }
 
-                if (isInitialLoading) {
-                    // Silent placeholder holding the KPI row's height until books arrive.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (isTablet) 204.dp else 88.dp)
-                    )
-                } else if (hasUncachedError) {
+                if (hasUncachedError && cardList.all { it.amount == "\u2014" }) {
                     DashboardReadStateCard(
                         isLoading = false,
                         hasCachedValue = false,
@@ -1220,10 +1193,29 @@ private fun DashboardRecentTransactionsSection(
                                     modifier = Modifier.padding(horizontal = if (isTablet) 16.dp else 16.dp)
                                 )
                             }
+                                val displayName = remember(
+                                    voucher.id,
+                                    voucher.partyId,
+                                    voucher.narration,
+                                    voucher.type,
+                                    partyNameMap
+                                ) {
+                                    getVoucherDisplayName(voucher, partyNameMap)
+                                }
+                                val subtitleText = remember(voucher.type, voucher.voucherNo) {
+                                    "${dashboardTypeLabel(voucher.type)} - ${voucher.voucherNo.ifBlank { "\u2014" }}"
+                                }
+                                val amountText = remember(voucher.type, voucher.netAmount) {
+                                    "${dashboardAmountSign(voucher.type)}${
+                                        Utils.formatIndianCurrency(
+                                            voucher.netAmount
+                                        )
+                                    }"
+                                }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .premiumClickable { onVoucherClick(voucher.id) }
+                                    .premiumClickable(animatePress = false) { onVoucherClick(voucher.id) }
                                     .padding(
                                         start = if (isTablet) 32.dp else 16.dp,
                                         end = if (isTablet) 32.dp else 16.dp,
@@ -1235,25 +1227,21 @@ private fun DashboardRecentTransactionsSection(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = getVoucherDisplayName(voucher, partyNameMap),
+                                        text = displayName,
                                         fontSize = if (isTablet) 20.sp else 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = AppColors.textPrimary
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "${dashboardTypeLabel(voucher.type)} - ${voucher.voucherNo.ifBlank { "\u2014" }}",
+                                        text = subtitleText,
                                         fontSize = if (isTablet) 13.sp else 13.sp,
                                         color = AppColors.textSecondary
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 16.dp))
                                 Text(
-                                    text = "${dashboardAmountSign(voucher.type)}${
-                                        Utils.formatIndianCurrency(
-                                            voucher.netAmount
-                                        )
-                                    }",
+                                    text = amountText,
                                     fontSize = if (isTablet) 20.sp else 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.textPrimary

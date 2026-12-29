@@ -15,6 +15,7 @@ import com.mavo.app.data.VoucherItem
 import com.mavo.app.ui.isSqliteFile
 import com.mavo.app.ui.isZipFile
 import com.mavo.app.ui.validateBackupDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -434,6 +435,92 @@ class AuditRoomRepositoryTests {
             assertFalse(encTmp.exists())
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun pagedQueriesAndStartupHelpers_returnExpectedSlices() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val repo = AppRepository(db)
+            assertEquals(null, db.ledgerAccountDao().hasAnyLedgerAccount())
+            repo.seedLedgersIfEmpty()
+            assertEquals(1, db.ledgerAccountDao().hasAnyLedgerAccount())
+
+            val p1 = party().copy(
+                id = "p1",
+                name = "Alpha",
+                type = "CUSTOMER",
+                openingBalance = 100.0,
+                balanceType = "DR"
+            )
+            val p2 = party().copy(
+                id = "p2",
+                name = "Beta",
+                type = "SUPPLIER",
+                openingBalance = 50.0,
+                balanceType = "CR"
+            )
+            val p3 = party().copy(
+                id = "p3",
+                name = "Gamma",
+                type = "BOTH",
+                openingBalance = 25.0,
+                balanceType = "DR"
+            )
+            repo.insertParty(p1, fy)
+            repo.insertParty(p2, fy)
+            repo.insertParty(p3, fy)
+
+            val cash = db.ledgerAccountDao().getLedgerAccountByName("Cash")!!
+            repo.insertLedgerAccount(cash.copy(openingBalance = 500.0, balanceType = "DR"), fy)
+            val openings = repo.observeCashBankOpeningBalances(fy).first()
+            assertEquals(500.0, openings.first { it.accountHead == "Cash" }.amount, 0.001)
+            assertEquals(0.0, openings.first { it.accountHead == "Bank" }.amount, 0.001)
+
+            assertEquals(
+                listOf("Alpha", "Beta"),
+                repo.observePartiesPage(fy, "ALL", 2).first().map { it.name })
+            assertEquals(
+                listOf("Alpha", "Gamma"),
+                repo.observePartiesPage(fy, "CUSTOMER", 10).first().map { it.name })
+            assertEquals(3, repo.observePartySummaries(fy).first().size)
+
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v1",
+                    voucherNo = "SAL/2026-27/0001",
+                    date = saleDate
+                ), emptyList(), "Alpha"
+            )
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v2",
+                    voucherNo = "SAL/2026-27/0002",
+                    date = saleDate + 1000L,
+                    status = "DRAFT"
+                ), emptyList(), "Alpha"
+            )
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v3",
+                    voucherNo = "PUR/2026-27/0001",
+                    type = "PURCHASE",
+                    date = saleDate + 2000L
+                ), emptyList(), "Beta"
+            )
+
+            assertEquals(
+                listOf("v3", "v2"),
+                repo.observeVouchersPage(fy, "", "", 2).first().map { it.id })
+            assertEquals(
+                listOf("v2"),
+                repo.observeVouchersPage(fy, "DRAFT", "", 10).first().map { it.id })
+            assertEquals(
+                listOf("v3"),
+                repo.observeVouchersPage(fy, "POSTED", "PURCHASE", 10).first().map { it.id })
+        } finally {
+            db.close()
         }
     }
 }

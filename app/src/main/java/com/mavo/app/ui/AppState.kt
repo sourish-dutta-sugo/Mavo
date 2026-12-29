@@ -23,6 +23,7 @@ import com.mavo.app.data.JournalLine
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
+import com.mavo.app.data.PartySummary
 import com.mavo.app.data.Product
 import com.mavo.app.data.ReceiptAllocation
 import com.mavo.app.data.Voucher
@@ -115,6 +116,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val dashboardRecentVouchersUiState: StateFlow<UiLoadState<List<Voucher>>>
     val dashboardVoucherMetricsUiState: StateFlow<UiLoadState<DashboardVoucherMetrics>>
     val dashboardBalancesUiState: StateFlow<UiLoadState<List<DashboardLedgerAmount>>>
+    val dashboardCashBankOpeningsUiState: StateFlow<UiLoadState<List<DashboardLedgerAmount>>>
+    val dashboardPartySummariesUiState: StateFlow<UiLoadState<List<PartySummary>>>
+    val partyNameMap: StateFlow<Map<String, String>>
+    val vouchersFirstPageUiState: StateFlow<UiLoadState<List<Voucher>>>
     val dashboardLowStockUiState: StateFlow<UiLoadState<List<DashboardLowStockProduct>>>
     val dashboardInventoryValueUiState: StateFlow<UiLoadState<Double>>
 
@@ -135,6 +140,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val dashboardRecentVouchersCache = UiDataCache<List<Voucher>>()
     private val dashboardVoucherMetricsCache = UiDataCache<DashboardVoucherMetrics>()
     private val dashboardBalancesCache = UiDataCache<List<DashboardLedgerAmount>>()
+    private val dashboardCashBankOpeningsCache = UiDataCache<List<DashboardLedgerAmount>>()
+    private val dashboardPartySummariesCache = UiDataCache<List<PartySummary>>()
+    private val vouchersFirstPageCache = UiDataCache<List<Voucher>>()
     private val dashboardLowStockCache = UiDataCache<List<DashboardLowStockProduct>>()
     private val dashboardInventoryValueCache = UiDataCache<Double>()
 
@@ -301,6 +309,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             "dashboard-balances", financialYear.asCacheKeyFlow(),
             { repository.observeDashboardBalances(checkNotNull(it)) }, dashboardBalancesCache
         ) { it.isEmpty() }
+        dashboardCashBankOpeningsUiState = cachedReadState(
+            "dashboard-cash-bank-openings", financialYear.asCacheKeyFlow(),
+            { repository.observeCashBankOpeningBalances(checkNotNull(it)) },
+            dashboardCashBankOpeningsCache
+        ) { it.isEmpty() }
+        dashboardPartySummariesUiState = cachedReadState(
+            "dashboard-party-summaries", financialYear.asCacheKeyFlow(),
+            { repository.observePartySummaries(checkNotNull(it)) },
+            dashboardPartySummariesCache
+        ) { it.isEmpty() }
+        partyNameMap = dashboardPartySummariesUiState
+            .map { state ->
+                val list = when (state) {
+                    is UiLoadState.Content -> state.value
+                    is UiLoadState.Empty -> state.value
+                    is UiLoadState.Error -> state.cachedValue.orEmpty()
+                    UiLoadState.Loading -> emptyList()
+                }
+                list.associate { it.id to it.name }
+            }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyMap()
+            )
+        vouchersFirstPageUiState = cachedReadState(
+            "vouchers-page-$LIST_PAGE_SIZE", financialYear.asCacheKeyFlow(),
+            { repository.observeVouchersPage(checkNotNull(it), limit = LIST_PAGE_SIZE) },
+            vouchersFirstPageCache
+        ) { it.isEmpty() }
         dashboardLowStockUiState = cachedReadState(
             "dashboard-low-stock", flowOf(null),
             { repository.observeDashboardLowStockProducts() }, dashboardLowStockCache
@@ -384,34 +423,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 db.openHelper.writableDatabase
                 repository = AppRepository(db)
                 repository.seedLedgersIfEmpty()
-                val profileState = profileUiState.first { it !is UiLoadState.Loading }
-                val initialProfile = when (profileState) {
-                    is UiLoadState.Content -> profileState.value
-                    is UiLoadState.Empty -> profileState.value
-                    is UiLoadState.Error -> profileState.cachedValue
-                    UiLoadState.Loading -> null
-                }
+                // Read the single profile row directly and seed profileCache so
+                // startupReady opens Home without a second StateFlow/Main hop.
+                val initialProfile = repository.getProfileSync()
+                profileCache.update(UiDataKey("profile", null), initialProfile) { it == null }
                 val initialFy = initialProfile?.fyLabel?.takeIf { it.isNotBlank() }
                     ?: FinancialYearUtils.currentFinancialYearCode()
                 financialYear.value = initialFy
                 repository.ensureFinancialYearExists(initialFy)
+                isSetupCompleted.value = initialProfile != null
+                setupStatusResolved.value = true
 
                 if (initialProfile == null) {
                     // First launch has no business data to preload.
                     dashboardDataReady.value = true
                 } else {
-                    // Warm compact Home data while profile status resolves.
-                    // Full vouchers/products/ledger rows stay lazy for analytics.
+                    // Warm compact Home data and first list pages in parallel;
+                    // full vouchers/products/ledger rows stay lazy.
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
                             coroutineScope {
                                 launch { dashboardRecentVouchersUiState.first { it !is UiLoadState.Loading } }
                                 launch { dashboardVoucherMetricsUiState.first { it !is UiLoadState.Loading } }
                                 launch { dashboardBalancesUiState.first { it !is UiLoadState.Loading } }
-                                launch { dashboardLowStockUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardCashBankOpeningsUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardPartySummariesUiState.first { it !is UiLoadState.Loading } }
                                 launch { dashboardInventoryValueUiState.first { it !is UiLoadState.Loading } }
-                                // ponytail: full parties/ledger-account lists are NOT warmed here;
-                                // Home subscribes to them itself and Parties/Vouchers load on visit.
+                            }
+                            dashboardDataReady.value = true
+                            // Warm list datasets after Home is ready so opening Vouchers,
+                            // Products, Ledgers, Reports, Bank/Cash, or Expenses shows rows on frame 1.
+                            coroutineScope {
+                                launch { vouchersFirstPageUiState.first { it !is UiLoadState.Loading } }
+                                launch { productsUiState.first { it !is UiLoadState.Loading } }
+                                launch { ledgerAccountsUiState.first { it !is UiLoadState.Loading } }
+                                launch { transactionsUiState.first { it !is UiLoadState.Loading } }
+                                launch { expensesUiState.first { it !is UiLoadState.Loading } }
+                                launch { incomesUiState.first { it !is UiLoadState.Loading } }
+                                launch { billsReceivableUiState.first { it !is UiLoadState.Loading } }
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -618,6 +667,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getPartyById(partyId: String): Party? = parties.value.find { it.id == partyId }
+
+    suspend fun getPartyByIdSync(partyId: String): Party? = repository.getPartyById(partyId)
+
+    fun observeVouchersPage(
+        statusFilter: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<Voucher>> =
+        financialYear.flatMapLatest { fy ->
+            repository.observeVouchersPage(fy, statusFilter, typeFilter, limit)
+        }.flowOn(Dispatchers.IO)
+
+    fun observePartiesPage(
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<PartySummary>> =
+        financialYear.flatMapLatest { fy ->
+            repository.observePartiesPage(fy, typeFilter, limit)
+        }.flowOn(Dispatchers.IO)
+
+    companion object {
+        const val LIST_PAGE_SIZE = 60
+    }
 
     fun deleteParty(partyId: String) {
         viewModelScope.launch {

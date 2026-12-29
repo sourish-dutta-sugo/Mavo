@@ -1726,7 +1726,15 @@ fun UiLoadStateNotice(
 ) {
     val error = state as? UiLoadState.Error<*>
     val loading = state == UiLoadState.Loading
-    if (!loading && error == null) return
+    // Avoid flashing a spinner on fast local DB reads; errors always show immediately.
+    var showLoading by remember(loading) { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        if (loading) {
+            delay(200)
+            showLoading = true
+        }
+    }
+    if (!showLoading && error == null) return
     val cached = error?.hasCachedValue == true
     Card(
         modifier = modifier.fillMaxWidth(),

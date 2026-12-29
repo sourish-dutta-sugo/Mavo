@@ -17,7 +17,9 @@ import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
 
 /**
  * Hardware-backed key management for Mavo's SQLCipher database.
@@ -31,9 +33,14 @@ object DatabaseKeyManager {
     private const val PREFS_NAME = "mavo_security_prefs"
     private const val KEY_WRAPPED_PASSPHRASE = "db_passphrase_wrapped"
     private const val KEY_WRAP_IV = "db_passphrase_iv"
+    private const val KEY_WRAPPED_RAW_KEY = "db_raw_key_wrapped"
+    private const val KEY_RAW_KEY_IV = "db_raw_key_iv"
+    private const val KEY_RAW_KEY_SALT = "db_raw_key_salt"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val MASTER_KEY_ALIAS = "mavo_db_master_key_v1"
     private const val KEY_BYTES = 32
+    private const val SALT_BYTES = 16
+    private const val SQLCIPHER_KDF_ITERATIONS = 256_000
     private const val GCM_TAG_BITS = 128
 
     private val lock = Any()
@@ -42,19 +49,81 @@ object DatabaseKeyManager {
     fun getOrCreatePassphraseBytes(context: Context): ByteArray =
         getOrCreatePassphraseString(context).toByteArray(Charsets.UTF_8)
 
+    /**
+     * Returns SQLCipher's exact derived 256-bit raw key (`x'<64-hex>'`) wrapped in
+     * the same Keystore AES-256-GCM master key so pooled WAL connections skip
+     * repeating 256k PBKDF2-HMAC-SHA512 iterations on every cold start.
+     * Falls back to the passphrase whenever the DB is new, unverified, or its salt changed.
+     */
+    internal fun getOpenKeyBytes(context: Context, dbFile: File?): ByteArray {
+        if (dbFile == null || !dbFile.exists() || dbFile.length() < SALT_BYTES ||
+            SqlCipherSupport.isPlaintextSqlite(dbFile)
+        ) {
+            return getOrCreatePassphraseBytes(context)
+        }
+        val salt = readDbSalt(dbFile) ?: return getOrCreatePassphraseBytes(context)
+        val saltHex = salt.toLowerHex()
+        val appContext = context.applicationContext
+        synchronized(lock) {
+            val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val masterKey = getOrCreateMasterKey(appContext)
+            val cachedSalt = prefs.getString(KEY_RAW_KEY_SALT, null)
+            val cachedWrapped = prefs.getString(KEY_WRAPPED_RAW_KEY, null)
+            val cachedIv = prefs.getString(KEY_RAW_KEY_IV, null)
+            if (cachedSalt == saltHex && !cachedWrapped.isNullOrBlank() && !cachedIv.isNullOrBlank()) {
+                val cached = runCatching {
+                    decryptWithMasterKey(masterKey, cachedWrapped, cachedIv)
+                }.getOrNull()
+                if (cached != null && isValidRawKeySpec(cached)) {
+                    return cached
+                }
+                cached?.fill(0)
+            }
+
+            val passphrase = getOrCreatePassphraseStringLocked(appContext, prefs, masterKey)
+            val derived = deriveRawKeySpec(passphrase, salt)
+            if (derived != null && verifyRawKeyOpensDb(dbFile, derived)) {
+                runCatching {
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.ENCRYPT_MODE, masterKey)
+                    val encrypted = cipher.doFinal(derived)
+                    prefs.edit()
+                        .putString(KEY_RAW_KEY_SALT, saltHex)
+                        .putString(
+                            KEY_WRAPPED_RAW_KEY,
+                            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+                        )
+                        .putString(KEY_RAW_KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                        .apply()
+                }
+                return derived
+            }
+            derived?.fill(0)
+            return passphrase.toByteArray(Charsets.UTF_8)
+        }
+    }
+
     internal fun getOrCreatePassphraseString(context: Context): String = synchronized(lock) {
-        val prefs =
-            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val masterKey = getOrCreateMasterKey(appContext)
+        getOrCreatePassphraseStringLocked(appContext, prefs, masterKey)
+    }
+
+    private fun getOrCreatePassphraseStringLocked(
+        appContext: Context,
+        prefs: android.content.SharedPreferences,
+        masterKey: SecretKey
+    ): String {
         val wrappedB64 = prefs.getString(KEY_WRAPPED_PASSPHRASE, null)
         val ivB64 = prefs.getString(KEY_WRAP_IV, null)
-        val masterKey = getOrCreateMasterKey(context.applicationContext)
-
         if (!wrappedB64.isNullOrBlank() && !ivB64.isNullOrBlank()) {
-            val wrapped = Base64.decode(wrappedB64, Base64.NO_WRAP)
-            val iv = Base64.decode(ivB64, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, masterKey, GCMParameterSpec(GCM_TAG_BITS, iv))
-            return cipher.doFinal(wrapped).toString(Charsets.UTF_8)
+            val plain = decryptWithMasterKey(masterKey, wrappedB64, ivB64)
+            return try {
+                plain.toString(Charsets.UTF_8)
+            } finally {
+                plain.fill(0)
+            }
         }
 
         val rawSecret = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
@@ -71,7 +140,74 @@ object DatabaseKeyManager {
         if (!saved) {
             throw IOException("Failed to persist wrapped database key.")
         }
-        passphrase
+        return passphrase
+    }
+
+    private fun decryptWithMasterKey(
+        masterKey: SecretKey,
+        wrappedB64: String,
+        ivB64: String
+    ): ByteArray {
+        val wrapped = Base64.decode(wrappedB64, Base64.NO_WRAP)
+        val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, masterKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+        return cipher.doFinal(wrapped)
+    }
+
+    private fun readDbSalt(dbFile: File): ByteArray? = try {
+        FileInputStream(dbFile).use { input ->
+            val salt = ByteArray(SALT_BYTES)
+            if (input.read(salt) == SALT_BYTES) salt else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun isValidRawKeySpec(bytes: ByteArray): Boolean =
+        bytes.size == 67 &&
+                bytes[0] == 'x'.code.toByte() &&
+                bytes[1] == '\''.code.toByte() &&
+                bytes[66] == '\''.code.toByte()
+
+    private fun deriveRawKeySpec(passphrase: String, salt: ByteArray): ByteArray? {
+        val chars = passphrase.toCharArray()
+        return try {
+            val spec = PBEKeySpec(chars, salt, SQLCIPHER_KDF_ITERATIONS, KEY_BYTES * 8)
+            val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
+                .generateSecret(spec).encoded
+            try {
+                "x'${keyBytes.toLowerHex()}'".toByteArray(Charsets.US_ASCII)
+            } finally {
+                keyBytes.fill(0)
+            }
+        } catch (_: Exception) {
+            // Older Android API levels without PBKDF2WithHmacSHA512 fall back to passphrase mode.
+            null
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
+
+    private fun verifyRawKeyOpensDb(dbFile: File, rawKeyBytes: ByteArray): Boolean = try {
+        val db = SQLiteDatabase.openDatabase(
+            dbFile.absolutePath,
+            rawKeyBytes,
+            null,
+            SQLiteDatabase.OPEN_READONLY,
+            null,
+            null
+        )
+        try {
+            db.rawQuery("SELECT 1 FROM sqlite_master LIMIT 1", null).use { c ->
+                c.moveToFirst()
+                true
+            }
+        } finally {
+            db.close()
+        }
+    } catch (_: Exception) {
+        false
     }
 
     private fun getOrCreateMasterKey(context: Context): SecretKey {
@@ -130,10 +266,10 @@ object SqlCipherSupport {
         }
     }
 
-    fun createOpenHelperFactory(context: Context): SupportOpenHelperFactory {
+    fun createOpenHelperFactory(context: Context, dbFile: File? = null): SupportOpenHelperFactory {
         ensureLoaded()
-        val passphraseBytes = DatabaseKeyManager.getOrCreatePassphraseBytes(context)
-        return SupportOpenHelperFactory(passphraseBytes)
+        val keyBytes = DatabaseKeyManager.getOpenKeyBytes(context, dbFile)
+        return SupportOpenHelperFactory(keyBytes)
     }
 
     /** True when [file] starts with the standard unencrypted SQLite 3 magic header. */

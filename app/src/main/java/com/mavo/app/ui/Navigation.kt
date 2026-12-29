@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -58,6 +59,9 @@ val LocalAppWindowSizeClass = staticCompositionLocalOf {
  * a narrow split-screen pane on a tablet likewise stays phone.
  */
 val LocalUseTabletScreens = staticCompositionLocalOf { false }
+
+/** False for pre-mounted top-level tabs hidden behind the active tab. */
+val LocalTabActive = compositionLocalOf { true }
 
 // Window at least medium width. NOTE: no longer used to pick screens or
 // navigation - that follows LocalUseTabletScreens (device class), so a

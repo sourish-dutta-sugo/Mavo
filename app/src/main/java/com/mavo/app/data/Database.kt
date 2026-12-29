@@ -134,7 +134,7 @@ abstract class AppDatabase : RoomDatabase() {
                 // Upgrade existing unencrypted Mavo.db (or migrated ZeroBook.db) to SQLCipher
                 // transparently in place using the hardware-backed Keystore key.
                 SqlCipherSupport.encryptPlaintextDatabaseIfNeeded(context, dbFile)
-                val factory = SqlCipherSupport.createOpenHelperFactory(context)
+                val factory = SqlCipherSupport.createOpenHelperFactory(context, dbFile)
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
@@ -227,10 +227,51 @@ data class DashboardLowStockProduct(
     val lowStockThreshold: Double
 )
 
+data class PartySummary(
+    val id: String,
+    val name: String,
+    val type: String,
+    val phone: String,
+    val openingBalance: Double,
+    val balanceType: String
+)
+
 @Dao
 interface PartyDao {
     @Query("SELECT * FROM parties ORDER BY name ASC")
     fun getAllParties(): Flow<List<Party>>
+
+    @Query(
+        """
+        SELECT p.id, p.name, p.type, p.phone,
+               COALESCE(b.openingBalance, p.openingBalance) AS openingBalance,
+               COALESCE(b.balanceType, p.balanceType) AS balanceType
+        FROM parties AS p
+        LEFT JOIN party_financial_year_balances AS b
+          ON b.partyId = p.id AND b.financialYearCode = :financialYearCode
+        ORDER BY p.name ASC
+    """
+    )
+    fun getPartySummaries(financialYearCode: String): Flow<List<PartySummary>>
+
+    @Query(
+        """
+        SELECT p.id, p.name, p.type, p.phone,
+               COALESCE(b.openingBalance, p.openingBalance) AS openingBalance,
+               COALESCE(b.balanceType, p.balanceType) AS balanceType
+        FROM parties AS p
+        LEFT JOIN party_financial_year_balances AS b
+          ON b.partyId = p.id AND b.financialYearCode = :financialYearCode
+        WHERE (:typeFilter = 'ALL' OR p.type = :typeFilter OR p.type = 'BOTH')
+        ORDER BY p.name ASC
+        LIMIT :limit
+    """
+    )
+    fun getPartiesPage(
+        financialYearCode: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<PartySummary>>
 
     @Query("SELECT * FROM parties ORDER BY name ASC")
     suspend fun getAllPartiesSync(): List<Party>
@@ -351,6 +392,23 @@ interface VoucherDao {
 
     @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC LIMIT 25")
     fun getRecentVouchersForYear(financialYearCode: String): Flow<List<Voucher>>
+
+    @Query(
+        """
+        SELECT * FROM vouchers
+        WHERE financialYearCode = :financialYearCode
+          AND (:statusFilter = '' OR status = :statusFilter)
+          AND (:typeFilter = '' OR type = :typeFilter)
+        ORDER BY date DESC, createdAt DESC
+        LIMIT :limit
+    """
+    )
+    fun getVouchersPageForYear(
+        financialYearCode: String,
+        statusFilter: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<Voucher>>
 
     @Query(
         """
@@ -577,6 +635,24 @@ interface LedgerAccountDao {
 
     @Query("SELECT * FROM ledger_accounts ORDER BY name ASC")
     suspend fun getAllLedgerAccountsSync(): List<LedgerAccount>
+
+    @Query("SELECT 1 FROM ledger_accounts LIMIT 1")
+    suspend fun hasAnyLedgerAccount(): Int?
+
+    @Query(
+        """
+        SELECT a.name AS accountHead, NULL AS partyId,
+               CASE WHEN COALESCE(b.balanceType, a.balanceType) = 'DR'
+                    THEN COALESCE(b.openingBalance, a.openingBalance)
+                    ELSE -COALESCE(b.openingBalance, a.openingBalance)
+               END AS amount
+        FROM ledger_accounts AS a
+        LEFT JOIN ledger_account_financial_year_balances AS b
+          ON b.accountId = a.id AND b.financialYearCode = :financialYearCode
+        WHERE a.name IN ('Cash', 'Bank')
+    """
+    )
+    fun getCashBankOpeningBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>>
 
     @Query("SELECT * FROM ledger_accounts WHERE id = :id LIMIT 1")
     suspend fun getLedgerAccountById(id: String): LedgerAccount?

@@ -3,16 +3,17 @@ package com.mavo.app
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,20 +53,23 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,14 +77,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -105,6 +110,7 @@ import com.mavo.app.ui.FloatingSearchButton
 import com.mavo.app.ui.LayoutTokens
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
+import com.mavo.app.ui.LocalTabActive
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTheme
 import com.mavo.app.ui.MorphOrigins
@@ -201,13 +207,31 @@ class MainActivity : ComponentActivity() {
     private val themeViewModel: ThemeViewModel by viewModels()
     private val dashboardViewModel: DashboardViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         com.mavo.app.services.CrashLogger.install(this)
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Start DB unlock immediately on IO in parallel with Compose inflation.
+        val appVm = viewModel
+        val splashStartMs = android.os.SystemClock.elapsedRealtime()
+        // Keep the native splash up until DB unlock (or error / 1.5s fallback) so we
+        // skip rendering a duplicate Compose splash frame before Home.
+        splashScreen.setKeepOnScreenCondition {
+            val state = appVm.dbInitState.value
+            val ready = state is AppViewModel.DbInitState.Success && appVm.setupStatusResolved.value
+            val failed = state is AppViewModel.DbInitState.Error
+            return@setKeepOnScreenCondition !ready && !failed &&
+                    (android.os.SystemClock.elapsedRealtime() - splashStartMs) < 1_500L
+        }
         com.mavo.app.ui.MotionSettings.immersive =
             getSharedPreferences("motion_prefs", MODE_PRIVATE).getBoolean("immersive_animations", true)
+        com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
         // Prefer the panel's highest refresh rate at the current resolution
@@ -331,12 +355,12 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsControllerCompat(window, window.decorView)
             }
 
+            val barTheme = if (revealActive) currentTheme else appliedTheme
             @Suppress("DEPRECATION")
-            SideEffect {
+            LaunchedEffect(barTheme) {
                 // Bars follow the TARGET theme while a reveal runs, so the
                 // status/navigation area flips with the animation start
                 // instead of lagging behind it (visible "stuck" delay).
-                val barTheme = if (revealActive) currentTheme else appliedTheme
                 val barBg = barTheme.statusBarColor
                 window.statusBarColor = barBg.toArgb()
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barBg.toArgb()))
@@ -414,11 +438,18 @@ fun MainAppEntry(
     }
 
     if (dbState !is AppViewModel.DbInitState.Error && !startupReady) {
-        // Keep one branded splash visible. Show copy only after 1s of waiting.
-        SplashScreen(
-            onTimeout = {},
-            loadingMessage = if (showLoadingMessage) "Loading your data..." else null
-        )
+        if (showLoadingMessage) {
+            SplashScreen(
+                onTimeout = {},
+                loadingMessage = "Loading your data..."
+            )
+        } else {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(AppColors.screenBg)
+            )
+        }
     } else when (val state = dbState) {
         is AppViewModel.DbInitState.Loading -> Unit
 
@@ -519,21 +550,11 @@ private fun AppContent(
     val activeProfileForFy by viewModel.profile.collectAsState()
     val currentFinancialYear by viewModel.financialYear.collectAsState()
     // MainAppEntry already showed the branded splash while the DB opened.
-    // Do not replay it when the dashboard becomes ready.
-    var showSplash by remember { mutableStateOf(false) }
-
-    Crossfade(
-        targetState = showSplash,
-        modifier = modifier,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
-    ) { isSplash ->
-        if (isSplash) {
-            SplashScreen(onTimeout = { showSplash = false })
-        } else {
+    // Keep no extra root Crossfade container in front of the app tree.
+    Box(modifier = modifier) {
             var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
             var showChangelog by remember { mutableStateOf(false) }
             var appLockPinHash by remember { mutableStateOf<String?>(null) }
-            var appLockChecked by remember { mutableStateOf(false) }
             var appLockUnlocked by remember { mutableStateOf(false) }
             val uiScope = rememberCoroutineScope()
             // Re-lock whenever the app leaves the foreground.
@@ -549,11 +570,13 @@ private fun AppContent(
             }
 
             LaunchedEffect(isSetupCompleted) {
-                appLockPinHash = AppPreferences.getAppLockPinHash(context)
-                appLockChecked = true
                 if (isSetupCompleted) {
+                    delay(500)
                     viewModel.autoAdvanceFinancialYearIfNeeded(context)
-                    val loadedChangelog = ChangelogLoader.load(context)
+                    val loadedChangelog =
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            ChangelogLoader.load(context)
+                        }
                     val lastSeenVersion = AppPreferences.getLastSeenChangelogVersion(context)
                     if (loadedChangelog != null && (lastSeenVersion == null || lastSeenVersion != loadedChangelog.version)) {
                         changelogData = loadedChangelog
@@ -563,9 +586,10 @@ private fun AppContent(
             }
 
             when {
-                !setupStatusResolved || !appLockChecked -> {
+                !setupStatusResolved -> {
                     // Silent wait: books load in the background (DB init above),
                     // no loading text/progress flash on phone or tablet.
+                    // Re-enable AppPreferences.getAppLockPinHash + !appLockChecked gate with App Lock.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -589,15 +613,45 @@ private fun AppContent(
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination
-                    val isTopLevel = remember(currentDestination) {
-                        topLevelDestinations.any { destination ->
-                            currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                    var activeTabRoute by rememberSaveable { mutableStateOf(Routes.Dashboard) }
+                    var mountedTabs by remember { mutableStateOf(setOf(Routes.Dashboard)) }
+                    val isTopLevel = currentDestination?.route == Routes.Dashboard
+                    val selectTab: (String) -> Unit = { route ->
+                        if (route !in mountedTabs) mountedTabs = mountedTabs + route
+                        activeTabRoute = route
+                        if (currentDestination?.route != Routes.Dashboard) {
+                            navController.popBackStack(Routes.Dashboard, inclusive = false)
                         }
+                    }
+                    LaunchedEffect(activeTabRoute) {
+                        viewModel.shellSelectionActive.value = false
+                    }
+                    // Pre-mount Vouchers and Parties hidden after Home's first frames so
+                    // switching tabs flips an already-measured layer instead of rebuilding UI.
+                    LaunchedEffect(Unit) {
+                        withFrameNanos {}
+                        delay(250)
+                        if (Routes.Vouchers !in mountedTabs) mountedTabs =
+                            mountedTabs + Routes.Vouchers
+                        withFrameNanos {}
+                        delay(120)
+                        if (Routes.Parties !in mountedTabs) mountedTabs =
+                            mountedTabs + Routes.Parties
+                        withFrameNanos {}
+                        delay(120)
+                        if (Routes.Settings !in mountedTabs) mountedTabs =
+                            mountedTabs + Routes.Settings
                     }
 
                     val isSearchActive by dashboardViewModel.isSearchActive.collectAsState()
                     val searchQuery by dashboardViewModel.searchQuery.collectAsState()
                     val searchContext by dashboardViewModel.searchContext.collectAsState()
+
+                    BackHandler(
+                        enabled = !isSearchActive && isTopLevel && activeTabRoute != Routes.Dashboard
+                    ) {
+                        activeTabRoute = Routes.Dashboard
+                    }
 
                     val getSearchContext: (String?) -> SearchContext = { route ->
                         when (route) {
@@ -636,84 +690,86 @@ private fun AppContent(
                                 .statusBarsPadding(),
                             // Transparent while the reveal disc runs: the
                             // outgoing canvas (outer Box) + disc show through.
-                            containerColor = if (revealActive) Color.Transparent else AppColors.screenBg,
-                            bottomBar = {
-                                if (isTopLevel && !shellSelectionActive && showBottomBar) {
-                                    val currentRoute = currentDestination?.route
-                                    if (currentRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
-                                        // Dedicated slots, never overlapping: the nav
-                                        // pill owns the left side up to
-                                        // (width - search - 8dp gap), the search
-                                        // circle is pinned in its own spot at the end.
-                                        val searchSize = if (isTabletWindow) 72.dp else 60.dp
-                                        BoxWithConstraints(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(bottom = 8.dp)
-                                                .navigationBarsPadding()
+                            containerColor = if (revealActive) Color.Transparent else AppColors.screenBg
+                        ) { innerPadding ->
+                            val tabBottomBar: @Composable () -> Unit = {
+                                if (!shellSelectionActive && showBottomBar) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (revealActive) Color.Transparent else AppColors.screenBg)
+                                    ) {
+                                        val currentRoute = activeTabRoute
+                                        if (currentRoute in listOf(
+                                                Routes.Dashboard,
+                                                Routes.Vouchers,
+                                                Routes.Parties,
+                                                Routes.Settings
+                                            )
                                         ) {
-                                            val navSlotWidth =
-                                                (maxWidth - searchSize - 8.dp).coerceAtLeast(64.dp)
-                                            Box(
+                                            // Dedicated slots, never overlapping: the nav
+                                            // pill owns the left side up to
+                                            // (width - search - 8dp gap), the search
+                                            // circle is pinned in its own spot at the end.
+                                            val searchSize = if (isTabletWindow) 72.dp else 60.dp
+                                            BoxWithConstraints(
                                                 modifier = Modifier
-                                                    .align(Alignment.CenterStart)
-                                                    .width(navSlotWidth)
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 16.dp)
+                                                    .padding(bottom = 8.dp)
+                                                    .navigationBarsPadding()
                                             ) {
-                                                AdaptiveNavigationBar(
-                                                    destinations = topLevelDestinations,
-                                                    currentRoute = currentRoute,
-                                                    onNavigate = {
-                                                        navController.navigateToTopLevel(
-                                                            it
+                                                val navSlotWidth =
+                                                    (maxWidth - searchSize - 8.dp).coerceAtLeast(64.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.CenterStart)
+                                                        .width(navSlotWidth)
+                                                ) {
+                                                    AdaptiveNavigationBar(
+                                                        destinations = topLevelDestinations,
+                                                        currentRoute = currentRoute,
+                                                        onNavigate = selectTab,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        usePadding = false,
+                                                        large = isTabletWindow
+                                                    )
+                                                }
+                                                FloatingSearchButton(
+                                                    onClick = {
+                                                        dashboardViewModel.setSearchContext(
+                                                            getSearchContext(currentRoute)
                                                         )
+                                                        dashboardViewModel.setSearchActive(true)
                                                     },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    usePadding = false,
-                                                    large = isTabletWindow
+                                                    modifier = Modifier
+                                                        .align(Alignment.CenterEnd)
+                                                        .size(searchSize),
+                                                    iconSize = if (isTabletWindow) 28.dp else 24.dp
                                                 )
                                             }
-                                            FloatingSearchButton(
-                                                onClick = {
-                                                    dashboardViewModel.setSearchContext(getSearchContext(currentRoute))
-                                                    dashboardViewModel.setSearchActive(true)
-                                                },
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterEnd)
-                                                    .size(searchSize),
-                                                iconSize = if (isTabletWindow) 28.dp else 24.dp
+                                        } else {
+                                            AdaptiveNavigationBar(
+                                                destinations = topLevelDestinations,
+                                                currentRoute = currentRoute,
+                                                onNavigate = selectTab,
+                                                modifier = Modifier.navigationBarsPadding(),
+                                                large = isTabletWindow
                                             )
                                         }
-                                    } else {
-                                        AdaptiveNavigationBar(
-                                            destinations = topLevelDestinations,
-                                            currentRoute = currentRoute,
-                                            onNavigate = { navController.navigateToTopLevel(it) },
-                                            modifier = Modifier.navigationBarsPadding(),
-                                            large = isTabletWindow
-                                        )
                                     }
                                 }
                             }
-                        ) { innerPadding ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    // Bottom inset only while the shell's
-                                    // own bottom bar is shown. On editor
-                                    // routes the bar is hidden, so content
-                                    // must reach the physical bottom edge —
-                                    // otherwise a dead band of canvas sits
-                                    // under the editor's bottom bar.
+                                    // Bottom bar lives inside MavoNavHost's persistent tab layer so
+                                    // pushing/popping screens never resizes the 4 mounted tabs.
                                     .padding(
                                         start = innerPadding.calculateStartPadding(layoutDirection),
                                         top = innerPadding.calculateTopPadding(),
                                         end = innerPadding.calculateEndPadding(layoutDirection),
-                                        bottom = if (isTopLevel && !shellSelectionActive && showBottomBar) {
-                                            innerPadding.calculateBottomPadding()
-                                        } else {
-                                            0.dp
-                                        }
+                                        bottom = 0.dp
                                     )
                             ) {
                                 if (isTopLevel && !shellSelectionActive && isTabletWindow && !isPortraitTabletWindow) {
@@ -727,10 +783,10 @@ private fun AppContent(
                                     ) {
                                         AdaptiveNavigationRail(
                                             destinations = topLevelDestinations,
-                                            currentRoute = currentDestination?.route,
-                                            onNavigate = { navController.navigateToTopLevel(it) }
+                                            currentRoute = activeTabRoute,
+                                            onNavigate = selectTab
                                         )
-                                        val railRoute = currentDestination?.route
+                                        val railRoute = activeTabRoute
                                         if (railRoute in listOf(Routes.Dashboard, Routes.Vouchers, Routes.Parties, Routes.Settings)) {
                                             Spacer(modifier = Modifier.height(16.dp))
                                             FloatingSearchButton(
@@ -778,92 +834,105 @@ private fun AppContent(
                                                 }
                                         )
                                     }
-                                    MavoNavHost(
-                                        navController = navController,
-                                        viewModel = viewModel,
-                                        themeViewModel = themeViewModel,
-                                        dashboardViewModel = dashboardViewModel
-                                    )
-
-                                    // Create FAB on Vouchers/Parties: bottom
-                                    // corner in portrait (phones and tablets;
-                                    // the tablet one is bigger), header-line
-                                    // position in landscape (phone landscape
-                                    // gets this FAB pinned top-end; tablet
-                                    // landscape keeps its in-screen
-                                    // HeaderCreateButton and this FAB hides
-                                    // because there is no bottom bar there).
-                                    if (isTopLevel && !shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
-                                        val currentRoute = currentDestination?.route
-                                        if (currentRoute in listOf(Routes.Vouchers, Routes.Parties)) {
-                                            val isParties = currentRoute == Routes.Parties
-                                            val fabEndPadding = if (isTabletWindow) 24.dp else 16.dp
-                                            val fabSize = if (isTabletWindow) 76.dp else 56.dp
-                                            val createFab: @Composable (Float, Boolean) -> Unit =
-                                                { fabAlpha, fabEnabled ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(fabSize)
-                                                            // Layer 1: New Voucher grows out of this FAB.
-                                                            .captureMorphOrigin {
-                                                                MorphOrigins.createFab = it
-                                                            }
-                                                            .graphicsLayer { alpha = fabAlpha }
-                                                            .clip(RoundedCornerShape(24.dp))
-                                                            .background(BrandColors.mangoPunch)
-                                                            .border(
-                                                                1.dp,
-                                                                BrandColors.aubergineInk.copy(alpha = 0.12f),
-                                                                RoundedCornerShape(24.dp)
-                                                            )
-                                                            .clickable(enabled = fabEnabled) {
-                                                                if (isParties) {
-                                                                    viewModel.setOpenCreateParty(
-                                                                        true
-                                                                    )
-                                                                } else {
-                                                                    navController.navigate(
-                                                                        newVoucherRoute()
-                                                                    )
+                                    val tabFabOverlay: @Composable () -> Unit = {
+                                        // Create FAB on Vouchers/Parties: kept inside the
+                                        // persistent tab layer so push/pop never rebuilds it.
+                                        if (!shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
+                                            val currentRoute = activeTabRoute
+                                            if (currentRoute in listOf(
+                                                    Routes.Vouchers,
+                                                    Routes.Parties
+                                                )
+                                            ) {
+                                                val isParties = currentRoute == Routes.Parties
+                                                val fabEndPadding =
+                                                    if (isTabletWindow) 24.dp else 16.dp
+                                                val fabSize = if (isTabletWindow) 76.dp else 56.dp
+                                                val createFab: @Composable (Float, Boolean) -> Unit =
+                                                    { fabAlpha, fabEnabled ->
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(fabSize)
+                                                                // Layer 1: New Voucher grows out of this FAB.
+                                                                .captureMorphOrigin {
+                                                                    MorphOrigins.createFab = it
                                                                 }
-                                                            }
-                                                            .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = AppIcons.Add,
-                                                            contentDescription = if (isParties) "Add Party" else "New Voucher",
-                                                            tint = BrandColors.aubergineInk,
-                                                            modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
-                                                        )
+                                                                .graphicsLayer { alpha = fabAlpha }
+                                                                .clip(RoundedCornerShape(24.dp))
+                                                                .background(BrandColors.mangoPunch)
+                                                                .border(
+                                                                    1.dp,
+                                                                    BrandColors.aubergineInk.copy(
+                                                                        alpha = 0.12f
+                                                                    ),
+                                                                    RoundedCornerShape(24.dp)
+                                                                )
+                                                                .clickable(enabled = isTopLevel && fabEnabled) {
+                                                                    if (isParties) {
+                                                                        viewModel.setOpenCreateParty(
+                                                                            true
+                                                                        )
+                                                                    } else {
+                                                                        navController.navigate(
+                                                                            newVoucherRoute()
+                                                                        )
+                                                                    }
+                                                                }
+                                                                .testTag(if (isParties) "add_party_fab" else "add_voucher_fab"),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = AppIcons.Add,
+                                                                contentDescription = if (isParties) "Add Party" else "New Voucher",
+                                                                tint = BrandColors.aubergineInk,
+                                                                modifier = Modifier.size(if (isTabletWindow) 36.dp else 26.dp)
+                                                            )
+                                                        }
                                                     }
-                                                }
 
-                                            if (isPhoneLandscape) {
-                                                // FAB fixed on the header line in phone landscape
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .padding(end = fabEndPadding, top = 8.dp)
-                                                ) {
-                                                    createFab(1f, true)
-                                                }
-                                            } else {
-                                                // Portrait: Create FAB always anchored at bottom right
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(
-                                                            end = fabEndPadding,
-                                                            bottom = 32.dp
-                                                        ),
-                                                    contentAlignment = Alignment.BottomEnd
-                                                ) {
-                                                    createFab(1f, true)
+                                                Box(modifier = Modifier.fillMaxSize()) {
+                                                    if (isPhoneLandscape) {
+                                                        // FAB fixed on the header line in phone landscape
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .padding(
+                                                                    end = fabEndPadding,
+                                                                    top = 8.dp
+                                                                )
+                                                        ) {
+                                                            createFab(1f, true)
+                                                        }
+                                                    } else {
+                                                        // Portrait: Create FAB always anchored at bottom right
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .padding(
+                                                                    end = fabEndPadding,
+                                                                    bottom = 32.dp
+                                                                ),
+                                                            contentAlignment = Alignment.BottomEnd
+                                                        ) {
+                                                            createFab(1f, true)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                    MavoNavHost(
+                                        navController = navController,
+                                        viewModel = viewModel,
+                                        themeViewModel = themeViewModel,
+                                        dashboardViewModel = dashboardViewModel,
+                                        isTopLevel = isTopLevel,
+                                        activeTabRoute = activeTabRoute,
+                                        mountedTabs = mountedTabs,
+                                        onSelectTab = selectTab,
+                                        tabBottomBar = tabBottomBar,
+                                        tabFabOverlay = tabFabOverlay
+                                    )
                                 }
                                 // Phone landscape: compact pill rail on the
                                 // right - Home at the top, then Vouchers,
@@ -882,13 +951,17 @@ private fun AppContent(
                                     ) {
                                         AdaptiveNavigationRail(
                                             destinations = topLevelDestinations,
-                                            currentRoute = currentDestination?.route,
-                                            onNavigate = { navController.navigateToTopLevel(it) },
+                                            currentRoute = activeTabRoute,
+                                            onNavigate = selectTab,
                                             compact = true
                                         )
                                         FloatingSearchButton(
                                             onClick = {
-                                                dashboardViewModel.setSearchContext(getSearchContext(currentDestination?.route))
+                                                dashboardViewModel.setSearchContext(
+                                                    getSearchContext(
+                                                        activeTabRoute
+                                                    )
+                                                )
                                                 dashboardViewModel.setSearchActive(true)
                                             },
                                             modifier = Modifier.size(62.dp),
@@ -962,7 +1035,7 @@ private fun AppContent(
                                         onSelectSettings = { actionKey ->
                                             dashboardViewModel.setSearchActive(false)
                                             dashboardViewModel.setPendingSettingsAction(actionKey)
-                                            navController.navigateToTopLevel(Routes.Settings)
+                                            selectTab(Routes.Settings)
                                         }
                                     )
                                 }
@@ -1081,7 +1154,6 @@ private fun AppContent(
                     }
                 }
             }
-        }
     }
 }
 
@@ -1091,6 +1163,12 @@ private fun MavoNavHost(
     viewModel: AppViewModel,
     themeViewModel: ThemeViewModel,
     dashboardViewModel: DashboardViewModel,
+    isTopLevel: Boolean,
+    activeTabRoute: String,
+    mountedTabs: Set<String>,
+    onSelectTab: (String) -> Unit,
+    tabBottomBar: @Composable () -> Unit,
+    tabFabOverlay: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Two-pane ("desktop") branches are tablet-only: a phone in landscape is
@@ -1107,264 +1185,399 @@ private fun MavoNavHost(
     val tabEnter = tabEnterTransition()
     val tabExit = tabExitTransition()
     // Layer 1: entering/leaving New Voucher morphs out of / back into the
-    // create FAB (container transform); pop is the exact reverse path.
-    val morphEnter = morphEnterTransition(MorphOrigins.createFab)
-    val morphExit = morphExitTransition(MorphOrigins.createFab)
+    // create FAB (container transform); read origin lazily so FAB layout
+    // updates never recompose MavoNavHost.
+    val morphEnter = morphEnterTransition { MorphOrigins.createFab }
+    val morphExit = morphExitTransition { MorphOrigins.createFab }
     fun isCreateRoute(route: String?) = route?.startsWith(Routes.NewVoucherBase) == true &&
             MorphOrigins.createFab != null
-    NavHost(
-        navController = navController,
-        startDestination = Routes.Dashboard,
-        modifier = modifier,
-        // Lateral tab switches crossfade shallowly; pushed sub-screens get
-        // the full immersive slide+zoom (and its exact reverse on pop).
-        enterTransition = {
-            when {
-                navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
-                isCreateRoute(targetState.destination.route) -> morphEnter()
-                else -> pushEnter()
-            }
-        },
-        exitTransition = {
-            if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushExit()
-        },
-        popEnterTransition = {
-            when {
-                navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
-                isCreateRoute(targetState.destination.route) -> morphEnter()
-                else -> pushPopEnter()
-            }
-        },
-        popExitTransition = {
-            when {
-                navigationTransitionKind(initialState.destination.route) == NavTransitionKind.TAB -> tabExit()
-                isCreateRoute(initialState.destination.route) -> morphExit()
-                else -> pushPopExit()
-            }
+    // Hide the persistent tab layer after pushed-screen enter finishes to cut overdraw,
+    // while restoring it immediately on frame 0 when popping back to Dashboard.
+    var tabLayerHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(isTopLevel) {
+        if (isTopLevel) {
+            tabLayerHidden = false
+        } else {
+            delay(350)
+            tabLayerHidden = true
         }
-    ) {
-        composable(Routes.Dashboard) {
-            DashboardScreen(
-                viewModel = viewModel,
-                dashboardViewModel = dashboardViewModel,
-                isDesktop = false,
-                onQuickAction = { action ->
-                    when (action) {
-                        "SALE", "PURCHASE", "NEW_VOUCHER", "CREATE" -> navController.navigate(newVoucherRoute())
-                        "RECEIPT", "PAYMENT" -> navController.navigate(Routes.BankCash)
-                        "REPORTS" -> navController.navigate(Routes.Reports)
-                        "LOW_STOCK" -> navController.navigate(Routes.LowStock)
-                        "QUICK_SALE" -> navController.navigate(Routes.CounterSale)
-                        "EXPENSES" -> navController.navigate(Routes.Expenses)
-                        "PARTY" -> navController.navigateToTopLevel(Routes.Parties)
-                        "VOUCHERS" -> navController.navigateToTopLevel(Routes.Vouchers)
-                        "PRODUCTS" -> navController.navigate(Routes.Products)
-                        "LEDGER_BOOKS" -> navController.navigate(Routes.LedgerBooks)
-                        "PARTIES" -> navController.navigateToTopLevel(Routes.Parties)
-                    }
-                },
-                onVoucherClick = { id -> navController.navigate(voucherDetailRoute(id)) }
-            )
-        }
-
-        composable(Routes.Vouchers) {
-            VouchersScreen(
-                viewModel = viewModel,
-                isDesktop = useTwoPaneContent,
-                navigateToNewVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
-                navigateToNewVoucherType = { code -> navController.navigate(newVoucherRoute(type = code, fromPicker = true)) },
-                navigateToVoucherDetail = { id -> navController.navigate(voucherDetailRoute(id)) },
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Parties) {
-            PartiesScreen(
-                viewModel = viewModel,
-                isDesktop = useTwoPaneContent,
-                onPartySelected = { id -> navController.navigate(partyDetailRoute(id)) },
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Settings) {
-            val pendingSettingsAction by dashboardViewModel.pendingSettingsAction.collectAsState()
-            SettingsScreen(
-                viewModel = viewModel,
-                themeViewModel = themeViewModel,
-                isDesktop = useTwoPaneContent,
-                initialActionKey = pendingSettingsAction,
-                onInitialActionConsumed = { dashboardViewModel.setPendingSettingsAction(null) },
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Reports) {
-            ReportsScreen(
-                viewModel = viewModel,
-                isDesktop = useTwoPaneContent,
-                navigateToLedgerBooks = { navController.navigate(Routes.LedgerBooks) },
-                navigateToExpenses = { navController.navigate(Routes.Expenses) },
-                navigateToIncomes = { navController.navigate(Routes.Incomes) },
-                navigateToNewVoucher = { navController.navigate(newVoucherRoute(it)) },
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Products) {
-            val pendingProductFocusId by dashboardViewModel.pendingProductFocusId.collectAsState()
-            ProductsScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToLowStock = { navController.navigate(Routes.LowStock) },
-                initialProductId = pendingProductFocusId,
-                onInitialProductConsumed = { dashboardViewModel.setPendingProductFocusId(null) }
-            )
-        }
-
-        composable(Routes.LowStock) {
-            val products by viewModel.products.collectAsState()
-            LowStockScreen(
-                products = products,
-                onBack = { navController.popBackStack() },
-                onReorder = {
-                    viewModel.setVoucherPrefillRequest(
-                        AppViewModel.VoucherPrefillRequest(
-                            voucherType = "PURCHASE",
-                            partyId = null,
-                            invoiceId = null,
-                            amount = null
+    }
+    Box(modifier = modifier
+        .fillMaxSize()
+        .clipToBounds()) {
+        // Keep top-level tabs, FAB, and bottom bar alive behind NavHost at a constant
+        // height so tab switches and pushed-screen back presses never re-layout them.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(0f)
+                .graphicsLayer {
+                    // Keep alpha at 1f so HWUI doesn't evict/re-record display lists on pop.
+                    translationX = if (tabLayerHidden) 100_000f else 0f
+                }
+                .then(if (!isTopLevel) Modifier.clearAndSetSemantics {} else Modifier)
+        ) {
+            Box(modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()) {
+                val tabModifier: (Boolean) -> Modifier = { active ->
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(if (active) 1f else 0f)
+                        .graphicsLayer {
+                            alpha = if (active) 1f else 0f
+                            // Move hidden tabs off-screen for hit-testing while keeping them measured.
+                            translationX = if (active) 0f else 100_000f
+                        }
+                        .then(
+                            if (active) Modifier.background(AppColors.screenBg)
+                            else Modifier.clearAndSetSemantics {}
                         )
+                }
+                if (Routes.Dashboard in mountedTabs) {
+                    val active = activeTabRoute == Routes.Dashboard
+                    CompositionLocalProvider(LocalTabActive provides (isTopLevel && active)) {
+                        Box(modifier = tabModifier(active)) {
+                            DashboardScreen(
+                                viewModel = viewModel,
+                                dashboardViewModel = dashboardViewModel,
+                                isDesktop = false,
+                                onQuickAction = { action ->
+                                    when (action) {
+                                        "SALE", "PURCHASE", "NEW_VOUCHER", "CREATE" -> navController.navigate(
+                                            newVoucherRoute()
+                                        )
+
+                                        "RECEIPT", "PAYMENT" -> navController.navigate(Routes.BankCash)
+                                        "REPORTS" -> navController.navigate(Routes.Reports)
+                                        "LOW_STOCK" -> navController.navigate(Routes.LowStock)
+                                        "QUICK_SALE" -> navController.navigate(Routes.CounterSale)
+                                        "EXPENSES" -> navController.navigate(Routes.Expenses)
+                                        "PARTY", "PARTIES" -> onSelectTab(Routes.Parties)
+                                        "VOUCHERS" -> onSelectTab(Routes.Vouchers)
+                                        "PRODUCTS" -> navController.navigate(Routes.Products)
+                                        "LEDGER_BOOKS" -> navController.navigate(Routes.LedgerBooks)
+                                    }
+                                },
+                                onVoucherClick = { id ->
+                                    navController.navigate(
+                                        voucherDetailRoute(
+                                            id
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                if (Routes.Vouchers in mountedTabs) {
+                    val active = activeTabRoute == Routes.Vouchers
+                    CompositionLocalProvider(LocalTabActive provides (isTopLevel && active)) {
+                        Box(modifier = tabModifier(active)) {
+                            VouchersScreen(
+                                viewModel = viewModel,
+                                isDesktop = useTwoPaneContent,
+                                navigateToNewVoucher = { id ->
+                                    navController.navigate(
+                                        newVoucherRoute(id)
+                                    )
+                                },
+                                navigateToNewVoucherType = { code ->
+                                    navController.navigate(
+                                        newVoucherRoute(type = code, fromPicker = true)
+                                    )
+                                },
+                                navigateToVoucherDetail = { id ->
+                                    navController.navigate(
+                                        voucherDetailRoute(id)
+                                    )
+                                },
+                                onNavigateBack = { onSelectTab(Routes.Dashboard) }
+                            )
+                        }
+                    }
+                }
+                if (Routes.Parties in mountedTabs) {
+                    val active = activeTabRoute == Routes.Parties
+                    CompositionLocalProvider(LocalTabActive provides (isTopLevel && active)) {
+                        Box(modifier = tabModifier(active)) {
+                            PartiesScreen(
+                                viewModel = viewModel,
+                                isDesktop = useTwoPaneContent,
+                                onPartySelected = { id -> navController.navigate(partyDetailRoute(id)) },
+                                onNavigateBack = { onSelectTab(Routes.Dashboard) }
+                            )
+                        }
+                    }
+                }
+                if (Routes.Settings in mountedTabs) {
+                    val active = activeTabRoute == Routes.Settings
+                    CompositionLocalProvider(LocalTabActive provides (isTopLevel && active)) {
+                        Box(modifier = tabModifier(active)) {
+                            val pendingSettingsAction by dashboardViewModel.pendingSettingsAction.collectAsState()
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                themeViewModel = themeViewModel,
+                                isDesktop = useTwoPaneContent,
+                                initialActionKey = pendingSettingsAction,
+                                onInitialActionConsumed = {
+                                    dashboardViewModel.setPendingSettingsAction(
+                                        null
+                                    )
+                                },
+                                onNavigateBack = { onSelectTab(Routes.Dashboard) }
+                            )
+                        }
+                    }
+                }
+                Box(modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2f)) {
+                    tabFabOverlay()
+                }
+            }
+            tabBottomBar()
+        }
+
+        // Opaque backdrop for pushed routes so transparent Scaffolds never bleed
+        // through to the persistent tab layer or leak stray taps to it.
+        val pushedBackdrop = Modifier
+            .fillMaxSize()
+            .background(AppColors.screenBg)
+            .pointerInput(Unit) { detectTapGestures {} }
+
+        NavHost(
+            navController = navController,
+            startDestination = Routes.Dashboard,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f),
+            // Lateral tab switches flip live layers behind NavHost; pushed
+            // sub-screens get the full immersive slide+zoom (reverse on pop).
+            enterTransition = {
+                when {
+                    navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
+                    isCreateRoute(targetState.destination.route) -> morphEnter()
+                    else -> pushEnter()
+                }
+            },
+            exitTransition = {
+                if (navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB) tabExit() else pushExit()
+            },
+            popEnterTransition = {
+                when {
+                    navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
+                    isCreateRoute(targetState.destination.route) -> morphEnter()
+                    else -> pushPopEnter()
+                }
+            },
+            popExitTransition = {
+                when {
+                    navigationTransitionKind(initialState.destination.route) == NavTransitionKind.TAB -> tabExit()
+                    isCreateRoute(initialState.destination.route) -> morphExit()
+                    else -> pushPopExit()
+                }
+            }
+        ) {
+            composable(Routes.Dashboard) {
+                Box(modifier = Modifier.fillMaxSize())
+            }
+
+            composable(Routes.Reports) {
+                Box(modifier = pushedBackdrop) {
+                    ReportsScreen(
+                        viewModel = viewModel,
+                        isDesktop = useTwoPaneContent,
+                        navigateToLedgerBooks = { navController.navigate(Routes.LedgerBooks) },
+                        navigateToExpenses = { navController.navigate(Routes.Expenses) },
+                        navigateToIncomes = { navController.navigate(Routes.Incomes) },
+                        navigateToNewVoucher = { navController.navigate(newVoucherRoute(it)) },
+                        onNavigateBack = { navController.popBackStack() }
                     )
-                    navController.navigate(newVoucherRoute())
                 }
-            )
-        }
+            }
 
-        composable(Routes.BankCash) {
-            BankCashScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Expenses) {
-            ExpensesScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.Incomes) {
-            IncomesScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.CounterSale) {
-            BillingScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } }
-            )
-        }
-
-        composable(
-            route = Routes.NewVoucher,
-            arguments = listOf(
-                navArgument("voucherId") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("type") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("fromPicker") {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
-            )
-        ) { entry ->
-            NewVoucherScreen(
-                viewModel = viewModel,
-                voucherId = entry.arguments?.getString("voucherId"),
-                initialType = entry.arguments?.getString("type"),
-                openedFromPicker = entry.arguments?.getBoolean("fromPicker") ?: false,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToInvoice = { voucherId ->
-                    navController.popBackStack()
-                    navController.navigate(invoiceRoute(voucherId))
-                }
-            )
-        }
-
-        composable(
-            route = Routes.Invoice,
-            arguments = listOf(navArgument("voucherId") { type = NavType.StringType })
-        ) { entry ->
-            val voucherId = entry.arguments?.getString("voucherId").orEmpty()
-            val navScope = rememberCoroutineScope()
-            InvoiceScreen(
-                viewModel = viewModel,
-                voucherId = voucherId,
-                onNavigateBack = { navController.popBackStack() },
-                onEditVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
-                onCreateSaleFromVoucher = { sourceVoucherId ->
-                    navScope.launch {
-                        val sourceVoucher = viewModel.getVoucherByIdSync(sourceVoucherId)
-                        val targetType = if (sourceVoucher?.type in setOf(
-                                "PURCHASE_ORDER",
-                                "GOODS_RECEIPT_NOTE"
+            composable(Routes.Products) {
+                Box(modifier = pushedBackdrop) {
+                    val pendingProductFocusId by dashboardViewModel.pendingProductFocusId.collectAsState()
+                    ProductsScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToLowStock = { navController.navigate(Routes.LowStock) },
+                        initialProductId = pendingProductFocusId,
+                        onInitialProductConsumed = {
+                            dashboardViewModel.setPendingProductFocusId(
+                                null
                             )
-                        ) "PURCHASE" else "SALE"
-                        viewModel.setVoucherPrefillRequest(
-                            AppViewModel.VoucherPrefillRequest(
-                                voucherType = targetType,
-                                partyId = sourceVoucher?.partyId,
-                                invoiceId = null,
-                                amount = null,
-                                sourceVoucherId = sourceVoucherId
+                        }
+                    )
+                }
+            }
+
+            composable(Routes.LowStock) {
+                Box(modifier = pushedBackdrop) {
+                    val products by viewModel.products.collectAsState()
+                    LowStockScreen(
+                        products = products,
+                        onBack = { navController.popBackStack() },
+                        onReorder = {
+                            viewModel.setVoucherPrefillRequest(
+                                AppViewModel.VoucherPrefillRequest(
+                                    voucherType = "PURCHASE",
+                                    partyId = null,
+                                    invoiceId = null,
+                                    amount = null
+                                )
                             )
-                        )
-                        navController.navigate(newVoucherRoute())
+                            navController.navigate(newVoucherRoute())
+                        }
+                    )
+                }
+            }
+
+            composable(Routes.BankCash) {
+                Box(modifier = pushedBackdrop) {
+                    BankCashScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.Expenses) {
+                Box(modifier = pushedBackdrop) {
+                    ExpensesScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.Incomes) {
+                Box(modifier = pushedBackdrop) {
+                    IncomesScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.CounterSale) {
+                Box(modifier = pushedBackdrop) {
+                    BillingScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.navigate(Routes.Dashboard) { popUpTo(0) } }
+                    )
+                }
+            }
+
+            composable(
+                route = Routes.NewVoucher,
+                arguments = listOf(
+                    navArgument("voucherId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument("type") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument("fromPicker") {
+                        type = NavType.BoolType
+                        defaultValue = false
                     }
+                )
+            ) { entry ->
+                Box(modifier = pushedBackdrop) {
+                    NewVoucherScreen(
+                        viewModel = viewModel,
+                        voucherId = entry.arguments?.getString("voucherId"),
+                        initialType = entry.arguments?.getString("type"),
+                        openedFromPicker = entry.arguments?.getBoolean("fromPicker") ?: false,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToInvoice = { voucherId ->
+                            navController.popBackStack()
+                            navController.navigate(invoiceRoute(voucherId))
+                        }
+                    )
                 }
-            )
-        }
+            }
 
-        composable(
-            route = Routes.VoucherDetail,
-            arguments = listOf(navArgument("voucherId") { type = NavType.StringType })
-        ) { entry ->
-            val voucherId = entry.arguments?.getString("voucherId").orEmpty()
-            VoucherDetailScreen(
-                viewModel = viewModel,
-                voucherId = voucherId,
-                onBack = { navController.popBackStack() },
-                onEdit = { navController.navigate(newVoucherRoute(voucherId)) },
-                onOpenInvoice = { navController.navigate(invoiceRoute(voucherId)) }
-            )
-        }
+            composable(
+                route = Routes.Invoice,
+                arguments = listOf(navArgument("voucherId") { type = NavType.StringType })
+            ) { entry ->
+                Box(modifier = pushedBackdrop) {
+                    val voucherId = entry.arguments?.getString("voucherId").orEmpty()
+                    val navScope = rememberCoroutineScope()
+                    InvoiceScreen(
+                        viewModel = viewModel,
+                        voucherId = voucherId,
+                        onNavigateBack = { navController.popBackStack() },
+                        onEditVoucher = { id -> navController.navigate(newVoucherRoute(id)) },
+                        onCreateSaleFromVoucher = { sourceVoucherId ->
+                            navScope.launch {
+                                val sourceVoucher = viewModel.getVoucherByIdSync(sourceVoucherId)
+                                val targetType = if (sourceVoucher?.type in setOf(
+                                        "PURCHASE_ORDER",
+                                        "GOODS_RECEIPT_NOTE"
+                                    )
+                                ) "PURCHASE" else "SALE"
+                                viewModel.setVoucherPrefillRequest(
+                                    AppViewModel.VoucherPrefillRequest(
+                                        voucherType = targetType,
+                                        partyId = sourceVoucher?.partyId,
+                                        invoiceId = null,
+                                        amount = null,
+                                        sourceVoucherId = sourceVoucherId
+                                    )
+                                )
+                                navController.navigate(newVoucherRoute())
+                            }
+                        }
+                    )
+                }
+            }
 
-        composable(Routes.LedgerBooks) {
-            LedgerListScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
+            composable(
+                route = Routes.VoucherDetail,
+                arguments = listOf(navArgument("voucherId") { type = NavType.StringType })
+            ) { entry ->
+                Box(modifier = pushedBackdrop) {
+                    val voucherId = entry.arguments?.getString("voucherId").orEmpty()
+                    VoucherDetailScreen(
+                        viewModel = viewModel,
+                        voucherId = voucherId,
+                        onBack = { navController.popBackStack() },
+                        onEdit = { navController.navigate(newVoucherRoute(voucherId)) },
+                        onOpenInvoice = { navController.navigate(invoiceRoute(voucherId)) }
+                    )
+                }
+            }
 
-        composable(
-            route = Routes.PartyDetail,
-            arguments = listOf(navArgument("partyId") { type = NavType.StringType })
-        ) { entry ->
-            PartyDetailScreen(
-                viewModel = viewModel,
-                partyId = entry.arguments?.getString("partyId").orEmpty(),
-                onNavigateBack = { navController.popBackStack() }
-            )
+            composable(Routes.LedgerBooks) {
+                Box(modifier = pushedBackdrop) {
+                    LedgerListScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(
+                route = Routes.PartyDetail,
+                arguments = listOf(navArgument("partyId") { type = NavType.StringType })
+            ) { entry ->
+                Box(modifier = pushedBackdrop) {
+                    PartyDetailScreen(
+                        viewModel = viewModel,
+                        partyId = entry.arguments?.getString("partyId").orEmpty(),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
         }
     }
 }
