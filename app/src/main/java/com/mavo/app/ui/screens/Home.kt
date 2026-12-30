@@ -100,6 +100,7 @@ import com.mavo.app.data.PartySummary
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
+import com.mavo.app.data.isServicesBusiness
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
@@ -855,7 +856,8 @@ fun DashboardScreenContent(
 
                 DashboardQuickActionsRow(
                     isTablet = isTablet,
-                    onQuickAction = onQuickAction
+                    onQuickAction = onQuickAction,
+                    isServices = profile.isServicesBusiness()
                 )
 
                 val recentSection: @Composable () -> Unit = {
@@ -1331,7 +1333,8 @@ private fun dashboardAmountSign(type: String): String = when (type) {
 private fun DashboardQuickActionsRow(
     isTablet: Boolean,
     onQuickAction: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isServices: Boolean = false
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -1339,7 +1342,7 @@ private fun DashboardQuickActionsRow(
         verticalAlignment = Alignment.Top
     ) {
         DashboardQuickActionItem(
-            label = "Products",
+            label = if (isServices) "Services" else "Products",
             icon = AppIcons.Items,
             isTablet = isTablet,
             onClick = { onQuickAction("PRODUCTS") },

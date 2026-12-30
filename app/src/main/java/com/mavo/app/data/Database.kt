@@ -63,9 +63,10 @@ internal fun migrateLegacyDbFiles(databasesDir: File) {
         Income::class,
         EmailAccount::class,
         EmailAutomationRule::class,
-        EmailHistory::class
+        EmailHistory::class,
+        Godown::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,6 +88,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun financialYearAuditLogDao(): FinancialYearAuditLogDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun incomeDao(): IncomeDao
+    abstract fun godownDao(): GodownDao
     // Email entities stay in the schema for database compatibility, but no
     // DAO exposes them: there is no email sender in the app.
 
@@ -117,7 +119,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15,
             MIGRATION_15_16,
             MIGRATION_16_17,
-            MIGRATION_17_18
+            MIGRATION_17_18,
+            MIGRATION_18_19
         )
 
         fun closeAndReset() {
@@ -829,4 +832,22 @@ interface IncomeDao {
 
     @Query("DELETE FROM incomes WHERE id = :id")
     suspend fun deleteIncome(id: String)
+}
+
+@Dao
+interface GodownDao {
+    @Query("SELECT * FROM godowns ORDER BY is_default DESC, name ASC")
+    fun getGodowns(): Flow<List<Godown>>
+
+    @Query("SELECT * FROM godowns ORDER BY is_default DESC, name ASC")
+    suspend fun getGodownsSync(): List<Godown>
+
+    @Query("SELECT * FROM godowns WHERE id = :id LIMIT 1")
+    suspend fun getGodownById(id: String): Godown?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGodown(godown: Godown)
+
+    @Query("DELETE FROM godowns WHERE id = :id")
+    suspend fun deleteGodown(id: String)
 }

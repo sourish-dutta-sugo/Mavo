@@ -92,7 +92,6 @@ import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.services.CrashLogger
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppColors
@@ -1938,28 +1937,6 @@ private fun DataManagementContent(
                         isTablet = isTablet,
                         onClick = importCsv
                     )
-                }
-
-                val crashLogCount = remember(context) { CrashLogger.listLogs(context).size }
-                if (crashLogCount > 0) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    ZbCard(contentPadding = 0) {
-                        SettingsRow(
-                            icon = AppIcons.Warning,
-                            title = "Export crash logs",
-                            subtitle = "$crashLogCount local crash log(s) saved",
-                            isTablet = isTablet,
-                            onClick = {
-                                if (!CrashLogger.shareLatestLog(context)) {
-                                    Toast.makeText(
-                                        context,
-                                        "No crash logs available.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))

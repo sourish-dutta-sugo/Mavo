@@ -39,6 +39,7 @@ enum class DocumentType(
     RECEIPT("RECEIPT", "RCP", "RECEIPT"),
     PAYMENT("PAYMENT", "PMT", "PAYMENT"),
     JOURNAL("JOURNAL", "JNL", "JOURNAL"),
+    CONTRA("CONTRA", "CTR", "CONTRA"),
     MATERIAL_TRANSFER_NOTE("MATERIAL TRANSFER NOTE", "STK", "MATERIAL_NOTE"),
     REJECTION_NOTE("REJECTION NOTE", "REJ", "REJECTION_NOTE"),
     PETTY_CASH("PETTY CASH VOUCHER", "PCV", "PETTY_CASH"),
@@ -142,13 +143,13 @@ object DocumentHtmlComponents {
             }
         }
 
-        return if (showLogo) {
+        return if (showLogo && !business.logoPath.isNullOrBlank()) {
             """
             <table class='seller-grid' style='border:1px solid #000;'>
               <tr>
                 <td class='seller-logo' style='border-right:1px solid #000;padding:8px;'><img src='${
                 toFileUrl(
-                    business.logoPath!!
+                    business.logoPath
                 )
             }'/></td>
                 <td style='padding:8px;vertical-align:top;'>$detailsHtml</td>
@@ -255,7 +256,8 @@ object DocumentGeneratorRegistry {
         DocumentType.PRO_FORMA_INVOICE to ProFormaInvoiceGenerator(),
         DocumentType.SALES_ORDER to SalesOrderGenerator(),
         DocumentType.DELIVERY_CHALLAN to DeliveryChallanGenerator(),
-        DocumentType.CREDIT_NOTE to CreditNoteGenerator()
+        DocumentType.CREDIT_NOTE to CreditNoteGenerator(),
+        DocumentType.DEBIT_NOTE to DebitNoteGenerator()
 
 
     )
@@ -270,9 +272,13 @@ object DocumentGeneratorRegistry {
     }
 }
 
-class CreditNoteGenerator : DocumentGenerator {
+open class CreditNoteGenerator(
+    private val docType: DocumentType = DocumentType.CREDIT_NOTE,
+    private val totalLabel: String = "Credit",
+    private val defaultReason: String = "Sales Return"
+) : DocumentGenerator {
 
-    override val documentType = DocumentType.CREDIT_NOTE
+    override val documentType = docType
 
     override fun generateHtml(
         voucher: Voucher,
@@ -282,10 +288,10 @@ class CreditNoteGenerator : DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras
     ): String {
         val title = documentType.displayName
-        val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
+        val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath).exists()
-        val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
+        val showSignature = !business.signaturePath.isNullOrBlank()
                 && java.io.File(business.signaturePath).exists()
 
         val totalTaxableAmount =
@@ -296,6 +302,35 @@ class CreditNoteGenerator : DocumentGenerator {
         val isInterstate = voucher.isIgst || totalIgst > 0.0
         val totalCredit = voucher.netAmount
 
+        val showHsn = business.showHsnColumn
+        val recipientHtml = buildString {
+            append("<div style='margin:8px 0;'><strong>Recipient:</strong></div>")
+            append("<div>${escapeHtml(party?.name ?: "-")}</div>")
+            if (!party?.address.isNullOrBlank()) {
+                append("<div>${escapeHtml(party.address).replace("\n", "<br/>")}</div>")
+            }
+            if (!party?.city.isNullOrBlank() || !party?.pin.isNullOrBlank()) {
+                append(
+                    "<div>${escapeHtml(party.city.orEmpty())}${
+                        if (!party.pin.isNullOrBlank()) " - ${
+                            escapeHtml(
+                                party.pin
+                            )
+                        }" else ""
+                    }</div>"
+                )
+            }
+            if (!party?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(party.gstin)}</div>")
+            if (!party?.state.isNullOrBlank()) append(
+                "<div>State: ${escapeHtml(party.state)}${
+                    if (!party.stateCode.isNullOrBlank()) ", Code: ${
+                        escapeHtml(
+                            party.stateCode
+                        )
+                    }" else ""
+                }</div>"
+            )
+        }
         val itemRows = items.mapIndexed { _, item ->
             val taxColumns = if (isInterstate) {
                 "<td class='right'>${formatMoney(item.igstAmount)}</td>"
@@ -306,11 +341,16 @@ class CreditNoteGenerator : DocumentGenerator {
                     )
                 }</td>"
             }
+            val hsnCell = if (showHsn) "<td class='center'>${escapeHtml(item.hsnCode)}</td>" else ""
             """
             <tbody class='no-break-inside'>
             <tr>
-              <td>${escapeHtml(voucher.narration.ifBlank { "Sales Return" })}</td>
+              <td>${escapeHtml(voucher.narration.ifBlank { defaultReason })}</td>
               <td>${escapeHtml(item.productName)}</td>
+              $hsnCell
+              <td class='center'>${formatQty(item.qty)} ${escapeHtml(item.unit)}</td>
+              <td class='right'>${formatMoney(item.rate)}</td>
+              <td class='center'>${formatQty(item.gstRate)}%</td>
               <td class='right'>${formatMoney(item.taxableAmount)}</td>
               $taxColumns
             </tr>
@@ -332,7 +372,7 @@ class CreditNoteGenerator : DocumentGenerator {
             """
             <table style='width:100%;border-collapse:collapse;margin:8px 0;'>
               <tr>
-                <td style='border:none;padding:2px 0;'><strong>Original Tax Invoice No.:</strong> ${
+                <td style='border:none;padding:2px 0;'><strong>Original Invoice No.:</strong> ${
                 escapeHtml(
                     originalInvoiceRef
                 )
@@ -437,12 +477,17 @@ class CreditNoteGenerator : DocumentGenerator {
             </table>
             
             $originalInvoiceBlock
-            
+            $recipientHtml
+
             <table style='width:100%;border-collapse:collapse;margin:12px 0;'>
               <tr class='items-header'>
-                <th style='width:24%;'>Reason for issuance</th>
-                <th style='width:34%; text-align:left;'>Description of Goods/Services</th>
-                <th style='width:18%;'>Taxable Value</th>
+                <th style='width:16%;'>Reason for issuance</th>
+                <th style='width:24%; text-align:left;'>Description of Goods/Services</th>
+                ${if (showHsn) "<th style='width:10%;'>HSN/SAC</th>" else ""}
+                <th style='width:12%;'>Qty</th>
+                <th style='width:10%;'>Rate</th>
+                <th style='width:8%;'>GST %</th>
+                <th style='width:12%;'>Taxable Value</th>
                 $itemTaxHeaders
               </tr>
               $itemRows
@@ -472,7 +517,7 @@ class CreditNoteGenerator : DocumentGenerator {
               $summaryTaxRows
               $roundOffRow
               <tr>
-                <td style='border:1px solid #000;padding:4px 8px;text-align:right;font-weight:bold;'><strong>Total Credit</strong></td>
+                <td style='border:1px solid #000;padding:4px 8px;text-align:right;font-weight:bold;'><strong>Total $totalLabel</strong></td>
                 <td style='border:1px solid #000;padding:4px 8px;text-align:right;font-weight:bold;'>${
             formatMoney(
                 totalCredit
@@ -494,6 +539,12 @@ class CreditNoteGenerator : DocumentGenerator {
 
 }
 
+class DebitNoteGenerator : CreditNoteGenerator(
+    docType = DocumentType.DEBIT_NOTE,
+    totalLabel = "Debit",
+    defaultReason = "Purchase Return"
+)
+
 class DeliveryChallanGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.DELIVERY_CHALLAN
@@ -506,20 +557,25 @@ class DeliveryChallanGenerator : DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras
     ): String {
         val title = documentType.displayName
-        val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
+        val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath).exists()
-        val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
+        val showSignature = !business.signaturePath.isNullOrBlank()
                 && java.io.File(business.signaturePath).exists()
 
-        val itemRows = items.mapIndexed { index, item ->
+        val showHsn = business.showHsnColumn
+        val itemRows = items.mapIndexed { _, item ->
+            val hsnCell = if (showHsn) "<td class='center'>${escapeHtml(item.hsnCode)}</td>" else ""
             """
             <tbody class='no-break-inside'>
             <tr>
               <td>${escapeHtml(item.productName)}</td>
-              <td class='center'>${escapeHtml(item.hsnCode)}</td>
+              $hsnCell
               <td class='center'>${formatQty(item.qty)}</td>
               <td class='center'>${escapeHtml(item.unit)}</td>
+              <td class='right'>${formatMoney(item.taxableAmount)}</td>
+              <td class='center'>${formatQty(item.gstRate)}%</td>
+              <td class='right'>${formatMoney(item.cgstAmount + item.sgstAmount + item.igstAmount)}</td>
             </tr>
             </tbody>
             """.trimIndent()
@@ -527,7 +583,12 @@ class DeliveryChallanGenerator : DocumentGenerator {
 
         val businessHeaderHtml = buildBusinessHeader(business, showLogo, inlineName = true)
 
-        val consigneeHtml = buildPartySection(party, label = "Consignee:", emptyText = "N/A")
+        val purposeText = voucher.narration.lowercase(Locale.ENGLISH)
+        val tickSale = purposeText.contains("sale")
+        val tickJobWork = purposeText.contains("job")
+        val tickOwnUse = purposeText.contains("own use") || purposeText.contains("personal")
+        val tickOthers = purposeText.isNotBlank() && !tickSale && !tickJobWork && !tickOwnUse
+        fun tickBox(ticked: Boolean) = if (ticked) "&#9745;" else ""
 
         val signatureHtml = if (showSignature) {
             "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
@@ -588,6 +649,15 @@ class DeliveryChallanGenerator : DocumentGenerator {
                 party?.gstin.orEmpty().ifBlank { "-" })
         }</td>
                     </tr>
+                    <tr>
+                      <td style='border:none;padding:2px 0;vertical-align:top;'><strong>Address:</strong></td>
+                      <td style='border:none;padding:2px 0;'>${
+            escapeHtml(
+                party?.address.orEmpty().ifBlank { "-" })
+        }${
+            if (!party?.city.isNullOrBlank()) "<br/>${escapeHtml(party.city)}" else ""
+        }${if (!party?.pin.isNullOrBlank()) " - ${escapeHtml(party.pin)}" else ""}</td>
+                    </tr>
                   </table>
                 </td>
                 <td style='width:50%;border:none;vertical-align:top;'>
@@ -601,6 +671,16 @@ class DeliveryChallanGenerator : DocumentGenerator {
                       <td style='border:none;padding:2px 0;'>${escapeHtml(voucher.vehicleNo.ifBlank { "-" })}</td>
                     </tr>
                     <tr>
+                      <td style='border:none;padding:2px 0;'><strong>Transporter:</strong></td>
+                      <td style='border:none;padding:2px 0;'>${escapeHtml(voucher.transporterName.ifBlank { "-" })}${
+            if (voucher.lrNo.isNotBlank()) "<br/>LR/GR No.: ${
+                escapeHtml(
+                    voucher.lrNo
+                )
+            }" else ""
+        }</td>
+                    </tr>
+                    <tr>
                       <td style='border:none;padding:2px 0;'><strong>Place of Supply:</strong></td>
                       <td style='border:none;padding:2px 0;'>${escapeHtml(party?.state?.ifBlank { business.state } ?: business.state)}</td>
                     </tr>
@@ -611,10 +691,13 @@ class DeliveryChallanGenerator : DocumentGenerator {
             
             <table style='width:100%;border-collapse:collapse;margin:12px 0;'>
               <tr class='items-header'>
-                <th style='width:40%; text-align:left;'>Description of Goods</th>
-                <th style='width:20%;'>HSN Code</th>
-                <th style='width:20%;'>Quantity</th>
-                <th style='width:20%;'>UOM</th>
+                <th style='text-align:left;'>Description of Goods</th>
+                ${if (showHsn) "<th>HSN/SAC</th>" else ""}
+                <th>Quantity</th>
+                <th>UOM</th>
+                <th>Taxable Value</th>
+                <th>GST Rate</th>
+                <th>Tax Amount</th>
               </tr>
               $itemRows
             </table>
@@ -622,10 +705,10 @@ class DeliveryChallanGenerator : DocumentGenerator {
             <div class='purpose-section'>
               <div class='purpose-label'>Purpose of Supply:</div>
               <div class='checkbox-group'>
-                <div class='checkbox-item'><span class='checkbox'></span> Sale</div>
-                <div class='checkbox-item'><span class='checkbox'></span> Job Work</div>
-                <div class='checkbox-item'><span class='checkbox'></span> Own Use</div>
-                <div class='checkbox-item'><span class='checkbox'></span> Others</div>
+                <div class='checkbox-item'><span class='checkbox'>${tickBox(tickSale)}</span> Sale</div>
+                <div class='checkbox-item'><span class='checkbox'>${tickBox(tickJobWork)}</span> Job Work</div>
+                <div class='checkbox-item'><span class='checkbox'>${tickBox(tickOwnUse)}</span> Own Use</div>
+                <div class='checkbox-item'><span class='checkbox'>${tickBox(tickOthers)}</span> Others</div>
               </div>
             </div>
             
@@ -703,7 +786,7 @@ internal fun quotationFamilyHtml(
     noticeHtml: String,
     validUntil: String?
 ): String {
-    val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
+    val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(voucher.date))
     val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
             && java.io.File(business.logoPath).exists()
     val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
@@ -891,7 +974,7 @@ class SalesOrderGenerator : DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras
     ): String {
         val title = documentType.displayName
-        val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
+        val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(voucher.date))
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath).exists()
 
@@ -1014,7 +1097,9 @@ class TaxInvoiceGenerator : DocumentGenerator {
     override val documentType = DocumentType.TAX_INVOICE
 
     override fun getDocumentTitle(voucher: Voucher, business: BusinessProfile): String {
-        return if (business.gstin.isNotBlank()) "TAX INVOICE" else "INVOICE"
+        // Non-registered or composition suppliers must issue a Bill of
+        // Supply (Sec 31(3)(c) CGST Act, Rule 46A), never a tax invoice.
+        return if (business.gstin.isNotBlank() && !business.compositionScheme) "TAX INVOICE" else "BILL OF SUPPLY"
     }
 
     override fun generateHtml(
@@ -1025,24 +1110,32 @@ class TaxInvoiceGenerator : DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras
     ): String {
         val title = getDocumentTitle(voucher, business)
+        val isBillOfSupply = business.gstin.isBlank() || business.compositionScheme
+        val showTax = !isBillOfSupply && business.showGstBreakup
+        val showHsn = business.showHsnColumn
         val isIntrastate = !voucher.isIgst
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath).exists()
-        val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
+        val showSignature = !business.signaturePath.isNullOrBlank()
                 && java.io.File(business.signaturePath).exists()
 
-        val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
+        val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(voucher.date))
 
         val totalQuantity = items.sumOf { it.qty }
         val totalTaxAmount = voucher.cgst + voucher.sgst + voucher.igst
 
         val itemRows = items.mapIndexed { index, item ->
+            val discountHtml = if (item.discount > 0.0) {
+                "<br/><span style='font-size:9px;color:#444;'>Discount: ${formatMoney(item.discount)}${if (item.discountType == "PERCENT") "%" else ""}</span>"
+            } else ""
+            val hsnCell =
+                if (showHsn) "<td class='center num'>${escapeHtml(item.hsnCode)}</td>" else ""
             """
             <tbody class='no-break-inside'>
             <tr>
               <td class='center num'>${index + 1}</td>
-              <td>${escapeHtml(item.productName)}</td>
-              <td class='center num'>${escapeHtml(item.hsnCode)}</td>
+              <td>${escapeHtml(item.productName)}$discountHtml</td>
+              $hsnCell
               <td class='center num'>${formatQty(item.qty)}</td>
               <td class='center'>${escapeHtml(item.unit)}</td>
               <td class='right num'>${formatMoney(item.rate)}</td>
@@ -1053,7 +1146,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
         }.joinToString("\n")
 
         val gstRows = buildString {
-            if (voucher.cgst > 0.0 && isIntrastate) {
+            if (showTax && voucher.cgst > 0.0 && isIntrastate) {
                 append(
                     "<tr><td></td><td></td><td></td><td></td><td></td><td class='right bold'>CGST</td><td class='right num'>${
                         formatMoney(
@@ -1062,7 +1155,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
                     }</td></tr>"
                 )
             }
-            if (voucher.sgst > 0.0 && isIntrastate) {
+            if (showTax && voucher.sgst > 0.0 && isIntrastate) {
                 append(
                     "<tr><td></td><td></td><td></td><td></td><td></td><td class='right bold'>SGST</td><td class='right num'>${
                         formatMoney(
@@ -1071,7 +1164,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
                     }</td></tr>"
                 )
             }
-            if (voucher.igst > 0.0 && !isIntrastate) {
+            if (showTax && voucher.igst > 0.0 && !isIntrastate) {
                 append(
                     "<tr><td></td><td></td><td></td><td></td><td></td><td class='right bold'>IGST</td><td class='right num'>${
                         formatMoney(
@@ -1082,7 +1175,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
             }
         }
 
-        val taxSummaryHtml = buildTaxSummaryHtml(items, voucher, isIntrastate)
+        val taxSummaryHtml = if (showTax) buildTaxSummaryHtml(items, voucher, isIntrastate) else ""
 
         val balanceHtml = buildBalanceSnapshotHtml(voucher, extras)
 
@@ -1090,7 +1183,8 @@ class TaxInvoiceGenerator : DocumentGenerator {
 
         val buyerHtml = buildBuyerBlock(party, business)
 
-        val transportHtml = buildTransportDetails(voucher, business)
+        val transportHtml =
+            if (business.showTransportDetails) buildTransportDetails(voucher, business) else ""
 
         val declarationHtml = DocumentHtmlComponents.buildTermsLines(
             business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
@@ -1102,8 +1196,12 @@ class TaxInvoiceGenerator : DocumentGenerator {
             "<div style='height:62px;'></div>"
         }
 
-        val amountInWords = InvoiceGenerator.amountInWords(voucher.netAmount)
-        val taxAmountInWords = InvoiceGenerator.amountInWords(totalTaxAmount)
+        val amountInWords =
+            if (business.showAmountInWords) InvoiceGenerator.amountInWords(voucher.netAmount) else ""
+        val taxAmountInWords =
+            if (showTax && business.showTaxAmountInWords) InvoiceGenerator.amountInWords(
+                totalTaxAmount
+            ) else ""
 
         return """
         <!DOCTYPE html>
@@ -1137,6 +1235,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
         <body>
           <div class='page'>
             <div class='title'>$title</div>
+            <div style='text-align:right;font-size:9px;font-weight:bold;margin:-8px 0 8px;'>ORIGINAL FOR RECIPIENT</div>
             <table>
               <tr>
                 <td style='width:58%;'><div class='section-body'>$sellerHtml</div></td>
@@ -1188,7 +1287,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
               <tr class='items-header'>
                 <th style='width:4%;'>Sl No.</th>
                 <th style='width:30%; text-align:left;'>Description of Goods</th>
-                <th style='width:8%;'>HSN/SAC</th>
+                ${if (showHsn) "<th style='width:8%;'>HSN/SAC</th>" else ""}
                 <th style='width:10%;'>Quantity</th>
                 <th style='width:6%;'>Unit</th>
                 <th style='width:8%;'>Rate</th>
@@ -1314,6 +1413,7 @@ class TaxInvoiceGenerator : DocumentGenerator {
             )
         }
         if (!party?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(party.phone)}</div>")
+        if (!party?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(party.gstin)}</div>")
         append("<div>Place of Supply: ${escapeHtml(party?.state?.ifBlank { business.state } ?: business.state)}</div>")
         append("<div>State Code: ${escapeHtml(party?.stateCode?.ifBlank { business.stateCode } ?: business.stateCode)}</div>")
     }
@@ -1326,10 +1426,12 @@ class TaxInvoiceGenerator : DocumentGenerator {
                 if (voucher.vehicleNo.isNotBlank()) add("Vehicle No.: ${escapeHtml(voucher.vehicleNo)}")
                 if (voucher.lrNo.isNotBlank()) add("LR / GR No.: ${escapeHtml(voucher.lrNo)}")
                 if (voucher.destination.isNotBlank()) add("Destination: ${escapeHtml(voucher.destination)}")
+                if (voucher.ewayBillNo.isNotBlank()) add("E-Way Bill No.: ${escapeHtml(voucher.ewayBillNo)}")
+                if (voucher.ewayBillNo.isNotBlank()) add("E-Way Bill No.: ${escapeHtml(voucher.ewayBillNo)}")
             }
             append(transportLines.joinToString("<br/>").ifBlank { "-" })
 
-            if (business.bankName.isNotBlank()) {
+            if (business.showBankDetails && business.bankName.isNotBlank()) {
                 append("<div style='height:8px;'></div>")
                 append("<div><strong>Seller's bank details</strong></div>")
                 append("<div>Bank: ${escapeHtml(business.bankName)}</div>")

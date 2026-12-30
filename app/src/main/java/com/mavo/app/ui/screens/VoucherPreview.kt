@@ -108,6 +108,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.filterHsnInput
+import com.mavo.app.data.isValidCodeDigits
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.InterFontFamily
@@ -289,7 +290,9 @@ internal fun TransportDetailsSection(
     transportGstin: String,
     onTransportGstinChange: (String) -> Unit,
     transportDestination: String,
-    onTransportDestinationChange: (String) -> Unit
+    onTransportDestinationChange: (String) -> Unit,
+    ewayBillNo: String = "",
+    onEwayBillNoChange: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -425,6 +428,13 @@ internal fun TransportDetailsSection(
                 )
             )
         }
+        TransportDetailField(
+            value = ewayBillNo,
+            onValueChange = onEwayBillNoChange,
+            label = "E-Way Bill No. (optional)",
+            placeholder = "12-digit e-way bill number",
+            imeAction = ImeAction.Done
+        )
     }
 }
 
@@ -1783,7 +1793,10 @@ internal fun VoucherPrintPreviewSkeleton() {
     }
 }
 
-private val GST_OPTIONS = listOf(0.0, 5.0, 12.0, 18.0, 28.0)
+private val GST_OPTIONS = listOf(0.0, 1.5, 3.0, 5.0, 18.0, 40.0)
+
+private fun gstRateLabel(rate: Double): String =
+    if (rate % 1.0 == 0.0) "${rate.toInt()}%" else "${rate}%"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1796,6 +1809,10 @@ fun VoucherItemEntrySheet(
     globalGstRate: Double,
     isInterstate: Boolean,
     preselectedProduct: Product? = null,
+    godowns: List<com.mavo.app.data.Godown> = emptyList(),
+    isService: Boolean = false,
+    previousFyAggregateTurnover: Double = 0.0,
+    maxSourceQty: Double? = null,
     onDismiss: () -> Unit,
     onSave: (VoucherItem) -> Unit,
     onCreateProduct: (String) -> Unit,
@@ -1809,6 +1826,10 @@ fun VoucherItemEntrySheet(
     }
     val productName = productNameValue.text
     var productId by remember { mutableStateOf(existingItem?.productId ?: "") }
+    var godownId by remember { mutableStateOf(existingItem?.godownId ?: "") }
+    var batchNumber by remember { mutableStateOf(existingItem?.batchNumber ?: "") }
+    var expiryDate by remember { mutableStateOf(existingItem?.expiryDate ?: "") }
+    var serialNumber by remember { mutableStateOf(existingItem?.serialNumber ?: "") }
     var hsnCode by remember { mutableStateOf(existingItem?.hsnCode ?: "") }
     var qtyText by remember {
         mutableStateOf(existingItem?.let { if (it.qty == 0.0) "" else it.qty.toString() } ?: "")
@@ -1828,9 +1849,12 @@ fun VoucherItemEntrySheet(
                 !hasGst -> 0.0
                 globalGstEnabled -> globalGstRate
                 existingItem != null -> existingItem.gstRate
-                else -> 18.0
+                else -> 0.0
             }
         )
+    }
+    var gstRateSelected by remember {
+        mutableStateOf(!hasGst || globalGstEnabled || existingItem != null)
     }
 
     var showProductDropdown by remember { mutableStateOf(false) }
@@ -1845,6 +1869,8 @@ fun VoucherItemEntrySheet(
     var nameError by remember { mutableStateOf(false) }
     var qtyError by remember { mutableStateOf(false) }
     var rateError by remember { mutableStateOf(false) }
+    var codeError by remember { mutableStateOf(false) }
+    var sourceQtyError by remember { mutableStateOf(false) }
 
     val filteredProducts = remember(productName, products) {
         if (productName.isBlank()) products.take(8)
@@ -1872,12 +1898,16 @@ fun VoucherItemEntrySheet(
             )
             focusQty = true
             hsnCode = prod.hsnCode
+            godownId = prod.godownId
+            batchNumber = prod.batchNumber
+            expiryDate = prod.expiryDate
             unit = prod.unit
             rateText = (if (isPurchase) prod.purchaseRate else prod.saleRate).let {
                 if (it == 0.0) "" else it.toString()
             }
             if (hasGst && !globalGstEnabled) {
                 gstRate = prod.gstRate
+                gstRateSelected = true
             }
             showProductDropdown = false
             nameError = false
@@ -2108,7 +2138,7 @@ fun VoucherItemEntrySheet(
                 val fieldsDimmed = if (showProductDropdown) 0.45f else 1f
 
                 Text(
-                    "HSN/SAC Code",
+                    text = if (isService) "SAC Code" else "HSN Code",
                     color = TextDark,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -2126,6 +2156,31 @@ fun VoucherItemEntrySheet(
                 shape = ShapeTokens.input,
                 singleLine = true
             )
+                if (hasGst && !gstRateSelected) {
+                    Text(
+                        "Select applicable GST rate from current notification.",
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
+                if (sourceQtyError) {
+                    Text(
+                        "Quantity exceeds remaining source quantity (${maxSourceQty ?: 0.0}).",
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
+                if (codeError) {
+                    Text(
+                        when {
+                            isService -> "Enter a valid 6-digit SAC code."
+                            previousFyAggregateTurnover > 50_000_000.0 -> "Enter a 6 or 8-digit HSN code."
+                            else -> "Enter a 4, 6 or 8-digit HSN code."
+                        },
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2305,7 +2360,7 @@ fun VoucherItemEntrySheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
-                            value = "${gstRate.toInt()}%",
+                            value = gstRateLabel(gstRate),
                             enabled = !showProductDropdown,
                             onValueChange = {},
                             readOnly = true,
@@ -2324,8 +2379,10 @@ fun VoucherItemEntrySheet(
                         ) {
                             GST_OPTIONS.forEach { rate ->
                                 DropdownMenuItem(
-                                    text = { Text("${rate.toInt()}%", color = TextDark) },
-                                    onClick = { gstRate = rate; gstExpanded = false },
+                                    text = { Text(gstRateLabel(rate), color = TextDark) },
+                                    onClick = {
+                                        gstRate = rate; gstRateSelected = true; gstExpanded = false
+                                    },
                                     colors = darkDropdownItemColors()
                                 )
                             }
@@ -2333,6 +2390,71 @@ fun VoucherItemEntrySheet(
                     }
                 }
             }
+
+                if (godowns.isNotEmpty() || batchNumber.isNotBlank() || expiryDate.isNotBlank() || serialNumber.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (godowns.isNotEmpty()) {
+                            var godownExpanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = godowns.firstOrNull { it.id == godownId }?.name
+                                        ?: "Default godown",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Godown / Warehouse") },
+                                    trailingIcon = {
+                                        Icon(
+                                            AppIcons.ChevronDown,
+                                            contentDescription = "Choose godown",
+                                            modifier = Modifier.clickable { godownExpanded = true }
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = fieldColors,
+                                    shape = ShapeTokens.input
+                                )
+                                DropdownMenu(
+                                    expanded = godownExpanded,
+                                    onDismissRequest = { godownExpanded = false }
+                                ) {
+                                    godowns.forEach { g ->
+                                        DropdownMenuItem(
+                                            text = { Text(g.name) },
+                                            onClick = { godownId = g.id; godownExpanded = false }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = batchNumber,
+                            onValueChange = { batchNumber = it },
+                            label = { Text("Batch number (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = ShapeTokens.input
+                        )
+                        OutlinedTextField(
+                            value = expiryDate,
+                            onValueChange = { expiryDate = it },
+                            label = { Text("Expiry date DD-MM-YYYY (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = ShapeTokens.input
+                        )
+                        OutlinedTextField(
+                            value = serialNumber,
+                            onValueChange = { serialNumber = it },
+                            label = { Text("Serial number (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = ShapeTokens.input
+                        )
+                    }
+                }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2353,7 +2475,13 @@ fun VoucherItemEntrySheet(
                     nameError = productName.isBlank()
                     qtyError = qty <= 0.0
                     rateError = rate <= 0.0
-                    if (nameError || qtyError || rateError) return@Button
+                    codeError = hasGst && !isValidCodeDigits(
+                        hsnCode,
+                        isService,
+                        previousFyAggregateTurnover
+                    )
+                    sourceQtyError = maxSourceQty != null && qty > maxSourceQty + 0.0005
+                    if (nameError || qtyError || rateError || codeError || sourceQtyError || hasGst && !gstRateSelected) return@Button
 
                     val halfGst = if (isInterstate || !hasGst) 0.0 else gstAmount / 2.0
                     val item = VoucherItem(
@@ -2361,7 +2489,7 @@ fun VoucherItemEntrySheet(
                         voucherId = existingItem?.voucherId ?: "",
                         productId = productId.ifBlank { "CUSTOM" },
                         productName = productName,
-                        hsnCode = hsnCode.ifBlank { "9900" },
+                        hsnCode = hsnCode.trim(),
                         qty = qty,
                         unit = unit,
                         rate = rate,
@@ -2372,7 +2500,12 @@ fun VoucherItemEntrySheet(
                         cgstAmount = halfGst,
                         sgstAmount = halfGst,
                         igstAmount = if (isInterstate && hasGst) gstAmount else 0.0,
-                        totalAmount = itemTotal
+                        totalAmount = itemTotal,
+                        godownId = godownId.ifBlank { godowns.firstOrNull { it.isDefault }?.id.orEmpty() },
+                        sourceItemId = existingItem?.sourceItemId.orEmpty(),
+                        batchNumber = batchNumber.trim(),
+                        expiryDate = expiryDate.trim(),
+                        serialNumber = serialNumber.trim()
                     )
                     onSave(item)
                     onDismiss()

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
+import com.mavo.app.data.allowedVoucherTypes
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
@@ -725,11 +726,13 @@ fun VouchersScreenContent(
             ) {
                 val selectedId = selectedVoucherId
                 if (showTypePicker) {
+                    val paneProfile by viewModel.profile.collectAsStateWithLifecycle()
                     VoucherTypePickerPane(
                         onTypeSelected = { code ->
                             navigateToNewVoucherType(code)
                         },
-                        onBack = { showTypePicker = false }
+                        onBack = { showTypePicker = false },
+                        allowedTypes = paneProfile.allowedVoucherTypes()
                     )
                 } else if (selectedId != null) {
                     VoucherDetailScreen(
@@ -1058,11 +1061,12 @@ private fun LazyListScope.voucherGroupedListItems(
 @Composable
 private fun VoucherTypePickerPane(
     onTypeSelected: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    allowedTypes: Set<String> = com.mavo.app.data.ALL_VOUCHER_TYPES.toSet()
 ) {
     var query by remember { mutableStateOf("") }
-    val tiles = remember(query) {
-        val all = orderedVoucherTypeTiles()
+    val tiles = remember(query, allowedTypes) {
+        val all = orderedVoucherTypeTiles(allowedTypes)
         if (query.isBlank()) all else {
             val q = query.lowercase().trim()
             all.filter {
@@ -1211,6 +1215,7 @@ private fun voucherTypeIcon(type: String): ImageVector = when (type) {
     "PAYMENT" -> AppIcons.Card
     "EXPENSE" -> AppIcons.Items
     "JOURNAL" -> AppIcons.Edit
+    "CONTRA" -> AppIcons.ArrowsLeftRight
     else -> AppIcons.ReceiptLong
 }
 
@@ -1664,6 +1669,7 @@ fun voucherTypeLabel(type: String): String = when (type) {
     "RECEIPT" -> "Receipt"
     "PAYMENT" -> "Payment"
     "JOURNAL" -> "Journal"
+    "CONTRA" -> "Contra"
     "SALE_RETURN" -> "Sales Return"
     "PURCHASE_RETURN" -> "Purchase Return"
     "BILLS_RECEIVABLE" -> "Bills Receivable"
@@ -1693,7 +1699,7 @@ fun voucherBadgeColor(type: String): Color = when (type) {
     "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> AppColors.primaryText
 
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
-    "PETTY_CASH" -> AppColors.primaryText
+    "PETTY_CASH", "CONTRA" -> AppColors.primaryText
     else -> AppColors.primaryText
 }
 
@@ -1732,7 +1738,8 @@ val voucherFilterOptions = listOf(
     VoucherFilterOption("SALES_ORDER", "Sales Order"),
     VoucherFilterOption("PURCHASE_ORDER", "Purchase Order"),
     VoucherFilterOption("EXPENSE", "Expense"),
-    VoucherFilterOption("JOURNAL", "Journal")
+    VoucherFilterOption("JOURNAL", "Journal"),
+    VoucherFilterOption("CONTRA", "Contra")
 )
 
 fun voucherFilterLabel(filterOption: String): String =

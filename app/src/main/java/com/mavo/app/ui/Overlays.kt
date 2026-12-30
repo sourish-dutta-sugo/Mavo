@@ -50,6 +50,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
@@ -897,9 +899,11 @@ fun ExportFormatDialog(
     subtitle: String = "",
     onDismiss: () -> Unit,
     onChoose: (TransferFormat) -> Unit,
-    inPane: Boolean = false
+    inPane: Boolean = false,
+    onChooseFormats: ((List<TransferFormat>) -> Unit)? = null
 ) {
     var selected by remember { mutableStateOf(TransferFormat.EXCEL) }
+    var selectedFormats by remember { mutableStateOf(setOf(TransferFormat.EXCEL)) }
     val body: @Composable () -> Unit = {
         Column {
             if (subtitle.isNotBlank()) {
@@ -907,28 +911,72 @@ fun ExportFormatDialog(
                 Spacer(Modifier.height(8.dp))
             }
             TransferFormat.values().forEach { format ->
+                val checked =
+                    if (onChooseFormats != null) format in selectedFormats else selected == format
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp)
+                        .background(if (checked) Color.Black else Color.Transparent)
+                        .clickable {
+                            if (onChooseFormats != null) {
+                                selectedFormats =
+                                    if (checked) selectedFormats - format else selectedFormats + format
+                            } else selected = format
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    RadioButton(selected = selected == format, onClick = { selected = format })
+                    if (onChooseFormats != null) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { checkedNow ->
+                                selectedFormats =
+                                    if (checkedNow) selectedFormats + format else selectedFormats - format
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = if (checked) Color.White else Color.Black,
+                                checkmarkColor = Color.Black
+                            )
+                        )
+                    } else {
+                        RadioButton(
+                            selected = checked,
+                            onClick = { selected = format },
+                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                                selectedColor = Color.White
+                            )
+                        )
+                    }
                     Text(
-                        when (format) {
+                        text = when (format) {
                             TransferFormat.CSV -> "CSV (.csv)"
                             TransferFormat.EXCEL -> "Excel (.xlsx)"
-                        }
+                        },
+                        color = if (checked) Color.White else AppColors.textPrimary
                     )
                 }
             }
         }
     }
     val confirm: @Composable () -> Unit = {
-        Button(onClick = { onChoose(selected) }) { Text("Continue") }
+        Button(
+            enabled = onChooseFormats == null || selectedFormats.isNotEmpty(),
+            onClick = {
+                if (onChooseFormats != null) onChooseFormats(selectedFormats.toList()) else onChoose(
+                    selected
+                )
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White
+            )
+        ) { Text("Continue", color = Color.White) }
     }
     val dismiss: @Composable () -> Unit = {
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(
+            onClick = onDismiss,
+            colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
+        ) { Text("Cancel", color = Color.Black) }
     }
     if (inPane) {
         PaneDialog(title, onDismiss, body, confirm, dismiss)
@@ -1071,36 +1119,45 @@ fun rememberTableExporter(
     target: ExportTarget = ExportTarget.Exports,
     onDone: () -> Unit = {}
 ): (baseName: String, sheetName: String, headers: List<String>, rows: List<List<String>>) -> Unit {
-    var pending by remember { mutableStateOf<PendingTableExport?>(null) }
+    var pending by remember { mutableStateOf<List<PendingTableExport>?>(null) }
     var awaitingFormat by remember { mutableStateOf<PendingTableExport?>(null) }
     var progress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
     val currentOnDone by rememberUpdatedState(onDone)
 
     LaunchedEffect(pending) {
-        val job = pending ?: return@LaunchedEffect
-        progress = Triple("Preparing ${job.format.label} export", 0, 0)
-        try {
-            val result = withContext(Dispatchers.IO) {
-                CsvTransferManager.exportTable(
-                    context = context,
-                    baseName = job.baseName,
-                    sheetName = job.sheetName,
-                    headers = job.headers,
-                    rows = job.rows,
-                    format = job.format,
-                    target = job.target
-                ) { processed, total, label ->
-                    if (processed % 50 == 0 || processed == total) progress =
-                        Triple(label, processed, total)
+        val jobs = pending ?: return@LaunchedEffect
+        var allSucceeded = true
+        for (job in jobs) {
+            progress = Triple("Preparing ${job.format.label} export", 0, 0)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    CsvTransferManager.exportTable(
+                        context = context,
+                        baseName = job.baseName,
+                        sheetName = job.sheetName,
+                        headers = job.headers,
+                        rows = job.rows,
+                        format = job.format,
+                        target = job.target
+                    ) { processed, total, label ->
+                        if (processed % 50 == 0 || processed == total) progress =
+                            Triple(label, processed, total)
+                    }
                 }
+            }.onSuccess { result ->
+                Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG)
+                    .show()
+            }.onFailure { error ->
+                allSucceeded = false
+                Toast.makeText(
+                    context,
+                    "${job.format.label} export failed: ${error.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-            progress = null
-            Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
-            currentOnDone()
-        } catch (e: Exception) {
-            progress = null
-            Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
+        progress = null
+        if (allSucceeded) currentOnDone()
         pending = null
     }
 
@@ -1110,7 +1167,11 @@ fun rememberTableExporter(
             onDismiss = { awaitingFormat = null },
             onChoose = { format ->
                 awaitingFormat = null
-                pending = job.copy(format = format)
+                pending = listOf(job.copy(format = format))
+            },
+            onChooseFormats = { formats ->
+                awaitingFormat = null
+                pending = formats.map { format -> job.copy(format = format) }
             }
         )
     }

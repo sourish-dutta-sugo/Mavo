@@ -49,6 +49,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -92,6 +94,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.copyUriToInternalStorage
+import com.mavo.app.data.isBusinessKindPairIncomplete
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
@@ -131,7 +134,7 @@ private fun ChoiceRow(
             options.forEachIndexed { index, option ->
                 SegmentedButton(
                     selected = selected == option,
-                    onClick = { if (enabled) onSelect(option) },
+                    onClick = { if (enabled) onSelect(if (selected == option) "" else option) },
                     enabled = enabled,
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(1.dp, Surface.borderLight),
@@ -160,21 +163,11 @@ private fun ChoiceRow(
 
 @Composable
 private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(0.dp),
-        shape = ShapeTokens.card,
-        border = BorderStroke(1.dp, Surface.cardBorder)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content
-        )
-    }
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -261,6 +254,8 @@ fun BusinessProfileSettingsSection(
             trimmedAltPhone.isNotBlank() && !Utils.isValidPhone(trimmedAltPhone) -> "Enter a valid Alternate Phone Number"
             trimmedEmail.isNotBlank() && !Utils.isValidEmail(trimmedEmail) -> "Enter a valid Email Address"
             resolvedState == null -> "Select a valid Indian State"
+            isBusinessKindPairIncomplete(businessType, sellingType) ->
+                "Pick Type of Business and What do you sell — or leave both blank"
             else -> null
         }
         if (errMsg != null) {
@@ -702,7 +697,6 @@ fun BusinessProfileSettingsSection(
                                 }
                             }
 
-                            HorizontalDivider(color = AppColors.divider)
                             ChoiceRow(
                                 label = "Type of Business",
                                 options = BUSINESS_TYPES,
@@ -1045,11 +1039,6 @@ fun BusinessProfileSettingsSection(
                                 }
                             }
 
-                            HorizontalDivider(
-                                color = AppColors.divider,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1234,20 +1223,13 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(0.dp),
-                        shape = ShapeTokens.card,
-                        border = BorderStroke(1.dp, Surface.cardBorder)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Sales Invoice Preview",
@@ -1272,7 +1254,6 @@ fun BusinessProfileSettingsSection(
                             ) {
                                 Text("Preview", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1914,6 +1895,14 @@ fun BankAndTaxSettingsSection(
     var upiId by remember(bankKey, resolvedProfile.upiId) { mutableStateOf(resolvedProfile.upiId) }
     var gstin by remember(bankKey, resolvedProfile.gstin) { mutableStateOf(resolvedProfile.gstin) }
     var pan by remember(bankKey, resolvedProfile.pan) { mutableStateOf(resolvedProfile.pan) }
+    var compositionScheme by remember(bankKey, resolvedProfile.compositionScheme) {
+        mutableStateOf(resolvedProfile.compositionScheme)
+    }
+    var previousFyTurnoverText by remember(bankKey, resolvedProfile.previousFyAggregateTurnover) {
+        mutableStateOf(
+            resolvedProfile.previousFyAggregateTurnover.takeIf { it > 0.0 }?.toString().orEmpty()
+        )
+    }
     var isEditing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var showUnsavedBankDialog by remember { mutableStateOf(false) }
@@ -1935,7 +1924,10 @@ fun BankAndTaxSettingsSection(
                     branchName != resolvedProfile.branchName ||
                     upiId != resolvedProfile.upiId ||
                     gstin != resolvedProfile.gstin ||
-                    pan != resolvedProfile.pan
+                    pan != resolvedProfile.pan ||
+                    compositionScheme != resolvedProfile.compositionScheme ||
+                    (previousFyTurnoverText.toDoubleOrNull()
+                        ?: 0.0) != resolvedProfile.previousFyAggregateTurnover
             )
 
     fun saveBankTax(navigateBackOnSuccess: Boolean) {
@@ -1943,7 +1935,10 @@ fun BankAndTaxSettingsSection(
         val cleanIfsc = ifsc.trim().uppercase()
         val cleanGstin = gstin.trim().uppercase()
         val cleanPan = pan.trim().uppercase()
+        val turnover =
+            if (previousFyTurnoverText.isBlank()) 0.0 else previousFyTurnoverText.toDoubleOrNull()
         val errMsg = when {
+            turnover == null || turnover < 0.0 -> "Enter a valid non-negative previous-year turnover"
             cleanIfsc.isNotBlank() && !Utils.isValidIfsc(cleanIfsc) -> "Enter a valid 11-character IFSC code"
             cleanGstin.isNotBlank() && !Utils.isValidGstin(cleanGstin) -> "Enter a valid 15-character GSTIN"
             cleanPan.isNotBlank() && !Utils.isValidPan(cleanPan) -> "Enter a valid 10-character PAN"
@@ -1961,7 +1956,9 @@ fun BankAndTaxSettingsSection(
             branchName = branchName.trim(),
             upiId = upiId.trim(),
             gstin = cleanGstin,
-            pan = cleanPan
+            pan = cleanPan,
+            compositionScheme = compositionScheme && cleanGstin.isNotBlank(),
+            previousFyAggregateTurnover = turnover ?: 0.0
         )
         viewModel.updateProfile(
             profile = updated,
@@ -2077,13 +2074,15 @@ fun BankAndTaxSettingsSection(
         ) {
             SetupCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "Bank Details",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -2179,13 +2178,15 @@ fun BankAndTaxSettingsSection(
 
             SetupCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "Tax Details",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -2210,6 +2211,47 @@ fun BankAndTaxSettingsSection(
                         label = "PAN",
                         readOnly = !isEditing
                     )
+                    MavoTextField(
+                        value = previousFyTurnoverText,
+                        onValueChange = { input ->
+                            if (isEditing) previousFyTurnoverText =
+                                input.filter { it.isDigit() || it == '.' }
+                        },
+                        label = "Previous FY aggregate turnover (₹)",
+                        readOnly = !isEditing,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        supportingText = {
+                            Text(
+                                "Used for HSN digits: 4 minimum up to ₹5 crore; 6 minimum above.",
+                                fontSize = 10.sp
+                            )
+                        }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Composition scheme",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            Text(
+                                "Issues Bill of Supply instead of Tax Invoice; GST is not shown separately.",
+                                fontSize = 13.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = compositionScheme,
+                            onCheckedChange = { if (isEditing) compositionScheme = it },
+                            enabled = isEditing,
+                            colors = SwitchDefaults.colors(checkedTrackColor = AppColors.primary)
+                        )
+                    }
                 }
             }
 

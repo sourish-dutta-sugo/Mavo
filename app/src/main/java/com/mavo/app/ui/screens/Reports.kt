@@ -38,9 +38,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +83,7 @@ import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
+import com.mavo.app.data.VoucherItem
 import com.mavo.app.services.TransferParsing
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
@@ -115,7 +113,9 @@ import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.screenSwapTransition
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -191,6 +191,8 @@ internal data class FinancialReportSnapshot(
     val capitalCr: Double,
     val cashVal: Double,
     val bankVal: Double,
+    val cashLedgerEntries: List<Pair<String, Double>> = emptyList(),
+    val bankLedgerEntries: List<Pair<String, Double>> = emptyList(),
     val totalDebtors: Double,
     val totalCreditors: Double,
     val assetsDuties: Double,
@@ -198,7 +200,14 @@ internal data class FinancialReportSnapshot(
     val totalAssets: Double,
     val balancingCapitalEquity: Double,
     val otherPositiveAssets: Double = 0.0,
-    val otherNegativeLiabilities: Double = 0.0
+    val otherNegativeLiabilities: Double = 0.0,
+    val directExpenses: Double = 0.0,
+    val directExpenseEntries: List<Map.Entry<String, Double>> = emptyList(),
+    val fixedAssets: Double = 0.0,
+    val fixedAssetEntries: List<Map.Entry<String, Double>> = emptyList(),
+    val loanAssets: Double = 0.0,
+    val loanLiabilities: Double = 0.0,
+    val loanEntries: List<Map.Entry<String, Double>> = emptyList()
 )
 
 private val STANDARD_REPORT_HEADS = setOf(
@@ -323,25 +332,71 @@ internal fun computeFinancialReportSnapshotFromTotals(
                 accountsByName[key]?.groupName?.contains("Income", ignoreCase = true) == true
     }
 
+    val isDirectExpenseHead: (String) -> Boolean = { key ->
+        val group = accountsByName[key]?.groupName.orEmpty()
+        group.startsWith("Direct", ignoreCase = true) ||
+                key.contains("Wages", ignoreCase = true) ||
+                key.contains("Freight Inward", ignoreCase = true) ||
+                key.contains("Carriage Inward", ignoreCase = true) ||
+                key.contains("Manufacturing", ignoreCase = true)
+    }
+    val directExpenseEntries = balances.entries
+        .filter {
+            it.key != "Round Off Account" && isExpenseHead(it.key) && isDirectExpenseHead(it.key) &&
+                    kotlin.math.abs(it.value) > 0.005
+        }
     val expenseEntries = balances.entries
         .filter {
-            it.key != "Round Off Account" && isExpenseHead(it.key) &&
+            it.key != "Round Off Account" && isExpenseHead(it.key) && !isDirectExpenseHead(it.key) &&
                     kotlin.math.abs(it.value) > 0.005
         }
     val indirectIncomeEntries = balances.entries
         .filter { !isExpenseHead(it.key) && isIndirectIncomeHead(it.key) && kotlin.math.abs(it.value) > 0.005 }
+    val cashLedgerNames = setOf("Cash") + ledgerAccounts
+        .filter { it.isParty == 0 && it.groupName.contains("cash-in-hand", ignoreCase = true) }
+        .map { it.name }
+    val bankLedgerNames = setOf("Bank") + ledgerAccounts
+        .filter { it.isParty == 0 && it.groupName.contains("bank", ignoreCase = true) }
+        .map { it.name }
+    val cashLedgerEntries = balances.filter { it.key in cashLedgerNames }.map { it.key to it.value }
+    val bankLedgerEntries = balances.filter { it.key in bankLedgerNames }.map { it.key to it.value }
+    val cashBankNames = cashLedgerNames + bankLedgerNames
+    val isFixedAssetHead: (String) -> Boolean = { key ->
+        val group = accountsByName[key]?.groupName.orEmpty()
+        group.contains("Fixed", ignoreCase = true) || key.contains("Fixed Asset", ignoreCase = true)
+    }
+    val isLoanHead: (String) -> Boolean = { key ->
+        val group = accountsByName[key]?.groupName.orEmpty()
+        group.contains("Loan", ignoreCase = true) || key.contains("Loan", ignoreCase = true)
+    }
+    val fixedAssetEntries = balances.entries
+        .filter {
+            it.key !in STANDARD_REPORT_HEADS && it.key !in cashBankNames && !isExpenseHead(it.key) &&
+                    !isIndirectIncomeHead(it.key) && isFixedAssetHead(it.key) &&
+                    kotlin.math.abs(it.value) > 0.005
+        }
+    val loanEntries = balances.entries
+        .filter {
+            it.key !in STANDARD_REPORT_HEADS && it.key !in cashBankNames && !isExpenseHead(it.key) &&
+                    !isIndirectIncomeHead(it.key) && !isFixedAssetHead(it.key) && isLoanHead(it.key) &&
+                    kotlin.math.abs(it.value) > 0.005
+        }
     val otherLedgerEntries = balances.entries
         .filter {
             it.key !in STANDARD_REPORT_HEADS &&
+                    it.key !in cashBankNames &&
                     !isExpenseHead(it.key) &&
                     !isIndirectIncomeHead(it.key) &&
+                    !isFixedAssetHead(it.key) &&
+                    !isLoanHead(it.key) &&
                     kotlin.math.abs(it.value) > 0.005
         }
 
     val indirectExpenses = expenseEntries.sumOf { it.value }
+    val directExpenses = directExpenseEntries.sumOf { it.value }
     val indirectIncomes = indirectIncomeEntries.sumOf { -it.value }
 
-    val tradingDebit = purchasesCost + openingStockValue
+    val tradingDebit = purchasesCost + openingStockValue + directExpenses
     val tradingCredit = salesRevenue + currentStockValue
     val grossProfit = tradingCredit - tradingDebit
     val netProfit = grossProfit + indirectIncomes - indirectExpenses - roundOffValue
@@ -349,8 +404,8 @@ internal fun computeFinancialReportSnapshotFromTotals(
     val capitalSigned = balances["Capital Account"] ?: 0.0
     val capitalCr = -capitalSigned
 
-    val cashVal = balances["Cash"] ?: 0.0
-    val bankVal = balances["Bank"] ?: 0.0
+    val cashVal = cashLedgerEntries.sumOf { it.second }
+    val bankVal = bankLedgerEntries.sumOf { it.second }
     val totalDebtors = debtors.sumOf { it.second }
     val totalCreditors = creditors.sumOf { it.second }
     val otherPositiveAssets = otherLedgerEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
@@ -358,8 +413,11 @@ internal fun computeFinancialReportSnapshotFromTotals(
         otherLedgerEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
     val assetsDuties = if (netGstPayable < 0.0) -netGstPayable else 0.0
     val liabilitiesDuties = if (netGstPayable > 0.0) netGstPayable else 0.0
+    val fixedAssets = fixedAssetEntries.sumOf { it.value }
+    val loanAssets = loanEntries.sumOf { it.value.coerceAtLeast(0.0) }
+    val loanLiabilities = loanEntries.sumOf { (-it.value).coerceAtLeast(0.0) }
     val totalAssets =
-        cashVal + bankVal + totalDebtors + currentStockValue + assetsDuties + otherPositiveAssets
+        cashVal + bankVal + totalDebtors + currentStockValue + assetsDuties + otherPositiveAssets + fixedAssets + loanAssets
 
     return FinancialReportSnapshot(
         ledgerBalances = balances,
@@ -394,6 +452,8 @@ internal fun computeFinancialReportSnapshotFromTotals(
         capitalCr = capitalCr,
         cashVal = cashVal,
         bankVal = bankVal,
+        cashLedgerEntries = cashLedgerEntries,
+        bankLedgerEntries = bankLedgerEntries,
         totalDebtors = totalDebtors,
         totalCreditors = totalCreditors,
         assetsDuties = assetsDuties,
@@ -401,7 +461,177 @@ internal fun computeFinancialReportSnapshotFromTotals(
         totalAssets = totalAssets,
         balancingCapitalEquity = capitalCr,
         otherPositiveAssets = otherPositiveAssets,
-        otherNegativeLiabilities = otherNegativeLiabilities
+        otherNegativeLiabilities = otherNegativeLiabilities,
+        directExpenses = directExpenses,
+        directExpenseEntries = directExpenseEntries.sortedByDescending { it.value },
+        fixedAssets = fixedAssets,
+        fixedAssetEntries = fixedAssetEntries.sortedByDescending { it.value },
+        loanAssets = loanAssets,
+        loanLiabilities = loanLiabilities,
+        loanEntries = loanEntries.sortedBy { it.value }
+    )
+}
+
+internal data class ReportExportTable(
+    val headers: List<String>,
+    val rows: List<List<String>>
+)
+
+internal fun buildGstr1Export(
+    vouchers: List<Voucher>,
+    parties: List<Party>
+): ReportExportTable {
+    val partyById = parties.associateBy { it.id }
+    val outward = vouchers.filter {
+        // This app's DEBIT_NOTE is purchase-side (supplier debit), not outward supply.
+        it.status == "POSTED" && it.type in setOf("SALE", "CREDIT_NOTE", "SALE_RETURN")
+    }.sortedBy { it.date }
+    val rows = outward.map { v ->
+        val party = v.partyId?.let(partyById::get)
+        val note = v.type != "SALE"
+        listOf(
+            party?.gstin.orEmpty(),
+            party?.name.orEmpty(),
+            v.voucherNo,
+            Utils.formatDate(v.date),
+            Utils.formatIndianNumber(v.netAmount),
+            party?.stateCode.orEmpty(),
+            "N",
+            when (v.type) {
+                "CREDIT_NOTE" -> "CREDIT NOTE"
+                "SALE_RETURN" -> "SALES RETURN"
+                else -> if (party?.gstin.isNullOrBlank()) "B2C" else "REGULAR"
+            },
+            "",
+            Utils.formatIndianNumber(v.taxableAmount),
+            "0.00",
+            Utils.formatIndianNumber(v.igst),
+            Utils.formatIndianNumber(v.cgst),
+            Utils.formatIndianNumber(v.sgst),
+            if (note) "REDUCTION" else "OUTWARD"
+        )
+    }
+    return ReportExportTable(
+        headers = listOf(
+            "Recipient GSTIN",
+            "Recipient Name",
+            "Invoice Number",
+            "Invoice Date",
+            "Invoice Value",
+            "Place Of Supply State Code",
+            "Reverse Charge",
+            "Document Type",
+            "Rate (see HSN/SAC export)",
+            "Taxable Value",
+            "Cess",
+            "Integrated Tax",
+            "Central Tax",
+            "State/UT Tax",
+            "Treatment"
+        ),
+        rows = rows
+    )
+}
+
+internal fun buildGstr3bSummaryExport(vouchers: List<Voucher>): ReportExportTable {
+    val posted = vouchers.filter { it.status == "POSTED" }
+    val sales = posted.filter { it.type == "SALE" }
+    val salesReductions = posted.filter { it.type in setOf("CREDIT_NOTE", "SALE_RETURN") }
+    val salesAdditions = posted.filter { it.type == "DEBIT_NOTE" }
+    val purchases = posted.filter { it.type == "PURCHASE" }
+    val purchaseReductions = posted.filter { it.type == "PURCHASE_RETURN" }
+    fun row(label: String, taxable: Double, igst: Double, cgst: Double, sgst: Double) = listOf(
+        label,
+        Utils.formatIndianNumber(taxable),
+        Utils.formatIndianNumber(igst),
+        Utils.formatIndianNumber(cgst),
+        Utils.formatIndianNumber(sgst)
+    )
+
+    val rows = listOf(
+        row(
+            "3.1(a) Taxable outward supplies, net of recorded sales returns/credit notes",
+            sales.sumOf { it.taxableAmount } - salesReductions.sumOf { it.taxableAmount } + salesAdditions.sumOf { it.taxableAmount },
+            sales.sumOf { it.igst } - salesReductions.sumOf { it.igst } + salesAdditions.sumOf { it.igst },
+            sales.sumOf { it.cgst } - salesReductions.sumOf { it.cgst } + salesAdditions.sumOf { it.cgst },
+            sales.sumOf { it.sgst } - salesReductions.sumOf { it.sgst } + salesAdditions.sumOf { it.sgst }
+        ),
+        row("3.1(b) Zero-rated outward supplies — not separately tracked", 0.0, 0.0, 0.0, 0.0),
+        row(
+            "3.1(c) Nil-rated/exempt outward supplies — not separately tracked",
+            0.0,
+            0.0,
+            0.0,
+            0.0
+        ),
+        row(
+            "3.1(d) Inward supplies liable to reverse charge — not separately tracked",
+            0.0,
+            0.0,
+            0.0,
+            0.0
+        ),
+        row("3.1(e) Non-GST outward supplies — not separately tracked", 0.0, 0.0, 0.0, 0.0),
+        row(
+            "4(A) Input tax on purchase invoices, net of purchase returns — before eligibility adjustments",
+            purchases.sumOf { it.taxableAmount } - purchaseReductions.sumOf { it.taxableAmount },
+            purchases.sumOf { it.igst } - purchaseReductions.sumOf { it.igst },
+            purchases.sumOf { it.cgst } - purchaseReductions.sumOf { it.cgst },
+            purchases.sumOf { it.sgst } - purchaseReductions.sumOf { it.sgst }
+        )
+    )
+    return ReportExportTable(
+        headers = listOf("GSTR-3B Table", "Taxable Value", "IGST", "CGST", "SGST"),
+        rows = rows
+    )
+}
+
+internal fun buildHsnSummaryExport(
+    items: List<VoucherItem>,
+    vouchers: List<Voucher>
+): ReportExportTable {
+    val voucherById = vouchers.filter { it.status == "POSTED" }.associateBy { it.id }
+    val rows = items.mapNotNull { item ->
+        val voucher = voucherById[item.voucherId] ?: return@mapNotNull null
+        val direction = when (voucher.type) {
+            "SALE" -> "OUTWARD"
+            "CREDIT_NOTE", "SALE_RETURN" -> "OUTWARD ADJUSTMENT"
+            "PURCHASE" -> "INWARD"
+            "PURCHASE_RETURN", "DEBIT_NOTE" -> "INWARD ADJUSTMENT"
+            else -> return@mapNotNull null
+        }
+        Triple(direction, item.hsnCode to item.gstRate, item)
+    }.groupBy { it.first to it.second }
+        .map { (key, entries) ->
+            val group = entries.map { it.third }
+            val sign = if (key.first.endsWith("ADJUSTMENT")) -1.0 else 1.0
+            listOf(
+                key.first,
+                key.second.first,
+                Utils.formatIndianNumber(key.second.second),
+                Utils.formatIndianNumber(group.sumOf { it.qty } * sign),
+                group.first().unit,
+                Utils.formatIndianNumber(group.sumOf { it.taxableAmount } * sign),
+                Utils.formatIndianNumber(group.sumOf { it.igstAmount } * sign),
+                Utils.formatIndianNumber(group.sumOf { it.cgstAmount } * sign),
+                Utils.formatIndianNumber(group.sumOf { it.sgstAmount } * sign),
+                Utils.formatIndianNumber(group.sumOf { it.igstAmount + it.cgstAmount + it.sgstAmount } * sign)
+            )
+        }
+    return ReportExportTable(
+        headers = listOf(
+            "Supply",
+            "HSN/SAC",
+            "Rate %",
+            "Quantity",
+            "UQC",
+            "Taxable Value",
+            "IGST",
+            "CGST",
+            "SGST",
+            "Total Tax"
+        ),
+        rows = rows
     )
 }
 
@@ -414,6 +644,7 @@ private fun ReportDetailHost(
     vouchers: List<Voucher>,
     parties: List<Party>,
     products: List<Product>,
+    voucherItems: List<VoucherItem>,
     viewModel: AppViewModel,
     navigateToNewVoucher: (String?) -> Unit
 ) {
@@ -433,11 +664,16 @@ private fun ReportDetailHost(
             totalAssets = snapshot.totalAssets,
             otherPositiveAssets = snapshot.otherPositiveAssets,
             otherNegativeLiabilities = snapshot.otherNegativeLiabilities,
-            openingStockValue = snapshot.openingStockValue
+            fixedAssets = snapshot.fixedAssets,
+            loanAssets = snapshot.loanAssets,
+            loanLiabilities = snapshot.loanLiabilities
         )
 
-        "GST" -> GSTSummaryView(
-            cgstPay = -snapshot.cgstPayRaw,
+        "HSN" -> HsnSacSummaryView(items = voucherItems, vouchers = vouchers)
+
+        "GST" -> {
+            GSTSummaryView(
+                cgstPay = -snapshot.cgstPayRaw,
             sgstPay = -snapshot.sgstPayRaw,
             igstPay = -snapshot.igstPayRaw,
             cgstRec = snapshot.cgstRec,
@@ -445,8 +681,11 @@ private fun ReportDetailHost(
             igstRec = snapshot.igstRec,
             outputTotal = snapshot.outputTaxTotal,
             inputTotal = snapshot.inputTaxCredit,
-            netPayable = snapshot.netGstPayable
-        )
+                netPayable = snapshot.netGstPayable,
+                gstr1Table = buildGstr1Export(vouchers, parties),
+                gstr3bTable = buildGstr3bSummaryExport(vouchers)
+            )
+        }
 
         "RECEIVABLES" -> {
             var mSelectedTab by remember { mutableStateOf("BILLS") }
@@ -496,7 +735,14 @@ private fun ReportDetailHost(
             viewModel = viewModel
         )
 
-        "STOCK" -> StockReportScreen(products = products)
+        "STOCK" -> {
+            val godowns by viewModel.godowns.collectAsStateWithLifecycle()
+            StockReportScreen(
+                products = products,
+                godowns = godowns,
+                isServices = profile?.sellingType.equals("Services", ignoreCase = true)
+            )
+        }
     }
 }
 
@@ -520,10 +766,12 @@ fun ReportsScreenContent(
     val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
     val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
     val vouchersReadState by viewModel.vouchersUiState.collectAsStateWithLifecycle()
+    val voucherItemsReadState by viewModel.voucherItemsUiState.collectAsStateWithLifecycle()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
     val products = productsReadState.valueOrEmpty()
     val vouchers = vouchersReadState.valueOrEmpty()
+    val voucherItems = voucherItemsReadState.valueOrEmpty()
     val financialYear by viewModel.financialYear.collectAsStateWithLifecycle()
 
     var activeReport by remember { mutableStateOf(if (isDesktop) "TRIAL" else "MENU") }
@@ -559,16 +807,21 @@ fun ReportsScreenContent(
         ledgerTotalsReadState,
         partiesReadState,
         productsReadState,
-        vouchersReadState
+        vouchersReadState,
+        voucherItemsReadState
     )
     val blockingReadStates = listOf(
         ledgerTotalsReadState,
         partiesReadState,
         productsReadState
-    ).filter { it.blocksContent() } + if (activeReport == "PAYABLES" &&
-        vouchersReadState.blocksContent()
+    ).filter { it.blocksContent() } + if (
+        (activeReport == "PAYABLES" || activeReport == "GST") &&
+        (vouchersReadState.blocksContent() || activeReport == "GST" && voucherItemsReadState.blocksContent())
     ) {
-        listOf(vouchersReadState)
+        listOfNotNull(
+            vouchersReadState.takeIf { it.blocksContent() },
+            voucherItemsReadState.takeIf { activeReport == "GST" && it.blocksContent() }
+        )
     } else {
         emptyList()
     }
@@ -666,6 +919,13 @@ fun ReportsScreenContent(
                                         "Others"
                                     ),
                                     DesktopReportMenuItem(
+                                        "HSN",
+                                        "HSN/SAC Summary",
+                                        "Turnover by tariff/service code",
+                                        AppIcons.Items,
+                                        "Others"
+                                    ),
+                                    DesktopReportMenuItem(
                                         "RECEIVABLES",
                                         "Outstanding Receivables",
                                         "Automated customer aging list & alerts",
@@ -749,6 +1009,7 @@ fun ReportsScreenContent(
                                                     "PL" -> "Trading & Profit & Loss Statement"
                                                     "BALANCE" -> "Balance Sheet Statement"
                                                     "GST" -> "GST Register Summary"
+                                                    "HSN" -> "HSN/SAC Summary"
                                                     "RECEIVABLES" -> "Outstanding Receivables Ledger"
                                                     "PAYABLES" -> "Outstanding Payables Ledger"
                                                     "STOCK" -> "Stock Report"
@@ -799,6 +1060,7 @@ fun ReportsScreenContent(
                                         vouchers = vouchers,
                                         parties = parties,
                                         products = products,
+                                        voucherItems = voucherItems,
                                         viewModel = viewModel,
                                         navigateToNewVoucher = navigateToNewVoucher
                                     )
@@ -826,6 +1088,7 @@ fun ReportsScreenContent(
                                 "PL" to Utils.formatIndianCurrency(netProfit),
                                 "BALANCE" to Utils.formatIndianCurrency(totalAssets),
                                 "GST" to Utils.formatIndianCurrency(snapshot.netGstPayable),
+                                "HSN" to Utils.formatIndianCurrency(salesRevenue),
                                 "RECEIVABLES" to Utils.formatIndianCurrency(totalDebtors),
                                 "PAYABLES" to Utils.formatIndianCurrency(totalCreditors),
                                 "STOCK" to Utils.formatIndianCurrency(currentStockValue),
@@ -846,6 +1109,7 @@ fun ReportsScreenContent(
                                 "PL" -> "Trading & Profit & Loss Statement"
                                 "BALANCE" -> "Balance Sheet Statement"
                                 "GST" -> "GST Register Summary"
+                                "HSN" -> "HSN/SAC Summary"
                                 "RECEIVABLES" -> "Outstanding Receivables Ledger"
                                 "PAYABLES" -> "Outstanding Payables Ledger"
                                 "STOCK" -> "Stock Report"
@@ -945,6 +1209,7 @@ fun ReportsScreenContent(
                                     vouchers = vouchers,
                                     parties = parties,
                                     products = products,
+                                    voucherItems = voucherItems,
                                     viewModel = viewModel,
                                     navigateToNewVoucher = navigateToNewVoucher
                                 )
@@ -1303,8 +1568,8 @@ internal fun TrialBalanceView(
     }
 
     val gstPayBalance = -(cgstPayable + sgstPayable + igstPayable)
-    val cashBalance = ledgerBalances["Cash"] ?: 0.0
-    val bankBalance = ledgerBalances["Bank"] ?: 0.0
+    val cashBalance = snapshot.cashVal
+    val bankBalance = snapshot.bankVal
 
     val debtorsTotal = debtorsList.sumOf { it.second }
     val creditorsTotal = creditorsList.sumOf { it.second }
@@ -1315,6 +1580,12 @@ internal fun TrialBalanceView(
     val indirectIncomeCr = indirectIncomeEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
     val otherDr = otherLedgerEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
     val otherCr = otherLedgerEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
+    val directDr = snapshot.directExpenseEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
+    val directCr = snapshot.directExpenseEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
+    val fixedDr = snapshot.fixedAssetEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
+    val fixedCr = snapshot.fixedAssetEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
+    val loanDr = snapshot.loanEntries.sumOf { if (it.value > 0.0) it.value else 0.0 }
+    val loanCr = snapshot.loanEntries.sumOf { if (it.value < 0.0) -it.value else 0.0 }
     val salesDr = maxOf(salesAccountSigned, 0.0) + maxOf(salesReturnSigned, 0.0)
     val salesCr = maxOf(-salesAccountSigned, 0.0) + maxOf(-salesReturnSigned, 0.0)
     val purchaseDr = maxOf(purchaseAccountSigned, 0.0) + maxOf(purchaseReturnSigned, 0.0)
@@ -1326,14 +1597,12 @@ internal fun TrialBalanceView(
     val gstPayDr = maxOf(cgstPayable, 0.0) + maxOf(sgstPayable, 0.0) + maxOf(igstPayable, 0.0)
     val gstPayCr = maxOf(-cgstPayable, 0.0) + maxOf(-sgstPayable, 0.0) + maxOf(-igstPayable, 0.0)
     val grandDr = purchaseDr + salesDr + cashBankDr + debtorsTotal + gstRecDr +
-            indirectExpenseDr + indirectIncomeDr + otherDr +
-            gstPayDr +
-            (if (roundOffValue > 0.0) roundOffValue else 0.0) +
+            directDr + indirectExpenseDr + indirectIncomeDr + fixedDr + loanDr + otherDr +
+            gstPayDr + (if (roundOffValue > 0.0) roundOffValue else 0.0) +
             (if (capitalSigned > 0.0) capitalSigned else 0.0)
     val grandCr = salesCr + purchaseCr + cashBankCr + gstRecCr +
-            indirectExpenseCr + indirectIncomeCr + otherCr +
-            (if (capitalSigned < 0.0) -capitalSigned else 0.0) + creditorsTotal +
-            gstPayCr +
+            directCr + indirectExpenseCr + indirectIncomeCr + fixedCr + loanCr + otherCr +
+            (if (capitalSigned < 0.0) -capitalSigned else 0.0) + creditorsTotal + gstPayCr +
             (if (roundOffValue < 0.0) -roundOffValue else 0.0)
 
     val difference = Math.abs(grandDr - grandCr)
@@ -1531,12 +1800,30 @@ internal fun TrialBalanceView(
         val isFixedExpanded = expandedGroups.contains("FIXED")
         TrialGroupHeader(
             "Fixed Assets",
-            dr = 0.0,
-            cr = 0.0,
+            dr = fixedDr,
+            cr = fixedCr,
             isExpanded = isFixedExpanded,
             onClick = { toggleGroup("FIXED") })
         if (isFixedExpanded) {
-            TrialLedgerRow("[No Fixed Asset Ledger Setup]", 0.0, isDr = true)
+            if (snapshot.fixedAssetEntries.isEmpty()) TrialLedgerRow(
+                "[No fixed asset balances]",
+                0.0,
+                isDr = true
+            )
+            else snapshot.fixedAssetEntries.forEach { (head, value) ->
+                TrialLedgerRow(head, kotlin.math.abs(value), isDr = value >= 0.0)
+            }
+        }
+
+        val loansExpanded = expandedGroups.contains("LOANS")
+        TrialGroupHeader(
+            "Loans & Borrowings",
+            dr = loanDr,
+            cr = loanCr,
+            isExpanded = loansExpanded,
+            onClick = { toggleGroup("LOANS") })
+        if (loansExpanded) snapshot.loanEntries.forEach { (head, value) ->
+            TrialLedgerRow(head, kotlin.math.abs(value), isDr = value >= 0.0)
         }
 
         val isCashBankExpanded = expandedGroups.contains("CASHBANK")
@@ -1547,12 +1834,12 @@ internal fun TrialBalanceView(
             isExpanded = isCashBankExpanded,
             onClick = { toggleGroup("CASHBANK") })
         if (isCashBankExpanded) {
-            TrialLedgerRow("Cash in Hand", kotlin.math.abs(cashBalance), isDr = cashBalance >= 0.0)
-            TrialLedgerRow(
-                "Bank Account Balance",
-                kotlin.math.abs(bankBalance),
-                isDr = bankBalance >= 0.0
-            )
+            snapshot.cashLedgerEntries.forEach { (name, value) ->
+                TrialLedgerRow(name, kotlin.math.abs(value), isDr = value >= 0.0)
+            }
+            snapshot.bankLedgerEntries.forEach { (name, value) ->
+                TrialLedgerRow(name, kotlin.math.abs(value), isDr = value >= 0.0)
+            }
         }
 
         val isDebtorsExpanded = expandedGroups.contains("DEBTORS")
@@ -1640,6 +1927,19 @@ internal fun TrialBalanceView(
                     kotlin.math.abs(purchaseReturnSigned),
                     isDr = purchaseReturnSigned > 0.0
                 )
+            }
+        }
+
+        if (snapshot.directExpenseEntries.isNotEmpty()) {
+            val directExpanded = expandedGroups.contains("DIRECT_EXPENSES")
+            TrialGroupHeader(
+                "Direct Expenses",
+                dr = directDr,
+                cr = directCr,
+                isExpanded = directExpanded,
+                onClick = { toggleGroup("DIRECT_EXPENSES") })
+            if (directExpanded) snapshot.directExpenseEntries.forEach { (head, value) ->
+                TrialLedgerRow(head, kotlin.math.abs(value), isDr = value >= 0.0)
             }
         }
 
@@ -1853,7 +2153,10 @@ internal fun TradingAndPLView(
                         HorizontalDivider()
 
                         PLColumnItem("Opening Stock", openingStockValue)
-                        PLColumnItem("Purchase Cost ledger", purchasesCost)
+                        PLColumnItem("Purchases", purchasesCost)
+                        snapshot.directExpenseEntries.forEach { (head, value) ->
+                            PLColumnItem(head, value)
+                        }
 
                         if (grossProfit >= 0) {
                             PLColumnItem(
@@ -1869,7 +2172,7 @@ internal fun TradingAndPLView(
                         HorizontalDivider()
 
                         val lhsSum =
-                            openingStockValue + purchasesCost + (if (grossProfit >= 0) grossProfit else 0.0)
+                            openingStockValue + purchasesCost + snapshot.directExpenses + (if (grossProfit >= 0) grossProfit else 0.0)
                         PLTotalItem(lhsSum)
                     }
 
@@ -1893,8 +2196,8 @@ internal fun TradingAndPLView(
                         }
                         HorizontalDivider()
 
-                        PLColumnItem("Sales Value ledger", salesRevenue)
-                        PLColumnItem("Stock Valuation", currentStockValue)
+                        PLColumnItem("Sales (net of returns)", salesRevenue)
+                        PLColumnItem("Closing Stock", currentStockValue)
 
                         if (grossProfit < 0) {
                             PLColumnItem(
@@ -2120,14 +2423,17 @@ fun BalanceSheetView(
     totalAssets: Double,
     otherPositiveAssets: Double = 0.0,
     otherNegativeLiabilities: Double = 0.0,
-    openingStockValue: Double = 0.0,
+    fixedAssets: Double = 0.0,
+    loanAssets: Double = 0.0,
+    loanLiabilities: Double = 0.0,
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
+    // Opening stock belongs to the Trading Account, never the Balance Sheet.
     val totalLiabilities =
         balancingCapital + netProfit + totalCreditors +
                 (if (liabilitiesDuties > 0) liabilitiesDuties else 0.0) +
-                otherNegativeLiabilities + openingStockValue
+                otherNegativeLiabilities + loanLiabilities
 
     Column(
         modifier = modifier
@@ -2177,11 +2483,14 @@ fun BalanceSheetView(
                     PLColumnItem("", 0.0)
                 }
 
+                if (loanAssets > 0) {
+                    PLColumnItem("Loans & Advances (Asset)", loanAssets)
+                }
+                if (loanLiabilities > 0) {
+                    PLColumnItem("Loans & Borrowings", loanLiabilities)
+                }
                 if (otherNegativeLiabilities > 0) {
                     PLColumnItem("Other Ledgers", otherNegativeLiabilities)
-                }
-                if (openingStockValue > 0) {
-                    PLColumnItem("Opening Stock", openingStockValue)
                 }
 
                 HorizontalDivider()
@@ -2208,7 +2517,10 @@ fun BalanceSheetView(
                 }
                 HorizontalDivider()
 
-                PLColumnItem("Stock-in-hand Inventory", closingStockVal)
+                if (fixedAssets > 0) {
+                    PLColumnItem("Fixed Assets", fixedAssets)
+                }
+                PLColumnItem("Stock-in-hand (Closing Stock)", closingStockVal)
                 PLColumnItem("Sundry Debtors", totalDebtors)
                 PLColumnItem("Cash-in-hand Account", cashVal)
                 PLColumnItem("Bank Account Reserves", bankVal)
@@ -2260,7 +2572,68 @@ fun BalanceSheetView(
 }
 
 @Composable
-fun GSTSummaryView(
+private fun HsnSacSummaryView(
+    items: List<VoucherItem>,
+    vouchers: List<Voucher>
+) {
+    val table = remember(items, vouchers) { buildHsnSummaryExport(items, vouchers) }
+    val context = LocalContext.current
+    val export = rememberTableExporter(context, com.mavo.app.services.ExportTarget.Reports)
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(onClick = {
+                export(
+                    "HSN_SAC_Summary_${java.time.LocalDate.now()}",
+                    "HSN-SAC Summary",
+                    table.headers,
+                    table.rows
+                )
+            }) { Text("Export") }
+        }
+        if (table.rows.isEmpty()) {
+            Text("No posted item vouchers in this financial year.", color = AppColors.textSecondary)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(table.rows) { row ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                "${row[1]} · ${row[2]}%",
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            Text(
+                                "Qty ${row[3]} ${row[4]} · Taxable ${row[5]}",
+                                fontSize = 12.sp,
+                                color = AppColors.textSecondary
+                            )
+                            Text(
+                                "IGST ${row[6]} · CGST ${row[7]} · SGST ${row[8]} · Total ${row[9]}",
+                                fontSize = 12.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GSTSummaryView(
     cgstPay: Double,
     sgstPay: Double,
     igstPay: Double,
@@ -2270,8 +2643,12 @@ fun GSTSummaryView(
     outputTotal: Double,
     inputTotal: Double,
     netPayable: Double,
+    gstr1Table: ReportExportTable,
+    gstr3bTable: ReportExportTable,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val exportTable = rememberTableExporter(context, com.mavo.app.services.ExportTarget.Reports)
     val gstReportScroll = rememberScrollState()
     Column(
         modifier = modifier
@@ -2280,6 +2657,48 @@ fun GSTSummaryView(
             .verticalFadeEdges(gstReportScroll),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "GST Return Statement - Exports for filing",
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        exportTable(
+                            "GSTR1_${java.time.LocalDate.now()}",
+                            "GSTR-1",
+                            gstr1Table.headers,
+                            gstr1Table.rows
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
+                ) { Text("GSTR-1", color = Color.White) }
+                Button(
+                    onClick = {
+                        exportTable(
+                            "GSTR3B_${java.time.LocalDate.now()}",
+                            "GSTR-3B",
+                            gstr3bTable.headers,
+                            gstr3bTable.rows
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("GSTR-3B", color = Color.White)
+                }
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -2979,7 +3398,7 @@ private fun MinimalReportsMenuContent(
     vouchers: List<Voucher> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    val seriesByReport = remember(vouchers) {
+    val (seriesByReport, monthLabels) = remember(vouchers) {
         val starts = (5 downTo 0).map { offset ->
             Calendar.getInstance().apply {
                 add(Calendar.MONTH, -offset)
@@ -3003,18 +3422,26 @@ private fun MinimalReportsMenuContent(
         }
         fun monthly(type: String?): List<Double> =
             (type?.let { sumsByType[it] } ?: allSums).toList()
+        fun typeAt(type: String, index: Int): Double =
+            sumsByType[type]?.getOrElse(index) { 0.0 } ?: 0.0
+
+        val monthlyProfit = List(starts.size) { i ->
+            typeAt("SALE", i) + typeAt("INCOME", i) - typeAt("PURCHASE", i) - typeAt("EXPENSE", i)
+        }
+        val monthFormat = SimpleDateFormat("MMM", Locale.ENGLISH)
         mapOf(
             "TRIAL" to monthly(null),
-            "PL" to monthly("SALE"),
+            "PL" to monthlyProfit,
             "BALANCE" to monthly(null),
             "GST" to monthly("SALE"),
+            "HSN" to monthly("SALE"),
             "RECEIVABLES" to monthly("SALE"),
             "PAYABLES" to monthly("PURCHASE"),
             "STOCK" to monthly("PURCHASE"),
             "LEDGER" to monthly(null),
             "EXPENSES" to monthly("EXPENSE"),
             "INCOME" to monthly("INCOME")
-        )
+        ) to starts.map { monthFormat.format(Date(it)) }
     }
     val reports =
         remember(onSelectReport, navigateToLedgerBooks, navigateToExpenses, navigateToIncomes) {
@@ -3044,6 +3471,12 @@ private fun MinimalReportsMenuContent(
             "Others"
         ) { onSelectReport("GST") },
         MinimalReportItem(
+            "HSN",
+            "HSN/SAC Summary",
+            "Turnover by tariff/service code",
+            "Others"
+        ) { onSelectReport("HSN") },
+            MinimalReportItem(
             "RECEIVABLES",
             "Outstanding Receivables",
             "Client dues and pending invoices",
@@ -3138,22 +3571,22 @@ private fun MinimalReportsMenuContent(
         }
 
         if (isTablet) {
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(columns),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalItemSpacing = 16.dp,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             ) {
-                itemsIndexed(filteredReports, key = { _, report -> report.id }) { index, report ->
+                items(filteredReports, key = { it.id }) { report ->
                     MinimalReportCard(
                         report = report,
                         isTablet = true,
                         figure = figures[report.id],
                         series = seriesByReport[report.id].orEmpty(),
-                        chartHeightDp = listOf(88, 112, 96)[index % 3]
+                        monthLabels = monthLabels
                     )
                 }
             }
@@ -3192,12 +3625,13 @@ private fun MinimalReportCard(
     isTablet: Boolean = false,
     figure: String? = null,
     series: List<Double> = emptyList(),
-    chartHeightDp: Int = 96
+    monthLabels: List<String> = emptyList()
 ) {
     if (!isTablet) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .premiumClickable { report.onClick() },
             shape = ShapeTokens.card,
             colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -3205,7 +3639,7 @@ private fun MinimalReportCard(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -3220,7 +3654,8 @@ private fun MinimalReportCard(
                         color = AppColors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Start
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                     Text(
                         text = report.description,
@@ -3229,9 +3664,12 @@ private fun MinimalReportCard(
                         color = AppColors.textTertiary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 17.sp,
+                        modifier = Modifier.heightIn(min = 34.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -3268,6 +3706,7 @@ private fun MinimalReportCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .fillMaxHeight()
             .premiumClickable { report.onClick() },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -3275,7 +3714,7 @@ private fun MinimalReportCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -3292,78 +3731,88 @@ private fun MinimalReportCard(
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(min = 54.dp)
             )
-            if (figure != null) {
-                Text(
-                    text = figure,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = figure.orEmpty(),
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(min = 34.dp)
+            )
             Text(
                 text = report.description,
                 fontSize = 13.5.sp,
                 color = AppColors.textTertiary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                lineHeight = 19.sp
+                lineHeight = 19.sp,
+                modifier = Modifier.heightIn(min = 38.dp)
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(chartHeightDp.dp)
+                    .height(80.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (series.size >= 2) {
+                    if (series.isNotEmpty()) {
+                        // One bar per month, scaled from zero — height is the real monthly total.
                         val accent = AppColors.primary
-                        val rawMin = series.minOrNull() ?: 0.0
-                        val rawMax = series.maxOrNull() ?: 0.0
-                        val rawRange = (rawMax - rawMin).coerceAtLeast(1.0)
-                        val minValue = rawMin - rawRange * 0.30
-                        val maxValue = rawMax + rawRange * 0.30
-                        val valueRange = maxValue - minValue
-                        val barCount = 30
-                        fun valueAt(t: Float): Double {
-                            val pos = t * (series.size - 1)
-                            val lo = pos.toInt().coerceAtMost(series.size - 2)
-                            val frac = (pos - lo).toDouble()
-                            return series[lo] * (1 - frac) + series[lo + 1] * frac
-                        }
-
-                        val barValues =
-                            (0 until barCount).map { valueAt(it / (barCount - 1).toFloat()) }
-                        val peakIndex = barValues.indices.maxByOrNull { barValues[it] } ?: 0
-                        val slotWidth = size.width / barCount
+                        val maxPos = (series.maxOrNull() ?: 0.0).coerceAtLeast(0.0)
+                        val maxNeg = (-(series.minOrNull() ?: 0.0)).coerceAtLeast(0.0)
+                        val range = maxPos + maxNeg
+                        val slotWidth = size.width / series.size
                         val barWidth = slotWidth * 0.55f
-                        barValues.forEachIndexed { index, value ->
-                            val frac =
-                                ((value - minValue) / valueRange).toFloat().coerceIn(0.05f, 1f)
-                            val barHeight = frac * size.height
-                            val x = slotWidth * index + (slotWidth - barWidth) / 2f
-                            drawRect(
-                                color = accent.copy(alpha = 0.55f + 0.45f * frac),
-                                topLeft = Offset(x, size.height - barHeight),
-                                size = Size(barWidth, barHeight)
+                        if (range <= 0.0) {
+                            series.indices.forEach { index ->
+                                val x = slotWidth * index + (slotWidth - barWidth) / 2f
+                                drawRect(
+                                    color = accent.copy(alpha = 0.35f),
+                                    topLeft = Offset(x, size.height - 4f),
+                                    size = Size(barWidth, 4f)
+                                )
+                            }
+                        } else {
+                            val baselineY = size.height * (maxPos / range).toFloat()
+                            series.forEachIndexed { index, value ->
+                                val frac = (kotlin.math.abs(value) / range).toFloat()
+                                val barHeight = maxOf(frac * size.height, 3f)
+                                val x = slotWidth * index + (slotWidth - barWidth) / 2f
+                                val topY = if (value >= 0) baselineY - barHeight else baselineY
+                                drawRect(
+                                    color = accent.copy(alpha = 0.45f + 0.55f * frac),
+                                    topLeft = Offset(x, topY.coerceAtLeast(0f)),
+                                    size = Size(barWidth, barHeight)
+                                )
+                            }
+                            drawLine(
+                                color = AppColors.border,
+                                start = Offset(0f, baselineY),
+                                end = Offset(size.width, baselineY),
+                                strokeWidth = 1.5f
                             )
                         }
-                        val peakX = slotWidth * peakIndex + slotWidth / 2f
-                        val peakFrac = ((barValues[peakIndex] - minValue) / valueRange).toFloat()
-                            .coerceIn(0.05f, 1f)
-                        val peakY = size.height - peakFrac * size.height
-                        drawLine(
-                            color = AppColors.gold,
-                            start = Offset(peakX, peakY),
-                            end = Offset(peakX, size.height),
-                            strokeWidth = 3f
-                        )
-                        drawCircle(AppColors.gold, radius = 6f, center = Offset(peakX, peakY))
                     }
                 }
             }
+            if (monthLabels.size == series.size && monthLabels.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    monthLabels.forEach { label ->
+                        Text(
+                            text = label,
+                            fontSize = 10.sp,
+                            color = AppColors.textTertiary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3390,7 +3839,12 @@ private fun stockValueLabel(value: Double): String =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StockReportScreen(products: List<Product>) {
+fun StockReportScreen(
+    products: List<Product>,
+    godowns: List<com.mavo.app.data.Godown> = emptyList(),
+    isServices: Boolean = false
+) {
+    val godownNameById = remember(godowns) { godowns.associate { it.id to it.name } }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
@@ -3540,6 +3994,7 @@ fun StockReportScreen(products: List<Product>) {
                         listOf(
                             product.name,
                             product.hsnCode,
+                            godownNameById[product.godownId].orEmpty(),
                             TransferParsing.qty(product.currentStock),
                             product.stockUnit.ifBlank { product.unit },
                             TransferParsing.qty(product.lowStockThreshold),
@@ -3551,7 +4006,8 @@ fun StockReportScreen(products: List<Product>) {
                         "Stock",
                         listOf(
                             "name",
-                            "hsn",
+                            "hsn_or_sac",
+                            "godown",
                             "current_stock",
                             "unit",
                             "low_stock_threshold",
@@ -3672,7 +4128,7 @@ fun StockReportScreen(products: List<Product>) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = if (product.hsnCode.isNotBlank()) {
-                                        "HSN ${product.hsnCode}"
+                                        "${if (isServices) "SAC" else "HSN"} ${product.hsnCode}"
                                     } else {
                                         product.stockUnit.ifBlank { product.unit }
                                     },

@@ -88,6 +88,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val partiesUiState: StateFlow<UiLoadState<List<Party>>>
     val products: StateFlow<List<Product>>
     val productsUiState: StateFlow<UiLoadState<List<Product>>>
+    val godowns: StateFlow<List<com.mavo.app.data.Godown>>
     val vouchers: StateFlow<List<Voucher>>
     val vouchersUiState: StateFlow<UiLoadState<List<Voucher>>>
     val ledgerEntries: StateFlow<List<LedgerEntry>>
@@ -218,6 +219,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             { repository.observeProducts(checkNotNull(it)) }, productsCache
         ) { it.isEmpty() }
         products = productsUiState.asCompatibilityState(emptyList())
+        godowns = flow {
+            dbInitState.first { it is DbInitState.Success }
+            emitAll(repository.observeGodowns())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
         vouchersUiState = cachedReadState(
             "vouchers", financialYear.asCacheKeyFlow(),
             { repository.observeVouchers(checkNotNull(it)) }, vouchersCache
@@ -400,6 +405,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val db = AppDatabase.getDatabase(app)
                 db.openHelper.writableDatabase
                 repository = AppRepository(db)
+                repository.ensureDefaultGodown()
                 repository.seedLedgersIfEmpty()
                 val initialProfile = repository.getProfileSync()
                 profileCache.update(UiDataKey("profile", null), initialProfile) { it == null }
@@ -663,6 +669,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 repository.insertProduct(product, financialYear.value)
             }.onSuccess { onSuccess() }.onFailure(onError)
+        }
+    }
+
+    fun saveGodown(godown: com.mavo.app.data.Godown) {
+        viewModelScope.launch {
+            runCatching { repository.insertGodown(godown) }.onFailure(::showDefaultError)
+        }
+    }
+
+    fun deleteGodown(id: String) {
+        viewModelScope.launch {
+            runCatching { repository.deleteGodown(id) }.onFailure(::showDefaultError)
         }
     }
 

@@ -131,12 +131,12 @@ import com.mavo.app.ui.navigationTransitionKind
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.screens.BankCashScreen
 import com.mavo.app.ui.screens.BillingScreen
+import com.mavo.app.ui.screens.ChartOfAccountsScreen
 import com.mavo.app.ui.screens.DashboardScreen
 import com.mavo.app.ui.screens.ExpensesScreen
 import com.mavo.app.ui.screens.FirstRunFlow
 import com.mavo.app.ui.screens.IncomesScreen
 import com.mavo.app.ui.screens.InvoiceScreen
-import com.mavo.app.ui.screens.LedgerListScreen
 import com.mavo.app.ui.screens.LowStockScreen
 import com.mavo.app.ui.screens.NewVoucherScreen
 import com.mavo.app.ui.screens.PartiesScreen
@@ -410,10 +410,7 @@ fun MainAppEntry(
 
     if (dbState !is AppViewModel.DbInitState.Error && !startupReady) {
         if (showLoadingMessage) {
-            SplashScreen(
-                onTimeout = {},
-                loadingMessage = "Loading your data..."
-            )
+            SplashScreen(onTimeout = {})
         } else {
             Box(
                 modifier = modifier
@@ -1449,7 +1446,7 @@ private fun MavoNavHost(
 
             composable(Routes.LedgerBooks) {
                 Box(modifier = pushedBackdrop) {
-                    LedgerListScreen(
+                    ChartOfAccountsScreen(
                         viewModel = viewModel,
                         onNavigateBack = { navController.popBackStack() }
                     )

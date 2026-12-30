@@ -128,8 +128,12 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.VoucherSaveExtras
+import com.mavo.app.data.allowedVoucherTypes
 import com.mavo.app.data.copyUriToInternalStorage
 import com.mavo.app.data.filterDecimalInput
+import com.mavo.app.data.isCreditNotePastDeclarationDeadline
+import com.mavo.app.data.isServicesBusiness
+import com.mavo.app.data.remainingVoucherItems
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
@@ -177,7 +181,9 @@ internal data class ParsedBillItemDraft(
     val included: Boolean = true
 )
 
-internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
+internal fun orderedVoucherTypeTiles(
+    allowedTypes: Set<String> = com.mavo.app.data.ALL_VOUCHER_TYPES.toSet()
+): List<VoucherTypeCardData> = listOf(
     VoucherTypeCardData(
         "QUOTATION",
         "Quotation",
@@ -316,8 +322,15 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         "Manual ledger adjustment",
         AppIcons.Edit,
         voucherBadgeColor("JOURNAL")
+    ),
+    VoucherTypeCardData(
+        "CONTRA",
+        "Contra",
+        "Transfer cash / bank funds",
+        AppIcons.ArrowsLeftRight,
+        voucherBadgeColor("CONTRA")
     )
-)
+).filter { it.key in allowedTypes }
 
 internal fun isInterstateSupply(party: Party?, profile: BusinessProfile?): Boolean {
     if (party == null) return false
@@ -343,7 +356,7 @@ internal fun requiresPartyForVoucher(type: String, paymentMode: String): Boolean
     ) || (type == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
 
 private val itemlessVoucherTypes =
-    setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY")
+    setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY", "CONTRA")
 
 @Composable
 private fun VoucherDateField(
@@ -432,6 +445,7 @@ fun NewVoucherScreen(
     val ledgerTotalsState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerTotals = ledgerTotalsState.valueOrEmpty()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
+    val godowns by viewModel.godowns.collectAsStateWithLifecycle()
     val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -457,6 +471,9 @@ fun NewVoucherScreen(
     var isSaving by remember { mutableStateOf(false) }
     var paymentMode by remember { mutableStateOf("CASH") }
     var financialCategory by remember { mutableStateOf("") }
+    var contraFrom by remember { mutableStateOf("Cash") }
+    var contraTo by remember { mutableStateOf("Bank") }
+    var ewayBillNo by remember { mutableStateOf("") }
     var partialAmountPaidText by remember { mutableStateOf("") }
     var partialPaymentSubmode by remember { mutableStateOf("CASH") }
     var creditDueDateText by remember { mutableStateOf("") }
@@ -471,6 +488,7 @@ fun NewVoucherScreen(
     var showReturnInvoiceSheet by remember { mutableStateOf(false) }
     val originalReturnItems = remember { mutableStateMapOf<String, VoucherItem>() }
     val returnQtyTexts = remember { mutableStateMapOf<String, String>() }
+    val conversionQtyLimits = remember { mutableStateMapOf<String, Double>() }
     var chequeNo by remember { mutableStateOf("") }
     var chequeDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var bankName by remember { mutableStateOf("") }
@@ -530,6 +548,7 @@ fun NewVoucherScreen(
         selectedSourceVoucherId = null
         originalReturnItems.clear()
         returnQtyTexts.clear()
+        conversionQtyLimits.clear()
         chequeNo = ""
         bankName = ""
         attachmentUri = null
@@ -849,6 +868,13 @@ fun NewVoucherScreen(
             bankIfsc = voucher.bankIfsc.orEmpty()
             bankAccountHolder = voucher.bankAccountHolder.orEmpty()
             bankNameDetail = voucher.bankNameDetail.orEmpty()
+            if (voucher.type == "CONTRA") {
+                contraFrom = voucher.paymentMode.ifBlank { "Cash" }
+                contraTo = voucher.bankNameDetail.orEmpty()
+                    .ifBlank { if (contraFrom == "Cash") "Bank" else "Cash" }
+            }
+            ewayBillNo = voucher.ewayBillNo
+            selectedSourceVoucherId = voucher.sourceVoucherId.ifBlank { null }
             memoNumber = voucher.memoNumber.orEmpty()
             branchName = voucher.branchName.orEmpty()
             transportName = voucher.transporterName
@@ -875,6 +901,18 @@ fun NewVoucherScreen(
                 lineItems.clear()
                 lineItems.addAll(items)
             }
+            if (voucher.sourceVoucherId.isNotBlank()) {
+                val sourceItems =
+                    viewModel.getItemsForVoucher(voucher.sourceVoucherId).firstOrNull().orEmpty()
+                val previousLinkedItems = vouchers
+                    .filter { it.sourceVoucherId == voucher.sourceVoucherId && it.id != voucher.id }
+                    .flatMap { linked ->
+                        viewModel.getItemsForVoucher(linked.id).firstOrNull().orEmpty()
+                    }
+                remainingVoucherItems(sourceItems, previousLinkedItems).forEach { available ->
+                    conversionQtyLimits[available.sourceItemId] = available.qty
+                }
+            }
             if (voucher.type == "RECEIPT" || voucher.type == "PAYMENT") {
                 val existingAllocs = viewModel.getAllocationsForReceiptSync(voucherId)
                 pendingInvoiceChecks.clear()
@@ -900,38 +938,56 @@ fun NewVoucherScreen(
                     saleReferenceNo = sourceVoucher.voucherNo
                     val sourceItems =
                         viewModel.getItemsForVoucher(sourceVoucher.id).firstOrNull().orEmpty()
-                    val alreadyReturned = mutableMapOf<String, Double>()
+                    val alreadyReturnedBySourceItem = mutableMapOf<String, Double>()
+                    val legacyReturnedByProduct = mutableMapOf<String, Double>()
                     vouchers.filter {
                         it.type == voucher.type && it.status == "POSTED" &&
-                                it.id != voucher.id && it.partyId == sourceVoucher.partyId &&
-                                it.referenceNo == sourceVoucher.voucherNo
+                                it.id != voucher.id && it.sourceVoucherId == sourceVoucher.id
                     }.forEach { ret ->
-                        viewModel.getItemsForVoucher(ret.id).firstOrNull().orEmpty()
-                            .forEach { ri ->
-                                val key = ri.productId.ifBlank { ri.productName }
-                                alreadyReturned[key] =
-                                    (alreadyReturned[key] ?: 0.0) + ri.qty
+                        viewModel.getItemsForVoucher(ret.id).firstOrNull().orEmpty().forEach { ri ->
+                            if (ri.sourceItemId.isNotBlank()) {
+                                alreadyReturnedBySourceItem[ri.sourceItemId] =
+                                    (alreadyReturnedBySourceItem[ri.sourceItemId] ?: 0.0) + ri.qty
+                            } else {
+                                val legacyKey = ri.productId.ifBlank { ri.productName }
+                                legacyReturnedByProduct[legacyKey] =
+                                    (legacyReturnedByProduct[legacyKey] ?: 0.0) + ri.qty
                             }
+                        }
                     }
                     val loadedItems = lineItems.toList()
                     sourceItems.forEach { src ->
                         val loaded = loadedItems.firstOrNull {
-                            it.productId == src.productId || it.productName == src.productName
+                            it.sourceItemId == src.id || it.productId == src.productId && it.productName == src.productName
                         } ?: return@forEach
-                        val key = src.productId.ifBlank { src.productName }
-                        val maxReturnable = (src.qty - (alreadyReturned[key] ?: 0.0))
-                            .coerceAtLeast(loaded.qty)
-                        val ratio = if (src.qty <= 0.0) 0.0 else maxReturnable / src.qty
+                        val legacyKey = src.productId.ifBlank { src.productName }
+                        val alreadyReturned = alreadyReturnedBySourceItem[src.id]
+                            ?: legacyReturnedByProduct[legacyKey]
+                            ?: 0.0
+                        val maxReturnable = (src.qty - alreadyReturned).coerceAtLeast(0.0)
+                        val returnQty = loaded.qty.coerceAtMost(maxReturnable)
+                        val sourceRatio = if (src.qty <= 0.0) 0.0 else maxReturnable / src.qty
+                        val returnRatio = if (src.qty <= 0.0) 0.0 else returnQty / src.qty
                         originalReturnItems[loaded.id] = src.copy(
                             id = loaded.id,
                             qty = maxReturnable,
-                            taxableAmount = src.taxableAmount * ratio,
-                            cgstAmount = src.cgstAmount * ratio,
-                            sgstAmount = src.sgstAmount * ratio,
-                            igstAmount = src.igstAmount * ratio,
-                            totalAmount = src.totalAmount * ratio
+                            taxableAmount = src.taxableAmount * sourceRatio,
+                            cgstAmount = src.cgstAmount * sourceRatio,
+                            sgstAmount = src.sgstAmount * sourceRatio,
+                            igstAmount = src.igstAmount * sourceRatio,
+                            totalAmount = src.totalAmount * sourceRatio
                         )
-                        returnQtyTexts[loaded.id] = Utils.formatQtyCompact(loaded.qty)
+                        val loadedIndex = lineItems.indexOfFirst { it.id == loaded.id }
+                        if (loadedIndex >= 0) lineItems[loadedIndex] = loaded.copy(
+                            sourceItemId = src.id,
+                            qty = returnQty,
+                            taxableAmount = src.taxableAmount * returnRatio,
+                            cgstAmount = src.cgstAmount * returnRatio,
+                            sgstAmount = src.sgstAmount * returnRatio,
+                            igstAmount = src.igstAmount * returnRatio,
+                            totalAmount = src.totalAmount * returnRatio
+                        )
+                        returnQtyTexts[loaded.id] = Utils.formatQtyCompact(returnQty)
                     }
                 } else {
                     selectedSourceVoucherId = sourceRef.ifBlank { voucher.id }
@@ -986,7 +1042,14 @@ fun NewVoucherScreen(
         }
     }
 
-    val hasGst = remember(profile) { !profile?.gstin.isNullOrBlank() }
+    val hasGst = remember(profile, selectedType) {
+        !profile?.gstin.isNullOrBlank() &&
+                !(profile?.compositionScheme == true && selectedType in setOf(
+                    "SALE",
+                    "SALE_RETURN",
+                    "CREDIT_NOTE"
+                ))
+    }
     var globalGstEnabled by remember { mutableStateOf(false) }
     var globalGstRate by remember { mutableStateOf(18.0) }
     var showQuickAddPartyDialog by remember { mutableStateOf(false) }
@@ -1091,7 +1154,8 @@ fun NewVoucherScreen(
     var showPartyPickerSheet by remember { mutableStateOf(false) }
     var partySearchQuery by remember { mutableStateOf("") }
 
-    val isFinancialVoucher = selectedType == "INCOME" || selectedType == "EXPENSE"
+    val isFinancialVoucher =
+        selectedType == "INCOME" || selectedType == "EXPENSE" || selectedType == "CONTRA"
     val taxableAmount = remember(isFinancialVoucher) {
         derivedStateOf {
             if (isFinancialVoucher) financialAmount else lineItems.sumOf { it.taxableAmount }
@@ -1265,14 +1329,20 @@ fun NewVoucherScreen(
                     it.status == "POSTED" &&
                     it.id != voucherId &&
                     it.partyId == invoice.partyId &&
-                    it.referenceNo == invoice.voucherNo
+                    (it.sourceVoucherId == invoice.id || it.referenceNo == invoice.voucherNo)
         }
-        val alreadyReturnedByProduct = mutableMapOf<String, Double>()
+        val alreadyReturnedBySourceItem = mutableMapOf<String, Double>()
+        val legacyReturnedByProduct = mutableMapOf<String, Double>()
         for (ret in priorReturns) {
             val retItems = viewModel.getItemsForVoucher(ret.id).firstOrNull().orEmpty()
             retItems.forEach { ri ->
-                val pKey = ri.productId.ifBlank { ri.productName }
-                alreadyReturnedByProduct[pKey] = (alreadyReturnedByProduct[pKey] ?: 0.0) + ri.qty
+                if (ri.sourceItemId.isNotBlank()) {
+                    alreadyReturnedBySourceItem[ri.sourceItemId] =
+                        (alreadyReturnedBySourceItem[ri.sourceItemId] ?: 0.0) + ri.qty
+                } else {
+                    val pKey = ri.productId.ifBlank { ri.productName }
+                    legacyReturnedByProduct[pKey] = (legacyReturnedByProduct[pKey] ?: 0.0) + ri.qty
+                }
             }
         }
         selectedSourceVoucherId = invoice.id
@@ -1289,11 +1359,16 @@ fun NewVoucherScreen(
         chargeAmountTexts.clear()
         sourceItems.forEach { sourceItem ->
             val pKey = sourceItem.productId.ifBlank { sourceItem.productName }
-            val alreadyReturned = alreadyReturnedByProduct[pKey] ?: 0.0
+            val alreadyReturned = alreadyReturnedBySourceItem[sourceItem.id]
+                ?: legacyReturnedByProduct[pKey]
+                ?: 0.0
             val maxReturnable = (sourceItem.qty - alreadyReturned).coerceAtLeast(0.0)
             val ratio = if (sourceItem.qty <= 0.0) 0.0 else maxReturnable / sourceItem.qty
             val returnItemId = UUID.randomUUID().toString()
             val clampedSource = sourceItem.copy(
+                id = returnItemId,
+                voucherId = "",
+                sourceItemId = sourceItem.id,
                 qty = maxReturnable,
                 taxableAmount = sourceItem.taxableAmount * ratio,
                 cgstAmount = sourceItem.cgstAmount * ratio,
@@ -1304,7 +1379,7 @@ fun NewVoucherScreen(
             if (maxReturnable > 0.0) {
                 originalReturnItems[returnItemId] = clampedSource
                 returnQtyTexts[returnItemId] = Utils.formatQtyCompact(maxReturnable)
-                lineItems.add(clampedSource.copy(id = returnItemId, voucherId = ""))
+                lineItems.add(clampedSource)
             }
         }
         narration = returnReason
@@ -1404,12 +1479,23 @@ fun NewVoucherScreen(
             if (sourceVoucher != null) {
                 selectedType = request.voucherType
                 step = 2
+                selectedSourceVoucherId = sourceVoucher.id
+                saleReferenceNo = sourceVoucher.voucherNo
                 selectedParty = parties.find { it.id == sourceVoucher.partyId }
                 lineItems.clear()
-                lineItems.addAll(
-                    viewModel.getItemsForVoucher(sourceVoucher.id).firstOrNull().orEmpty().map {
-                        it.copy(id = UUID.randomUUID().toString(), voucherId = "")
-                    })
+                conversionQtyLimits.clear()
+                val sourceItems =
+                    viewModel.getItemsForVoucher(sourceVoucher.id).firstOrNull().orEmpty()
+                val alreadyConvertedItems = vouchers
+                    .filter { it.sourceVoucherId == sourceVoucher.id && it.id != voucherId }
+                    .flatMap { linkedVoucher ->
+                        viewModel.getItemsForVoucher(linkedVoucher.id).firstOrNull().orEmpty()
+                    }
+                val availableItems = remainingVoucherItems(sourceItems, alreadyConvertedItems)
+                lineItems.addAll(availableItems)
+                availableItems.forEach { available ->
+                    conversionQtyLimits[available.sourceItemId] = available.qty
+                }
                 additionalCharges.clear()
                 if (sourceVoucher.type == "QUOTATION") {
                     paymentMode = "CREDIT"
@@ -1449,6 +1535,15 @@ fun NewVoucherScreen(
     }
 
     var saveTheVoucher: (Boolean, Boolean) -> Unit = { _, _ -> }
+
+    fun isLateCreditNote(): Boolean {
+        if (selectedType != "CREDIT_NOTE") return false
+        val source = selectedSourceVoucherId?.let { id -> vouchers.firstOrNull { it.id == id } }
+            ?: vouchers.firstOrNull {
+                it.type == "SALE" && it.voucherNo.equals(saleReferenceNo.trim(), ignoreCase = true)
+            }
+        return source != null && isCreditNotePastDeclarationDeadline(source.date, voucherDate)
+    }
 
     fun postValidatedVoucher() {
         val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
@@ -1547,6 +1642,22 @@ fun NewVoucherScreen(
                 Toast.makeText(
                     context,
                     "Choose a category before posting.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else if (selectedType in setOf(
+                    "CREDIT_NOTE",
+                    "DEBIT_NOTE"
+                ) && saleReferenceNo.isBlank()
+            ) {
+                Toast.makeText(
+                    context,
+                    "Enter the original invoice number in References.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else if (selectedType == "CONTRA" && contraFrom.equals(contraTo, ignoreCase = true)) {
+                Toast.makeText(
+                    context,
+                    "Cannot save: Transfer from and to accounts must differ.",
                     Toast.LENGTH_LONG
                 ).show()
             } else if (selectedType == "SALE" && paymentMode == "PART PAYMENT" && (partialAmountPaidText.toDoubleOrNull()
@@ -1694,10 +1805,30 @@ fun NewVoucherScreen(
                 destination = transportDestination,
                 referenceNo = when (selectedType) {
                     "INCOME", "EXPENSE" -> financialCategory
-                    "SALE", "PURCHASE", "RECEIPT", "PAYMENT", "SALE_RETURN", "PURCHASE_RETURN" -> saleReferenceNo
+                    "SALE", "PURCHASE", "RECEIPT", "PAYMENT", "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE" -> saleReferenceNo
                     else -> ""
                 },
-                paymentMode = paymentMode,
+                paymentMode = if (selectedType == "CONTRA") contraFrom else paymentMode,
+                ewayBillNo = ewayBillNo.trim(),
+                sourceVoucherId = selectedSourceVoucherId.orEmpty().ifBlank {
+                    when (selectedType) {
+                        "CREDIT_NOTE" -> vouchers.firstOrNull {
+                            it.type == "SALE" && it.voucherNo.equals(
+                                saleReferenceNo.trim(),
+                                ignoreCase = true
+                            )
+                        }?.id.orEmpty()
+
+                        "DEBIT_NOTE" -> vouchers.firstOrNull {
+                            it.type == "PURCHASE" && it.voucherNo.equals(
+                                saleReferenceNo.trim(),
+                                ignoreCase = true
+                            )
+                        }?.id.orEmpty()
+
+                        else -> ""
+                    }
+                },
                 chequeNo = if (paymentMode == "CHEQUE") chequeNo else null,
                 chequeDate = if (paymentMode == "CHEQUE") chequeDate else null,
                 bankName = if (paymentMode == "CHEQUE") bankName else null,
@@ -1719,7 +1850,7 @@ fun NewVoucherScreen(
                 attachmentPath = savedAttachmentPath,
                 bankIfsc = if (paymentMode == "BANK") bankIfsc else null,
                 bankAccountHolder = if (paymentMode == "BANK") bankAccountHolder else null,
-                bankNameDetail = if (paymentMode == "BANK" || paymentMode == "UPI") bankNameDetail else null,
+                bankNameDetail = if (selectedType == "CONTRA") contraTo else if (paymentMode == "BANK" || paymentMode == "UPI") bankNameDetail else null,
                 memoNumber = if (paymentMode == "CHEQUE") memoNumber else null,
                 branchName = if (paymentMode == "BANK" || paymentMode == "CHEQUE") branchName else null,
                 outstandingAmount = when {
@@ -1883,11 +2014,14 @@ fun NewVoucherScreen(
 
     if (step == 1) {
         var searchQuery by remember { mutableStateOf("") }
-        val typeTiles = remember(searchQuery) {
-            if (searchQuery.isBlank()) orderedVoucherTypeTiles()
+        val allowedTypeKeys = remember(profile?.businessType, profile?.sellingType) {
+            profile.allowedVoucherTypes()
+        }
+        val typeTiles = remember(searchQuery, allowedTypeKeys) {
+            if (searchQuery.isBlank()) orderedVoucherTypeTiles(allowedTypeKeys)
             else {
                 val q = searchQuery.lowercase().trim()
-                orderedVoucherTypeTiles().filter {
+                orderedVoucherTypeTiles(allowedTypeKeys).filter {
                     it.title.lowercase().contains(q) ||
                             it.description.lowercase().contains(q) ||
                             it.key.lowercase().contains(q)
@@ -2200,7 +2334,7 @@ fun NewVoucherScreen(
             else -> "New $wizardName"
         }
         val wizardSubtitle = when {
-            formStep == 2 -> "Add products with rate & quantity"
+            formStep == 2 -> if (profile.isServicesBusiness()) "Add services with rate & quantity" else "Add products with rate & quantity"
             formStep == 3 -> "Tax, totals and posting"
             isEditMode -> listOfNotNull(
                 voucherNo.trim().takeIf { it.isNotBlank() },
@@ -2792,6 +2926,68 @@ fun NewVoucherScreen(
                                                 }
                                             }
                                         }
+                                    } else if (selectedType == "CONTRA") {
+                                        val contraOptions = remember(ledgerAccounts) {
+                                            (listOf("Cash", "Bank") +
+                                                    ledgerAccounts.filter {
+                                                        it.isParty == 0 && (
+                                                                it.groupName.contains(
+                                                                    "cash",
+                                                                    ignoreCase = true
+                                                                ) ||
+                                                                        it.groupName.contains(
+                                                                            "bank",
+                                                                            ignoreCase = true
+                                                                        )
+                                                                )
+                                                    }.map { it.name }).distinct()
+                                        }
+
+                                        @Composable
+                                        fun ContraDropdown(
+                                            label: String,
+                                            value: String,
+                                            onPick: (String) -> Unit
+                                        ) {
+                                            var expanded by remember(label) { mutableStateOf(false) }
+                                            Box(modifier = Modifier.fillMaxWidth()) {
+                                                OutlinedTextField(
+                                                    value = value,
+                                                    onValueChange = {},
+                                                    readOnly = true,
+                                                    label = { Text(label) },
+                                                    trailingIcon = {
+                                                        Icon(
+                                                            AppIcons.ChevronDown,
+                                                            contentDescription = "Choose account",
+                                                            modifier = Modifier.clickable {
+                                                                expanded = true
+                                                            }
+                                                        )
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                DropdownMenu(
+                                                    expanded = expanded,
+                                                    onDismissRequest = { expanded = false }
+                                                ) {
+                                                    contraOptions.forEach { option ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(option) },
+                                                            onClick = {
+                                                                onPick(option)
+                                                                expanded = false
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        ContraDropdown("Transfer from", contraFrom) {
+                                            contraFrom = it
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        ContraDropdown("Transfer to", contraTo) { contraTo = it }
                                     } else if (selectedType != "JOURNAL") {
                                         val isPartyLocked =
                                             (selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && selectedSourceVoucherId != null
@@ -3249,9 +3445,8 @@ fun NewVoucherScreen(
                                                         listOf(
                                                             0.0,
                                                             5.0,
-                                                            12.0,
                                                             18.0,
-                                                            28.0
+                                                            40.0
                                                         ).forEach { rate ->
                                                             FilterChip(
                                                                 selected = globalGstRate == rate,
@@ -3310,7 +3505,7 @@ fun NewVoucherScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                if (!isReturnType) {
+                                                if (!isReturnType && selectedSourceVoucherId == null) {
                                                     Button(
                                                         onClick = {
                                                             editingItemIndex = null
@@ -3351,7 +3546,7 @@ fun NewVoucherScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable {
-                                                            if (!isReturnType) {
+                                                            if (!isReturnType && selectedSourceVoucherId == null) {
                                                                 editingItemIndex = null
                                                                 showItemEntrySheet = true
                                                             }
@@ -3445,7 +3640,7 @@ fun NewVoucherScreen(
                                                                     )
                                                                     if (item.hsnCode.isNotBlank()) {
                                                                         Text(
-                                                                            "HSN ${item.hsnCode}",
+                                                                            "${if (profile.isServicesBusiness()) "SAC" else "HSN"} ${item.hsnCode}",
                                                                             fontSize = 10.sp,
                                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                                         )
@@ -3459,6 +3654,23 @@ fun NewVoucherScreen(
                                                                         fontSize = 10.sp,
                                                                         color = AppColors.textSecondary
                                                                     )
+                                                                    val godownName =
+                                                                        godowns.firstOrNull { it.id == item.godownId }?.name
+                                                                    if (godownName != null || item.batchNumber.isNotBlank() || item.expiryDate.isNotBlank() || item.serialNumber.isNotBlank()) {
+                                                                        Text(
+                                                                            listOfNotNull(
+                                                                                godownName,
+                                                                                item.batchNumber.takeIf { it.isNotBlank() }
+                                                                                    ?.let { "Batch $it" },
+                                                                                item.expiryDate.takeIf { it.isNotBlank() }
+                                                                                    ?.let { "Exp $it" },
+                                                                                item.serialNumber.takeIf { it.isNotBlank() }
+                                                                                    ?.let { "Serial $it" }
+                                                                            ).joinToString(" · "),
+                                                                            fontSize = 10.sp,
+                                                                            color = AppColors.textTertiary
+                                                                        )
+                                                                    }
                                                                     if ((selectedType == "SALE_RETURN" || selectedType == "PURCHASE_RETURN") && originalItem != null) {
                                                                         Row(
                                                                             horizontalArrangement = Arrangement.spacedBy(
@@ -3776,6 +3988,13 @@ fun NewVoucherScreen(
                                         if (selectedType == "JOURNAL") {
                                             JournalLinesEditor(journalRows, ledgerAccounts)
                                         }
+                                        if (isLateCreditNote()) {
+                                            Text(
+                                                "Outside the GST credit-note reporting deadline. You may issue a commercial credit note, but do not reduce GST liability without tax-adviser review.",
+                                                color = AppColors.warning,
+                                                fontSize = 11.sp
+                                            )
+                                        }
                                         if (selectedType != "JOURNAL") {
                                             if (selectedType == "RECEIPT" && isAdvanceReceipt) {
                                                 RetailTextField(
@@ -3883,8 +4102,12 @@ fun NewVoucherScreen(
                                             )
                                             RetailTextField(
                                                 value = saleReferenceNo,
-                                                onValueChange = { saleReferenceNo = it },
+                                                onValueChange = {
+                                                    if (selectedSourceVoucherId == null) saleReferenceNo =
+                                                        it
+                                                },
                                                 label = "Reference No. & Date",
+                                                readOnly = selectedSourceVoucherId != null,
                                                 placeholder = "e.g. PO number or order reference"
                                             )
                                             RetailTextField(
@@ -4748,6 +4971,12 @@ fun NewVoucherScreen(
                                                                             onTransportDestinationChange = {
                                                                                 transportDestination =
                                                                                     it
+                                                                            },
+                                                                            ewayBillNo = ewayBillNo,
+                                                                            onEwayBillNoChange = {
+                                                                                ewayBillNo =
+                                                                                    it.filter(Char::isDigit)
+                                                                                        .take(12)
                                                                             }
                                                                         )
                                                                     }
@@ -5706,6 +5935,12 @@ fun NewVoucherScreen(
             globalGstRate = globalGstRate,
             isInterstate = isInterstate,
             preselectedProduct = pendingSelectedProduct,
+            godowns = godowns,
+            isService = profile?.sellingType.equals("Services", ignoreCase = true),
+            previousFyAggregateTurnover = profile?.previousFyAggregateTurnover ?: 0.0,
+            maxSourceQty = editingItemIndex?.let { index ->
+                lineItems.getOrNull(index)?.sourceItemId?.let(conversionQtyLimits::get)
+            },
             onDismiss = {
                 showItemEntrySheet = false
                 editingItemIndex = null

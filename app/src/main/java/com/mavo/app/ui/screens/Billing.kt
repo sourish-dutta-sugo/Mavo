@@ -64,6 +64,7 @@ import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.isServicesBusiness
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.ElevationTokens
@@ -97,6 +98,7 @@ fun BillingScreen(
     val products = productsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val isServices = profile.isServicesBusiness()
     val cart = remember { mutableStateListOf<VoucherItem>() }
     var selectedUnitFilter by remember { mutableStateOf("ALL") }
     var walkInCustomer by remember { mutableStateOf(true) }
@@ -359,12 +361,14 @@ fun BillingScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Row(
+                        if (!isServices) Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             listOf("ALL" to "All")
-                                .plus(products.map { it.unit }.distinct().take(3).map { it to it })
+                                .plus(
+                                    products.map { it.unit }.filter { it.isNotBlank() }.distinct()
+                                        .take(3).map { it to it })
                                 .forEach { (value, label) ->
                                     val isSelected = selectedUnitFilter == value
                                     FilterChip(
@@ -387,7 +391,9 @@ fun BillingScreen(
                             Spacer(modifier = Modifier.height(32.dp))
                         } else if (filteredProducts.isEmpty()) {
                             Text(
-                                if (products.isEmpty()) "No products available." else "No matching products.",
+                                if (products.isEmpty()) {
+                                    if (isServices) "No services available." else "No products available."
+                                } else if (isServices) "No matching services." else "No matching products.",
                                 color = theme.textTertiary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(vertical = 16.dp)
@@ -429,7 +435,7 @@ fun BillingScreen(
                                                 fontSize = 13.sp,
                                                 color = theme.textPrimary
                                             )
-                                            Text(
+                                            if (!isServices) Text(
                                                 "Stock: ${product.currentStock} ${product.unit}",
                                                 fontSize = 10.sp,
                                                 color = theme.textTertiary

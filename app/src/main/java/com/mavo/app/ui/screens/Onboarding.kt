@@ -84,6 +84,7 @@ import com.google.android.gms.location.LocationServices
 import com.mavo.app.R
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.Utils
+import com.mavo.app.data.isBusinessKindPairIncomplete
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
@@ -114,8 +115,7 @@ import kotlin.coroutines.resume
 @Composable
 fun SplashScreen(
     onTimeout: () -> Unit,
-    modifier: Modifier = Modifier,
-    loadingMessage: String? = null
+    modifier: Modifier = Modifier
 ) {
     var visible by remember { mutableStateOf(false) }
 
@@ -165,14 +165,6 @@ fun SplashScreen(
                 color = AppColors.textPrimary,
                 letterSpacing = (-0.5).sp
             )
-            if (loadingMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = loadingMessage,
-                    fontSize = 13.sp,
-                    color = AppColors.textSecondary
-                )
-            }
         }
     }
 }
@@ -588,7 +580,9 @@ private fun ChoiceRow(
                 val isSelected = selected == option
                 SegmentedButton(
                     selected = isSelected,
-                    onClick = { onSelect(option) },
+                    // Optional groups: tapping the selected option clears it,
+                    // so "neither picked" stays reachable after a tap.
+                    onClick = { onSelect(if (isSelected) "" else option) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(1.dp, AppColors.border),
                     colors = SegmentedButtonDefaults.colors(
@@ -639,8 +633,10 @@ fun SetupBasicScreen(
     val phoneValid = draft.phone.isBlank() || Utils.isValidPhone(draft.phone)
     val altPhoneValid = draft.altPhone.isBlank() || Utils.isValidPhone(draft.altPhone)
     val emailValid = draft.email.isBlank() || Utils.isValidEmail(draft.email)
+    val kindPairIncomplete = isBusinessKindPairIncomplete(draft.businessType, draft.sellingType)
     val basicHint = when {
         missing.isNotEmpty() -> stepHint(missing)
+        kindPairIncomplete -> "Pick the other option too — or leave both blank"
         !phoneValid -> "Enter a valid phone number (at least 10 digits)"
         !altPhoneValid -> "Enter a valid alternate phone number"
         !emailValid -> "Enter a valid email address"
@@ -652,7 +648,7 @@ fun SetupBasicScreen(
         stepProgress = 1,
         onBack = onBack,
         onNext = onNext,
-        nextEnabled = missing.isEmpty() && phoneValid && altPhoneValid && emailValid,
+        nextEnabled = missing.isEmpty() && !kindPairIncomplete && phoneValid && altPhoneValid && emailValid,
         hint = basicHint
     ) {
         SetupCard {
@@ -1819,7 +1815,7 @@ object LegalTexts {
                 "6. On-Device Processing (ML Kit)\n" +
                 "Receipt/text recognition features use Google ML Kit text recognition on-device.\n\n" +
                 "7. Crash Logs & Diagnostics\n" +
-                "If the App crashes, technical stack traces (without uploading automatically) are saved locally in app-private storage (up to the 10 most recent logs). They leave your device only if you manually choose Settings → Data Management → Export crash logs.\n\n" +
+                "If the App crashes, technical stack traces (without uploading automatically) are saved locally in app-private storage (up to the 10 most recent logs). They are never uploaded.\n\n" +
                 "8. No Ads, Analytics, or Data Selling\n" +
                 "Mavo contains no advertising SDKs, no behavioral analytics, no third-party trackers, and does not sell or rent your data.\n\n" +
                 "9. Your Rights & Data Deletion\n" +

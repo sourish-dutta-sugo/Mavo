@@ -1101,6 +1101,35 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
     }
 }
 
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS godowns (id TEXT NOT NULL, name TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', is_default INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_godowns_name ON godowns(name)")
+        db.execSQL("INSERT OR IGNORE INTO godowns(id, name, address, is_default, createdAt) VALUES('default-godown', 'Main Godown', '', 1, 0)")
+        fun addColumn(table: String, column: String, ddl: String) {
+            val found = db.query("PRAGMA table_info($table)").use { c ->
+                val idx = c.getColumnIndex("name")
+                var f = false
+                while (c.moveToNext()) if (c.getString(idx) == column) f = true
+                f
+            }
+            if (!found) db.execSQL("ALTER TABLE $table ADD COLUMN $column $ddl")
+        }
+        addColumn("business_profile", "composition_scheme", "INTEGER NOT NULL DEFAULT 0")
+        addColumn("business_profile", "previous_fy_aggregate_turnover", "REAL NOT NULL DEFAULT 0")
+        addColumn("products", "godown_id", "TEXT NOT NULL DEFAULT ''")
+        addColumn("vouchers", "eway_bill_no", "TEXT NOT NULL DEFAULT ''")
+        addColumn("vouchers", "source_voucher_id", "TEXT NOT NULL DEFAULT ''")
+        addColumn("voucher_items", "godown_id", "TEXT NOT NULL DEFAULT ''")
+        addColumn("voucher_items", "source_item_id", "TEXT NOT NULL DEFAULT ''")
+        addColumn("voucher_items", "batch_number", "TEXT NOT NULL DEFAULT ''")
+        addColumn("voucher_items", "expiry_date", "TEXT NOT NULL DEFAULT ''")
+        addColumn("voucher_items", "serial_number", "TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 /** Fast onOpen guard: runs only missing raw extension columns or empty FY seed. */
 fun ensureExtensionColumnsIfMissing(db: SupportSQLiteDatabase) {
     // Check sqlite_master with a read query instead of executing DDL on every launch.

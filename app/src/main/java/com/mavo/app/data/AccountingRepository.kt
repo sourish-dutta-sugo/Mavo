@@ -65,6 +65,26 @@ class AppRepository(private val db: AppDatabase) {
     fun observeVouchers(financialYearCode: String): Flow<List<Voucher>> =
         db.voucherDao().getAllVouchersForYear(financialYearCode)
 
+    fun observeGodowns(): Flow<List<Godown>> = db.godownDao().getGodowns()
+
+    suspend fun ensureDefaultGodown() {
+        if (db.godownDao().getGodownsSync().isEmpty()) {
+            db.godownDao().insertGodown(
+                Godown(id = "default-godown", name = "Main Godown", isDefault = true)
+            )
+        }
+    }
+
+    suspend fun insertGodown(godown: Godown) {
+        if (godown.isDefault) {
+            db.godownDao().getGodownsSync().filter { it.isDefault && it.id != godown.id }
+                .forEach { db.godownDao().insertGodown(it.copy(isDefault = false)) }
+        }
+        db.godownDao().insertGodown(godown)
+    }
+
+    suspend fun deleteGodown(id: String) = db.godownDao().deleteGodown(id)
+
     fun observeVouchersPage(
         financialYearCode: String,
         statusFilter: String = "",
@@ -838,6 +858,7 @@ class AppRepository(private val db: AppDatabase) {
             "QUOTATION" -> "QUO"
             "DELIVERY_CHALLAN" -> "DC"
             "JOURNAL" -> "JNL"
+            "CONTRA" -> "CTR"
             "INQUIRY" -> "RFQ"
             "SALES_ORDER" -> "SOR"
             "PURCHASE_ORDER" -> "POR"
@@ -1050,6 +1071,8 @@ class AppRepository(private val db: AppDatabase) {
                 "PROFORMA"
             )
 
+            val isCompositionScheme =
+                db.businessProfileDao().getProfileSync()?.compositionScheme == true
             if (shouldPostAccounts) when (resolvedVoucher.type) {
                 "EXPENSE" -> {
                     val category = resolvedVoucher.referenceNo
@@ -1209,17 +1232,21 @@ class AppRepository(private val db: AppDatabase) {
                             accountHead = "Purchase Account",
                             voucherId = resolvedVoucher.id,
                             date = resolvedVoucher.date,
-                            debit = resolvedVoucher.taxableAmount,
+                            debit = resolvedVoucher.taxableAmount + if (isCompositionScheme) {
+                                resolvedVoucher.cgst + resolvedVoucher.sgst + resolvedVoucher.igst
+                            } else 0.0,
                             credit = 0.0,
                             narration = "Purchase debit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        resolvedVoucher,
-                        "Receivable",
-                        isDebit = true
-                    ) { "$it receivable" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            resolvedVoucher,
+                            "Receivable",
+                            isDebit = true
+                        ) { "$it receivable" }
+                    }
                     // DR/CR: Round off
                     if (resolvedVoucher.roundOff != 0.0) {
                         ledgerList.add(
@@ -1412,16 +1439,20 @@ class AppRepository(private val db: AppDatabase) {
                             voucherId = resolvedVoucher.id,
                             date = resolvedVoucher.date,
                             debit = 0.0,
-                            credit = resolvedVoucher.taxableAmount,
+                            credit = resolvedVoucher.taxableAmount + if (isCompositionScheme) {
+                                resolvedVoucher.cgst + resolvedVoucher.sgst + resolvedVoucher.igst
+                            } else 0.0,
                             narration = "Purchase Return credit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        voucher,
-                        "Receivable",
-                        isDebit = false
-                    ) { "$it Receivable reversal" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            voucher,
+                            "Receivable",
+                            isDebit = false
+                        ) { "$it Receivable reversal" }
+                    }
                     // CR: Additional charges reversal
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(
                         ledgerList::add
@@ -1496,16 +1527,20 @@ class AppRepository(private val db: AppDatabase) {
                             voucherId = voucher.id,
                             date = voucher.date,
                             debit = 0.0,
-                            credit = voucher.taxableAmount,
+                            credit = voucher.taxableAmount + if (isCompositionScheme) {
+                                voucher.cgst + voucher.sgst + voucher.igst
+                            } else 0.0,
                             narration = "Debit Note credit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        voucher,
-                        "Receivable",
-                        isDebit = false
-                    ) { "$it Receivable reversal" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            voucher,
+                            "Receivable",
+                            isDebit = false
+                        ) { "$it Receivable reversal" }
+                    }
                     // CR: Additional charges
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(
                         ledgerList::add
@@ -1666,6 +1701,38 @@ class AppRepository(private val db: AppDatabase) {
                     }
                 }
 
+                "CONTRA" -> {
+                    // paymentMode carries the source head, bankNameDetail the destination head.
+                    val fromHead = resolvedVoucher.paymentMode.ifBlank { "Cash" }
+                    val toHead = resolvedVoucher.bankNameDetail?.ifBlank {
+                        if (fromHead.equals("Cash", true)) "Bank" else "Cash"
+                    } ?: if (fromHead.equals("Cash", true)) "Bank" else "Cash"
+                    ledgerList.add(
+                        LedgerEntry(
+                            id = UUID.randomUUID().toString(),
+                            accountHead = toHead,
+                            voucherId = resolvedVoucher.id,
+                            date = resolvedVoucher.date,
+                            debit = resolvedVoucher.netAmount,
+                            credit = 0.0,
+                            narration = resolvedVoucher.narration.ifBlank { "Contra transfer in" },
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    ledgerList.add(
+                        LedgerEntry(
+                            id = UUID.randomUUID().toString(),
+                            accountHead = fromHead,
+                            voucherId = resolvedVoucher.id,
+                            date = resolvedVoucher.date,
+                            debit = 0.0,
+                            credit = resolvedVoucher.netAmount,
+                            narration = resolvedVoucher.narration.ifBlank { "Contra transfer out" },
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+
                 "PETTY_CASH" -> {
                     ledgerList.add(
                         LedgerEntry(
@@ -1769,6 +1836,34 @@ class AppRepository(private val db: AppDatabase) {
                         )
                     )
                 }
+            }
+
+            if (shouldPostAccounts && resolvedVoucher.type == "CONTRA") {
+                val fromAccount = resolvedVoucher.paymentMode.ifBlank { "Cash" }
+                val toAccount = resolvedVoucher.bankNameDetail ?: "Bank"
+                suspend fun insertContraLeg(account: String, isReceiptLeg: Boolean) {
+                    val isCash = account.equals("Cash", ignoreCase = true) ||
+                            account.contains("cash-in-hand", ignoreCase = true)
+                    db.bankCashDao().insertTransaction(
+                        BankCashTransaction(
+                            id = UUID.randomUUID().toString(),
+                            type = if (isReceiptLeg) "RECEIPT" else "PAYMENT",
+                            mode = if (isCash) "CASH" else "BANK",
+                            amount = resolvedVoucher.netAmount,
+                            date = resolvedVoucher.date,
+                            partyId = null,
+                            partyName = account,
+                            sourceVoucherId = resolvedVoucher.id,
+                            narration = "Contra ${if (isReceiptLeg) "in" else "out"}: ${resolvedVoucher.voucherNo}",
+                            chequeNo = null,
+                            chequeDate = null,
+                            bankName = account.takeUnless { isCash },
+                            financialYearCode = resolvedFinancialYearCode
+                        )
+                    )
+                }
+                insertContraLeg(fromAccount, isReceiptLeg = false)
+                insertContraLeg(toAccount, isReceiptLeg = true)
             }
 
             // 5. Auto-register Credit Sale under BillReceivable

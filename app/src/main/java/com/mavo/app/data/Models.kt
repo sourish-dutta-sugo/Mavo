@@ -58,6 +58,10 @@ data class BusinessProfile(
     val showHsnColumn: Boolean = true,
     val showAmountInWords: Boolean = true,
     val showTaxAmountInWords: Boolean = true,
+    @ColumnInfo(name = "composition_scheme")
+    val compositionScheme: Boolean = false,
+    @ColumnInfo(name = "previous_fy_aggregate_turnover")
+    val previousFyAggregateTurnover: Double = 0.0,
     val fyLabel: String = FinancialYearUtils.currentFinancialYearCode(),
     val termsAndConditions: String = DEFAULT_TERMS_AND_CONDITIONS,
     @ColumnInfo(name = "smtp_email")
@@ -113,7 +117,9 @@ data class Product(
     val unit: String, // "PCS", "KG", "LTR", "MTR", "BOX", "BAG", "NOS"
     val saleRate: Double,
     val purchaseRate: Double,
-    val gstRate: Double, // 0.0, 5.0, 12.0, 18.0, 28.0
+    val gstRate: Double, // GST 2.0 slabs: 0, 5, 18, 40 (1.5/3 for precious metals)
+    @ColumnInfo(name = "godown_id")
+    val godownId: String = "",
     val openingStock: Double,
     @ColumnInfo(name = "current_stock")
     val currentStock: Double = 0.0,
@@ -187,6 +193,10 @@ data class Voucher(
     val termsOfDelivery: String = "",
     val buyerOrderNo: String = "",
     val buyerOrderDate: Long = 0,
+    @ColumnInfo(name = "eway_bill_no")
+    val ewayBillNo: String = "",
+    @ColumnInfo(name = "source_voucher_id")
+    val sourceVoucherId: String = "",
     val referenceNo: String = "",
     val status: String, // "DRAFT", "POSTED"
     val receiptImagePath: String? = null,
@@ -246,6 +256,16 @@ data class VoucherItem(
     val sgstAmount: Double,
     val igstAmount: Double,
     val totalAmount: Double,
+    @ColumnInfo(name = "godown_id")
+    val godownId: String = "",
+    @ColumnInfo(name = "source_item_id")
+    val sourceItemId: String = "",
+    @ColumnInfo(name = "batch_number")
+    val batchNumber: String = "",
+    @ColumnInfo(name = "expiry_date")
+    val expiryDate: String = "",
+    @ColumnInfo(name = "serial_number")
+    val serialNumber: String = "",
     val financialYearCode: String = FinancialYearUtils.currentFinancialYearCode()
 )
 
@@ -463,6 +483,19 @@ data class FinancialYearAuditLog(
     val financialYearCode: String,
     val targetFinancialYearCode: String? = null,
     val detailsJson: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "godowns",
+    indices = [Index(value = ["name"])]
+)
+data class Godown(
+    @PrimaryKey val id: String, // UUID
+    val name: String,
+    val address: String = "",
+    @ColumnInfo(name = "is_default")
+    val isDefault: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 
