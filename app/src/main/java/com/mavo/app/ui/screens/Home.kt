@@ -244,7 +244,6 @@ internal fun computeDashboardBalanceSnapshot(
     return DashboardBalanceSnapshot(cash, bank, rec, pay)
 }
 
-/** Same balance calculation over grouped SQL totals and compact party/account rows. */
 internal fun computeDashboardBalanceSnapshotFromTotals(
     balances: List<DashboardLedgerAmount>,
     parties: List<PartySummary>,
@@ -296,12 +295,6 @@ data class KpiDetails(
     val highlight: Color
 )
 
-/**
- * KPI amount text: one uniform ink colour for every card (black-ish in
- * light, soft white in dark). Negatives show only a red "(−)" marker before
- * the absolute amount; positives show no sign. (Highlight colour is kept
- * for the analytics popup chart only.)
- */
 @Composable
 fun KpiAmountText(
     amount: String,
@@ -328,18 +321,10 @@ fun KpiAmountText(
     )
 }
 
-/** KPI cards whose value is a running balance, not a period flow. */
 internal val kpiBalanceTitles = setOf(
     "Receivables", "Payables", "Cash Account", "Bank & UPI", "Inventory"
 )
 
-/**
- * The one chart-colour rule shared by the tablet outer cards and the
- * analytics popup (inner chart), so both always agree:
- * Purchase/Payables are always red; a series sitting on zero is black ink;
- * a negative series (balance below zero, or a flow period in loss) is red;
- * everything else is green.
- */
 internal fun kpiChartColor(title: String, series: List<Double>): Color = when {
     title == "Purchase" || title == "Payables" -> AppColors.error
     series.isEmpty() || series.all { it == 0.0 } -> AppColors.textPrimary
@@ -350,14 +335,12 @@ internal fun kpiChartColor(title: String, series: List<Double>): Color = when {
     else -> if (series.sum() < 0.0) AppColors.error else AppColors.success
 }
 
-/** Signed party openings keyed by party id only (never aliased, or a party counts twice). */
 internal fun analyticsPartyOpenings(
     parties: List<PartySummary>
 ): Map<String, Double> = parties.associate { party ->
     party.id to if (party.balanceType == "DR") party.openingBalance else -party.openingBalance
 }
 
-/** Legacy "Party: name" ledger heads -> party id, for unambiguous names only. */
 internal fun analyticsPartyHeadToId(
     parties: List<PartySummary>
 ): Map<String, String> = parties.groupBy { it.name }.values
@@ -370,10 +353,6 @@ enum class AnalyticsFilter(val label: String) {
     THIS_QUARTER("This Quarter"), THIS_YEAR("This Year"),
 }
 
-/**
- * Dispatcher router for DashboardScreen.
- * Delegates to [DashboardScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -396,10 +375,6 @@ fun DashboardScreen(
     )
 }
 
-/**
- * Unified Android screen view for Dashboard (phone and tablet).
- * Adapts header, KPI cards, recent/notifications split, and analytics popup based on [isTablet].
- */
 @Composable
 fun DashboardScreenContent(
     viewModel: AppViewModel,
@@ -423,7 +398,6 @@ fun DashboardScreenContent(
     val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
     val cashBankOpeningsReadState by viewModel.dashboardCashBankOpeningsUiState.collectAsStateWithLifecycle()
     val recentTransactions = vouchersReadState.valueOrEmpty()
-    // Notifications are disconnected for now; skip collecting lowStock rows on Home startup.
     val lowStockProducts = emptyList<com.mavo.app.data.DashboardLowStockProduct>()
     val partySummaries = partySummariesReadState.valueOrEmpty()
     val cashBankOpenings = cashBankOpeningsReadState.valueOrEmpty()
@@ -495,9 +469,6 @@ fun DashboardScreenContent(
     var selectedAnalyticsCard by remember { mutableStateOf<KpiDetails?>(null) }
     var analyticsFilterByCard by remember { mutableStateOf(mapOf<String, AnalyticsFilter>()) }
     var analyticsChartTypeByCard by remember { mutableStateOf(mapOf<String, ChartType>()) }
-    // Lists are collected from the start on phone and tablet alike, so a KPI
-    // tap opens the analytics popup immediately (no loading dialog between
-    // the tap and the popup swipe-up); the series recomputes as flows emit.
     LaunchedEffect(Unit) {
         combine(
             combine(
@@ -531,8 +502,6 @@ fun DashboardScreenContent(
     val balanceSnapshot = remember(ledgerBalances, partySummaries, cashBankOpenings) {
         computeDashboardBalanceSnapshotFromTotals(ledgerBalances, partySummaries, cashBankOpenings)
     }
-    // Openings feeding the balance-card analytics series, so the last point
-    // of Receivables/Payables/Cash/Bank matches the card amount.
     val analyticsCashOpening = remember(cashBankOpenings) {
         cashBankOpenings.filter { it.accountHead == "Cash" }.sumOf { it.amount }
     }
@@ -586,7 +555,6 @@ fun DashboardScreenContent(
                 )
                 .verticalScroll(scrollState)
         ) {
-            // Header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -634,9 +602,6 @@ fun DashboardScreenContent(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
-                        // Notifications are disabled for now: the bell icon
-                        // stays, but its popup/badge/logic are disconnected
-                        // (the DropdownMenu below is kept for later use).
                         Box {
                             Box(
                                 modifier = Modifier
@@ -764,7 +729,6 @@ fun DashboardScreenContent(
                 }
             }
 
-            // Main Content Body
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -781,8 +745,6 @@ fun DashboardScreenContent(
                     )
                 }
 
-                // Remembered: render each KPI card as soon as its own query finishes
-                // instead of blanking the whole grid until the slowest query lands.
                 val cardList = remember(
                     voucherSummary,
                     balanceSnapshot,
@@ -891,9 +853,6 @@ fun DashboardScreenContent(
                     )
                 }
 
-                // No explicit Spacer here: the parent column's spacedBy(16)
-                // already separates KPI grid and quick actions; stacking a
-                // Spacer on top made the gap read too airy.
                 DashboardQuickActionsRow(
                     isTablet = isTablet,
                     onQuickAction = onQuickAction
@@ -927,8 +886,6 @@ fun DashboardScreenContent(
                             }
                         )
                     }
-                    // Notifications section disconnected for now (see bell
-                    // icon note above); the section composable is kept.
                     if (isPortraitWindow) {
                         recentSection()
                     } else {
@@ -941,8 +898,6 @@ fun DashboardScreenContent(
                         }
                     }
                 } else {
-                    // Parent spacedBy(16) separates quick actions and Recent
-                    // (same as tablet portrait) — no extra Spacer.
                     recentSection()
                 }
             }
@@ -1044,8 +999,6 @@ private fun DashboardNotificationsSection(
             }
         }
 
-        // Flat section (no card): heading + divider-separated rows already
-        // group this; the card added no interaction of its own.
         Column(modifier = Modifier.fillMaxWidth()) {
             if (notifications.isEmpty()) {
                 Box(
@@ -1173,9 +1126,6 @@ private fun DashboardRecentTransactionsSection(
                 )
             }
         } else {
-            // Same scroll wheel as the Parties list: LazyColumn +
-            // lazyListScrollbar + default fades, overscroll chaining to the
-            // dashboard page behind (no nested-scroll blocker).
             val recentListState = rememberLazyListState()
             val recentScrollable by remember {
                 derivedStateOf {
@@ -1190,8 +1140,6 @@ private fun DashboardRecentTransactionsSection(
                 border = BorderStroke(1.dp, if (isTablet) AppColors.border else Surface.cardBorder)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // Fixed column header (grey), like the Parties list: the
-                    // rows scroll underneath it, never past it.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1226,7 +1174,6 @@ private fun DashboardRecentTransactionsSection(
                             .heightIn(max = if (isTablet) 480.dp else 380.dp)
                             .verticalFadeEdges(recentListState, fadeColor = AppColors.cardBg)
                             .lazyListScrollbar(recentListState),
-                        // Shift clear of the scrollbar thumb while it shows.
                         contentPadding = PaddingValues(
                             end = if (recentScrollable) 16.dp else 0.dp
                         )
@@ -1314,7 +1261,6 @@ private fun DashboardReadStateCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Silent background load: no "Loading your books…" card while data arrives.
     if (isLoading) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -1448,16 +1394,11 @@ private fun DashboardQuickActionItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            // Layer 1: the tapped quick action (e.g. Home's mid-screen
-            // "Create" tile) is the morph origin — not the Vouchers FAB.
             .captureMorphOrigin { MorphOrigins.createFab = it }
             .then(
                 if (isTablet) {
                     Modifier.premiumClickable(onClick = onClick, shape = ShapeTokens.card)
                 } else if (hero) {
-                    // Navigate on release like every other quick action — the
-                    // old 130ms delay so the plus rotation could play read
-                    // as a dead/laggy tap.
                     Modifier
                         .clip(ShapeTokens.card)
                         .m3SpringPress(interactionSource = heroInteractionSource)
@@ -1535,8 +1476,6 @@ private fun DashboardKpiHorizontalGrid(
                 products = products,
                 ledgerEntries = ledgerEntries,
                 isTablet = isTablet,
-                // Outer line follows the chip chosen in that card's analytics popup
-                // (Month until the user picks otherwise).
                 analyticsFilter = analyticsFilterByCard[card.title] ?: AnalyticsFilter.THIS_MONTH,
                 cashOpening = cashOpening,
                 bankOpening = bankOpening,
@@ -1612,7 +1551,6 @@ private fun CompactKpiCard(
                     amount = details.amount,
                     fontSize = 39.sp
                 )
-                // Same rule as the popup chart: red/green by sign, black on zero.
                 val chartColor = kpiChartColor(details.title, series)
                 Box(
                     modifier = Modifier
@@ -1660,8 +1598,6 @@ private fun CompactKpiCard(
                                     )
                                 }
                             }
-                            // Line only, no gradient area fill under it (tablet cards):
-                            // a flat series sits on zero, a moving series traces its line.
                             drawPath(linePath, chartColor, style = Stroke(width = 3f))
                         }
                     }
@@ -1739,8 +1675,6 @@ private fun KpiAnalyticsPopup(
     }
     val analyticsSeries = analyticsPoints.map { it.value }
 
-    // Headline follows the selected chip: period total for flow cards,
-    // closing balance for balance cards (Month matches the outer amount).
     val summaryDisplayValue = when {
         analyticsSeries.isEmpty() -> card.amount
         card.title in kpiBalanceTitles ->
@@ -1748,7 +1682,6 @@ private fun KpiAnalyticsPopup(
 
         else -> Utils.formatIndianCurrency(analyticsSeries.sum())
     }
-    // Same sign rule as the outer card, so inner and outer always agree.
     val chartHighlight = kpiChartColor(card.title, analyticsSeries)
     val highestValue = analyticsSeries.maxOrNull() ?: 0.0
     val lowestValue = analyticsSeries.minOrNull() ?: 0.0
@@ -2034,8 +1967,6 @@ private fun KpiAnalyticsPopup(
             }
         }
     } else {
-        // Phone: sliding bottom sheet (like Add Party/Customer) instead of a popup dialog.
-        // skipPartiallyExpanded keeps it at one stable height; only dragging moves/dismisses it.
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -2058,7 +1989,6 @@ private fun KpiAnalyticsPopup(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Phone sheet: no × button — drag/scrim/back dismisses it (tablet keeps ×).
                         Text(
                             card.title,
                             fontSize = 25.sp,
@@ -2127,7 +2057,6 @@ private fun KpiAnalyticsPopup(
                         )
                     }
 
-                    // Highest + Lowest on one line, Average on the next: 3-across overlapped.
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

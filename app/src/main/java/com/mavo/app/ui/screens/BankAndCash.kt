@@ -226,7 +226,6 @@ fun BankCashScreenContent(
                             vertical = if (isTablet) 16.dp else 8.dp
                         )
                 ) {
-                    // Two Account Summary Cards
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
@@ -456,7 +455,6 @@ private fun AddTransactionForm(
                     .padding(if (isTablet) 24.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
             ) {
-                // Transaction Type (Payment or Receipt)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 8.dp)
@@ -498,7 +496,6 @@ private fun AddTransactionForm(
                     }
                 }
 
-                // Payment Mode
                 Text(
                     "Payment Method",
                     fontWeight = FontWeight.SemiBold,

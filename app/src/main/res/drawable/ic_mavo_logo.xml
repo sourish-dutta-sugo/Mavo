@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Mavo mark only (no tile), black on transparent — for light backgrounds.
-     Master: svg/icon-light-rounded.svg from the app-icon pack, minus the rect. -->
+<?xml version="1.0" encoding="utf-8"?>
+
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

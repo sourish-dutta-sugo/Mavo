@@ -4,16 +4,6 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 
-/**
- * Crash-safe persistence for an unsaved (new) voucher form.
- *
- * A process kill (OOM, swipe-away, crash) loses Compose `remember` state, so
- * the only durable copy is one written to disk BEFORE the kill. Writes are
- * atomic: payload goes to a `.tmp` sibling, is fsynced, then renamed over the
- * live file — a kill mid-write leaves either the old complete draft or the
- * new complete draft, never a torn one. Single draft slot: the app has one
- * voucher form at a time.
- */
 object DraftStore {
     private const val DIR = "drafts"
     private const val FILE = "new_voucher.json"
@@ -31,7 +21,6 @@ object DraftStore {
             out.fd.sync()
         }
         if (!tmp.renameTo(live)) {
-            // rename can fail across some filesystems; fall back to copy+fsync.
             tmp.copyTo(live, overwrite = true)
             tmp.delete()
             FileOutputStream(live, true).use { it.fd.sync() }

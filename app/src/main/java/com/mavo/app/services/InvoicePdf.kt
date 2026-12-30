@@ -139,7 +139,6 @@ object InvoiceGenerator {
 
     private val invoiceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // DateTimeFormatter is immutable and thread-safe; SimpleDateFormat is not.
     private val invoiceDateFormat = DateTimeFormatter.ofPattern("dd-MMM-yy", Locale.ENGLISH)
     private val pdfResolution = PrintAttributes.Resolution("mavo", "mavo", 300, 300)
     private val ones = arrayOf(
@@ -231,14 +230,6 @@ object InvoiceGenerator {
         )
     }
 
-    /**
-     * Build a render bundle using the new DocumentGenerator architecture.
-     * This method routes to the correct document-specific generator based on voucher type.
-     *
-     * @param context Android context
-     * @param voucherId The voucher ID to generate document for
-     * @return InvoiceRenderBundle with document-type-aware HTML, or null if data loading fails
-     */
     suspend fun buildRenderBundleWithTypeAware(
         context: Context,
         voucherId: String
@@ -249,12 +240,9 @@ object InvoiceGenerator {
         val document = buildInvoiceDocument(effectiveData)
         validateInvoiceDocument(document)
 
-        // Get the document type from voucher type
         val documentType = DocumentType.fromVoucherType(effectiveData.voucher.type)
 
-        // Check if we have a registered generator for this document type
         if (DocumentGeneratorRegistry.hasGenerator(documentType)) {
-            // Use the document-specific generator
             val generator = DocumentGeneratorRegistry.getGenerator(documentType)
             val html = generator.generateHtml(
                 voucher = effectiveData.voucher,
@@ -281,7 +269,6 @@ object InvoiceGenerator {
                 cacheKey = cacheKey
             )
         } else {
-            // Fall back to legacy invoice generator for unimplemented document types
             val html = buildInvoiceHtml(document)
             val fileName = "${buildInvoiceFileStem(document)}.pdf"
             val cacheKey = sha256("${document.voucherId}|${document.invoiceNumber}|$html")
@@ -372,10 +359,6 @@ object InvoiceGenerator {
         return buildInvoiceHtml(document)
     }
 
-    /**
-     * Decrypts vault-backed logo/signature into `cacheDir/mavo-invoice-render/` so
-     * WebView HTML rendering can load them via `file://`. Cleaned up after PDF/print.
-     */
     internal fun materializeProfileImagesForRender(
         context: Context,
         profile: BusinessProfile
@@ -399,7 +382,6 @@ object InvoiceGenerator {
         return profile.copy(logoPath = logo, signaturePath = sig)
     }
 
-    /** Deletes temporary decrypted logo/signature files from `cacheDir/mavo-invoice-render/`. */
     internal fun cleanupDecryptedRenderImages(context: Context) {
         val cacheDir = File(context.cacheDir, "mavo-invoice-render")
         if (!cacheDir.exists()) return
@@ -436,7 +418,6 @@ object InvoiceGenerator {
         } finally {
             cleanupDecryptedRenderImages(context)
         }
-        // Keep cache bounded to the 20 most recent PDFs.
         cacheDir.listFiles { f -> f.isFile && f.extension == "pdf" }
             ?.sortedByDescending { it.lastModified() }
             ?.drop(20)
@@ -542,10 +523,6 @@ object InvoiceGenerator {
         )
     }
 
-    /**
-     * Vouchers imported from a register often carry only header totals (no line
-     * items). Render a single summary line so the PDF still generates.
-     */
     private fun summaryItemFor(voucher: Voucher): VoucherItem? {
         val itemlessTypes =
             setOf("RECEIPT", "PAYMENT", "JOURNAL", "INCOME", "EXPENSE", "PETTY_CASH", "INQUIRY")
@@ -1544,7 +1521,6 @@ object InvoiceGenerator {
 
     fun amountInWords(amount: Double): String {
         val isNegative = amount < -0.005
-        // Round to paise first so 10.999 carries into Eleven, not 99 paise.
         val totalPaise = kotlin.math.round(abs(amount) * 100).toLong()
         val rupees = totalPaise / 100
         val paise = (totalPaise % 100).toInt()
@@ -1621,7 +1597,6 @@ fun configureInvoiceWebView(webView: WebView) {
     }
 }
 
-/** Blocks any external navigation attempts from locally rendered invoice HTML. */
 open class RestrictedInvoiceWebViewClient : WebViewClient() {
     override fun shouldOverrideUrlLoading(
         view: WebView?,
@@ -1648,13 +1623,6 @@ fun printInvoice(
     )
 }
 
-/**
- * Prints an already-rendered PDF file. The previous implementation printed
- * from a detached WebView that was destroyed immediately after
- * [PrintManager.print], which made the system spooler fail the job
- * ("Sorry, that didn't work"). Streaming the generated file (the same file
- * Save As writes) avoids WebView layout/lifecycle entirely.
- */
 private class PdfFilePrintAdapter(
     private val context: Context,
     private val pdfFile: File,

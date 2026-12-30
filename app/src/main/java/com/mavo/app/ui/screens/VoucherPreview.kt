@@ -539,9 +539,6 @@ class TicketShape(
                 (height - 50f).coerceAtLeast(50f)
             ) else height * 0.75f
 
-        // Perforation teeth along an edge: short concave dips (bullet
-        // notches) separated by flat peaks, like the ticket in the
-        // reference image. Quadratic dip depth = control offset / 2.
         fun Path.teethTo(endX: Float, fromX: Float, y: Float, dipSign: Float) {
             var x = fromX
             val step = toothWidthPx * 1.6f
@@ -559,12 +556,10 @@ class TicketShape(
         }
 
         val path = Path().apply {
-            // 1. Top-left corner, then top edge with perforation teeth
             moveTo(0f, cornerR)
             quadraticBezierTo(0f, 0f, cornerR, 0f)
             teethTo(width - cornerR, cornerR, 0f, dipSign = 1f)
 
-            // 2. Top-right corner + right edge & right side cutout
             quadraticBezierTo(width, 0f, width, cornerR)
             val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
             val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
@@ -582,7 +577,6 @@ class TicketShape(
             )
             lineTo(width, height - cornerR)
 
-            // 3. Bottom-right corner + bottom edge teeth (right to left)
             quadraticBezierTo(width, height, width - cornerR, height)
             var bx = width - cornerR
             val toothStep = toothWidthPx * 1.6f
@@ -598,7 +592,6 @@ class TicketShape(
             }
             lineTo(cornerR, height)
 
-            // 4. Bottom-left corner + left edge & left side cutout
             quadraticBezierTo(0f, height, 0f, height - cornerR)
             val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
             val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
@@ -639,9 +632,6 @@ fun VoucherTicketPreview(
     netAmount: Double,
     selectedType: String,
     narration: String,
-    // Detail-screen only: extra label/value rows (status, GSTINs,
-    // address, payment mode, transport) rendered in their own box
-    // inside the ticket, below the tear line. Empty in create Review.
     extraDetails: List<Pair<String, String>> = emptyList()
 ) {
     val voucherTitle = when {
@@ -663,8 +653,6 @@ fun VoucherTicketPreview(
 
     val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
     val dateStr = dateFormat.format(java.util.Date(voucherDate))
-    // Ticket inverts in dark mode: inverseSurface flips the black header strip
-    // to light, surface/onSurface turn the white paper + black ink dark.
     val ticketScheme = MaterialTheme.colorScheme
     val ticketIsDark = LocalAppTheme.current.isDark
     val ticketBg = ticketScheme.surface
@@ -707,7 +695,6 @@ fun VoucherTicketPreview(
                 val offsetPx = with(density) { 2.dp.toPx() }
                 sideCutoutY = localOffset.y + offsetPx
             } catch (e: Exception) {
-                // ignore if unattached
             }
         }
     }
@@ -744,7 +731,6 @@ fun VoucherTicketPreview(
                 .padding(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Black Ticket Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -790,7 +776,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 2. Customer and Date Grid (Strict alignment)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = ticketBg),
@@ -859,7 +844,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 3. Single Dynamic Product Table
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -967,7 +951,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 4. Financial Breakdown & Net Total
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1304,7 +1287,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // Cutout Gap & Dotted Tear Line Spacer (positioned between Net Total and Description)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1329,8 +1311,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 6. Extra details box (detail screen only, still inside the
-            // ticket just below the tear line). Values stay on one line.
             if (extraDetails.isNotEmpty()) {
                 Column(
                     modifier = Modifier
@@ -1372,8 +1352,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 7. Description Section (always last, below the tear line;
-            // falls back to the thank-you line when no narration given)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = ticketBg),
@@ -1495,8 +1473,6 @@ internal fun parseBillItemsFromText(text: String): List<ParsedBillItemDraft> {
             val lowercase = normalized.lowercase(Locale.ENGLISH)
             if (ignored.any { lowercase.contains(it) }) return@mapNotNull null
 
-            // Find a qty x rate = total triple among consecutive numbers
-            // (pack sizes etc. before it are not quantity).
             val numbers = numberMatches.mapNotNull { it.toDoubleOrNull() }
             var qty: String? = null
             var rate: String? = null
@@ -1692,16 +1668,11 @@ fun StickyBottomBar(
     onSaveDraft: (() -> Unit)? = null,
     isSaving: Boolean = false
 ) {
-    // screenBg + no divider: voucher scroll bottom fade melts into the bar.
     Surface(
         color = AppColors.screenBg,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            // As a Scaffold bottomBar this lifts Save/Print above the
-            // keyboard; as an overlay it lifts them by the same inset the
-            // overlay box already reserves — never applied twice because
-            // imePadding is inset-based, not additive padding here.
             .imePadding()
     ) {
         Column {
@@ -1864,8 +1835,6 @@ fun VoucherItemEntrySheet(
 
     var showProductDropdown by remember { mutableStateOf(false) }
     val productDropdownScrollState = rememberScrollState()
-    // Claim scroll the dropdown list itself cannot use, so dragging there
-    // never drags the sheet or the outer sheet column behind it.
     val dropdownScrollBlocker = rememberBoundedListScrollBlocker(productDropdownScrollState)
     val dropdownScrollable by remember {
         derivedStateOf { productDropdownScrollState.maxValue > 0 }
@@ -1897,7 +1866,6 @@ fun VoucherItemEntrySheet(
     fun applyProductSelection(prod: Product) {
         Snapshot.withMutableSnapshot {
             productId = prod.id
-            // Cursor lands after the selected name, not wherever it was.
             productNameValue = TextFieldValue(
                 text = prod.name,
                 selection = TextRange(prod.name.length)
@@ -1930,8 +1898,6 @@ fun VoucherItemEntrySheet(
         }
     }
 
-    // One tap on Add Item: sheet opens with the name field focused and
-    // the keyboard (and product dropdown) already up.
     LaunchedEffect(Unit) {
         if (!isEditing) nameFocusRequester.requestFocus()
     }
@@ -1943,25 +1909,16 @@ fun VoucherItemEntrySheet(
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     ModalBottomSheet(
         sheetState = sheetState,
-        // Default 640dp cap leaves large side gaps on portrait tablets.
         sheetMaxWidth = if (isTablet) 800.dp else BottomSheetDefaults.SheetMaxWidth,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        // The Add button sits outside the scrolling fields: while the
-        // keyboard is up the sheet takes most of the window and the button
-        // sticks above the keyboard; with it down the sheet wraps content
-        // and the button stays where it always was.
         val imeVisible = WindowInsets.isImeVisible
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (imeVisible) Modifier.fillMaxHeight() else Modifier)
-                // No own imePadding(): ModalBottomSheet already lifts the
-                // sheet above the keyboard; adding it again here left a
-                // keyboard-sized gap under the pinned button.
                 .padding(start = 16.dp, end = 16.dp),
-            // Wider spacing on tablets also lifts the sheet top a little.
             verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
         ) {
             Column(
@@ -1978,7 +1935,6 @@ fun VoucherItemEntrySheet(
                 color = TextDark
             )
 
-            // FIELD 1 — Product name header with "Create new" button on the right side
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2008,8 +1964,6 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-                // Dropdown list below the name field when expanded (the chevron
-                // points down), with a permanent Item Name / Rate header.
             Column(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = productNameValue,
@@ -2083,9 +2037,6 @@ fun VoucherItemEntrySheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    // Bounded to three rows; scrolls inside
-                                    // the card (under the permanent header)
-                                    // when there are more products.
                                     .heightIn(max = 188.dp)
                                     .nestedScroll(dropdownScrollBlocker)
                                     .verticalScroll(productDropdownScrollState)
@@ -2112,7 +2063,6 @@ fun VoucherItemEntrySheet(
                                             }
                                             .padding(
                                                 start = 16.dp,
-                                                // Shift clear of the scrollbar thumb while it shows.
                                                 end = 16.dp + if (dropdownScrollable) 16.dp else 0.dp,
                                                 top = 8.dp,
                                                 bottom = 8.dp
@@ -2155,11 +2105,8 @@ fun VoucherItemEntrySheet(
                 fontSize = 10.sp
             )
 
-                // While the product list is open every other field is disabled
-                // (only the name field stays editable) until a product is picked.
                 val fieldsDimmed = if (showProductDropdown) 0.45f else 1f
 
-            // FIELD 2 — HSN
                 Text(
                     "HSN/SAC Code",
                     color = TextDark,
@@ -2180,12 +2127,10 @@ fun VoucherItemEntrySheet(
                 singleLine = true
             )
 
-            // 2x2 Format for Quantity, Unit, Rate, Discount
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Quantity
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2215,7 +2160,6 @@ fun VoucherItemEntrySheet(
                     )
                 }
 
-                // Unit (blank initially, updates automatically when product selected, no dropdown)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2252,7 +2196,6 @@ fun VoucherItemEntrySheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Rate
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2282,7 +2225,6 @@ fun VoucherItemEntrySheet(
                     )
                 }
 
-                // Discount (% or ₹)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2337,7 +2279,6 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-            // GST Rate
             if (hasGst) {
                 Text(
                     "GST Rate",
@@ -2393,7 +2334,6 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-            // Live calculation card (Net Item total in bold)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -2408,7 +2348,6 @@ fun VoucherItemEntrySheet(
 
             }
 
-            // Bottom Add button only — pinned, never under the keyboard.
             Button(
                 onClick = {
                     nameError = productName.isBlank()
@@ -2440,8 +2379,6 @@ fun VoucherItemEntrySheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Stick close to the keyboard while it is up; the old
-                    // 32dp bottom padding only applies with it down.
                     .padding(bottom = if (imeVisible) 16.dp else 32.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
@@ -2493,8 +2430,6 @@ fun DecimalInputField(
     var lastEmitted by remember { mutableStateOf(value) }
 
     LaunchedEffect(value) {
-        // External changes (e.g. picking a product) update the field even
-        // while focused; our own edits echo back unchanged and are ignored.
         if (value != lastEmitted) {
             lastEmitted = value
             displayValue = value

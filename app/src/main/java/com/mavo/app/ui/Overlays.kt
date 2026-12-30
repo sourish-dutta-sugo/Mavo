@@ -107,15 +107,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Standalone floating search icon button that sits beside the navigation bar.
- */
 @Composable
 fun FloatingSearchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 24.dp,
-    // Phone landscape rail: squarish button matching the squircle pill.
     squircle: Boolean = false
 ) {
     val shape = if (squircle) RoundedCornerShape(24.dp) else CircleShape
@@ -124,11 +120,7 @@ fun FloatingSearchButton(
     Box(
         modifier = modifier
             .size(52.dp)
-            // Layer 1: remember where this button sits so the search overlay
-            // can grow out of its exact rect (container transform).
             .captureMorphOrigin { MorphOrigins.searchButton = it }
-            // Tactile press feedback only in immersive mode; settle mode
-            // keeps the button inert until the tap lands, as before.
             .pressScale(
                 enabled = searchPrefs.immersive,
                 interactionSource = searchInteractionSource
@@ -152,12 +144,6 @@ fun FloatingSearchButton(
     }
 }
 
-/**
- * Universal Morphing Search Overlay.
- * Animated full-screen edge-to-edge blur backdrop, dedicated outer X close button,
- * bottom-anchored search input field, auto-focus keyboard management,
- * and results area.
- */
 @Composable
 fun UniversalSearchOverlay(
     active: Boolean,
@@ -167,13 +153,8 @@ fun UniversalSearchOverlay(
     placeholder: String = "Search vouchers, items, contacts...",
     modifier: Modifier = Modifier,
     resultsContent: @Composable () -> Unit = {},
-    // Tablet portrait: bigger close (X) target.
     large: Boolean = false
 ) {
-    // Animations toggle gates the whole search choreography: settle mode
-    // is a plain crossfade (what the rest of the app does with it off);
-    // immersive mode keeps the spring rise, with travel damped when the
-    // system asks for reduced motion.
     val motionPrefs = rememberPremiumMotionPrefs()
     val immersiveSearch = motionPrefs.immersive && motionPrefs.animationsEnabled
     AnimatedVisibility(
@@ -213,16 +194,10 @@ fun UniversalSearchOverlay(
 
         val animatedScale by animateFloatAsState(
             targetValue = if (active) 1f else 0.92f,
-            // Shared press spring: snaps in settle mode, stiffer (no
-            // overshoot travel) under reduced motion.
             animationSpec = premiumSpringSpec(motionPrefs),
             label = "search_overlay_scale"
         )
 
-        // Layer 1 container transform: the backdrop grows out of the exact
-        // rect of the tapped search button and shrinks back into it on close.
-        // Clip-path only (render-thread), so it tracks the display refresh
-        // rate (60–144Hz) with no layout work per frame.
         val morphOrigin = MorphOrigins.searchButton
         val useMorph = immersiveSearch && morphOrigin != null && !motionPrefs.reducedMotion
         var overlayWindowPos by remember { mutableStateOf(Offset.Zero) }
@@ -263,19 +238,12 @@ fun UniversalSearchOverlay(
                 .fillMaxSize()
                 .onGloballyPositioned { overlayWindowPos = it.positionInWindow() }
                 .pointerInput(Unit) {
-                    // Absorb clicks so underlying UI is non-interactive.
-                    // A tap anywhere keeps search open: refocus the field
-                    // (even when the query is empty) instead of letting it
-                    // collapse — only the top X (or Back) closes search.
                     detectTapGestures {
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     }
                 }
         ) {
-            // Full-screen edge-to-edge backdrop follows the active theme:
-            // dark scrim in dark mode, canvas scrim in light mode — never a
-            // mode-flashing opposite-colour sheet over the incoming screen.
             val overlayDark = LocalAppTheme.current.isDark
             val backdropBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
                 colors = if (overlayDark) {
@@ -341,11 +309,9 @@ fun UniversalSearchOverlay(
                     .graphicsLayer {
                         scaleX = animatedScale
                         scaleY = animatedScale
-                        // Content settles in as the container morph expands.
                         alpha = if (useMorph) 0.35f + 0.65f * morphProgress.value else 1f
                     }
             ) {
-                // Top Header with Outer Close (X) Button
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -389,7 +355,6 @@ fun UniversalSearchOverlay(
                     }
                 }
 
-                // Results Area (positioned ABOVE bottom search field)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -401,7 +366,6 @@ fun UniversalSearchOverlay(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Bottom-Anchored Search Field
                 AnimatedVisibility(
                     visible = active,
                     enter = if (!immersiveSearch) {
@@ -429,8 +393,6 @@ fun UniversalSearchOverlay(
                             .fillMaxWidth()
                             .height(56.dp)
                             .clip(CircleShape)
-                            // Grayish input surface: white card blended into
-                            // the light background; gray reads as a field.
                             .background(Surface.input)
                             .border(DimensionTokens.borderThin, Surface.cardBorder, CircleShape)
                             .padding(horizontal = 16.dp),
@@ -478,7 +440,6 @@ fun UniversalSearchOverlay(
                                 )
                             }
 
-                            // Inner Clear (X) Button inside search field
                             if (query.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Box(
@@ -575,10 +536,6 @@ val defaultSettingsSearchItems = listOf(
     )
 )
 
-/**
- * Universal Context-Aware Search Results Content component.
- * Handles DASHBOARD (everything), VOUCHERS (vouchers only), PARTIES (parties only), and SETTINGS (settings only).
- */
 @Composable
 fun UniversalSearchResultsContent(
     searchContext: SearchContext,
@@ -986,8 +943,6 @@ fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Bo
     val body: @Composable () -> Unit = {
         Column {
             if (total > 0) {
-                // Stable text: the per-row stage label flaps between kinds, so
-                // only the count and percent change while the bar advances.
                 val fraction = (processed.toFloat() / total).coerceIn(0f, 1f)
                 LinearProgressIndicator(
                     progress = { fraction },
@@ -1006,7 +961,7 @@ fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Bo
         PaneDialog("Please wait…", onDismiss = {}, content = body)
     } else {
         AlertDialog(
-            onDismissRequest = { /* wait for the transfer to finish */ },
+            onDismissRequest = { },
             title = { Text("Please wait…") },
             text = { body() },
             confirmButton = {},
@@ -1024,11 +979,6 @@ private data class PendingTableExport(
     val format: TransferFormat
 )
 
-/**
- * One-shot table exporter for single-register screens (vouchers, stock, ...):
- * shows the CSV/Excel choice, then a progress dialog while the file is written.
- * Returns a trigger lambda: (baseName, sheetName, headers, rows, target) -> Unit.
- */
 @Composable
 fun rememberTableExporter(
     context: Context,
@@ -1103,8 +1053,6 @@ fun ImportSummaryDialog(
     }
     val title = "Import complete — $sourceText"
     val body: @Composable () -> Unit = {
-        // Bounded height: AlertDialog text and PaneDialog measure content
-        // with unbounded height, where a bare verticalScroll crashes.
         Column(
             modifier = Modifier
                 .heightIn(max = 420.dp)
@@ -1117,7 +1065,6 @@ fun ImportSummaryDialog(
             if (summary.skippedCount > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text("Skipped: ${summary.skippedCount}", fontWeight = FontWeight.SemiBold)
-                // Duplicates need no explanation; invalid rows are listed below.
                 Text(
                     "Duplicates: ${summary.duplicateCount}",
                     modifier = Modifier.padding(start = 16.dp)
@@ -1158,7 +1105,6 @@ fun ImportSummaryDialog(
 
 private const val HOLD_TO_DELETE_MS = 4000
 
-/** Hoisted state so the delete card and its popup can render in different layout slots. */
 @Stable
 class DeleteAllDataState {
     var armed by mutableStateOf(false)
@@ -1172,14 +1118,6 @@ class DeleteAllDataState {
 @Composable
 fun rememberDeleteAllDataState(): DeleteAllDataState = remember { DeleteAllDataState() }
 
-/**
- * Red "delete all business data" card for Data Management. First tap opens the
- * warning; after that the button must be held for 4 seconds, with the red fill
- * and countdown showing the remaining time. Nothing is deleted on a short tap.
- *
- * The card does not render its popups: call [DeleteAllDataDialogs] where they
- * belong (a window dialog on phones, the right pane on tablet).
- */
 @Composable
 fun DeleteAllDataCard(
     state: DeleteAllDataState,
@@ -1265,7 +1203,6 @@ fun DeleteAllDataCard(
     }
 }
 
-/** Warning / nothing-to-delete popups for [DeleteAllDataCard]. */
 @Composable
 fun DeleteAllDataDialogs(
     state: DeleteAllDataState,
@@ -1381,7 +1318,6 @@ private fun DeletedSuccessBanner(visible: Boolean) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(16.dp))
-            // Layer 3: the tick draws itself in on success (200ms, once).
             AnimatedSuccessCheck(
                 visible = visible,
                 modifier = Modifier.size(20.dp),
@@ -1417,12 +1353,10 @@ private fun HoldToDeleteButton(
         }
     }
 
-    // A failed delete leaves the button armed; clear the fill so it can be held again.
     LaunchedEffect(armed, deleting) {
         if (!armed || deleting) progress.snapTo(0f)
     }
 
-    // No interaction for 4s: go back to the plain "Delete app data" state.
     LaunchedEffect(armed, deleting, isHolding) {
         if (armed && !deleting && !isHolding) {
             delay(4000)
@@ -1432,8 +1366,7 @@ private fun HoldToDeleteButton(
 
     val fillErrorColor = AppColors.error
     val isDark = LocalAppTheme.current.isDark
-    // Armed idle: near-black ground in dark mode (not a pale tint), light tint in light mode.
-    val armedIdleBg = if (isDark) Color(0xFF101214) else AppColors.errorBg
+    val armedIdleBg = if (isDark) Ink.armedIdleDark else AppColors.errorBg
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1494,8 +1427,6 @@ private fun HoldToDeleteButton(
                 isHolding -> "Keep holding… ${tenthsRemaining / 10}.${tenthsRemaining % 10}s"
                 else -> "Press and hold for 4 seconds to delete data"
             },
-            // White only once the red fill actually covers the centred text;
-            // before that, white on the light idle ground is invisible.
             color = if (armed && !deleting) {
                 if (progress.value >= 0.5f || isDark) Color.White else AppColors.error
             } else Color.White,
@@ -1507,10 +1438,6 @@ private fun HoldToDeleteButton(
     }
 }
 
-/**
- * In-pane AlertDialog replacement for tablet two-pane layouts: the scrim and
- * card stay inside the detail pane instead of covering the whole window.
- */
 @Composable
 fun PaneDialog(
     title: String,

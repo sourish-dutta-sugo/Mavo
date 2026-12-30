@@ -109,11 +109,6 @@ import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
-/**
- * Dispatcher router for VouchersScreen.
- * Delegates to [VouchersScreenContent] in `screens/androidscreens/VouchersScreen.kt`.
- * Voucher creation lives in VoucherCreationScreen.kt; preview/print helpers in VoucherPreviewHelpers.kt.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VouchersScreen(
@@ -136,10 +131,6 @@ fun VouchersScreen(
     )
 }
 
-/**
- * Scroll-direction decision for the shell chrome on this screen:
- * Scroll chrome collapsing disabled; bottom navigation and FAB stay at the bottom.
- */
 internal fun nextVoucherChromeCollapsed(
     previousPosition: Int,
     newPosition: Int,
@@ -148,10 +139,6 @@ internal fun nextVoucherChromeCollapsed(
     currentlyCollapsed: Boolean
 ): Boolean = false
 
-/**
- * Unified Android screen view for Vouchers (phone and tablet).
- * Adapts layout, type scale, and landscape two-pane detail/picker based on [isTablet].
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VouchersScreenContent(
@@ -164,8 +151,6 @@ fun VouchersScreenContent(
 ) {
     val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
     val partyNameById by viewModel.partyNameMap.collectAsStateWithLifecycle()
-    // Delete-confirmation entry count is fetched on demand (SQL COUNT);
-    // this screen must not subscribe to the full ledger list for it.
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
@@ -231,8 +216,6 @@ fun VouchersScreenContent(
         ?: remember { mutableStateOf<List<Voucher>?>(null) })
     val fullVouchersReadState by (if (!usePagedVouchers) viewModel.vouchersUiState.collectAsStateWithLifecycle()
     else remember { mutableStateOf<UiLoadState<List<Voucher>>>(UiLoadState.Empty(emptyList())) })
-    // Retain the last displayed slice while a new filter/limit query runs so tabs
-    // never flash unfiltered page 1 or blank rows mid-switch.
     var lastStableVouchers by remember { mutableStateOf<List<Voucher>?>(null) }
     val vouchersReadState: UiLoadState<List<Voucher>> = when {
         isDefaultFirstPage -> firstPageReadState
@@ -318,8 +301,6 @@ fun VouchersScreenContent(
 
     LaunchedEffect(displayedVouchers, selectedVoucherId, isTablet) {
         if (!isTablet) return@LaunchedEffect
-        // Landscape detail pane stays empty until the user taps a voucher;
-        // only clear a selection that was filtered out.
         if (selectedVoucherId != null && displayedVouchers.none { it.id == selectedVoucherId }) {
             selectedVoucherId = null
         }
@@ -716,8 +697,6 @@ fun VouchersScreenContent(
                 if (showTypePicker) {
                     VoucherTypePickerPane(
                         onTypeSelected = { code ->
-                            // Keep showTypePicker=true (saveable): back from
-                            // the create flow restores the picker pane.
                             navigateToNewVoucherType(code)
                         },
                         onBack = { showTypePicker = false }
@@ -926,8 +905,6 @@ private fun VoucherSelectionToggleRow(
     }
 }
 
-// Flat empty state: a card here added no grouping or interaction — the
-// message itself stays centered (short standalone message, correct use).
 @Composable
 private fun VoucherEmptySearchCard() {
     Column(
@@ -1033,11 +1010,6 @@ private fun LazyListScope.voucherGroupedListItems(
     }
 }
 
-/**
- * Type picker shown in the right pane when the Vouchers header + is tapped
- * in landscape two-pane. Picking a type opens the full-screen create flow
- * (60/40) with that type preselected; from Dashboard it stays full-screen.
- */
 @Composable
 private fun VoucherTypePickerPane(
     onTypeSelected: (String) -> Unit,
@@ -1155,10 +1127,6 @@ private fun VoucherTypePickerPane(
     }
 }
 
-// SimpleDateFormat construction parses the pattern + builds a calendar per
-// call, and the list grouping called this once per voucher. Reuse instances
-// per thread (grouping/renders run on the main thread; thread-local keeps
-// any background caller safe too - SimpleDateFormat is not thread-safe).
 private val headerDayFormatter = ThreadLocal.withInitial {
     SimpleDateFormat("d MMMM", Locale.ENGLISH)
 }
@@ -1179,13 +1147,13 @@ private fun formatChronologicalHeader(
     return when {
         date == today -> "Today"
         date == yesterday -> "Yesterday"
-        date.year == today.year -> headerDayFormatter.get().format(Date(timestamp))
-        else -> headerFullFormatter.get().format(Date(timestamp))
+        date.year == today.year -> headerDayFormatter.get()!!.format(Date(timestamp))
+        else -> headerFullFormatter.get()!!.format(Date(timestamp))
     }
 }
 
 private fun voucherTime(timestamp: Long): String =
-    voucherTimeFormatter.get().format(Date(timestamp)).lowercase()
+    voucherTimeFormatter.get()!!.format(Date(timestamp)).lowercase()
 
 private fun voucherTypeIcon(type: String): ImageVector = when (type) {
     "QUOTATION", "INQUIRY" -> AppIcons.RequestQuote
@@ -1323,8 +1291,6 @@ private fun DashedBadge(text: String) {
     }
 }
 
-// Share and Print render the PDF and act on it directly; PDF opens the
-// invoice preview (Save As / zoom / convert actions live there).
 @Composable
 fun VoucherDetailScreen(
     viewModel: AppViewModel,
@@ -1476,8 +1442,6 @@ fun VoucherDetailScreen(
                 .verticalFadeEdges(detailScroll)
                 .padding(horizontal = 16.dp)
         ) {
-            // Ticket preview (same as the create-flow Review ticket) with
-            // the extra details carried inside it, below the tear line.
             Spacer(modifier = Modifier.height(16.dp))
             val extraDetails = buildList {
                 add("Status" to if (voucher.status == "DRAFT") "Draft" else "Posted")
@@ -1548,9 +1512,6 @@ private fun DetailHeader(
     title: String,
     onBack: () -> Unit
 ) {
-    // Same chrome as the Vouchers/Parties headers: no strip background
-    // (only the back button carries its own circle background), and a
-    // heading-sized title optically centered in the row.
     val isTablet = LocalUseTabletScreens.current
     Box(
         modifier = Modifier
@@ -1634,12 +1595,6 @@ data class VoucherTypeCardData(
     val description: String,
     val icon: ImageVector,
     val accent: Color
-)
-
-data class VoucherTabGroup(
-    val name: String,
-    val icon: ImageVector,
-    val types: List<VoucherTypeCardData>
 )
 
 data class VoucherSortOption(val value: String, val label: String)
@@ -1737,3 +1692,4 @@ val voucherFilterOptions = listOf(
 
 fun voucherFilterLabel(filterOption: String): String =
     voucherFilterOptions.firstOrNull { it.value == filterOption }?.label ?: "All types"
+

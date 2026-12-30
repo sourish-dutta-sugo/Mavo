@@ -133,14 +133,6 @@ import com.mavo.app.ui.verticalFadeEdges
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/**
- * Per-party signed balance (FY opening + ledger movements) keyed strictly by
- * party.id, computed from SQL-grouped ledger totals
- * (GROUP BY accountHead, partyId) instead of every ledger row. Legacy
- * entries with no partyId fall back to the "Party: <name>" head only when
- * that name is unambiguous - a deleted party's entries must not re-attach
- * to a new party sharing the name.
- */
 internal fun computePartyBalancesFromTotals(
     parties: List<Party>,
     totals: List<DashboardLedgerAmount>
@@ -183,10 +175,6 @@ internal fun computePartyBalancesFromSummaries(
     }
 }
 
-/**
- * Dispatcher router for PartiesScreen.
- * Delegates to [PartiesScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartiesScreen(
@@ -202,8 +190,6 @@ fun PartiesScreen(
 
     PartiesScreenContent(
         viewModel = viewModel,
-        // Portrait: single-column list, tap opens detail. Landscape tablet only:
-        // two-pane (list + detail side by side).
         isDesktop = isDesktop && (!isTablet || isLandscapeWindow),
         isTablet = isTablet,
         modifier = modifier,
@@ -251,15 +237,13 @@ fun PartiesScreenContent(
     onNavigateBack: () -> Unit = {}
 ) {
     val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
-    // Balances come from the SQL-grouped totals (already warmed for Home),
-    // never from subscribing to the full-year ledger entry list.
     val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val parties = partySummariesReadState.valueOrEmpty()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     var ledgerDeleteCount by remember { mutableIntStateOf(0) }
 
     val context = LocalContext.current
-    var selectedTypeFilter by remember { mutableStateOf("ALL") } // "ALL", "CUSTOMER", "SUPPLIER"
+    var selectedTypeFilter by remember { mutableStateOf("ALL") }
     var partyLimit by remember(selectedTypeFilter) {
         mutableIntStateOf(AppViewModel.LIST_PAGE_SIZE)
     }
@@ -311,14 +295,9 @@ fun PartiesScreenContent(
         editingPartyId = null
     }
 
-    // Reuse the warmed compact PartySummary list for filtering and totals so tab/filter
-    // switches run in memory with zero SQL flash or duplicate queries.
     val partiesReadState = partySummariesReadState
     val partyContentBlocked = partiesReadState.blocksContent()
 
-    // Computes dynamic balances keyed strictly by party.id (avoids same-name
-    // collisions) from SQL-grouped ledger totals - same result as summing
-    // every ledger row, without loading them all.
     val partyBalances by remember(parties, ledgerTotals) {
         derivedStateOf { computePartyBalancesFromSummaries(parties, ledgerTotals) }
     }
@@ -354,8 +333,6 @@ fun PartiesScreenContent(
     val hasMoreParties = usePagedParties && matchingParties.size > filteredParties.size
 
     var selectedPartyId by remember { mutableStateOf<String?>(null) }
-    // Landscape two-pane master width, adjustable via the divider drag handle
-    // and persisted until dragged again (same formula as Vouchers).
     val partiesConfig = androidx.compose.ui.platform.LocalConfiguration.current
     var masterWidthDp by com.mavo.app.ui.rememberDividerWidth(
         "parties_master",
@@ -445,7 +422,6 @@ fun PartiesScreenContent(
     }
     if (isDesktop) {
         Row(modifier = modifier.fillMaxSize()) {
-            // Master Pane (Parties List)
             Box(modifier = Modifier
                 .width(masterWidthDp.dp)
                 .fillMaxHeight()) {
@@ -520,7 +496,6 @@ fun PartiesScreenContent(
                                 ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Filter Segmented Tabs (compact: list pane is ~350dp wide)
                             SegmentedTabs(
                                 options = listOf("All", "Customer", "Supplier", "Overdue"),
                                 selectedIndex = when (selectedTypeFilter) {
@@ -603,7 +578,6 @@ fun PartiesScreenContent(
                 }
             }
 
-            // Draggable divider between list and detail.
             Box(
                 modifier = Modifier
                     .width(16.dp)
@@ -632,7 +606,6 @@ fun PartiesScreenContent(
                 )
             }
 
-            // Detail Pane
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -757,8 +730,6 @@ fun PartiesScreenContent(
                                 color = AppColors.textPrimary
                             )
                             Spacer(modifier = Modifier.weight(1f))
-                            // Header-line create button is tablet-landscape-only;
-                            // portrait and phone use the shell FAB.
                             if (isTablet && partiesConfig.screenWidthDp > partiesConfig.screenHeightDp) {
                                 com.mavo.app.ui.HeaderCreateButton(
                                     onClick = { showAddPartyForm = true },
@@ -801,7 +772,6 @@ fun PartiesScreenContent(
                             .verticalScroll(partiesMainScroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Filter Buttons Row
                         SegmentedTabs(
                             options = listOf("All", "Customer", "Supplier", "Overdue"),
                             selectedIndex = when (selectedTypeFilter) {
@@ -1088,7 +1058,6 @@ private fun GroupedPartySurface(
                 .heightIn(max = if (isTablet) 504.dp else 440.dp)
                 .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
                 .lazyListScrollbar(partyListState),
-            // Shift clear of the scrollbar thumb while it shows.
             contentPadding = PaddingValues(
                 end = if (partyListScrollable) 16.dp else 0.dp,
                 bottom = 0.dp
@@ -1362,8 +1331,6 @@ private fun PartyFormContent(
                 decorFitsSystemWindows = false
             )
         ) {
-            // Layer 1: Add Party grows out of the tapped create FAB/button
-            // (edit mode opens from a row tap, so it keeps the plain dialog).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1612,10 +1579,6 @@ private fun PartyFormBody(
                                 .clickable { type = code },
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(
-                                // Paired selected tokens, not textPrimary as a
-                                // background: textPrimary flips near-white in
-                                // dark mode, which made the white label land
-                                // on a near-white pill (invisible).
                                 containerColor = if (isSelected) ThemeColors.chipSelectedBg else AppColors.cardBg
                             ),
                             border = BorderStroke(
@@ -2102,8 +2065,6 @@ private fun PartyFormBody(
                 }
             }
 
-            // No shadow line: the scroll bottom fade above must melt into
-            // this bar (same screenBg), not stop at a hard shadow edge.
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = AppColors.screenBg,
@@ -2161,7 +2122,6 @@ private fun PartyFormBody(
     }
 }
 
-// Party Detailed General Ledger Statement/Reminder screen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PartyActionButton(
@@ -2225,7 +2185,6 @@ fun PartyDetailScreenContent(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            // Party name dead-centered in the header row (back button left).
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2284,9 +2243,6 @@ fun PartyDetailScreenContent(
             var headerVisible by remember { mutableStateOf(!com.mavo.app.ui.MotionSettings.immersive) }
             LaunchedEffect(Unit) { headerVisible = true }
 
-            // This party's statement rows only, queried by partyId (renamed
-            // parties keep history); legacy "Party: <name>" head included only
-            // when the name is unambiguous ("" matches nothing otherwise).
             val detailScope = rememberCoroutineScope()
             val legacyHead =
                 if (parties.count { it.name == pName } == 1) "Party: $pName" else ""
@@ -2301,7 +2257,7 @@ fun PartyDetailScreenContent(
                 matchedEntries.map { entry ->
                     current += (entry.debit - entry.credit)
                     LedgerStatementRow(entry, current)
-                }.reversed() // descending date view
+                }.reversed()
             }
 
             val finalOutstanding = statementRows.firstOrNull()?.runningBalance ?: runningBalance
@@ -2315,7 +2271,6 @@ fun PartyDetailScreenContent(
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Party Details Box
                 AnimatedVisibility(
                     visible = headerVisible,
                     enter = scaleIn(
@@ -2346,8 +2301,6 @@ fun PartyDetailScreenContent(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                // Contact rows: icon + value only (no text labels,
-                                // no dividers), one row per detail that exists.
                                 if (p.phone.isNotBlank()) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
@@ -2453,10 +2406,6 @@ fun PartyDetailScreenContent(
                                     }
                                 }
                             }
-                            // Overlay edit only when phone exists: Edit then
-                            // sits in the action row instead (see below), so
-                            // a details-less party (balance box only) has no
-                            // edit icon overlapping the balance amount.
                             if (p.phone.isNotBlank()) {
                                 PartyActionButton(
                                     icon = AppIcons.Edit,
@@ -2476,8 +2425,6 @@ fun PartyDetailScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // No phone saved: no Call button — Edit takes its place
-                    // in the row instead of overlaying the details card.
                     if (p.phone.isNotBlank()) {
                         PartyActionButton(
                             icon = AppIcons.Phone,
@@ -2609,7 +2556,6 @@ fun PartyDetailScreenContent(
 
                 val tableFontSize = if (isTablet) 16.sp else 13.sp
 
-                // Statement Header
                 Text(
                     "LEDGER STATEMENT",
                     fontWeight = FontWeight.Bold,
@@ -2617,7 +2563,6 @@ fun PartyDetailScreenContent(
                     color = AppColors.textPrimary
                 )
 
-                // Sub-statement Table Grid
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()

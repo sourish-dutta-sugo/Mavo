@@ -13,7 +13,6 @@ import com.mavo.app.data.ReceiptAllocation
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.ui.isSqliteFile
-import com.mavo.app.ui.isZipFile
 import com.mavo.app.ui.validateBackupDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -454,14 +453,8 @@ class AuditRoomRepositoryTests {
             writeText("this is not a database at all, just text")
         }
         assertFalse(isSqliteFile(text))
-        assertFalse(isZipFile(text))
         assertFalse(validateBackupDatabase(text))
 
-        val zip = File.createTempFile("backup", ".zip").apply {
-            writeBytes(byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4, 1, 2, 3, 4))
-        }
-        assertTrue(isZipFile(zip))
-        assertFalse(isSqliteFile(zip))
     }
 
     @Test
@@ -575,3 +568,5 @@ class AuditRoomRepositoryTests {
         }
     }
 }
+
+

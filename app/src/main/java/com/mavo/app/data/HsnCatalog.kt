@@ -160,50 +160,6 @@ object HsnLookup {
             }
     }
 
-    /**
-     * Single-pass O(N) lookup.
-     * - Avoids Sequence/Map/Filter/Sorting allocations (e.g., intermediate Pair objects, Sequence wrappers,
-     *   iterator instances, and sorted copy arrays/lists), resulting in zero extra garbage per keystroke lookup.
-     * - Implements an O(1) early exit if an exact match (score 0) is found during iteration.
-     */
-    fun suggest(keyword: String, products: List<Product>): HsnResult? {
-        val query = keyword.trim()
-        if (query.length < 2) return null
-
-        val normalizedQuery = query.lowercase()
-        var bestProduct: Product? = null
-        var bestScore = 3 // We only care about scores 0, 1, 2
-
-        for (i in 0 until products.size) {
-            val product = products[i]
-            if (product.hsnCode.isBlank()) continue
-
-            val normalizedName = product.name.trim().lowercase()
-            val score = when {
-                normalizedName == normalizedQuery -> 0
-                normalizedName.startsWith(normalizedQuery) -> 1
-                normalizedQuery in normalizedName -> 2
-                else -> 3
-            }
-
-            if (score < bestScore) {
-                bestScore = score
-                bestProduct = product
-                if (bestScore == 0) {
-                    break // exact match found
-                }
-            }
-        }
-
-        if (bestProduct != null) {
-            return HsnResult(
-                hsnCode = bestProduct.hsnCode,
-                description = bestProduct.name
-            )
-        }
-
-        return search(query).firstOrNull()
-    }
 }
 
 fun filterDecimalInput(input: String): String {
@@ -220,3 +176,4 @@ fun filterDecimalInput(input: String): String {
 }
 
 fun filterHsnInput(input: String): String = input.filter { it.isDigit() }
+

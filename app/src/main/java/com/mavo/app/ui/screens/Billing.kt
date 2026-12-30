@@ -105,7 +105,6 @@ fun BillingScreen(
     var search by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    // Use the app-provided (real) window size class.
     val widthSizeClass = LocalAppWindowSizeClass.current
 
     val filteredProducts = remember(products, selectedUnitFilter, search) {
@@ -213,7 +212,6 @@ fun BillingScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Customer Type & Party Selection Section
             ElevatedCard(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.elevatedCardColors(containerColor = theme.backgroundSecondary),
@@ -311,12 +309,10 @@ fun BillingScreen(
                 }
             }
 
-            // Products Grid vs Cart Summary
             ResponsivePaneLayout(
                 widthSizeClass = widthSizeClass,
                 modifier = Modifier.weight(1f),
                 productContent = {
-                    // Product Selection Column
                     val productPickerScroll = rememberScrollState()
                     Column(
                         modifier = Modifier
@@ -363,7 +359,6 @@ fun BillingScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Unit Filter Chips
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -398,7 +393,6 @@ fun BillingScreen(
                                 modifier = Modifier.padding(vertical = 16.dp)
                             )
                         } else {
-                            // Products list
                             filteredProducts.forEach { product ->
                                 ElevatedCard(
                                     shape = RoundedCornerShape(16.dp),
@@ -472,7 +466,6 @@ fun BillingScreen(
                 },
                 cartContent = {
 
-                    // Cart & Payment Column
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -518,7 +511,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Cart Items List
                         val cartListState = rememberLazyListState()
                         LazyColumn(
                             state = cartListState,
@@ -620,7 +612,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Payment Mode Selector
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -666,7 +657,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Total Amount Display
                         ElevatedCard(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.elevatedCardColors(
@@ -705,7 +695,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Final Submit Button
                         Button(
                             enabled = !isSaving,
                             onClick = {

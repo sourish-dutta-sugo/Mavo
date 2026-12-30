@@ -177,9 +177,6 @@ fun SplashScreen(
     }
 }
 
-/**
- * First-run flow: onboarding quick notes -> basic setup -> location -> tax/bank.
- */
 @Composable
 fun FirstRunFlow(
     viewModel: AppViewModel,
@@ -244,7 +241,7 @@ private fun OnboardingNotesScreen(
     modifier: Modifier = Modifier
 ) {
     var agreementsAccepted by rememberSaveable { mutableStateOf(false) }
-    var readingDoc by rememberSaveable { mutableStateOf<String?>(null) } // "terms" or "privacy"
+    var readingDoc by rememberSaveable { mutableStateOf<String?>(null) }
 
     val allAccepted = agreementsAccepted
 
@@ -299,7 +296,6 @@ private fun OnboardingNotesScreen(
     val pagerState = rememberPagerState(pageCount = { notes.size })
     val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
 
-    // Smooth auto scroll sideways (pauses while user is interacting)
     LaunchedEffect(pagerState, isPagerDragged) {
         while (!isPagerDragged) {
             delay(2500)
@@ -324,7 +320,6 @@ private fun OnboardingNotesScreen(
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Carousel dots only, at the top-right corner above the pager
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.CenterEnd
@@ -332,7 +327,6 @@ private fun OnboardingNotesScreen(
                 OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
             }
 
-            // HorizontalPager for smooth sideways liquid scrolling of quick notes
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -380,7 +374,6 @@ private fun OnboardingNotesScreen(
                 }
             }
 
-            // Universal T&C and Privacy Policy agreement
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -431,7 +424,6 @@ private fun OnboardingNotesScreen(
                 }
             }
 
-            // Enlarged Continue button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -499,12 +491,6 @@ private fun OnboardingDots(
     }
 }
 
-/**
- * State shared by every setup step - one object, so stepping Back never drops
- * what the user already typed.
- * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
- * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
- */
 data class SetupDraft(
     val businessName: String = "",
     val ownerName: String = "",
@@ -558,7 +544,6 @@ typealias DraftUpdate = (transform: (SetupDraft) -> SetupDraft) -> Unit
 internal val BUSINESS_TYPES = listOf("Manufacturer", "Wholesaler", "Retailer")
 internal val SELLING_TYPES = listOf("Products", "Services")
 
-/** Row of fields on tablets (side-by-side), stacked on phones vertically. */
 @Composable
 private fun AdaptivePair(
     isTablet: Boolean,
@@ -606,9 +591,6 @@ private fun ChoiceRow(
                     onClick = { onSelect(option) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(1.dp, AppColors.border),
-                    // Selected segment gets the dark chip fill + white bold
-                    // text (same tokens as SegmentedTabs) so the choice is
-                    // obvious by contrast alone, never by hue.
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = ThemeColors.chipSelectedBg,
                         activeContentColor = ThemeColors.chipSelectedContent,
@@ -1150,10 +1132,6 @@ fun SetupTaxBankScreen(
     var showBankBranch by rememberSaveable { mutableStateOf(draft.bankBranch.isNotBlank()) }
     var showPan by rememberSaveable { mutableStateOf(draft.pan.isNotBlank()) }
 
-    // Finish-setup choices: Start (clean) / Test Data (sample) save the profile
-    // and enter the dashboard; Import first picks and imports the user's own
-    // CSV/Excel file, then saves — saving first would end setup and dispose
-    // this screen (and its file picker) before the import could run.
     val finishScope = rememberCoroutineScope()
     fun finishWith(loadSampleData: Boolean) {
         if (isSaving) return
@@ -1197,8 +1175,6 @@ fun SetupTaxBankScreen(
                     }
                     importProgress = null
                     importing = false
-                    // Same completion dialog as Settings; dismissing it (Done
-                    // or tapping outside) continues into the dashboard below.
                     importSummary = summary
                 } catch (e: Exception) {
                     importProgress = null
@@ -1242,9 +1218,7 @@ fun SetupTaxBankScreen(
             else -> null
         }
     ) {
-        // Bank Details first
         SetupCard {
-            // Bank Name first (open text field)
             MavoTextField(
                 value = draft.bankName,
                 onValueChange = { updateDraft { d -> d.copy(bankName = it) } },
@@ -1252,7 +1226,6 @@ fun SetupTaxBankScreen(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
 
-            // Optional Account Number
             if (showAccountNo || draft.accountNo.isNotBlank()) {
                 MavoTextField(
                     value = draft.accountNo,
@@ -1307,7 +1280,6 @@ fun SetupTaxBankScreen(
                 }
             }
 
-            // Optional IFSC Code
             if (showIfsc || draft.ifsc.isNotBlank()) {
                 MavoTextField(
                     value = draft.ifsc,
@@ -1383,7 +1355,6 @@ fun SetupTaxBankScreen(
                 Text(text = ifscMessage, color = AppColors.textPrimary, fontSize = 13.sp)
             }
 
-            // Optional Bank Branch
             if (showBankBranch || draft.bankBranch.isNotBlank()) {
                 MavoTextField(
                     value = draft.bankBranch,
@@ -1428,11 +1399,9 @@ fun SetupTaxBankScreen(
             }
         }
 
-        // GSTIN/PAN second (if GST enabled), its own group below the bank fields
         if (draft.gstEnabled) {
             Spacer(modifier = Modifier.height(16.dp))
             SetupCard {
-                // GSTIN remains open
                 MavoTextField(
                     value = draft.gstin,
                     onValueChange = { input ->
@@ -1487,7 +1456,6 @@ fun SetupTaxBankScreen(
                     }
                 )
 
-                // Optional PAN
                 if (showPan || draft.pan.isNotBlank()) {
                     MavoTextField(
                         value = draft.pan,
@@ -1532,9 +1500,6 @@ fun SetupTaxBankScreen(
                 }
             }
         }
-        // GST-off note: clearly separated from the bank fields above it and
-        // centred in the empty area where GSTIN/PAN would have been —
-        // caution icon on top, explanation centred under it.
         if (!draft.gstEnabled) {
             Box(
                 modifier = Modifier
@@ -1604,17 +1569,11 @@ fun SetupTaxBankScreen(
                 }
             },
             confirmButton = {
-                // One row, one centre line, right-aligned cluster:
-                // "!" immediately left of Import, then Start.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Hidden test-data entry: black outlined circle with "!",
-                    // same line just left of Import and a touch lower.
-                    // Black (like Import), not red, so it doesn't shout
-                    // "touch me" — it's a quiet testing entry point.
                     Box(
                         modifier = Modifier
                             .padding(top = 8.dp, end = 8.dp)
@@ -1682,7 +1641,6 @@ enum class SetupStep {
     Onboarding1, Onboarding2, Terms, Permission, Basic, Location, TaxBank
 }
 
-/** Fields a given wizard step refuses to advance without. */
 fun missingFieldsFor(
     step: SetupStep,
     businessName: String,
@@ -1791,8 +1749,6 @@ private suspend fun reverseGeocodeStateInfo(
             .getFromLocation(latitude, longitude, 5)
             .orEmpty()
 
-        // ponytail: geocoder postalCode is town-level approximate (may be a neighbouring town's pin);
-        // upgrade path = cross-check via fetchPinLookup, which already runs on the prefilled pin in SetupLocationScreen
         addresses.firstNotNullOfOrNull { address ->
             val stateInfo = sequenceOf(
                 address.adminArea,
@@ -1819,12 +1775,6 @@ suspend fun detectGstStateInfoFromLocation(context: Context): DetectedLocation? 
     return reverseGeocodeStateInfo(context, location.latitude, location.longitude)
 }
 
-/**
- * Single source of truth for the Terms & Conditions and Privacy Policy
- * texts. Used by both the onboarding agreement screen (FirstRunFlow) and
- * the About Mavo screen popups, so updating the wording in one place
- * updates it everywhere.
- */
 object LegalTexts {
     const val TERMS =
         "Effective Date: December 2026\n\n" +

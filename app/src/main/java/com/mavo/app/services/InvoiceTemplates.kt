@@ -17,16 +17,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Enum defining all document types supported by Mavo.
- * Each document type maps to a specific voucher type and has its own template.
- */
 enum class DocumentType(
     val displayName: String,
     val prefix: String,
     val voucherType: String
 ) {
-    // Outbound Documents (issued by my business)
     TAX_INVOICE("TAX INVOICE", "SAL", "SALE"),
     QUOTATION("QUOTATION", "QUO", "QUOTATION"),
     PRO_FORMA_INVOICE("PRO FORMA INVOICE", "PFI", "PROFORMA"),
@@ -34,7 +29,6 @@ enum class DocumentType(
     DELIVERY_CHALLAN("DELIVERY CHALLAN", "DC", "DELIVERY_CHALLAN"),
     CREDIT_NOTE("CREDIT NOTE", "CRN", "CREDIT_NOTE"),
 
-    // Inbound Documents (received from supplier) - Not implemented yet
     PURCHASE_INVOICE("PURCHASE INVOICE", "PUR", "PURCHASE"),
     PURCHASE_ORDER("PURCHASE ORDER", "POR", "PURCHASE_ORDER"),
     GOODS_RECEIPT_NOTE("GOODS RECEIPT NOTE", "GRN", "GOODS_RECEIPT_NOTE"),
@@ -42,7 +36,6 @@ enum class DocumentType(
     PURCHASE_RETURN("PURCHASE RETURN", "PRN", "PURCHASE_RETURN"),
     SALES_RETURN("SALES RETURN", "SRN", "SALE_RETURN"),
 
-    // Internal Documents - Not implemented yet
     RECEIPT("RECEIPT", "RCP", "RECEIPT"),
     PAYMENT("PAYMENT", "PMT", "PAYMENT"),
     JOURNAL("JOURNAL", "JNL", "JOURNAL"),
@@ -59,38 +52,16 @@ enum class DocumentType(
         private val voucherTypeToDocumentType: Map<String, DocumentType> =
             entries.associateBy { it.voucherType }
 
-        /**
-         * Resolve a DocumentType from a voucher type string.
-         * Falls back to TAX_INVOICE if the voucher type is not recognized.
-         */
         fun fromVoucherType(voucherType: String): DocumentType {
             return voucherTypeToDocumentType[voucherType] ?: TAX_INVOICE
         }
     }
 }
 
-/**
- * Interface for document-specific generators.
- * Each document type (Tax Invoice, Quotation, etc.) implements this interface
- * to provide its own HTML template and file naming convention.
- */
 interface DocumentGenerator {
 
-    /**
-     * The document type this generator handles.
-     */
     val documentType: DocumentType
 
-    /**
-     * Generate HTML for the document.
-     *
-     * @param voucher The voucher data
-     * @param items List of voucher items
-     * @param business Business profile information
-     * @param party Customer/supplier party information
-     * @param extras Additional voucher render extras
-     * @return Complete HTML string for the document
-     */
     fun generateHtml(
         voucher: Voucher,
         items: List<VoucherItem>,
@@ -99,40 +70,19 @@ interface DocumentGenerator {
         extras: InvoiceGenerator.VoucherRenderExtras = InvoiceGenerator.VoucherRenderExtras()
     ): String
 
-    /**
-     * Generate the export file name for the document.
-     *
-     * @param voucher The voucher data
-     * @param financialYearCode The financial year code
-     * @return File name without .pdf extension
-     */
     fun getExportFileName(voucher: Voucher, financialYearCode: String): String {
         val sequence = voucher.voucherNo.substringAfterLast('/').padStart(5, '0')
         val yearCode = financialYearCode.replace("/", "-")
         return "${documentType.prefix}-$yearCode-$sequence"
     }
 
-    /**
-     * Get the display title for the document.
-     *
-     * @param voucher The voucher data
-     * @param business Business profile information
-     * @return The document title to display
-     */
     fun getDocumentTitle(voucher: Voucher, business: BusinessProfile): String {
         return documentType.displayName
     }
 }
 
-/**
- * Shared HTML components for document templates.
- * These components are reused across different document types.
- */
 object DocumentHtmlComponents {
 
-    /**
-     * Escape HTML special characters.
-     */
     fun escapeHtml(value: String): String {
         return value.replace("&", "&amp;")
             .replace("<", "&lt;")
@@ -141,35 +91,21 @@ object DocumentHtmlComponents {
             .replace("'", "&#39;")
     }
 
-    /**
-     * Format a number as currency.
-     */
     fun formatMoney(value: Double): String {
-        // DecimalFormat is not thread-safe; create one per call. US symbols
-        // keep the decimal point fixed regardless of device locale.
         return DecimalFormat(
             "#,##0.00",
             java.text.DecimalFormatSymbols(Locale.US)
         ).format(value)
     }
 
-    /**
-     * Format quantity with 3 decimal places.
-     */
     fun formatQty(value: Double): String {
         return String.format(Locale.ENGLISH, "%.3f", value)
     }
 
-    /**
-     * Convert file path to file URL for WebView.
-     */
     fun toFileUrl(path: String): String {
         return if (path.startsWith("/")) "file://$path" else "file:///$path"
     }
 
-    /**
-     * Build the business header box with optional logo.
-     */
     fun buildBusinessHeader(
         business: BusinessProfile,
         showLogo: Boolean,
@@ -228,9 +164,6 @@ object DocumentHtmlComponents {
         }
     }
 
-    /**
-     * Build the party block (To: / Consignee:).
-     */
     fun buildPartySection(
         party: Party?,
         label: String = "To:",
@@ -258,9 +191,6 @@ object DocumentHtmlComponents {
         }
     }
 
-    /**
-     * Build the terms and conditions block.
-     */
     fun buildTermsLines(rawTerms: String): String =
         rawTerms.lines()
             .map { it.trim() }
@@ -286,10 +216,6 @@ object DocumentHtmlComponents {
         """.trimIndent()
     }
 
-    /**
-     * Base CSS shared by every generated A4 document. Document-specific rules
-     * (title, tables, signatures) stay in each generator.
-     */
     fun buildBaseStyles(): String = """
         * { margin:0; padding:0; box-sizing:border-box; }
         body { font-family:Arial,Helvetica,sans-serif; font-size:11px; color:#111; background:#fff; }
@@ -319,60 +245,11 @@ object DocumentHtmlComponents {
         }
     """.trimIndent()
 
-    /**
-     * Build a continuation page header for multi-page documents.
-     * Shows business name, document title, and document number.
-     */
-    fun buildContinuationHeader(
-        businessName: String,
-        documentTitle: String,
-        documentNumber: String
-    ): String {
-        return """
-        <div class='continuation-header'>
-            <table style='width:100%;border-collapse:collapse;'>
-                <tr>
-                    <td style='border:none;padding:2px 0;width:40%;'><strong>${
-            escapeHtml(
-                businessName
-            )
-        }</strong></td>
-                    <td style='border:none;padding:2px 0;width:30%;text-align:center;'>${
-            escapeHtml(
-                documentTitle
-            )
-        }</td>
-                    <td style='border:none;padding:2px 0;width:30%;text-align:right;'>${
-            escapeHtml(
-                documentNumber
-            )
-        }</td>
-                </tr>
-            </table>
-        </div>
-        """.trimIndent()
-    }
-
-    /**
-     * Build page number display.
-     */
-    fun buildPageNumber(currentPage: Int, totalPages: Int): String {
-        return if (totalPages > 1) {
-            "<div class='page-number'>Page $currentPage of $totalPages</div>"
-        } else {
-            ""
-        }
-    }
 }
 
-/**
- * Registry for document generators.
- * Provides access to the appropriate generator for each document type.
- */
 object DocumentGeneratorRegistry {
 
     private val generators: Map<DocumentType, DocumentGenerator> = mapOf(
-        // Outbound documents (implemented)
         DocumentType.TAX_INVOICE to TaxInvoiceGenerator(),
         DocumentType.QUOTATION to QuotationGenerator(),
         DocumentType.PRO_FORMA_INVOICE to ProFormaInvoiceGenerator(),
@@ -380,61 +257,19 @@ object DocumentGeneratorRegistry {
         DocumentType.DELIVERY_CHALLAN to DeliveryChallanGenerator(),
         DocumentType.CREDIT_NOTE to CreditNoteGenerator()
 
-        // Inbound documents - to be implemented later
-        // DocumentType.PURCHASE_INVOICE to PurchaseInvoiceGenerator(),
-        // DocumentType.PURCHASE_ORDER to PurchaseOrderGenerator(),
-        // DocumentType.GOODS_RECEIPT_NOTE to GoodsReceiptNoteGenerator(),
-        // DocumentType.DEBIT_NOTE to DebitNoteGenerator(),
-        // DocumentType.PURCHASE_RETURN to PurchaseReturnGenerator(),
-        // DocumentType.SALES_RETURN to SalesReturnGenerator(),
 
-        // Internal documents - to be implemented later
-        // DocumentType.RECEIPT to ReceiptGenerator(),
-        // DocumentType.PAYMENT to PaymentGenerator(),
-        // DocumentType.JOURNAL to JournalGenerator(),
-        // DocumentType.MATERIAL_TRANSFER_NOTE to MaterialNoteGenerator(),
-        // DocumentType.REJECTION_NOTE to RejectionNoteGenerator(),
-        // DocumentType.PETTY_CASH to PettyCashGenerator(),
-        // DocumentType.INCOME to IncomeGenerator(),
-        // DocumentType.EXPENSE to ExpenseGenerator(),
-        // DocumentType.BILLS_RECEIVABLE to BillsReceivableGenerator(),
-        // DocumentType.BILLS_PAYABLE to BillsPayableGenerator(),
-        // DocumentType.REQUEST_FOR_QUOTATION to InquiryGenerator()
     )
 
-    /**
-     * Get the generator for a specific document type.
-     *
-     * @param documentType The document type to get generator for
-     * @return The DocumentGenerator for the specified type
-     * @throws IllegalArgumentException if no generator is registered for the type
-     */
     fun getGenerator(documentType: DocumentType): DocumentGenerator {
         return generators[documentType]
             ?: throw IllegalArgumentException("No generator registered for document type: $documentType")
     }
 
-    /**
-     * Check if a generator is registered for the given document type.
-     */
     fun hasGenerator(documentType: DocumentType): Boolean {
         return generators.containsKey(documentType)
     }
 }
 
-/**
- * Generator for Credit Note documents.
- *
- * Reference design characteristics:
- * - Large "CREDIT NOTE" title at top in bordered box
- * - "Issued under Section 34 of CGST Act, 2017" subtitle
- * - Business header with logo and address
- * - Credit Note No. and Date on right side
- * - Original Tax Invoice No. and Date below
- * - Item table with: Reason for issuance, Description of Goods/Services, Original Taxable Value, Revised Taxable Value, Difference (CGST, SGST)
- * - Totals section with CGST, SGST, Total Credit
- * - Authorized Signature at bottom
- */
 class CreditNoteGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.CREDIT_NOTE
@@ -453,7 +288,6 @@ class CreditNoteGenerator : DocumentGenerator {
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
                 && java.io.File(business.signaturePath).exists()
 
-        // Calculate totals
         val totalTaxableAmount =
             items.sumOf { it.taxableAmount }.takeIf { it != 0.0 } ?: voucher.taxableAmount
         val totalCgst = items.sumOf { it.cgstAmount }.takeIf { it != 0.0 } ?: voucher.cgst
@@ -462,7 +296,6 @@ class CreditNoteGenerator : DocumentGenerator {
         val isInterstate = voucher.isIgst || totalIgst > 0.0
         val totalCredit = voucher.netAmount
 
-        // Build item rows
         val itemRows = items.mapIndexed { _, item ->
             val taxColumns = if (isInterstate) {
                 "<td class='right'>${formatMoney(item.igstAmount)}</td>"
@@ -485,17 +318,14 @@ class CreditNoteGenerator : DocumentGenerator {
             """.trimIndent()
         }.joinToString("\n")
 
-        // Build business header
         val businessHeaderHtml = buildBusinessHeader(business, showLogo)
 
-        // Signature html
         val signatureHtml = if (showSignature) {
             "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
 
-        // Get original invoice reference from extras
         val originalInvoiceRef =
             extras.referenceNo.ifBlank { extras.otherReferences.ifBlank { "" } }
         val originalInvoiceBlock = if (originalInvoiceRef.isNotBlank()) {
@@ -664,20 +494,6 @@ class CreditNoteGenerator : DocumentGenerator {
 
 }
 
-/**
- * Generator for Delivery Challan documents.
- *
- * Reference design characteristics:
- * - Large "DELIVERY CHALLAN" title at top in bordered box
- * - Business header with logo and address
- * - "DELIVERY CHALLAN" subtitle
- * - "Issued under Rule 55 of CGST Rules, 2017"
- * - "THIS IS NOT A TAX INVOICE" notice
- * - Challan No., Date, Consignee, Vehicle No., GSTIN, Place of Supply
- * - Item table with: Description of Goods, HSN Code, Quantity, UOM
- * - Purpose of Supply checkboxes (Sale, Job Work, Own Use, etc.)
- * - Consignor Signature and Received in good condition by Signature sections
- */
 class DeliveryChallanGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.DELIVERY_CHALLAN
@@ -696,7 +512,6 @@ class DeliveryChallanGenerator : DocumentGenerator {
         val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
                 && java.io.File(business.signaturePath).exists()
 
-        // Build item rows
         val itemRows = items.mapIndexed { index, item ->
             """
             <tbody class='no-break-inside'>
@@ -710,13 +525,10 @@ class DeliveryChallanGenerator : DocumentGenerator {
             """.trimIndent()
         }.joinToString("\n")
 
-        // Build business header
         val businessHeaderHtml = buildBusinessHeader(business, showLogo, inlineName = true)
 
-        // Build consignee section
         val consigneeHtml = buildPartySection(party, label = "Consignee:", emptyText = "N/A")
 
-        // Signature html
         val signatureHtml = if (showSignature) {
             "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
@@ -837,13 +649,6 @@ class DeliveryChallanGenerator : DocumentGenerator {
 
 }
 
-/**
- * Generator for Pro Forma Invoice documents.
- *
- * Reference design characteristics (bordered title, business header, items table,
- * terms, signature) are shared with [QuotationGenerator] via [quotationFamilyHtml];
- * "THIS IS NOT A TAX INVOICE" notice box (no Valid Until row).
- */
 class ProFormaInvoiceGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.PRO_FORMA_INVOICE
@@ -866,19 +671,6 @@ class ProFormaInvoiceGenerator : DocumentGenerator {
     )
 }
 
-/**
- * Generator for Quotation documents.
- *
- * Reference design characteristics:
- * - Large "QUOTATION" title at top in bordered box
- * - Business header with logo and address
- * - To: (customer details) on left
- * - Date, Quotation Number, Valid Until on right
- * - Item table with: No., Item Description, Qty, Unit Price, Total
- * - Sub-Total, CGST, SGST, Grand Total
- * - Terms & Conditions section
- * - Authorized Signature at bottom right
- */
 class QuotationGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.QUOTATION
@@ -901,13 +693,6 @@ class QuotationGenerator : DocumentGenerator {
     )
 }
 
-/**
- * Shared body for the Quotation / Pro Forma Invoice family: same layout, with
- * per-document title, tax labels, optional notice box and Valid-Until row.
- *
- * `taxLabelPrefix` ("Estimated ") is prepended to CGST/IGST labels;
- * `validUntil` blank renders "-" but null removes the row.
- */
 internal fun quotationFamilyHtml(
     voucher: Voucher,
     items: List<VoucherItem>,
@@ -924,14 +709,12 @@ internal fun quotationFamilyHtml(
     val showSignature = business.showSignature && !business.signaturePath.isNullOrBlank()
             && java.io.File(business.signaturePath).exists()
 
-    // Calculate totals
     val totalTaxableAmount = items.sumOf { it.taxableAmount }
     val totalCgst = items.sumOf { it.cgstAmount }
     val totalSgst = items.sumOf { it.sgstAmount }
     val totalIgst = items.sumOf { it.igstAmount }
     val grandTotal = totalTaxableAmount + totalCgst + totalSgst + totalIgst
 
-    // Build item rows
     val itemRows = items.mapIndexed { index, item ->
         val total = item.taxableAmount + item.cgstAmount + item.sgstAmount + item.igstAmount
         """
@@ -947,16 +730,12 @@ internal fun quotationFamilyHtml(
         """.trimIndent()
     }.joinToString("\n")
 
-    // Build business header
     val businessHeaderHtml = buildBusinessHeader(business, showLogo)
 
-    // Build party section
     val partyHtml = buildPartySection(party)
 
-    // Build terms section
     val termsHtml = buildTermsSection(business.termsAndConditions)
 
-    // Signature html
     val signatureHtml = if (showSignature) {
         "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
     } else {
@@ -1100,21 +879,6 @@ internal fun quotationFamilyHtml(
     """.trimIndent()
 }
 
-/**
- * Generator for Sales Order documents.
- *
- * Reference design characteristics:
- * - Large "SALES ORDER" title at top in bordered box
- * - Business header with logo and address
- * - To: (customer details) on left
- * - Order Number, Date, Customer PO Number on right
- * - "Confirm this order your order." text
- * - Item table with: No., Item Description, Qty, Ordered, Total
- * - Sub-Total at bottom
- * - "To accept this signature's order." text
- * - Buyer signature line on left
- * - Authorized Signature (Business Name) at bottom right
- */
 class SalesOrderGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.SALES_ORDER
@@ -1131,10 +895,8 @@ class SalesOrderGenerator : DocumentGenerator {
         val showLogo = business.showLogo && !business.logoPath.isNullOrBlank()
                 && java.io.File(business.logoPath).exists()
 
-        // Calculate totals
         val grandTotal = items.sumOf { it.totalAmount }
 
-        // Build item rows
         val itemRows = items.mapIndexed { index, item ->
             """
             <tbody class='no-break-inside'>
@@ -1149,10 +911,8 @@ class SalesOrderGenerator : DocumentGenerator {
             """.trimIndent()
         }.joinToString("\n")
 
-        // Build business header
         val businessHeaderHtml = buildBusinessHeader(business, showLogo)
 
-        // Build party section
         val partyHtml = buildPartySection(party)
 
         return """
@@ -1249,22 +1009,6 @@ class SalesOrderGenerator : DocumentGenerator {
 
 }
 
-/**
- * Generator for Tax Invoice / Sales Invoice documents.
- *
- * Reference design characteristics:
- * - Large "TAX INVOICE" or "SALES INVOICE" title at top
- * - Business header with logo and address in bordered box
- * - Seller and Buyer information blocks
- * - Invoice number and date
- * - Item table with full details (Description, HSN, Qty, Unit, Rate, Taxable Amount)
- * - GST breakup table (CGST/SGST or IGST)
- * - Amount in words
- * - Balance snapshot for credit/part payment
- * - Bank details for payment
- * - Terms and conditions
- * - Authorized signature with optional signature image
- */
 class TaxInvoiceGenerator : DocumentGenerator {
 
     override val documentType = DocumentType.TAX_INVOICE
@@ -1289,11 +1033,9 @@ class TaxInvoiceGenerator : DocumentGenerator {
 
         val dateStr = SimpleDateFormat("dd-MMM-yy", Locale.ENGLISH).format(Date(voucher.date))
 
-        // Calculate totals
         val totalQuantity = items.sumOf { it.qty }
         val totalTaxAmount = voucher.cgst + voucher.sgst + voucher.igst
 
-        // Build item rows
         val itemRows = items.mapIndexed { index, item ->
             """
             <tbody class='no-break-inside'>
@@ -1310,7 +1052,6 @@ class TaxInvoiceGenerator : DocumentGenerator {
             """.trimIndent()
         }.joinToString("\n")
 
-        // Build GST rows
         val gstRows = buildString {
             if (voucher.cgst > 0.0 && isIntrastate) {
                 append(
@@ -1341,34 +1082,26 @@ class TaxInvoiceGenerator : DocumentGenerator {
             }
         }
 
-        // Build tax summary table
         val taxSummaryHtml = buildTaxSummaryHtml(items, voucher, isIntrastate)
 
-        // Build balance snapshot
         val balanceHtml = buildBalanceSnapshotHtml(voucher, extras)
 
-        // Build seller block
         val sellerHtml = buildSellerBlock(business, showLogo)
 
-        // Build buyer block
         val buyerHtml = buildBuyerBlock(party, business)
 
-        // Build transport details
         val transportHtml = buildTransportDetails(voucher, business)
 
-        // Build declaration/terms
         val declarationHtml = DocumentHtmlComponents.buildTermsLines(
             business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS }
         )
 
-        // Signature html
         val signatureHtml = if (showSignature) {
             "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
 
-        // Amount in words
         val amountInWords = InvoiceGenerator.amountInWords(voucher.netAmount)
         val taxAmountInWords = InvoiceGenerator.amountInWords(totalTaxAmount)
 
@@ -1596,7 +1329,6 @@ class TaxInvoiceGenerator : DocumentGenerator {
             }
             append(transportLines.joinToString("<br/>").ifBlank { "-" })
 
-            // Bank details
             if (business.bankName.isNotBlank()) {
                 append("<div style='height:8px;'></div>")
                 append("<div><strong>Seller's bank details</strong></div>")
@@ -1656,7 +1388,6 @@ class TaxInvoiceGenerator : DocumentGenerator {
         voucher: Voucher,
         isIntrastate: Boolean
     ): String {
-        // Group items by HSN and GST rate
         data class TaxSummaryRow(
             val hsnCode: String,
             val gstRate: Double,
@@ -1832,3 +1563,4 @@ class TaxInvoiceGenerator : DocumentGenerator {
         else String.format(Locale.ENGLISH, "%.2f%%", value)
     }
 }
+

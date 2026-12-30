@@ -132,10 +132,6 @@ import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * Dispatcher router for SettingsScreen.
- * Delegates to [SettingsScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -159,10 +155,6 @@ fun SettingsScreen(
     )
 }
 
-/**
- * Unified Android screen view for Settings (phone and tablet).
- * Supports single-column navigation on phones/portrait and resizable two-pane split when [isDesktop] is true.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreenContent(
@@ -184,8 +176,6 @@ fun SettingsScreenContent(
     var ledgerState by remember { mutableStateOf(viewModel.ledgerEntriesUiState.value) }
     var ledgerAccountsState by remember { mutableStateOf(viewModel.ledgerAccountsUiState.value) }
 
-    // Settings menu and profile pages do not need full books. Subscribe to
-    // export datasets only while Data Management is open, then cancel on exit.
     LaunchedEffect(activeSubMode) {
         if (activeSubMode != "DATA") return@LaunchedEffect
         launch { viewModel.vouchersUiState.collect { vouchersState = it } }
@@ -408,8 +398,6 @@ fun SettingsScreenContent(
                     }
                 }
             }
-            // Wider drag handle than Parties/Vouchers because menu touch
-            // targets sit right against this edge.
             Box(
                 modifier = Modifier
                     .width(28.dp)
@@ -513,8 +501,6 @@ fun SettingsScreenContent(
         )
     }
 
-    // Transfer dialogs live at the Settings root so navigating away mid-transfer
-    // never hides progress or the summary.
     transferProgress?.let { (label, processed, total) ->
         TransferProgressDialog(label, processed, total, inPane = isDesktop)
     }
@@ -666,8 +652,6 @@ private fun AboutSettingsSection(
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
-            // Section heading: leading-edge (Start in RTL) like every other
-            // heading on this screen, not centered across the full width.
             Text(
                 text = "Built for Indian retailers",
                 fontSize = 16.sp,
@@ -1088,10 +1072,6 @@ private fun FinancialYearSettingsSection(
     }
 }
 
-// Border-less, shadow-less group surface on the canvas: one flat light
-// tone, one tonal step from the canvas (same as the KPI/list content
-// surfaces on Home/Vouchers/Parties), so each group reads as its own
-// area without a boxed Card outline. Main Settings menu only.
 @Composable
 private fun SettingsGroupSurface(
     modifier: Modifier = Modifier,
@@ -1197,14 +1177,19 @@ fun SettingsMenuSection(
                 Spacer(modifier = Modifier.width(16.dp))
                 val logoPath = profile?.logoPath
                 if (!logoPath.isNullOrBlank()) {
-                    val logoModel = remember(logoPath) {
-                        if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(logoPath)) {
-                            com.mavo.app.data.storage.EncryptedFileVault.readBytes(
-                                context,
+                    var logoModel by remember(logoPath) {
+                        mutableStateOf<Any?>(null)
+                    }
+                    LaunchedEffect(logoPath) {
+                        logoModel = withContext(Dispatchers.IO) {
+                            if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(logoPath)) {
+                                com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                    context,
+                                    logoPath
+                                )
+                            } else {
                                 logoPath
-                            )
-                        } else {
-                            logoPath
+                            }
                         }
                     }
                     AsyncImage(
@@ -1390,8 +1375,6 @@ fun SettingsMenuSection(
                             )
                         )
                     }
-                    // App Lock disabled for now: row + PIN dialog hidden,
-                    // code kept intact below for later re-enabling.
                     val appLockUiEnabled = false
                     if (appLockUiEnabled) {
                         HorizontalDivider(
@@ -1681,7 +1664,6 @@ private fun AboutSocialButton(
     url: String,
     appPackage: String? = null,
     modifier: Modifier = Modifier,
-    // Non-null tints only the icon (Sponsor: red heart); border/fill stay default.
     tint: Color? = null
 ) {
     val context = LocalContext.current
@@ -1726,7 +1708,6 @@ private fun AboutSocialButton(
     }
 }
 
-/** Human-readable byte size: B / KB / MB / GB, one decimal. */
 private fun formatDbSize(bytes: Long): String = when {
     bytes < 1024L -> "$bytes B"
     bytes < 1024L * 1024 -> "%.1f KB".format(Locale.US, bytes / 1024.0)
@@ -1758,8 +1739,6 @@ private fun DataManagementContent(
         context.getDatabasePath("Mavo.db")
             .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
     }
-    // On-disk footprint incl. WAL/SHM side files (live data sits in -wal
-    // until a checkpoint, so the .db file alone underreports).
     val dbSizeBytes = listOf(
         dbFile,
         File(dbFile.path + "-wal"),

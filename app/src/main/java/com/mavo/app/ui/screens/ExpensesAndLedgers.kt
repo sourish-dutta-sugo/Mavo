@@ -1059,12 +1059,6 @@ private fun LedgerEntryScreen(
     }
 }
 
-/**
- * Signed balance per ledger account id: FY opening plus ledger movements.
- * Party accounts match entries by partyId (their entries are headed
- * "Party: <name>"); legacy entries with no partyId fall back to the name
- * only when that party name is unambiguous.
- */
 internal fun computeLedgerAccountBalances(
     accounts: List<LedgerAccount>,
     entries: List<com.mavo.app.data.LedgerEntry>
@@ -1099,12 +1093,6 @@ internal fun computeLedgerAccountBalances(
     return balances
 }
 
-/**
- * Same balances as [computeLedgerAccountBalances] but from SQL-grouped
- * totals (GROUP BY accountHead, partyId) - identical routing per group:
- * partyId rows go to that party's account, legacy "Party: <name>" rows to
- * the unambiguous party account, everything else by account name.
- */
 internal fun computeLedgerAccountBalancesFromTotals(
     accounts: List<LedgerAccount>,
     totals: List<DashboardLedgerAmount>
@@ -1147,10 +1135,8 @@ fun LedgerListScreen(
     modifier: Modifier = Modifier
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
-    // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
     val isTabletScale = LocalUseTabletScreens.current
     val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsStateWithLifecycle()
-    // Balances from SQL-grouped totals, not the full-year ledger list.
     val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
     val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
@@ -1303,8 +1289,6 @@ fun LedgerListScreen(
                     }
                 }
             }
-            // Same lime squircle create button and BottomEnd offsets as the
-            // shell FAB on Vouchers/Parties; landscape uses the header button.
             if (!isLandscapeWindow) {
                 val ledgerFabInteractionSource =
                     remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1423,8 +1407,6 @@ fun LedgerListScreen(
                     ledgerScope.launch {
                         val party = viewModel.getPartyByIdSync(partyId)
                         if (party != null) {
-                            // Party ledgers are owned by the Party row: edit that, and
-                            // the ledger account syncs from it.
                             viewModel.saveParty(
                                 party.copy(
                                     name = updated.name,
@@ -1574,7 +1556,6 @@ private fun EditLedgerSheet(
     var ledgerName by remember(ledger.id) { mutableStateOf(ledger.name) }
     var groupName by remember(ledger.id) { mutableStateOf(ledger.groupName) }
     var groupDropdownExpanded by remember(ledger.id) { mutableStateOf(false) }
-    // Standard accounting groups, matching the ones used across the books.
     val ledgerGroups = listOf(
         "Capital Account",
         "Current Assets",
@@ -1637,9 +1618,6 @@ private fun EditLedgerSheet(
                 singleLine = true,
             )
 
-            // Inline group list (not a popup): keyboard stays visible, light-grey
-            // surface like the item/party pickers, max 5 rows then it scrolls itself
-            // (with scrollbar) without moving the sheet behind it.
             Column(modifier = Modifier.fillMaxWidth()) {
                 MavoTextField(
                     value = groupName,
@@ -1671,16 +1649,12 @@ private fun EditLedgerSheet(
                 }
                 if (groupDropdownExpanded && filteredGroups.isNotEmpty()) {
                     val groupListScroll = rememberScrollState()
-                    // Same blocker as the Product unit picker: claim scroll the
-                    // group list itself cannot use (incl. overscroll at either
-                    // end) so the sheet/chart behind never moves while the
-                    // user scrolls inside this list.
                     val groupScrollBlocker = rememberBoundedListScrollBlocker(groupListScroll)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 240.dp) // 5 rows x 48dp; scrolls beyond that
+                            .heightIn(max = 240.dp)
                             .clip(ShapeTokens.input)
                             .background(AppColors.inputBg)
                             .border(1.dp, AppColors.border, ShapeTokens.input)

@@ -82,7 +82,6 @@ object Utils {
         "delhi" to "07"
     )
 
-    /** Resolves a state name, alias, or 2-digit GST state code to (canonicalName, stateCode). */
     fun resolveIndianStateInfo(stateOrCode: String): Pair<String, String>? {
         val raw = stateOrCode.trim()
         if (raw.isEmpty()) return null
@@ -104,7 +103,6 @@ object Utils {
         return null
     }
 
-    /** Formats a non-negative integer string using Indian 3-2-2 grouping (1,00,000). */
     private fun formatIndianIntegerPart(intPart: String): String {
         val len = intPart.length
         if (len <= 3) return intPart
@@ -142,14 +140,12 @@ object Utils {
         if (value % 1.0 == 0.0) value.toLong().toString()
         else String.format(Locale.ENGLISH, "%.3f", value).trimEnd('0').trimEnd('.')
 
-    // Reused per thread: constructing SimpleDateFormat per call is slow and
-    // this is called for every date label on screen.
     private val dateFormatter = ThreadLocal.withInitial {
         SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH)
     }
 
     fun formatDate(timestamp: Long): String {
-        return dateFormatter.get().format(Date(timestamp))
+        return dateFormatter.get()!!.format(Date(timestamp))
     }
 
     fun parseShorthandDate(input: String): Long? {
@@ -315,6 +311,9 @@ object FinancialYearUtils {
     }
 }
 
+private val copyStorageScope =
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
 fun copyUriToInternalStorage(
     context: Context,
     uri: Uri,
@@ -332,8 +331,7 @@ fun copyUriToInternalStorage(
                 mimeType = mimeType
             )
         }
-        // Index asynchronously into disposable mavo_ops.db without blocking callers.
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        copyStorageScope.launch {
             com.mavo.app.data.storage.EncryptedFileVault.indexIntoOpsDatabase(
                 context = context.applicationContext,
                 ref = ref,

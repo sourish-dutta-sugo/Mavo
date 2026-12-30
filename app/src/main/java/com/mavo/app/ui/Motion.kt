@@ -56,23 +56,12 @@ import kotlin.math.roundToInt
 
 private const val PressedScale = 0.97f
 
-/**
- * Animation mode, toggled in Settings → Customization → Animations.
- * ON (default): immersive motion — full swipes, springs, morphs, stagger.
- * OFF: settle/basic — crossfades only, no slide/scale/spring excursions
- * (navigation-bar indicator motion is unaffected; it is not gated by this).
- * Persisted by MainActivity; read inside rememberPremiumMotionPrefs so a
- * toggle recomposes specs live without restarting the app.
- */
 object MotionSettings {
     var immersive by mutableStateOf(true)
     var animationScale by mutableStateOf(1f)
         private set
 
     fun refreshAnimationScale(context: android.content.Context) {
-        // Battery saver (incl. maximum saver): treat as reduced motion. The
-        // immersive paths already short-circuit on animationScale == 0, so the
-        // app stays fully usable with settles/crossfades instead of springs.
         val powerSave = (context.getSystemService(android.content.Context.POWER_SERVICE)
                 as? android.os.PowerManager)?.isPowerSaveMode == true
         animationScale = if (powerSave) 0f else Settings.Global.getFloat(
@@ -95,7 +84,6 @@ data class PremiumMotionPrefs(
 fun rememberPremiumMotionPrefs(): PremiumMotionPrefs {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    // Read cached scale instead of querying Settings.Global on every clickable row/transition.
     val animationScale = MotionSettings.animationScale
     val isCompact = configuration.screenWidthDp <= 360 || configuration.screenHeightDp <= 640
     val isLowDensity = density.density < 2.1f
@@ -174,7 +162,6 @@ fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.
     val prefs = rememberPremiumMotionPrefs()
     return {
         if (!prefs.immersive) {
-            // Settle mode: plain crossfade, no travel/scale.
             fadeIn(
                 animationSpec = tween(
                     durationMillis = premiumDuration(120, prefs),
@@ -183,12 +170,6 @@ fun enterTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.
                 initialAlpha = 0f
             )
         } else {
-            // Screen swap: the incoming screen travels a full width in from the
-            // navigation direction while scaling up from 0.98, so taps read as
-            // "opening" the destination instead of cutting to it. The fade
-            // starts partway up (0.35) and is short: fading a white screen in
-            // from transparent over a light canvas reads as a washed-out
-            // flash, worst in light mode.
             slideInHorizontally(
                 animationSpec = premiumOffsetSpringSpec(prefs),
                 initialOffsetX = { fullWidth ->
@@ -244,14 +225,6 @@ fun exitTransition(navigatingBack: Boolean): AnimatedContentTransitionScope<*>.(
     }
 }
 
-/**
- * Swap transition for in-screen state changes (settings sub-screens, reports
- * menu → report, parties list → detail). Forward = the new page enters from
- * the right travelling a third of the width; backward mirrors it. In settle
- * mode this collapses to the same plain crossfade as the NavHost transitions.
- * Non-composable: callers pass [rememberPremiumMotionPrefs] captured in
- * their composable body, since transitionSpec lambdas are non-composable.
- */
 fun screenSwapTransition(
     prefs: PremiumMotionPrefs,
     forward: Boolean
@@ -280,7 +253,6 @@ fun screenSwapTransition(
     }
 }
 
-/** Lateral top-level tab switch vs. a pushed sub-screen (tab → detail → deeper). */
 enum class NavTransitionKind { TAB, PUSH }
 
 private val TopLevelRoutes = setOf("dashboard", "vouchers", "parties", "settings")
@@ -288,11 +260,6 @@ private val TopLevelRoutes = setOf("dashboard", "vouchers", "parties", "settings
 fun navigationTransitionKind(route: String?): NavTransitionKind =
     if (route in TopLevelRoutes) NavTransitionKind.TAB else NavTransitionKind.PUSH
 
-/**
- * Tab switches stay shallow — crossfade with a micro zoom (Safari/Chrome) —
- * instead of the full-width push used for sub-screens. Symmetric for
- * popEnter/popExit. Settle mode: plain crossfade, identical to a push.
- */
 @Composable
 fun tabEnterTransition(): AnimatedContentTransitionScope<*>.() -> EnterTransition {
     val prefs = rememberPremiumMotionPrefs()
@@ -353,7 +320,6 @@ fun Modifier.cardExpandClickable(
     onClick: () -> Unit
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
-    // Layer 3 micro-interaction: tactile tick on commit (immersive only).
     val haptic = LocalHapticFeedback.current
     val hapticPrefs = rememberPremiumMotionPrefs()
     return cardExpandPress(enabled = enabled, interactionSource = interactionSource)
@@ -413,10 +379,6 @@ fun Modifier.m3SpringPress(
 fun Modifier.premiumClickable(
     enabled: Boolean = true,
     role: Role? = null,
-    // Touch-target shape must match the component's own shape: pass the
-    // card/pill shape here so the ripple is clipped to it instead of
-    // spilling square over rounded corners. Full-bleed rows keep the
-    // default rectangle.
     shape: Shape = RectangleShape,
     animatePress: Boolean = true,
     onClick: () -> Unit
@@ -450,7 +412,6 @@ fun Modifier.premiumClickable(
 fun Modifier.premiumCombinedClickable(
     enabled: Boolean = true,
     role: Role? = null,
-    // See premiumClickable: ripple clip shape = component shape.
     shape: Shape = RectangleShape,
     animatePress: Boolean = true,
     onClick: () -> Unit,
@@ -535,33 +496,17 @@ fun Modifier.premiumFabEntrance(visible: Boolean = true): Modifier {
     }
 }
 
-/**
- * LAYER 0 — Mavo motion tokens (single source of truth for durations/scales).
- *
- * Frame-rate rule: every core transition here animates only composite-only
- * properties (alpha, scale, translation, clip-path) on the render thread via
- * graphicsLayer/drawBehind — never layout, shadow, blur, or size per frame.
- * Compose drives these on the display vsync clock, so on a 60/90/120/144Hz
- * panel they run at panel rate (well above the 24fps floor); there is no
- * in-app FPS cap to set, and nothing here can throttle below vsync unless
- * the device itself drops frames. Core flows stay ≤260ms so motion never
- * delays input (Layer 4 house rule).
- */
 object MavoMotion {
     const val DurationFadeMs = 120
     const val DurationBaseMs = 180
     const val DurationContainerMs = 260
 
-    // Opening morph runs a touch slower than the reverse (which stays 260ms):
-    // the grow-out should just barely breathe, the shrink-back should snap.
     const val DurationMorphEnterMs = 340
     const val PressScale = 0.97f
     const val CardExpandScale = 1.03f
     const val FabHiddenScale = 0.82f
 }
 
-/** Window-space rects captured by morph origins (search button, create FAB).
- *  Plain fields so onGloballyPositioned updates never recompose NavHost. */
 object MorphOrigins {
     @Volatile
     var searchButton: Rect? = null
@@ -569,11 +514,9 @@ object MorphOrigins {
     var createFab: Rect? = null
 }
 
-/** Records this element's window-space rect for a later container transform. */
 fun Modifier.captureMorphOrigin(onCapture: (Rect) -> Unit): Modifier =
     onGloballyPositioned { coordinates ->
         val topLeft = coordinates.positionInWindow()
-        // Ignore pre-mounted hidden tabs shifted off-screen.
         if (topLeft.x < -10_000f || topLeft.x > 10_000f) return@onGloballyPositioned
         onCapture(
             Rect(
@@ -583,7 +526,6 @@ fun Modifier.captureMorphOrigin(onCapture: (Rect) -> Unit): Modifier =
         )
     }
 
-/** Pivot (as a fraction of the full screen) of a captured morph origin. */
 @Composable
 private fun morphPivot(origin: Rect): TransformOrigin {
     val configuration = LocalConfiguration.current
@@ -596,14 +538,6 @@ private fun morphPivot(origin: Rect): TransformOrigin {
     )
 }
 
-/**
- * LAYER 1 — container-transform enter: the incoming screen scales out of the
- * tapped element's rect (e.g. the create FAB on Vouchers/Parties), so the eye
- * follows the button into the destination instead of cutting to it.
- * ponytail: pivot-scale stands in for true shared-element bounds because
- * Navigation Compose 2.8.9 has no NavHost shared-element scope; the search
- * overlay (same composition tree) uses a real rect morph instead.
- */
 @Composable
 fun morphEnterTransition(originProvider: () -> Rect?): AnimatedContentTransitionScope<*>.() -> EnterTransition {
     val prefs = rememberPremiumMotionPrefs()
@@ -643,7 +577,6 @@ fun morphEnterTransition(originProvider: () -> Rect?): AnimatedContentTransition
     }
 }
 
-/** Layer 1 reverse: the outgoing screen shrinks back into the origin element. */
 @Composable
 fun morphExitTransition(originProvider: () -> Rect?): AnimatedContentTransitionScope<*>.() -> ExitTransition {
     val prefs = rememberPremiumMotionPrefs()
@@ -682,11 +615,6 @@ fun morphExitTransition(originProvider: () -> Rect?): AnimatedContentTransitionS
     }
 }
 
-/**
- * Layer 1 for non-navigation create flows (party dialog, product editor):
- * content grows out of the tapped create button's rect. GPU-only
- * (scale/alpha), runs once on appear, slower open like [morphEnterTransition].
- */
 @Composable
 fun Modifier.createMorphEnter(origin: Rect?): Modifier {
     val prefs = rememberPremiumMotionPrefs()
@@ -716,10 +644,6 @@ fun Modifier.createMorphEnter(origin: Rect?): Modifier {
     }
 }
 
-/**
- * LAYER 3 — drawn success check: the tick draws itself in (stroke path only,
- * ~200ms, runs once per success — never a looping/decorative animation).
- */
 @Composable
 fun AnimatedSuccessCheck(
     visible: Boolean,
@@ -761,12 +685,6 @@ fun AnimatedSuccessCheck(
     }
 }
 
-/**
- * Origin for the dark-mode toggle reveal, captured by the settings Switch via
- * `onGloballyPositioned` (window coordinates of the switch centre). The app
- * root expands a circular clip of the incoming theme background from here,
- * flips the applied theme once covered, then shrinks the circle away.
- */
 object ThemeRevealState {
     var origin by mutableStateOf(Offset.Zero)
 }

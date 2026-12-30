@@ -558,7 +558,6 @@ fun BusinessProfileSettingsSection(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Section 1: Basic Details Card with Heading Outside
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Basic Details",
@@ -634,7 +633,6 @@ fun BusinessProfileSettingsSection(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        // Only the Edit button enters edit mode; tapping "+" here does not.
                                         .clickable(enabled = isEditing) { showAltPhone = true }
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -722,7 +720,6 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Section 2: Location & State Card with Heading Outside
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Location & State",
@@ -879,7 +876,6 @@ fun BusinessProfileSettingsSection(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    // Section 3: Merged Card for Business Logo & Authorised Signature
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Business Logo & Signature",
@@ -889,7 +885,6 @@ fun BusinessProfileSettingsSection(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
-                            // Business Logo
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -988,17 +983,22 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
-                                            val logoModel = remember(logoPath) {
-                                                if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
-                                                        logoPath
-                                                    )
-                                                ) {
-                                                    com.mavo.app.data.storage.EncryptedFileVault.readBytes(
-                                                        context,
-                                                        logoPath
-                                                    )
-                                                } else {
-                                                    logoPath?.let { java.io.File(it) }
+                                            var logoModel by remember(logoPath) {
+                                                mutableStateOf<Any?>(null)
+                                            }
+                                            LaunchedEffect(logoPath) {
+                                                logoModel = withContext(Dispatchers.IO) {
+                                                    if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                            logoPath
+                                                        )
+                                                    ) {
+                                                        com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                            context,
+                                                            logoPath
+                                                        )
+                                                    } else {
+                                                        logoPath?.let { java.io.File(it) }
+                                                    }
                                                 }
                                             }
                                             AsyncImage(
@@ -1050,7 +1050,6 @@ fun BusinessProfileSettingsSection(
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
 
-                            // Authorised Signature
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1149,17 +1148,22 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
-                                            val sigModel = remember(uploadedSignaturePath) {
-                                                if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
-                                                        uploadedSignaturePath
-                                                    )
-                                                ) {
-                                                    com.mavo.app.data.storage.EncryptedFileVault.readBytes(
-                                                        context,
-                                                        uploadedSignaturePath
-                                                    )
-                                                } else {
-                                                    uploadedSignaturePath?.let { java.io.File(it) }
+                                            var sigModel by remember(uploadedSignaturePath) {
+                                                mutableStateOf<Any?>(null)
+                                            }
+                                            LaunchedEffect(uploadedSignaturePath) {
+                                                sigModel = withContext(Dispatchers.IO) {
+                                                    if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                            uploadedSignaturePath
+                                                        )
+                                                    ) {
+                                                        com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                            context,
+                                                            uploadedSignaturePath
+                                                        )
+                                                    } else {
+                                                        uploadedSignaturePath?.let { java.io.File(it) }
+                                                    }
                                                 }
                                             }
                                             AsyncImage(
@@ -1209,7 +1213,6 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Section 4: Merged Card for Terms & Conditions
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Terms & Conditions",
@@ -1231,7 +1234,6 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Single Sales Invoice Preview Background Card
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1277,7 +1279,6 @@ fun BusinessProfileSettingsSection(
                 }
             }
 
-            // Save Card Button
             if (isEditing) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
@@ -1417,7 +1418,6 @@ private fun ImageCropDialog(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1438,7 +1438,6 @@ private fun ImageCropDialog(
                     }
                 }
 
-                // Center Workspace
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1502,7 +1501,6 @@ private fun ImageCropDialog(
                     }
                 }
 
-                // Bottom Controls: Shape Selection & Actions
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1919,12 +1917,10 @@ fun BankAndTaxSettingsSection(
     var isEditing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var showUnsavedBankDialog by remember { mutableStateOf(false) }
-    // Bank card starts open, Tax card closed unless GSTIN/PAN already saved.
     var bankExpanded by remember(bankKey) { mutableStateOf(true) }
     var taxExpanded by remember(bankKey, resolvedProfile.gstin, resolvedProfile.pan) {
         mutableStateOf(resolvedProfile.gstin.isNotBlank() || resolvedProfile.pan.isNotBlank())
     }
-    // Branch/UPI only shown as fields when saved (e.g. onboarding) or added while editing.
     var showBranch by remember(bankKey, resolvedProfile.branchName) {
         mutableStateOf(resolvedProfile.branchName.isNotBlank())
     }
@@ -2129,7 +2125,6 @@ fun BankAndTaxSettingsSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                // Only the Edit button enters edit mode; tapping "+" here does not.
                                 .clickable(enabled = isEditing) { showBranch = true }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,

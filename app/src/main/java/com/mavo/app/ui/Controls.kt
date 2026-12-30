@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -57,8 +56,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,7 +112,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -159,8 +155,6 @@ fun CircleIconButton(
     }
 }
 
-/** Lime create (+) button that sits on a screen's header line (same row as
- * the back arrow + title), replacing the old floating shell FAB. */
 @Composable
 fun HeaderCreateButton(
     onClick: () -> Unit,
@@ -172,8 +166,6 @@ fun HeaderCreateButton(
     Box(
         modifier = modifier
             .size(sizeDp.dp)
-            // Layer 1: every header create button (Vouchers/Parties/Products/
-            // Expenses) is a morph origin for the screen/form it opens.
             .captureMorphOrigin { MorphOrigins.createFab = it }
             .clip(RoundedCornerShape(24.dp))
             .background(BrandColors.mangoPunch)
@@ -321,9 +313,6 @@ fun WizardHeader(
         Spacer(modifier = Modifier.width(16.dp))
         val displayText = title.ifBlank { stepLabel }
         if (displayText.isNotBlank()) {
-            // Leading-edge aligned (resolves to Start in RTL): long titles
-            // wrap/ellipsis inside the remaining width instead of pushing
-            // the close button off narrow screens.
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.titleMedium,
@@ -381,14 +370,10 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
-    // Intermediate steps (Continue/Review) pass the dark utility colours;
-    // the final committing action (Post/Save) keeps the default lime.
     containerColor: Color = Lime.lime500,
     contentColor: Color = LimeTextOnAccent
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    // isLoading forces disabled so a pending save cannot double-submit;
-    // callers still pass their own enabled = !isSaving as the source of truth.
     val effectiveEnabled = enabled && !isLoading
     Button(
         onClick = onClick,
@@ -409,9 +394,6 @@ fun PrimaryButton(
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
-                // Loading forces the disabled (grey) container, so spin in
-                // onSurface — contentColor (white on utility buttons) would
-                // vanish on grey.
                 color = MaterialTheme.colorScheme.onSurface,
                 strokeWidth = 2.dp
             )
@@ -431,7 +413,6 @@ fun SecondaryButton(
     enabled: Boolean = true,
     isLoading: Boolean = false
 ) {
-    // Utility action: flat tonal Elev-2 pill (Samsung secondary-button pattern).
     val interactionSource = remember { MutableInteractionSource() }
     val effectiveEnabled = enabled && !isLoading
     Button(
@@ -473,13 +454,10 @@ private fun DrawScope.drawInCardScrollbar(
     val vInset = 8.dp.toPx()
     val trackHeight = (size.height - vInset * 2).coerceAtLeast(0f)
     if (trackHeight <= 0f) return
-    // Capped well under full height so the thumb always reads as a moving
-    // pill, never as a full-height bar on short lists.
     val thumbHeight = trackHeight * thumbFrac.coerceIn(0.10f, 0.55f)
     val thumbY = vInset + (trackHeight - thumbHeight) * frac.coerceIn(0f, 1f)
     val x = size.width - inset - thumbWidth
     val radius = CornerRadius(thumbWidth / 2, thumbWidth / 2)
-    // Hairline track centred under the thumb, barely there.
     val trackWidth = 1.dp.toPx()
     drawRoundRect(
         color = trackColor.copy(alpha = trackColor.alpha * 0.45f),
@@ -495,12 +473,6 @@ private fun DrawScope.drawInCardScrollbar(
     )
 }
 
-/**
- * In-card scrollbar for a `verticalScroll` list: drawn at the right edge
- * only while the content actually overflows, so short lists show nothing.
- * Call sites add matching end padding to rows while scrollable so text
- * shifts left, clear of the thumb.
- */
 @Composable
 fun Modifier.verticalListScrollbar(state: ScrollState): Modifier {
     val trackColor = AppColors.border.copy(alpha = 0.35f)
@@ -529,8 +501,6 @@ private fun boundedListScrollBlocker(
         source: NestedScrollSource
     ): Offset = available
 
-    // Claim leftover fling too, or a fast swipe at either end flings the
-    // sheet/page behind instead of stopping at this list.
     override suspend fun onPreFling(available: Velocity): Velocity {
         val canConsume = if (available.y > 0f) canScrollBackward() else canScrollForward()
         return if (canConsume) Velocity.Zero else available
@@ -539,16 +509,6 @@ private fun boundedListScrollBlocker(
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
 
-/**
- * Nested-scroll trap for a bounded list living inside a scrolling page or
- * sheet: scroll the list itself cannot use (overscroll at either end,
- * leftover fling) is claimed here, so the page/sheet behind never moves
- * while the user scrolls inside the list. Touches outside the list still
- * scroll the parent. The one blocker everywhere (dashboard Recent, party/
- * product/unit pickers, ledger groups, stock list) — pair with
- * [verticalListScrollbar]/[lazyListScrollbar] and [verticalFadeEdges] for
- * the identical Parties-list treatment on every bounded list.
- */
 @Composable
 fun rememberBoundedListScrollBlocker(state: ScrollState): NestedScrollConnection =
     remember(state) {
@@ -565,7 +525,6 @@ fun rememberBoundedListScrollBlocker(state: LazyListState): NestedScrollConnecti
             { state.canScrollForward })
     }
 
-/** Same in-card scrollbar for a `LazyColumn` list. */
 @Composable
 fun Modifier.lazyListScrollbar(state: LazyListState): Modifier {
     val trackColor = AppColors.border.copy(alpha = 0.35f)
@@ -583,23 +542,7 @@ fun Modifier.lazyListScrollbar(state: LazyListState): Modifier {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Fades only — no chevron/arrow hints anywhere (removed by design; the
-// fade itself is the indicator). Applied on every screen/tab scroll surface
-// and bounded list/picker; popups/sheets keep only their bounded-list fades.
-// Samsung One UI-style scroll edge polish: instead of a solid bar/strip
-// behind the nav or list edge, content fades into the surface colour under
-// the top/bottom (or start/end) edge — the travelling rows dissolve rather
-// than cut against a hard surface. A small chevron hint bobs gently toward
-// the scroll direction while more content remains that way; it is never
-// drawn when the content fits. Colours read the live theme, so the same
-// modifier behaves in light and dark mode.
-// ponytail: gradient fade, not a real backdrop blur — Compose has no stable
-// backdrop-blur API, and on a solid theme surface the two are visually
-// identical while the gradient costs one drawRect per edge.
-// ---------------------------------------------------------------------------
 
-/** Fading top/bottom edges for a `verticalScroll` column. */
 @Composable
 fun Modifier.verticalFadeEdges(
     state: ScrollState,
@@ -619,10 +562,6 @@ fun Modifier.verticalFadeEdges(
     )
     return drawWithContent {
         drawContent()
-        // This node sits inside verticalScroll, so size here is the full
-        // content height and (0,0) is the content top — the viewport edges
-        // are at the current scroll offset. Drawing at 0/size.height put
-        // both fades at the content ends, i.e. never visible.
         val scrollY = state.value.toFloat()
         val viewportH = if (state.viewportSize > 0) state.viewportSize.toFloat() else size.height
         val topFadeH = topFadeHeight.toPx()
@@ -658,7 +597,6 @@ fun Modifier.verticalFadeEdges(
     }
 }
 
-/** Fading top/bottom edges for a `LazyColumn`. */
 @Composable
 fun Modifier.verticalFadeEdges(
     state: LazyListState,
@@ -711,7 +649,6 @@ fun Modifier.verticalFadeEdges(
     }
 }
 
-/** Fading top/bottom edges for a `LazyVerticalGrid` (type picker, tablet grids). */
 @Composable
 fun Modifier.verticalFadeEdges(
     state: LazyGridState,
@@ -764,7 +701,6 @@ fun Modifier.verticalFadeEdges(
     }
 }
 
-/** Fading start/end edges for a `LazyRow` (KPI cards). */
 @Composable
 fun Modifier.horizontalFadeEdges(
     state: LazyListState,
@@ -814,7 +750,6 @@ fun Modifier.horizontalFadeEdges(
     }
 }
 
-/** Fading start/end edges for a `horizontalScroll` row. */
 @Composable
 fun Modifier.horizontalFadeEdges(
     state: ScrollState,
@@ -832,7 +767,6 @@ fun Modifier.horizontalFadeEdges(
     )
     return drawWithContent {
         drawContent()
-        // Same inside-horizontalScroll offsetting as verticalFadeEdges above.
         val scrollX = state.value.toFloat()
         val viewportW = if (state.viewportSize > 0) state.viewportSize.toFloat() else size.width
         val fadeW = 32.dp.toPx()
@@ -961,12 +895,6 @@ fun ZbField(
     }
 }
 
-/**
- * Outlined box with an inset floating label: the label starts inside the
- * field like a placeholder and, once focused or filled, animates up to a
- * small heading *inside* the box (not into a notch on the border line).
- * Same border, shape, container and label tokens as the outlined fields.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MavoTextField(
@@ -1013,13 +941,6 @@ fun MavoTextField(
             .fillMaxWidth()
             .border(1.dp, borderColor, shape),
         label = {
-            // Resting (empty + unfocused): larger, but medium weight in the
-            // secondary (grey) colour — reads as a hint/placeholder, never
-            // like text that's already filled in.
-            // Floated up inside the field once focused or filled: drops to
-            // normal weight, same secondary colour, like the Parties/Product
-            // creation fields. Weight animates over the label's slide up so
-            // it never stays bold while the field is live.
             val floated = focused || value.isNotEmpty()
             val labelColor by animateColorAsState(
                 targetValue = when {
@@ -1082,13 +1003,10 @@ fun MavoTextField(
             errorContainerColor = Surface.input,
             cursorColor = AppColors.primaryText,
             errorCursorColor = Semantic.error,
-            // Hide the filled-field underline; the Modifier.border is our outline.
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
             errorIndicatorColor = Color.Transparent,
-            // Label keeps one colour whether resting inside or floated up,
-            // so only its position/size changes, never its colour.
             focusedLabelColor = AppColors.textSecondary,
             unfocusedLabelColor = AppColors.textSecondary,
             disabledLabelColor = AppColors.textTertiary,
@@ -1147,8 +1065,6 @@ fun SearchField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Surface.inputBorderFocus,
                 unfocusedBorderColor = Surface.borderLight,
-                // Grayish input surface (not white cardBg) so the field
-                // stands out from the light background; dark stays gray.
                 focusedContainerColor = Surface.input,
                 unfocusedContainerColor = Surface.input,
                 disabledContainerColor = Surface.inputDisabled,
@@ -1198,60 +1114,6 @@ fun ZbCard(
     )
 }
 
-@Composable
-fun SectionLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            fontSize = TextSizeTokens.caption,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
-            color = AppColors.textSecondary
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        action?.invoke()
-    }
-}
-
-@Composable
-fun ChoiceChipRow(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LayoutTokens.small)
-    ) {
-        options.forEachIndexed { index, option ->
-            FilterChip(
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-                label = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                modifier = Modifier.weight(1f),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Surface.card,
-                    labelColor = AppColors.textSecondary,
-                    selectedContainerColor = ThemeColors.chipSelectedBg,
-                    selectedLabelColor = ThemeColors.chipSelectedContent
-                )
-            )
-        }
-    }
-}
-
-/**
- * Filter/sort/chart options as side-by-side wrapping pills (like the
- * Customer/Supplier/Both picker); selection is shown by the filled pill.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OptionChipFlow(
@@ -1290,39 +1152,6 @@ fun OptionChipFlow(
     }
 }
 
-@Composable
-fun ChipRow(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val chipRowState = androidx.compose.foundation.lazy.rememberLazyListState()
-    androidx.compose.foundation.lazy.LazyRow(
-        state = chipRowState,
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalFadeEdges(chipRowState),
-        horizontalArrangement = Arrangement.spacedBy(LayoutTokens.small),
-        contentPadding = PaddingValues(horizontal = LayoutTokens.large)
-    ) {
-        items(options.size) { index ->
-            FilterChip(
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-                label = { Text(options[index], maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Surface.card,
-                    labelColor = AppColors.textSecondary,
-                    selectedContainerColor = ThemeColors.chipSelectedBg,
-                    selectedLabelColor = ThemeColors.chipSelectedContent
-                )
-            )
-        }
-    }
-}
-
-/** Wrapping neighbour index for arrow-key moves in [SegmentedTabs]; -1 when there are no segments. */
 internal fun segmentNeighborIndex(current: Int, delta: Int, count: Int): Int {
     if (count <= 0) return -1
     val from = current.coerceIn(0, count - 1)
@@ -1335,9 +1164,6 @@ fun SegmentedTabs(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    // Compact variants for narrow panes (e.g. the tablet Parties list pane,
-    // ~88dp per tab) where the default label padding ellipsises "Customer".
-    // Defaults preserve the phone look exactly.
     fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
 ) {
     if (options.isEmpty()) return
@@ -1345,13 +1171,6 @@ fun SegmentedTabs(
     val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val focusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
-    // Light Elev-2 track (same treatment as the Reports tabs) with a dark
-    // selected segment (chipSelected tokens) — selection never reads as a
-    // bright white pill, and never lime. The track and labels stay anchored;
-    // only the selected pill slides between segments (Dropset pattern), and
-    // the tapped segment press-scales first (Airbnb tactile pattern). The
-    // shared nav spring settles it: snapped off when animations are disabled,
-    // stiffer/less bouncy under reduced motion.
     MaterialSurface(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeTokens.pillShape,
@@ -1360,8 +1179,6 @@ fun SegmentedTabs(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                // Flush 4dp shape inset (half the 8pt step): segment pill radius
-                // = track pill radius - inset, so the corners stay concentric.
                 .padding(4.dp)
         ) {
             val segmentWidth = maxWidth / options.size
@@ -1678,32 +1495,6 @@ fun LoadingListItem(
     }
 }
 
-@Composable
-fun LoadingTile(
-    modifier: Modifier = Modifier,
-    animate: Boolean = true
-) {
-    LoadingCard(modifier = modifier) {
-        LoadingText(height = LayoutTokens.large, animate = animate)
-        Spacer(modifier = Modifier.height(LayoutTokens.medium))
-        LoadingText(width = 120.dp, height = LayoutTokens.large, animate = animate)
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun LoadingPreview() {
-    MavoTheme {
-        Column(modifier = Modifier.padding(LayoutTokens.large)) {
-            LoadingText(height = LayoutTokens.xl, animate = false)
-            Spacer(modifier = Modifier.height(LayoutTokens.large))
-            LoadingListItem(animate = false)
-            Spacer(modifier = Modifier.height(LayoutTokens.large))
-            LoadingTile(animate = false)
-        }
-    }
-}
-
 fun UiLoadState<*>.blocksContent(): Boolean = when (this) {
     UiLoadState.Loading -> true
     is UiLoadState.Error -> !hasCachedValue
@@ -1726,7 +1517,6 @@ fun UiLoadStateNotice(
 ) {
     val error = state as? UiLoadState.Error<*>
     val loading = state == UiLoadState.Loading
-    // Avoid flashing a spinner on fast local DB reads; errors always show immediately.
     var showLoading by remember(loading) { mutableStateOf(false) }
     LaunchedEffect(loading) {
         if (loading) {
@@ -1932,7 +1722,6 @@ fun UniversalSelectionIndicator(
     isSelected: Boolean,
     modifier: Modifier = Modifier,
     selectedColor: Color = AppColors.primary,
-    // Ink on lime (white on lime is ~1.6:1 and nearly invisible).
     contentColor: Color = Ink.jet
 ) {
     val animatedBackground by animateColorAsState(
@@ -1970,12 +1759,6 @@ data class PinLookupResult(
     val stateCode: String
 )
 
-/**
- * Debounced PIN auto-fill: runs [fetchPinLookup] once `pin` is 6 digits.
- * Callbacks: [onStart]/[onFinish] wrap the fetch (for loading flags),
- * [onResolved] on success, [onFailed] on lookup miss, [onInvalid] for
- * non-6-digit input (also use to clear stale flags/messages).
- */
 @Composable
 fun PinAutoFillEffect(
     pin: String,
@@ -2001,8 +1784,6 @@ fun PinAutoFillEffect(
                 }
                 if (result != null) onResolved(result) else onFailed()
             }
-            // No consent popup: online lookups are already disclosed in the
-            // privacy policy accepted during onboarding.
             runLookup()
         } else {
             onInvalid()
@@ -2010,9 +1791,6 @@ fun PinAutoFillEffect(
     }
 }
 
-/**
- * Normalize an IFSC code: uppercase, strip whitespace.
- */
 fun normalizeIfsc(input: String): String =
     input.uppercase(java.util.Locale.ROOT).replace("\\s".toRegex(), "")
 
@@ -2025,9 +1803,6 @@ fun ifscVerifiedMessage(bankName: String, branchName: String): String = buildStr
     }
 }
 
-/**
- * Auto-verify an 11-character IFSC via [AppViewModel.fetchIfscDetails].
- */
 @Composable
 fun IfscVerifyEffect(
     viewModel: AppViewModel,
@@ -2041,7 +1816,6 @@ fun IfscVerifyEffect(
         if (Utils.isValidIfsc(ifsc)) {
             onStart()
             viewModel.fetchIfscDetails(ifsc) { bankName, branchName ->
-                // Ignore a response for a value the user has already replaced.
                 if (currentIfsc != ifsc) return@fetchIfscDetails
                 onFinish()
                 if (!bankName.isNullOrBlank()) {
@@ -2180,11 +1954,6 @@ fun RetailTextField(
     fieldModifier = fieldModifier
 )
 
-/**
- * Shared chrome for the first-run wizard: header, scrollable body, pinned footer button.
- * Used by every onboarding / terms / permission / setup step so back-stack, spacing and
- * the primary action read the same on all of them.
- */
 @Composable
 fun WizardScaffold(
     title: String,
@@ -2427,8 +2196,6 @@ private fun DeleteConfirmSheet(
         onDismissRequest = onDismiss,
         containerColor = AppColors.cardBg
     ) {
-        // Scrollable so Cancel/Delete stay reachable in phone landscape,
-        // where the sheet content is taller than the short window.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2595,3 +2362,4 @@ private fun DeleteStatRow(label: String, value: String) {
         )
     }
 }
+

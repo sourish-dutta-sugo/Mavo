@@ -56,10 +56,7 @@ enum class TransferFormat(val extension: String, val mimeType: String, val label
     EXCEL("xlsx", XlsxSupport.XLSX_MIME, "Excel")
 }
 
-/** Pure parsing helpers (unit-testable without Android). */
 object TransferParsing {
-    // STRICT resolution: 31/02/2026 is rejected instead of smart-adjusting
-    // to 28 Feb. uuuu (proleptic year) is required for strict parsing.
     private val dateFormatters = listOf(
         DateTimeFormatter.ISO_LOCAL_DATE,
         DateTimeFormatter.ofPattern("dd-MM-uuuu"),
@@ -72,7 +69,6 @@ object TransferParsing {
         DateTimeFormatter.ofPattern("dd-MMM-uuuu"),
         DateTimeFormatter.ofPattern("d MMM uuuu"),
         DateTimeFormatter.ofPattern("MMM dd, uuuu"),
-        // US order last: dd/MM is tried first, so 03/15/2026 only lands here.
         DateTimeFormatter.ofPattern("MM/dd/uuuu")
     ).map { it.withResolverStyle(ResolverStyle.STRICT) }
 
@@ -84,7 +80,6 @@ object TransferParsing {
 
     fun parseAmount(raw: String?): Double = parseAmountOrNull(raw) ?: 0.0
 
-    /** Null only when non-blank text is not a number; blank is a real zero. */
     fun parseAmountOrNull(raw: String?): Double? {
         if (raw.isNullOrBlank()) return 0.0
         var s = raw.trim()
@@ -95,7 +90,6 @@ object TransferParsing {
             .replace(Regex("(?i)\\b(DR|CR)$"), "")
             .replace("%", "").trim()
         if (s.endsWith("/-")) s = s.dropLast(2).trim()
-        // European grouping 1.234,56: dots are thousands, comma is decimal.
         if (Regex("^-?\\d{1,3}(\\.\\d{3})+,\\d+$").matches(s)) {
             s = s.replace(".", "").replace(",", ".")
         } else {
@@ -108,11 +102,9 @@ object TransferParsing {
     fun parseDateMillis(raw: String?): Long =
         parseDateMillisOrNull(raw) ?: System.currentTimeMillis()
 
-    /** Null when the text matches no known format (blank included). */
     fun parseDateMillisOrNull(raw: String?): Long? {
         val s = raw?.trim().orEmpty()
         if (s.isBlank()) return null
-        // Excel serial date (also how .xlsx readers surface real date cells)
         s.toDoubleOrNull()?.let { num ->
             when {
                 num in 20000.0..80000.0 -> return LocalDate.of(1899, 12, 30).plusDays(num.toLong())
@@ -178,7 +170,6 @@ object TransferParsing {
     fun normalizeStatus(raw: String): String =
         if (raw.trim().uppercase(Locale.ENGLISH).contains("DRAFT")) "DRAFT" else "POSTED"
 
-    /** "HSN 8517 12", 9608.0 (numeric Excel cell) -> "851712" / "9608"; blank stays blank. */
     fun normalizeHsn(raw: String?): String {
         var s = raw.orEmpty().trim().uppercase(Locale.ENGLISH)
             .removePrefix("HSN").removePrefix("SAC").trim().replace(Regex("[^0-9A-Z]"), "")
@@ -196,12 +187,6 @@ object TransferParsing {
         return formatted.trimEnd('0').trimEnd('.')
     }
 
-    /**
-     * CSV only: Excel/LibreOffice execute cells starting with = + - @ as formulas
-     * (CSV injection). Prefix a tab (OWASP's Excel-resistant mitigation) on text
-     * cells; import trims the tab back off. Plain numbers stay untouched so
-     * negative amounts round-trip. XLSX needs this not: inline strings are text.
-     */
     fun csvSafe(value: String): String {
         if (value.isEmpty()) return value
         val first = value.first()
@@ -227,11 +212,10 @@ object CsvTransferManager {
 
     val importMimeTypes: Array<String> = arrayOf(
         "text/csv", "application/csv", "text/comma-separated-values",
-        "application/vnd.ms-excel", // many CSV providers (and old .xls) report this
+        "application/vnd.ms-excel",
         XlsxSupport.XLSX_MIME
     )
 
-    // ---------- Export ----------
 
     data class TableSpec(val name: String, val headers: List<String>, val rows: List<List<String>>)
 
@@ -275,16 +259,11 @@ object CsvTransferManager {
             }
         }
         val taxableRaw = field(row, fieldIndex, "taxableAmount")
-        // Some registers leave Subtotal/Tax/Total blank and fill only Paid (0 for
-        // credit bills): rebuild taxable/tax/net from qty x rate x GST% instead
-        // of importing a zero-value voucher.
         val lineTaxable = TransferParsing.parseAmount(field(row, fieldIndex, "qty")) *
                 TransferParsing.parseAmount(field(row, fieldIndex, "rate"))
         if (cgst == 0.0 && sgst == 0.0 && igst == 0.0 && taxableRaw.isBlank() && lineTaxable > 0.0) {
             val rateTax = lineTaxable *
                     TransferParsing.parseAmount(field(row, fieldIndex, "gstRate")) / 100.0
-            // Net may hold only the Paid part (partial/credit rows): never
-            // let it stay below the rebuilt line total.
             val effectiveNet = maxOf(net, lineTaxable + rateTax)
             val lineTax = effectiveNet - lineTaxable
             if (lineTax > 0.0 || effectiveNet > net) {
@@ -310,30 +289,21 @@ object CsvTransferManager {
         taxable = if (taxable == null && other.taxable == null) null else (taxable
             ?: 0.0) + (other.taxable ?: 0.0),
         cgst = cgst + other.cgst, sgst = sgst + other.sgst, igst = igst + other.igst,
-        // Header-level fields repeat across line items: take first non-zero instead of summing.
         roundOff = if (roundOff != 0.0) roundOff else other.roundOff,
         paid = if (paid != 0.0) paid else other.paid,
         due = if (due != 0.0) due else other.due
     )
 
-    /**
-     * Line-item registers repeat the voucher number on every line. Summing the
-     * lines rebuilds the real voucher total instead of keeping only line one.
-     */
     internal fun aggregateVoucherAmounts(
         rows: List<List<String>>,
         fieldIndex: Map<String, Int>
     ): Map<String, VoucherAmounts> {
         val voucherNoIdx = fieldIndex["voucherNo"] ?: return emptyMap()
         val sums = linkedMapOf<String, VoucherAmounts>()
-        // A repeated row carrying identical line amounts is the same line
-        // listed twice (common in flattened transaction dumps): count it
-        // once, or the voucher total doubles. Distinct lines still sum.
         val seenLines = mutableSetOf<String>()
         rows.forEach { row ->
             val no = row.getOrNull(voucherNoIdx)?.trim().orEmpty()
             if (no.isBlank()) return@forEach
-            // Keep voucher types apart: a receipt can reuse its invoice number.
             val type = TransferParsing.normalizeVoucherType(field(row, fieldIndex, "type"))
                 .ifBlank { "SALE" }
             val key = "${no.lowercase(Locale.ENGLISH)}|$type"
@@ -687,8 +657,6 @@ object CsvTransferManager {
                     )
                 )
             }
-            // Report-only sheets. The importer ignores sheet names starting with
-            // "Report", so exporting and re-importing the same workbook is safe.
             addAll(dayReport("Report Sales by Day", vouchers.filter { it.type == "SALE" }))
             addAll(dayReport("Report Purchases by Day", vouchers.filter { it.type == "PURCHASE" }))
             add(
@@ -768,7 +736,6 @@ object CsvTransferManager {
         )
     )
 
-    /** Party net balance: FY opening + every party ledger posting (same basis as the dashboard). */
     fun partyBalances(parties: List<Party>, ledgerEntries: List<LedgerEntry>): Map<String, Double> {
         val balances = linkedMapOf<String, Double>()
         parties.forEach { party ->
@@ -864,7 +831,6 @@ object CsvTransferManager {
         }
     }
 
-    /** Single-table export (voucher selection, ledger register, stock report, ...). */
     fun exportTable(
         context: Context,
         baseName: String,
@@ -912,12 +878,10 @@ object CsvTransferManager {
             }
         }
 
-    // ---------- Import ----------
 
     suspend fun importCsv(context: Context, uri: Uri, financialYearCode: String): ImportSummary =
         importFile(context, uri, financialYearCode)
 
-    // CSV text is decoded fully in memory; cap keeps a low-end device safe.
     private const val MAX_IMPORT_FILE_BYTES = 25L * 1024L * 1024L
 
     suspend fun importFile(
@@ -948,10 +912,6 @@ object CsvTransferManager {
         val errors: List<String>
     )
 
-    /**
-     * Parses a CSV/XLSX import into `mavo_staging.db` (`import_batches` + `import_rows`),
-     * validates each row, and returns a summary before touching `Mavo.db`.
-     */
     suspend fun stageImportFile(
         context: Context,
         uri: Uri,
@@ -988,7 +948,6 @@ object CsvTransferManager {
         )
     }
 
-    /** Internal/testable staging entrypoint operating on already-parsed sheets. */
     internal suspend fun stageImportTables(
         context: Context,
         sourceFileName: String,
@@ -1006,7 +965,6 @@ object CsvTransferManager {
         var validCount = 0
         var errorCount = 0
 
-        // SheetData.rows holds the header row at index 0 followed by data rows.
         tables.forEach { sheet ->
             val headers = sheet.rows.firstOrNull().orEmpty()
             if (headers.isEmpty()) return@forEach
@@ -1077,11 +1035,6 @@ object CsvTransferManager {
         )
     }
 
-    /**
-     * Commits ONLY validated rows from a staged batch into `Mavo.db` inside a single
-     * Room transaction via the existing [Importer], marks the batch `COMMITTED`,
-     * purges staged rows, and checkpoints `mavo_staging.db`.
-     */
     suspend fun commitStagedBatch(
         context: Context,
         batchId: String,
@@ -1141,7 +1094,6 @@ object CsvTransferManager {
         if (row.all { it.isBlank() }) return "Blank row"
         val index = headers.mapIndexed { i, h -> TransferParsing.normalizeHeader(h) to i }.toMap()
         val sheetKey = sheetName.lowercase(Locale.ENGLISH)
-        // Check amount fields parse cleanly when non-blank.
         for (key in listOf(
             "netamount",
             "taxableamount",
@@ -1160,7 +1112,6 @@ object CsvTransferManager {
                 return "Invalid number in $key: '$cell'"
             }
         }
-        // Require non-blank party/product name when importing master sheets.
         if (sheetKey.contains("part") || sheetKey.contains("product")) {
             val nameIdx = index["name"] ?: index["partyname"] ?: index["productname"]
             if (nameIdx != null && row.getOrNull(nameIdx).isNullOrBlank()) {
@@ -1282,11 +1233,9 @@ object CsvTransferManager {
         private var businessStateCode: String = ""
 
         suspend fun importAll(rawTables: List<XlsxSupport.SheetData>): ImportSummary {
-            // "Report ..." sheets are export-only analytics; never import them as data.
             val dataTables = rawTables.filterNot { isReportSheet(it.name) }
             val parsed = dataTables.map { sheet -> parseTable(sheet.name, sheet.rows) }
             val known = parsed.filter { it.kind != TableKind.UNKNOWN }
-            // One flattened table can feed several kinds (e.g. a joined CSV): one work item per kind.
             val works = known.flatMap { table -> table.kinds.map { kind -> table to kind } }
             totalRows =
                 works.sumOf { it.first.dataRows.size } + parsed.filter { it.kind == TableKind.UNKNOWN }
@@ -1321,7 +1270,6 @@ object CsvTransferManager {
                 }
                 ledgerEntriesByVoucherId.putAll(allLedgerEntries.groupBy { it.voucherId })
 
-                // Masters first, so vouchers/ledger can link to parties & products created in the same file.
                 val ordered = works.sortedBy { it.second.importOrder }
                 for ((table, kind) in ordered) {
                     val kindTable = table.copy(
@@ -1353,8 +1301,6 @@ object CsvTransferManager {
                     pendingLedgerEntries.clear()
                 }
                 if (itemsImported) {
-                    // Items can arrive after their voucher was posted (separate sheet), so
-                    // stock movements for the touched products are rebuilt once at the end.
                     repo.refreshDerivedData(fyCode, productIds = importedItemProductIds)
                     detailLines += "Stock recalculated from the imported items"
                 }
@@ -1419,7 +1365,6 @@ object CsvTransferManager {
             )
         }
 
-        /** First field whose non-blank text is not a number, so bad money rows are skipped. */
         private fun invalidAmountField(
             table: ParsedTable,
             row: List<String>,
@@ -1514,7 +1459,6 @@ object CsvTransferManager {
                     val gstin = value(row, table, "gstin")
                     val phone = value(row, table, "phone")
                     val existing = findParty(name, gstin, phone)
-                    // Combined "City, State" columns (e.g. "Kolkata, WB")
                     var cityVal = value(row, table, "city")
                     var stateVal = value(row, table, "state")
                     if (stateVal.isBlank() && cityVal.contains(",")) {
@@ -1634,7 +1578,6 @@ object CsvTransferManager {
                                     "openingStock"
                                 )
                             ),
-                            // No current-stock column in the file: start at opening stock.
                             currentStock = value(row, table, "currentStock")
                                 .takeIf { it.isNotBlank() }
                                 ?.let { TransferParsing.parseAmount(it) }
@@ -1756,9 +1699,6 @@ object CsvTransferManager {
             val c = Counters()
             var partiesCreated = 0
             var importedValue = 0.0
-            // A flattened line-item register repeats the voucher number on every
-            // line. Sum those lines into one voucher instead of keeping only the
-            // first line's amount (which left sales/profit KPIs understated).
             val aggregates: Map<String, VoucherAmounts> =
                 if (table.kinds.contains(TableKind.VOUCHER_ITEM)) {
                     aggregateVoucherAmounts(table.dataRows, table.fieldIndex)
@@ -1858,11 +1798,7 @@ object CsvTransferManager {
                     val date = parsedDate
                     var paymentMode =
                         TransferParsing.normalizePaymentMode(value(row, table, "paymentMode"))
-                    // A sale with no recorded mode is a credit sale, otherwise
-                    // it debits the party without creating a receivable bill.
                     if (paymentMode.isBlank() && type == "SALE") paymentMode = "CREDIT"
-                    // Receipt/payment rows almost always move cash or bank; a blank mode
-                    // would otherwise be booked to Bank by the ledger rules.
                     if (paymentMode.isBlank() && type in setOf(
                             "RECEIPT",
                             "PAYMENT",
@@ -1897,7 +1833,6 @@ object CsvTransferManager {
                         voucher = voucher.copy(referenceNo = "General")
                     }
 
-                    // If the same sheet also imports as VOUCHER_ITEM, let importVoucherItems create all items once.
                     val items = mutableListOf<VoucherItem>()
                     if (!table.kinds.contains(TableKind.VOUCHER_ITEM)) {
                         val productName =
@@ -1984,8 +1919,6 @@ object CsvTransferManager {
                         isAdvance = isAdvanceFlag,
                         referenceNo = voucher.referenceNo
                     )
-                    // Same posting path as a voucher typed in the app: ledger entries,
-                    // bills receivable, cash/bank rows, stock and party totals all follow.
                     repo.saveAndPostVoucher(voucher, items, party?.name, extras)
                     importedVoucherIds += voucherId
                     importedVoucherDates += date
@@ -2041,7 +1974,6 @@ object CsvTransferManager {
                             "voucher not found in this financial year"
                         ); continue
                     }
-                    // Flattened files may fill Item_Name while Product_Name stays blank.
                     val productName = value(row, table, "productName")
                         .ifBlank { value(row, table, "itemName") }
                     if (productName.isBlank()) {
@@ -2104,8 +2036,6 @@ object CsvTransferManager {
                             merged
                     }
                     val gstRate = rowGstRate ?: product.gstRate
-                    // Files often give only GST % (no CGST/SGST split): derive it so
-                    // the item total and PDF GST breakup are not understated.
                     val fileCgst = TransferParsing.parseAmount(value(row, table, "cgstAmount"))
                     val fileSgst = TransferParsing.parseAmount(value(row, table, "sgstAmount"))
                     val fileIgst = TransferParsing.parseAmount(value(row, table, "igstAmount"))
@@ -2216,7 +2146,6 @@ object CsvTransferManager {
                     var debit = TransferParsing.parseAmount(value(row, table, "debit"))
                     var credit = TransferParsing.parseAmount(value(row, table, "credit"))
                     if (debit == 0.0 && credit == 0.0) {
-                        // Single-amount ledgers: side comes from Entry_Type (Debit/Credit...).
                         val amount = TransferParsing.parseAmount(value(row, table, "amount"))
                         val entryType = value(row, table, "entryType").uppercase(Locale.ENGLISH)
                         when {
@@ -2236,7 +2165,6 @@ object CsvTransferManager {
                                 amount
 
                             else -> {
-                                // memo/stock rows are not ledger postings
                                 c.skipped++; problem(
                                     table,
                                     rowIndex,
@@ -2247,8 +2175,6 @@ object CsvTransferManager {
                         }
                     }
                     val voucherRef = value(row, table, "voucherNo")
-                    // A voucher row already posted these entries; importing the matching
-                    // ledger sheet again would double every receivable/payable.
                     if (alreadyPostedByVoucher(voucherRef, accountHead, date, debit, credit)) {
                         c.skipped++; problem(
                             table,
@@ -2645,8 +2571,6 @@ object CsvTransferManager {
             val posted = ledgerEntriesByVoucherId[voucherId]
                 ?: db.ledgerDao().getLedgerEntriesByVoucherId(voucherId)
                     .also { ledgerEntriesByVoucherId[voucherId] = it }
-            // If this run posted the voucher, its ledger is already generated in
-            // full; re-importing the matching ledger sheet would double it.
             if (voucherId in importedVoucherIds && posted.isNotEmpty()) return true
             val account = TransferParsing.normalizeName(accountHead)
             return posted.any {
@@ -2696,12 +2620,10 @@ object CsvTransferManager {
         ) =
             "${TransferParsing.normalizeName(account)}|$date|$debit|$credit|${voucherRef.trim()}"
 
-        /** Export-only analytics sheets are named "Report ..." and never imported. */
         private fun isReportSheet(name: String): Boolean =
             TransferParsing.normalizeHeader(name).startsWith("report")
     }
 
-    // ---------- Table detection (synonyms) ----------
 
     enum class TableKind(val label: String, val importOrder: Int) {
         PARTY("Parties", 0), PRODUCT("Products", 1), LEDGER_ACCOUNT("Ledger accounts", 2),
@@ -3146,7 +3068,6 @@ object CsvTransferManager {
             emptyMap(),
             emptyList()
         )
-        // Header may sit below title rows in accountant files: scan the first 5 rows.
         var headerIndex = -1
         var bestScore = 0
         val allAliases = aliases.values.flatMap { it.values.flatten() }.toSet()
@@ -3273,8 +3194,6 @@ object CsvTransferManager {
                 else -> indexes.containsKey("name") && indexes.size >= 2
             }
             if (!valid) continue
-            // Entry_Type + Amount is a ledger sheet signature: a transactions
-            // ledger must not win as VOUCHER and spawn duplicate vouchers.
             val ledgerBonus = if (kind == TableKind.LEDGER_ENTRY &&
                 indexes.containsKey("entryType")
             ) 3 else 0
@@ -3286,8 +3205,6 @@ object CsvTransferManager {
         if (bestKind == TableKind.UNKNOWN) {
             return ParsedTable(sheetName, bestKind, bestIndexes, dataRows, emptyList(), allIndexes)
         }
-        // Flattened/joint files (e.g. one CSV joining transactions+party+product):
-        // also import the other kinds whose identifying fields are present.
         fun has(kind: TableKind, vararg fields: String) =
             fields.any { allIndexes.getValue(kind).containsKey(it) }
 
@@ -3325,7 +3242,6 @@ object CsvTransferManager {
         return ParsedTable(sheetName, bestKind, bestIndexes, dataRows, kinds, allIndexes)
     }
 
-    // ---------- CSV primitives ----------
 
     private fun escapeCsv(raw: String): String {
         val value = TransferParsing.csvSafe(raw)
@@ -3337,17 +3253,12 @@ object CsvTransferManager {
 
     private data class CsvParseResult(val rows: List<List<String>>, val warnings: List<String>)
 
-    /** Reads a CSV file: text decoding (BOM/UTF-16/legacy fallback) + delimiter sniffing. */
     internal fun parseCsvText(content: String): List<List<String>> =
         parseCsvTextDetailed(content).rows
 
     private fun parseCsvTextDetailed(content: String): CsvParseResult =
         parseCsvDetailed(content, detectDelimiter(content))
 
-    /**
-     * Picks comma, semicolon, tab or pipe from the first ~5 non-blank lines, counting
-     * only separators outside quotes. Excel exports from some locales use ';'.
-     */
     internal fun detectDelimiter(content: String): Char {
         val sampleLines = content.lineSequence().filter { it.isNotBlank() }.take(5).toList()
         if (sampleLines.isEmpty()) return ','
@@ -3364,7 +3275,6 @@ object CsvTransferManager {
         return counts.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key ?: ','
     }
 
-    /** UTF-8 (with or without BOM), UTF-16 with BOM, otherwise Windows-1252/ISO-8859-1. */
     internal fun decodeText(bytes: ByteArray): String {
         if (bytes.size >= 2) {
             val b0 = bytes[0].toInt() and 0xFF
@@ -3393,8 +3303,6 @@ object CsvTransferManager {
                 char == '"' && inQuotes && index + 1 < content.length && content[index + 1] == '"' -> {
                     currentField.append('"'); index++
                 }
-                // Only a quote at field start opens quoting; a quote inside an
-                // unquoted field (inch marks) is literal text.
                 char == '"' && !inQuotes && currentField.isEmpty() -> inQuotes = true
                 char == '"' && inQuotes -> inQuotes = false
                 char == '"' -> currentField.append('"')
@@ -3428,14 +3336,6 @@ object CsvTransferManager {
             .format(exportDateFormatter)
 }
 
-/**
- * Minimal .xlsx (OOXML) reader/writer on stdlib zip + SAX only.
- * XLSX is a zip of XML parts; this covers what transfer files need:
- * multiple sheets, shared strings, inline strings, plain/formula numbers.
- * ponytail: whole workbook is held in memory while reading/writing a sheet
- * stream at a time; upgrade to SAX-streamed zip entry parsing only if
- * real files exceed ~100MB.
- */
 object XlsxSupport {
     data class SheetSpec(
         val name: String,
@@ -3456,7 +3356,7 @@ object XlsxSupport {
                 try {
                     block(writer)
                 } finally {
-                    writer.flush() // closing the writer would close the whole zip stream
+                    writer.flush()
                 }
                 zip.closeEntry()
             }
@@ -3527,8 +3427,8 @@ object XlsxSupport {
     }
 
     private fun isNumericCell(value: String): Boolean {
-        if (value.length > 1 && value.startsWith("0") && value[1].isDigit()) return false // keep IDs/phones intact
-        if (value.length > 12) return false // keep long barcodes/account numbers as inline strings
+        if (value.length > 1 && value.startsWith("0") && value[1].isDigit()) return false
+        if (value.length > 12) return false
         return value.matches(Regex("-?\\d{1,11}(\\.\\d{1,4})?"))
     }
 
@@ -3596,7 +3496,7 @@ object XlsxSupport {
                 ) {
                     when (qName.substringAfterLast(':')) {
                         "si" -> current = StringBuilder()
-                        "t" -> { /* text collected in characters() while current != null */
+                        "t" -> { 
                         }
                     }
                 }
@@ -3614,7 +3514,7 @@ object XlsxSupport {
             })
         }
 
-        val sheets = mutableListOf<Pair<String, String>>() // name to r:id
+        val sheets = mutableListOf<Pair<String, String>>()
         parseXml(entries.getValue("xl/workbook.xml"), object : DefaultHandler() {
             override fun startElement(
                 uri: String,
@@ -3644,8 +3544,8 @@ object XlsxSupport {
         var nextCol = 0
         var cellCol = 0
         var cellType: String? = null
-        var text: StringBuilder? = null // <v> content
-        var inline: StringBuilder? = null // <is><t> content
+        var text: StringBuilder? = null
+        var inline: StringBuilder? = null
         var inT = false
         var inV = false
 
@@ -3671,7 +3571,6 @@ object XlsxSupport {
 
                     "is" -> inline = StringBuilder()
                     "t" -> if (inline != null) inT = true
-                    // Formula text (<f>) must not pollute the cached value in <v>.
                     "v" -> {
                         inV = true; text = StringBuilder()
                     }
@@ -3765,7 +3664,7 @@ object XlsxSupport {
             '>' -> append("&gt;")
             '"' -> append("&quot;")
             '\'' -> append("&apos;")
-            '\t', '\n', '\r' -> append(c) // XML keeps these; dropping them lost narration line breaks
+            '\t', '\n', '\r' -> append(c)
             else -> if (c.code >= 0x20) append(c)
         }
     }
@@ -3807,15 +3706,6 @@ object ExportStorageManager {
         val mimeType: String
     )
 
-    fun exportBytes(
-        context: Context,
-        bytes: ByteArray,
-        displayName: String,
-        mimeType: String,
-        target: ExportTarget
-    ): ExportResult = exportStream(context, displayName, mimeType, target) { it.write(bytes) }
-
-    /** Streams a (possibly large) export to storage without holding it all in memory. */
     fun exportStream(
         context: Context,
         displayName: String,
@@ -3914,3 +3804,4 @@ object ExportStorageManager {
         context.startActivity(Intent.createChooser(intent, "Share File"))
     }
 }
+

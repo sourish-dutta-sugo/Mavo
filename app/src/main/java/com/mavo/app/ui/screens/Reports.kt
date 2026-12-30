@@ -118,10 +118,6 @@ import com.mavo.app.ui.verticalFadeEdges
 import java.util.Calendar
 import java.util.Locale
 
-/**
- * Dispatcher router for ReportsScreen.
- * Delegates to [ReportsScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
@@ -138,8 +134,6 @@ fun ReportsScreen(
 
     ReportsScreenContent(
         viewModel = viewModel,
-        // Tablet reports are a full-screen hub -> full-screen report flow
-        // (insight-card grid), never the two-pane desktop layout.
         isDesktop = isDesktop && !isTablet,
         isTablet = isTablet,
         modifier = modifier,
@@ -159,11 +153,6 @@ private data class DesktopReportMenuItem(
     val category: String = "Financials"
 )
 
-/**
- * Subheading under a report title. Statement reports show the financial
- * year; list-style reports (receivables, payables, stock) show only the
- * heading. No "Mavo •" prefix.
- */
 private fun reportSubtitle(report: String, financialYear: String): String? = when (report) {
     "RECEIVABLES", "PAYABLES", "STOCK" -> null
     else -> "Financial Year $financialYear"
@@ -242,11 +231,6 @@ internal fun computeFinancialReportSnapshot(
         ledgerAccounts
     )
 
-/**
- * Same snapshot as [computeFinancialReportSnapshot] but driven by
- * SQL-grouped ledger totals (GROUP BY accountHead, partyId) instead of
- * every ledger row - identical per-group routing below.
- */
 internal fun computeFinancialReportSnapshotFromTotals(
     parties: List<Party>,
     totals: List<DashboardLedgerAmount>,
@@ -303,7 +287,6 @@ internal fun computeFinancialReportSnapshotFromTotals(
     val openingStockValue = products.sumOf { it.openingStock * it.purchaseRate }
 
     val salesAccountSigned = balances["Sales Account"] ?: 0.0
-    // Posting uses "Sales Return"; older/imported heads may use "... Account".
     val salesReturnSigned = (balances["Sales Return"] ?: 0.0) +
             (balances["Sales Return Account"] ?: 0.0)
     val salesRevenue = -(salesAccountSigned + salesReturnSigned)
@@ -341,8 +324,6 @@ internal fun computeFinancialReportSnapshotFromTotals(
     }
 
     val expenseEntries = balances.entries
-        // Round Off is reported separately below; its account is grouped under
-        // Indirect Expenses, so including it here would count it twice.
         .filter {
             it.key != "Round Off Account" && isExpenseHead(it.key) &&
                     kotlin.math.abs(it.value) > 0.005
@@ -365,8 +346,6 @@ internal fun computeFinancialReportSnapshotFromTotals(
     val grossProfit = tradingCredit - tradingDebit
     val netProfit = grossProfit + indirectIncomes - indirectExpenses - roundOffValue
 
-    // Party openings already appear as debtors/creditors below; folding them
-    // into capital as well would count the same money twice.
     val capitalSigned = balances["Capital Account"] ?: 0.0
     val capitalCr = -capitalSigned
 
@@ -479,7 +458,6 @@ private fun ReportDetailHost(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Same shared segmented control (sliding pill) as Vouchers/Parties.
                 SegmentedTabs(
                     options = listOf("By Customers", "Bill-wise Outstanding"),
                     selectedIndex = if (mSelectedTab == "PARTIES") 0 else 1,
@@ -536,9 +514,7 @@ fun ReportsScreenContent(
     onNavigateBack: () -> Unit
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    // GST surfaces only exist for GST-registered businesses (GSTIN saved).
     val showGstReport = profile?.gstin?.isNotBlank() == true
-    // Financial snapshot runs on SQL-grouped ledger totals, not every row.
     val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
     val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
@@ -585,8 +561,6 @@ fun ReportsScreenContent(
         productsReadState,
         vouchersReadState
     )
-    // Vouchers only feed the Payables report (and menu sparklines); a voucher
-    // read failure must not blank Trial Balance / P&L / Balance Sheet / GST.
     val blockingReadStates = listOf(
         ledgerTotalsReadState,
         partiesReadState,
@@ -621,7 +595,6 @@ fun ReportsScreenContent(
         Box(modifier = Modifier.weight(1f)) {
             if (isDesktop) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    // Left menu pane
                     Box(modifier = Modifier
                         .width(360.dp)
                         .fillMaxHeight()) {
@@ -716,8 +689,6 @@ fun ReportsScreenContent(
                                 ).filter { showGstReport || it.type != "GST" }
                                     .filter { desktopCategory == "All" || it.category == desktopCategory }
 
-                                // Same segmented categories as the phone/tablet
-                                // Reports menu, in the two-pane menu card.
                                 SegmentedTabs(
                                     options = listOf("All", "Financials", "Operations", "Others"),
                                     selectedIndex = listOf(
@@ -760,7 +731,6 @@ fun ReportsScreenContent(
                         }
                     }
 
-                    // Right Detail view pane
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -987,10 +957,6 @@ fun ReportsScreenContent(
     }
 }
 
-/**
- * Outstanding Payables with the same two options as Receivables:
- * supplier-wise balances and bill-wise outstanding.
- */
 @Composable
 private fun PayablesReportView(
     vouchers: List<Voucher>,
@@ -1006,7 +972,6 @@ private fun PayablesReportView(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Same shared segmented control (sliding pill) as Vouchers/Parties.
         SegmentedTabs(
             options = listOf("By Suppliers", "Bill-wise Outstanding"),
             selectedIndex = if (selectedTab == "SUPPLIERS") 0 else 1,
@@ -1110,7 +1075,6 @@ fun PayablesBillsListView(
             .sortedByDescending { it.date }
     }
     val partyById = remember(parties) { parties.associateBy { it.id } }
-    // Supplier balances with no open bill (e.g. opening balances).
     val extraCreditors = remember(creditors, purchaseBills) {
         val billedPartyIds = purchaseBills.mapNotNull { it.partyId }.toSet()
         creditors.filter { it.first.id !in billedPartyIds }
@@ -1302,9 +1266,6 @@ fun PayablesBillsListView(
     }
 }
 
-// ═══════════════════════════════════════════════════════
-// TRIAL BALANCE VIEW (Grouped, Expandable, with Subheads)
-// ═══════════════════════════════════════════════════════
 @Composable
 internal fun TrialBalanceView(
     snapshot: FinancialReportSnapshot,
@@ -1385,7 +1346,6 @@ internal fun TrialBalanceView(
             .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
             .background(AppColors.cardBg)
     ) {
-        // Table Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1418,7 +1378,6 @@ internal fun TrialBalanceView(
             )
         }
 
-        // Expanded Group helper
         @Composable
         fun TrialGroupHeader(
             name: String,
@@ -1520,7 +1479,6 @@ internal fun TrialBalanceView(
             HorizontalDivider(color = AppColors.divider)
         }
 
-        // 1. CAPITAL ACCOUNT GROUP
         val isCapExpanded = expandedGroups.contains("CAPITAL")
         TrialGroupHeader(
             "Capital Account",
@@ -1537,7 +1495,6 @@ internal fun TrialBalanceView(
             )
         }
 
-        // 2. SUNDRY CREDITORS GROUP
         val isCredsExpanded = expandedGroups.contains("CREDITORS")
         TrialGroupHeader(
             "Sundry Creditors (Current Liabilities)",
@@ -1555,7 +1512,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // 3. DUTIES & TAXES PAYABLE
         val isDutiesPayExpanded = expandedGroups.contains("DUTIESPAY")
         TrialGroupHeader(
             "Duties & Taxes (GST Payable)",
@@ -1572,7 +1528,6 @@ internal fun TrialBalanceView(
             if (igstPayable > 0) TrialLedgerRow("IGST Output Tax", igstPayable, isDr = true)
         }
 
-        // 4. FIXED ASSETS
         val isFixedExpanded = expandedGroups.contains("FIXED")
         TrialGroupHeader(
             "Fixed Assets",
@@ -1584,7 +1539,6 @@ internal fun TrialBalanceView(
             TrialLedgerRow("[No Fixed Asset Ledger Setup]", 0.0, isDr = true)
         }
 
-        // 5. CURRENT ASSETS (CASH & BANK)
         val isCashBankExpanded = expandedGroups.contains("CASHBANK")
         TrialGroupHeader(
             "Cash-in-hand & Bank Accounts",
@@ -1601,7 +1555,6 @@ internal fun TrialBalanceView(
             )
         }
 
-        // 6. SUNDRY DEBTORS GROUP
         val isDebtorsExpanded = expandedGroups.contains("DEBTORS")
         TrialGroupHeader(
             "Sundry Debtors (Current Assets)",
@@ -1619,7 +1572,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // 7. STOCK IN HAND
         val isStockExpanded = expandedGroups.contains("STOCK")
         TrialGroupHeader(
             "Stock-in-hand (memo, not in totals)",
@@ -1631,7 +1583,6 @@ internal fun TrialBalanceView(
             TrialLedgerRow("Closing Stock Value", currentStockValue, isDr = true)
         }
 
-        // 8. DUTIES & TAXES RECEIVABLE
         val isDutiesRecExpanded = expandedGroups.contains("DUTIESREC")
         TrialGroupHeader(
             "Duties & Taxes (ITC Credit)",
@@ -1648,7 +1599,6 @@ internal fun TrialBalanceView(
             if (igstRec < 0) TrialLedgerRow("IGST Input Credit", -igstRec, isDr = false)
         }
 
-        // 9. SALES ACCOUNT GROUP
         val isSalesExpanded = expandedGroups.contains("SALES")
         TrialGroupHeader(
             "Sales Accounts",
@@ -1671,7 +1621,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // 10. PURCHASE ACCOUNT GROUP
         val isPurchExpanded = expandedGroups.contains("PURCHASE_GP")
         TrialGroupHeader(
             "Purchase Accounts",
@@ -1694,8 +1643,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // 11. INDIRECT EXPENSES (expense ledger heads must be in the TB or
-        // cash paid out for expenses leaves the trial balance unbalanced)
         if (expenseEntries.isNotEmpty()) {
             val isExpExpanded = expandedGroups.contains("EXPENSES")
             TrialGroupHeader(
@@ -1741,7 +1688,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // 12. ROUND OFF ADJUSTS
         if (roundOffValue != 0.0) {
             val isIndExpanded = expandedGroups.contains("INDIRECT")
             val drVal = if (roundOffValue > 0.0) roundOffValue else 0.0
@@ -1761,7 +1707,6 @@ internal fun TrialBalanceView(
             }
         }
 
-        // Difference entry (balancing parameters)
         if (difference >= 0.01) {
             val reconcileWithCapital = grandDr - grandCr
             Row(
@@ -1802,7 +1747,6 @@ internal fun TrialBalanceView(
             HorizontalDivider()
         }
 
-        // Grand Totals — show the REAL debit and credit totals, do not force them equal
         val finalDrSum = grandDr
         val finalCrSum = grandCr
         val isBalanced = difference < 0.01
@@ -1846,9 +1790,6 @@ internal fun TrialBalanceView(
     }
 }
 
-// ═══════════════════════════════════════════════════════
-// TRADING AND P&L VIEW (Two Columns: Debit vs Credit)
-// ═══════════════════════════════════════════════════════
 @Composable
 internal fun TradingAndPLView(
     snapshot: FinancialReportSnapshot,
@@ -1886,13 +1827,11 @@ internal fun TradingAndPLView(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Dual column split representation
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.dp, AppColors.border)
                 ) {
-                    // Left: DEBIT SIDE (Costs)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -1934,7 +1873,6 @@ internal fun TradingAndPLView(
                         PLTotalItem(lhsSum)
                     }
 
-                    // Right: CREDIT SIDE (Sales & Stock)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -1998,7 +1936,6 @@ internal fun TradingAndPLView(
                         .fillMaxWidth()
                         .border(1.dp, AppColors.border)
                 ) {
-                    // Left Column (Loss & Indirect Expenses)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -2049,7 +1986,6 @@ internal fun TradingAndPLView(
                         PLTotalItem(lhsSum)
                     }
 
-                    // Right Column (Gross Profit B/F and Indirect Income)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -2170,9 +2106,6 @@ fun PLTotalItem(total: Double, modifier: Modifier = Modifier) {
     }
 }
 
-// ═══════════════════════════════════════════════════════
-// BALANCE SHEET VIEW (Two Columns: Liabilities vs Assets)
-// ═══════════════════════════════════════════════════════
 @Composable
 fun BalanceSheetView(
     cashVal: Double,
@@ -2214,7 +2147,6 @@ fun BalanceSheetView(
                 .fillMaxWidth()
                 .border(1.dp, AppColors.border)
         ) {
-            // Left Column: Liabilities
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -2256,7 +2188,6 @@ fun BalanceSheetView(
                 PLTotalItem(totalLiabilities)
             }
 
-            // Right Column: Assets
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -2328,9 +2259,6 @@ fun BalanceSheetView(
     }
 }
 
-// ═══════════════════════════════════════════════════════
-// GST SUMMARY STATEMENT VIEW
-// ═══════════════════════════════════════════════════════
 @Composable
 fun GSTSummaryView(
     cgstPay: Double,
@@ -2504,9 +2432,6 @@ fun ReportRow(label: String, amount: Double, modifier: Modifier = Modifier) {
     HorizontalDivider(color = AppColors.divider)
 }
 
-// ═══════════════════════════════════════════════════════
-// OUTSTANDING DEBTORS REMINDERS (Email Automation)
-// ═══════════════════════════════════════════════════════
 @Composable
 fun DebtorsRemindersView(
     debtors: List<Pair<Party, Double>>,
@@ -2616,7 +2541,6 @@ fun DebtorsRemindersView(
     }
 }
 
-// Helper to launch email intent
 fun sendDebtorReminderEmail(
     context: Context,
     party: Party,
@@ -2662,9 +2586,6 @@ Phone: ${profile?.phone ?: ""}
     }
 }
 
-// System Constant for simple retail accounts structure balancing
-// Capital in TB/Balance Sheet comes from ledger balances (see ReportsScreen
-// capitalSigned) — there is no hardcoded capital amount.
 
 @Composable
 fun ReportMenuCard(
@@ -2717,8 +2638,6 @@ fun ReportMenuCard(
                         tint = if (isSelected) AppColors.primaryText else AppColors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
-                    // Two lines allowed: menu cards sit in a ~40% pane, so a
-                    // one-line title ellipsised "Outstanding Receivables".
                     Text(
                         text = title,
                         fontWeight = FontWeight.Bold,
@@ -2775,8 +2694,6 @@ fun AgedBillsListView(
     val scope = rememberCoroutineScope()
     val activeBills = remember(bills) { bills.filter { it.outstandingAmount > 0.0 } }
 
-    // Bill-wise outstanding can be zero while parties still owe opening
-    // balances; surface those here instead of claiming everything is paid.
     val ledgerTotalsForDuesState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerTotalsForDues = ledgerTotalsForDuesState.valueOrEmpty()
     val partyDues = remember(parties, ledgerTotalsForDues) {
@@ -2902,7 +2819,7 @@ fun AgedBillsListView(
                                     badgeTxtColor = AppColors.badgePartialText
                                 }
 
-                                else -> { // UNPAID
+                                else -> {
                                     badgeBgColor = AppColors.badgePaymentBg
                                     badgeTxtColor = AppColors.badgePaymentText
                                 }
@@ -3062,8 +2979,6 @@ private fun MinimalReportsMenuContent(
     vouchers: List<Voucher> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    // Last-six-months totals per report, drawn as the mini chart on each
-    // hub card. Real voucher sums, bucketed by calendar month.
     val seriesByReport = remember(vouchers) {
         val starts = (5 downTo 0).map { offset ->
             Calendar.getInstance().apply {
@@ -3074,7 +2989,6 @@ private fun MinimalReportsMenuContent(
             }.timeInMillis
         }
 
-        // One pass over posted vouchers, bucketed by month and type.
         val sumsByType = mutableMapOf<String, DoubleArray>()
         val allSums = DoubleArray(starts.size)
         vouchers.filter { it.status == "POSTED" }.forEach { voucher ->
@@ -3207,9 +3121,6 @@ private fun MinimalReportsMenuContent(
             )
         }
 
-        // Outer category tabs: same shared segmented control (sliding pill)
-        // as the Vouchers/Parties filters and the inner Reports tabs, so
-        // every segmented strip in the app moves identically.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3221,16 +3132,12 @@ private fun MinimalReportsMenuContent(
                 options = categories,
                 selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
                 onSelect = { selectedCategory = categories[it] },
-                // ponytail: capped so on tablet the strip reads as the same
-                // segmented card as on phone instead of stretching edge-to-edge.
                 modifier = if (isTablet) Modifier.widthIn(max = 720.dp) else Modifier.fillMaxWidth(),
                 fontSize = if (isTablet) 16.sp else 13.sp
             )
         }
 
         if (isTablet) {
-            // Pinterest-style masonry: cards pack by their own height (title wrap
-            // + per-card chart height), so columns stagger instead of aligning.
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columns),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -3358,12 +3265,6 @@ private fun MinimalReportCard(
         }
         return
     }
-    // Insight card, taller than wide (reference: violet stat card): category
-    // eyebrow, headline figure, description, a vertical bar-waveform chart
-    // (thin violet bars whose heights trace the series, gold pin at the peak
-    // - the "+20,32%" card's chart, distinct from the KPI area chart), and a
-    // full-width dark VIEW REPORT pill. Tapping card or pill opens the report
-    // full-screen.
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -3425,7 +3326,6 @@ private fun MinimalReportCard(
                         val minValue = rawMin - rawRange * 0.30
                         val maxValue = rawMax + rawRange * 0.30
                         val valueRange = maxValue - minValue
-                        // Interpolate the series into a dense bar waveform.
                         val barCount = 30
                         fun valueAt(t: Float): Double {
                             val pos = t * (series.size - 1)
@@ -3450,7 +3350,6 @@ private fun MinimalReportCard(
                                 size = Size(barWidth, barHeight)
                             )
                         }
-                        // Gold pin on the peak bar, like the reference.
                         val peakX = slotWidth * peakIndex + slotWidth / 2f
                         val peakFrac = ((barValues[peakIndex] - minValue) / valueRange).toFloat()
                             .coerceIn(0.05f, 1f)
@@ -3485,7 +3384,6 @@ private fun MinimalReportCard(
     }
 }
 
-// ponytail: lakh shorthand only above 1 L — upgrade path: full currency formatter in Utils.
 private fun stockValueLabel(value: Double): String =
     if (value >= 100_000) String.format(Locale.ENGLISH, "₹%.2f L", value / 100_000.0)
     else Utils.formatIndianCurrency(value)
@@ -3495,7 +3393,6 @@ private fun stockValueLabel(value: Double): String =
 fun StockReportScreen(products: List<Product>) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    // Search stays visible, but must not stay "live" (focused) once the keyboard hides.
     val imeVisible = WindowInsets.isImeVisible
     LaunchedEffect(imeVisible) {
         if (!imeVisible) focusManager.clearFocus()
@@ -3531,8 +3428,6 @@ fun StockReportScreen(products: List<Product>) {
             .fillMaxSize()
             .background(AppColors.screenBg)
     ) {
-        // ponytail: no horizontal padding here — callers (Reports scaffold, voucher
-        // sheet) already inset 16dp; adding it again made the list look narrow.
         SearchField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -3574,7 +3469,6 @@ fun StockReportScreen(products: List<Product>) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Local pills (not shared ChoiceChipRow) so labels stay centered in this screen.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -3689,7 +3583,6 @@ fun StockReportScreen(products: List<Product>) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Bounded card: sticky column header stays put; only rows below scroll.
         ZbCard(
             modifier = Modifier.weight(1f),
             contentPadding = 0
@@ -3725,7 +3618,6 @@ fun StockReportScreen(products: List<Product>) {
                     textAlign = TextAlign.End
                 )
             }
-            // ScreenBorder is transparent by design elsewhere; this table needs a visible rule.
             HorizontalDivider(color = AppColors.border)
 
             if (filteredProducts.isEmpty()) {

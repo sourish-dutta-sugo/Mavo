@@ -51,22 +51,10 @@ val LocalAppWindowSizeClass = staticCompositionLocalOf {
     WindowWidthSizeClass.Compact
 }
 
-/**
- * True only when the tablet screen implementations should be used: a
- * tablet-class device (smallest width >= 600dp) shown in a non-compact
- * window. A phone in landscape is Expanded-width but its smallest width
- * is ~411dp, so it must stay on the phone screens (phone spacing/sizing);
- * a narrow split-screen pane on a tablet likewise stays phone.
- */
 val LocalUseTabletScreens = staticCompositionLocalOf { false }
 
-/** False for pre-mounted top-level tabs hidden behind the active tab. */
 val LocalTabActive = compositionLocalOf { true }
 
-// Window at least medium width. NOTE: no longer used to pick screens or
-// navigation - that follows LocalUseTabletScreens (device class), so a
-// phone in landscape (Expanded window, ~411dp smallest width) stays phone.
-// Kept as a pure window-width helper (covered by AdaptiveLayoutTest).
 fun WindowWidthSizeClass.usesNavigationRail(): Boolean =
     this != WindowWidthSizeClass.Compact
 
@@ -79,11 +67,6 @@ fun WindowWidthSizeClass.dashboardMaxWidthDp(): Int? = when (this) {
     else -> 1280
 }
 
-/**
- * Persisted landscape divider widths: a dragged divider position survives
- * navigation, rotation and app restart until the user drags it again.
- * Stored in plain SharedPreferences (no async write race on drag end).
- */
 private const val DIVIDER_PREFS = "tablet_prefs"
 
 @Composable
@@ -98,7 +81,6 @@ fun rememberDividerWidth(
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     return remember(key, prefs) {
         val stored = prefs.getFloat(key, initialDp)
-        // A width saved on a wider window must not exceed this window.
         val maxDp = (config.screenWidthDp - 280).coerceAtLeast(320).toFloat()
         val clamped = if (stored.isFinite()) stored.coerceIn(200f, maxDp) else initialDp
         androidx.compose.runtime.mutableFloatStateOf(clamped)
@@ -114,10 +96,6 @@ fun saveDividerWidth(
         .edit().putFloat(key, valueDp).apply()
 }
 
-/**
- * Clean Mavo Navigation Bar: Floating Pill Design with 24dp bottom spacing,
- * single translating selection indicator, and smooth button scale motion.
- */
 @Composable
 fun AdaptiveNavigationBar(
     destinations: List<AppNavigationDestination>,
@@ -125,7 +103,6 @@ fun AdaptiveNavigationBar(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
     usePadding: Boolean = true,
-    // Tablet portrait: taller bar with bigger icons/labels (phone default off).
     large: Boolean = false
 ) {
     val itemHeight = if (large) 64.dp else 52.dp
@@ -135,10 +112,6 @@ fun AdaptiveNavigationBar(
     val selectedIndex = remember(currentRoute, destinations) {
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     }
-    // Same springs as SegmentedTabs: the indicator slides with the shared
-    // nav spring (still animated when the in-app Animations toggle is off,
-    // snapped only when system animations are disabled, stiffer under
-    // reduced motion).
     val motionPrefs = rememberPremiumMotionPrefs()
 
     Box(
@@ -169,17 +142,14 @@ fun AdaptiveNavigationBar(
         ) {
             val count = destinations.size
             val itemWidth = this.maxWidth / count
-            // Wider white selection indicator with a clean 4dp gap top & bottom
             val indicatorWidth = (itemWidth - 4.dp).coerceAtLeast(32.dp)
             val indicatorHeight = itemHeight
-            // Float-index animation, exactly like SegmentedTabs
             val indicatorIndex by animateFloatAsState(
                 targetValue = selectedIndex.toFloat(),
                 animationSpec = premiumNavSpringSpec(motionPrefs),
                 label = "nav_indicator_index"
             )
 
-            // Outer ends (Home and More) imitate pill circle caps; middle tabs are squerical
             val pillRadius = if (large) 28.dp else 24.dp
             val squareRadius = if (large) 16.dp else 12.dp
 
@@ -209,7 +179,6 @@ fun AdaptiveNavigationBar(
                     .background(Color.White)
             )
 
-            // Navigation items layout
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -227,9 +196,6 @@ fun AdaptiveNavigationBar(
                         animationSpec = tween(durationMillis = 200),
                         label = "nav_text_color"
                     )
-                    // Selected-item pop, same as the rail: uses the nav spring
-                    // (not premiumSpringSpec) so it still animates in settle
-                    // mode, exactly like the sliding SegmentedTabs pill.
                     val itemScale by animateFloatAsState(
                         targetValue = if (selected) 1.08f else 1.0f,
                         animationSpec = premiumNavSpringSpec(motionPrefs),
@@ -284,21 +250,14 @@ fun AdaptiveNavigationRail(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
-    // Phone landscape: same pill, squeezed to fit a ~411dp-tall viewport.
     compact: Boolean = false
 ) {
     if (destinations.isEmpty()) return
     val selectedIndex = remember(currentRoute, destinations) {
         destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     }
-    // Same shared springs as the bottom bar / SegmentedTabs (see above).
     val motionPrefs = rememberPremiumMotionPrefs()
 
-    // Floating vertical pill (the bottom bar rotated): dark pill container,
-    // white selected segment, no create button (Create lives on the
-    // dashboard quick actions / screen FABs). Search sits separately below.
-    // Compact (phone landscape): the container itself is squarish
-    // (24dp corners) to match the squarish selection segment.
     val containerShape = if (compact) RoundedCornerShape(24.dp) else RoundedCornerShape(999.dp)
     Column(
         modifier = modifier
@@ -321,13 +280,10 @@ fun AdaptiveNavigationRail(
                 label = "rail_indicator_index"
             )
 
-            // Squarish indicator matching the bottom bar: finite corner
-            // radii on a near-square block centred on the item column.
             val indicatorWidth = if (compact) 54.dp else 60.dp
             val indicatorHeight = itemHeight - if (compact) 8.dp else 20.dp
             Box(
                 modifier = Modifier
-                    // Centred on the item column: (58-54)/2 compact, (72-60)/2 regular.
                     .offset(
                         x = if (compact) 2.dp else 6.dp,
                         y = (itemHeight + spacing) * indicatorIndex + (itemHeight - indicatorHeight) / 2
@@ -343,8 +299,6 @@ fun AdaptiveNavigationRail(
                     val selected = index == selectedIndex
                     val scale by animateFloatAsState(
                         targetValue = if (selected) 1.08f else 1.0f,
-                        // Nav spring: animates even when the Animations toggle
-                        // is off, like the sliding SegmentedTabs pill.
                         animationSpec = premiumNavSpringSpec(motionPrefs),
                         label = "rail_item_scale"
                     )

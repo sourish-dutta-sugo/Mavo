@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-   Hardened data extraction rules for Mavo to prevent database and credential leakage.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
--->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude all databases, preferences, datastore, and crash logs from cloud backups -->
         <exclude
             domain="database"
             path="." />
@@ -26,7 +21,6 @@
             path="drafts/" />
     </cloud-backup>
     <device-transfer>
-        <!-- Exclude all databases, preferences, datastore, and crash logs from device-to-device transfer -->
         <exclude
             domain="database"
             path="." />

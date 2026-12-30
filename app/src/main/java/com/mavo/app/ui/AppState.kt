@@ -16,7 +16,6 @@ import com.mavo.app.data.DashboardLowStockProduct
 import com.mavo.app.data.DashboardVoucherMetrics
 import com.mavo.app.data.Expense
 import com.mavo.app.data.FinancialYear
-import com.mavo.app.data.FinancialYearAuditLog
 import com.mavo.app.data.FinancialYearUtils
 import com.mavo.app.data.Income
 import com.mavo.app.data.JournalLine
@@ -74,15 +73,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val dbInitState = MutableStateFlow<DbInitState>(DbInitState.Loading)
 
-    /** True while a list screen is in multi-select mode; the shell hides its
-     *  bottom navigation, search button and add FAB so they cannot be used
-     *  mid-selection. Owned here because selection state lives in screens. */
     val shellSelectionActive = MutableStateFlow(false)
 
-    /** True while the vouchers list is scrolling down (away from the top):
-     *  the shell shrinks the bottom navigation pill away and moves the
-     *  create FAB to the header; scrolling back up restores both. Written
-     *  only by the vouchers screen, reset on dispose. */
     val vouchersChromeCollapsed = MutableStateFlow(false)
 
     private lateinit var repository: AppRepository
@@ -152,37 +144,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val dashboardDataReady = MutableStateFlow(false)
     val financialYear = MutableStateFlow(FinancialYearUtils.currentFinancialYearCode())
 
-    /** True when an online lookup (PIN/IFSC/GSTIN) is waiting for consent. */
-    val onlineLookupConsentRequested = MutableStateFlow(false)
-    private var pendingOnlineLookupRetry: (() -> Unit)? = null
-    private var pendingOnlineLookupDenied: (() -> Unit)? = null
-
-    fun requestOnlineLookupConsent(retry: () -> Unit, onDenied: () -> Unit) {
-        pendingOnlineLookupRetry = retry
-        pendingOnlineLookupDenied = onDenied
-        onlineLookupConsentRequested.value = true
-    }
-
-    fun grantOnlineLookupConsent() {
-        val retry = pendingOnlineLookupRetry
-        pendingOnlineLookupRetry = null
-        pendingOnlineLookupDenied = null
-        onlineLookupConsentRequested.value = false
-        viewModelScope.launch(Dispatchers.IO) {
-            AppPreferences.setOnlineLookupConsent(getApplication(), true)
-        }
-        retry?.invoke()
-    }
-
-    fun denyOnlineLookupConsent() {
-        val denied = pendingOnlineLookupDenied
-        pendingOnlineLookupRetry = null
-        pendingOnlineLookupDenied = null
-        onlineLookupConsentRequested.value = false
-        denied?.invoke()
-    }
-
-    /** Set when the stored FY has ended; the UI asks before closing/carrying. */
     val pendingFinancialYearAdvance = MutableStateFlow<String?>(null)
 
     fun dismissPendingFinancialYearAdvance() {
@@ -357,9 +318,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         ) { false }
 
         viewModelScope.launch {
-            // Avoid touching the lazy repository until its IO initializer has
-            // opened the database. Then combine states so an early profile
-            // emission is replayed when DB initialization completes.
             dbInitState.first { it is DbInitState.Success }
             combine(profileUiState, dbInitState) { state, initState -> state to initState }
                 .collect { (state, initState) ->
@@ -386,8 +344,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
         }
-        // Start after every StateFlow exists; initializer now warms the small
-        // dashboard read model before releasing the startup splash.
         initializeDatabaseAsync()
     }
 
@@ -412,7 +368,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 File(dbDir, "$name.bak").delete()
             }
         }
-        // Also recover orphaned vault blobs backup if present.
         val vaultBlobsDir = com.mavo.app.data.storage.EncryptedFileVault.blobsDir(context)
         val vaultBlobsBak = File(context.filesDir, "vault/blobs.bak")
         if (vaultBlobsBak.exists()) {
@@ -425,8 +380,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 vaultBlobsBak.deleteRecursively()
             }
         }
-        // If neither DB copy validates, leave both files alone: Room reports the error
-        // instead of us silently discarding either copy.
     }
 
     private fun isDatabaseReadable(context: Context, file: File): Boolean =
@@ -448,8 +401,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 db.openHelper.writableDatabase
                 repository = AppRepository(db)
                 repository.seedLedgersIfEmpty()
-                // Read the single profile row directly and seed profileCache so
-                // startupReady opens Home without a second StateFlow/Main hop.
                 val initialProfile = repository.getProfileSync()
                 profileCache.update(UiDataKey("profile", null), initialProfile) { it == null }
                 val initialFy = initialProfile?.fyLabel?.takeIf { it.isNotBlank() }
@@ -460,11 +411,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 setupStatusResolved.value = true
 
                 if (initialProfile == null) {
-                    // First launch has no business data to preload.
                     dashboardDataReady.value = true
                 } else {
-                    // Warm compact Home data and first list pages in parallel;
-                    // full vouchers/products/ledger rows stay lazy.
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
                             coroutineScope {
@@ -476,11 +424,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 launch { dashboardInventoryValueUiState.first { it !is UiLoadState.Loading } }
                             }
                             dashboardDataReady.value = true
-                            // Warm only the small/first-page datasets. Full-year lists
-                            // (products, transactions, expenses, incomes, bills) load
-                            // lazily on first visit: subscribing StateFlows to them here
-                            // pinned every table in RAM from launch on, which is what
-                            // made the process a low-memory-kill target on large books.
                             coroutineScope {
                                 launch { vouchersFirstPageUiState.first { it !is UiLoadState.Loading } }
                                 launch { ledgerAccountsUiState.first { it !is UiLoadState.Loading } }
@@ -494,8 +437,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 dbInitState.value = DbInitState.Success
-                // Legacy ID cleanup is not required to open the app. Run it
-                // after first content can render; its marker makes retries safe.
                 viewModelScope.launch(Dispatchers.IO) {
                     runCatching { repository.backfillLedgerEntryPartyIds() }
                         .onFailure { it.printStackTrace() }
@@ -525,14 +466,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .flatMapLatest { financialYearCode ->
                 val key = UiDataKey(dataset, financialYearCode)
                 flow { emitAll(source(financialYearCode)) }
-                    // One emission per query result. The old progressive
-                    // chunking re-emitted 250/500/1000... rows, forcing every
-                    // collecting screen to recompose and recompute its
-                    // filtering/grouping/sorting on each chunk - the list
-                    // looked like it was still loading long after the data
-                    // had arrived. Room has already loaded the full result
-                    // before the first emission, so chunking never saved
-                    // any query time; LazyColumn only composes visible rows.
                     .map { value -> cache.update(key, value, isEmpty) }
                     .onStart { emit(cache.currentState(key, isEmpty)) }
                     .catch { cause -> emit(cache.error(key, cause)) }
@@ -646,9 +579,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         currentRecord?.isClosed != true &&
                         repository.hasFinancialYearData(currentFinancialYearCode)
                     ) {
-                        // Carry balances into the new year instead of silently
-                        // starting it at zero. Not locked here so the user can
-                        // still switch back to view the old year.
                         repository.closeFinancialYear(
                             sourceFinancialYearCode = currentFinancialYearCode,
                             targetFinancialYearCode = financialYearCode,
@@ -742,9 +672,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun deleteProductAndAwait(productId: String): Result<Unit> =
-        runCatching { repository.deleteProduct(productId) }
-
     private fun financialYearForDate(timestamp: Long): String =
         if (timestamp > 0) FinancialYearUtils.financialYearCodeFor(timestamp) else financialYear.value
 
@@ -793,8 +720,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun getJournalLinesForVoucher(voucherId: String) =
         repository.getJournalLinesForVoucher(voucherId)
 
-    /** On-demand counts for delete confirmations - screens must not subscribe
-     *  to the full ledger just to show "N entries will be removed". */
     suspend fun countLedgerEntriesForVouchers(voucherIds: List<String>): Int =
         repository.countLedgerEntriesForVouchers(voucherIds)
 
@@ -876,7 +801,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun deleteVoucherAndAwait(voucherId: String): Result<Unit> =
         runCatching { repository.deleteVoucher(voucherId) }
 
-    /** Batch delete in the ViewModel scope so leaving the screen cannot cancel it halfway. */
     fun deleteVouchersBatch(
         voucherIds: List<String>,
         onDone: (deletedCount: Int, failures: List<String>) -> Unit
@@ -990,8 +914,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun deleteAllBusinessData() = withContext(Dispatchers.IO) {
         repository.deleteAllBusinessData(financialYear.value)
-        // Raw-SQL deletes do not reliably invalidate Room flows: restart the
-        // dashboard/data reads so every screen shows the empty state at once.
         retryFailedReads()
     }
 
@@ -1008,11 +930,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val ext = if (isEncrypted) "zip.enc" else "zip"
         val displayName = "Mavo_Backup_$ts.$ext"
         val bundleFile = File(context.cacheDir, "mavo_backup_$ts.$ext")
-        val legacySnapshotFile = File(context.cacheDir, "mavo_backup_snapshot.db")
         return try {
-            // Flush the write-ahead log into the main file so the copy includes recent writes.
-            // Busy (first result column = 1) means the WAL was not fully checkpointed:
-            // exporting without a clean checkpoint could miss newest writes, so fail.
             val checkpointed = AppDatabase.getDatabase(context).openHelper.writableDatabase
                 .query("PRAGMA wal_checkpoint(TRUNCATE)")
                 .use { it.moveToFirst() && it.getInt(0) == 0 }
@@ -1058,7 +976,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             e.printStackTrace()
             null
         } finally {
-            legacySnapshotFile.delete()
             bundleFile.delete()
         }
     }
@@ -1101,13 +1018,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun auditLogsForYear(financialYearCode: String): Flow<List<FinancialYearAuditLog>> =
-        AppDatabase.getDatabase(getApplication()).financialYearAuditLogDao()
-            .getLogsForYear(financialYearCode)
-
     fun fetchIfscDetails(ifsc: String, onResult: (bankName: String?, branchName: String?) -> Unit) {
-        // No consent popup: online lookups are already disclosed in the
-        // privacy policy accepted during onboarding.
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val responseText = httpGetWithRetry("https://ifsc.razorpay.com/$ifsc")
@@ -1176,8 +1087,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val updatedLabel = if (today.isAfter(fyEndDate)) {
             val newFyCode = FinancialYearUtils.financialYearCodeFor(today)
             if (newFyCode != currentFyCode) {
-                // Do not switch silently: the old FY must be closed and its
-                // balances carried first. The UI prompts the user to close.
                 pendingFinancialYearAdvance.value = newFyCode
                 newFyCode
             } else {
@@ -1247,74 +1156,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 }
 
-private val backupCryptoMagic = "MAVOENC1".toByteArray(Charsets.US_ASCII)
-
-/** True when [file] starts with the encrypted-backup magic header (`MAVOENC1` or `MAVOENC2`). */
 internal fun isEncryptedBackupFile(file: File): Boolean =
     com.mavo.app.data.storage.BundleCrypto.isEncryptedFile(file)
 
-private fun backupKey(password: String, salt: ByteArray): javax.crypto.SecretKey {
-    val spec = javax.crypto.spec.PBEKeySpec(
-        password.toCharArray(), salt, 100_000, 256
-    )
-    val keyBytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(spec).encoded
-    return javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
-}
-
-/** Encrypts [input] to [output]: magic + salt + IV header, then AES-GCM ciphertext. */
-internal fun encryptBackupStream(
-    input: java.io.InputStream,
-    output: java.io.OutputStream,
-    password: String
-) {
-    val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
-    val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
-    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(
-        javax.crypto.Cipher.ENCRYPT_MODE, backupKey(password, salt),
-        javax.crypto.spec.GCMParameterSpec(128, iv)
-    )
-    output.write(backupCryptoMagic)
-    output.write(salt)
-    output.write(iv)
-    javax.crypto.CipherOutputStream(output, cipher).use { encrypted ->
-        input.copyTo(encrypted)
-    }
-}
-
-/** Decrypts a stream written by [encryptBackupStream]; null on wrong password/corruption. */
-internal fun decryptBackupStream(
-    input: java.io.InputStream,
-    output: java.io.OutputStream,
-    password: String
-): Boolean {
-    return try {
-        val magic = ByteArray(backupCryptoMagic.size)
-        if (input.read(magic) != magic.size || !magic.contentEquals(backupCryptoMagic)) return false
-        val salt = ByteArray(16)
-        val iv = ByteArray(12)
-        if (input.read(salt) != salt.size || input.read(iv) != iv.size) return false
-        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            javax.crypto.Cipher.DECRYPT_MODE, backupKey(password, salt),
-            javax.crypto.spec.GCMParameterSpec(128, iv)
-        )
-        javax.crypto.CipherInputStream(input, cipher).use { decrypted ->
-            decrypted.copyTo(output)
-        }
-        true
-    } catch (e: Exception) {
-        false
-    }
-}
-
-/** Shared backup archive safety limits enforced during both export and restore. */
-private const val BACKUP_MAX_ENTRIES = 1000
-private const val BACKUP_MAX_ENTRY_BYTES = 100L * 1024L * 1024L
-private const val BACKUP_MAX_TOTAL_BYTES = 250L * 1024L * 1024L
-
-/** Standalone backup validation: integrity, expected tables, schema version. */
 internal fun validateBackupDatabase(file: File): Boolean {
     return !(!file.exists() || !isSqliteFile(file)) && try {
         android.database.sqlite.SQLiteDatabase.openDatabase(
@@ -1350,22 +1194,10 @@ internal fun validateBackupDatabase(file: File): Boolean {
     }
 }
 
-/** Pure header checks (unit-testable without Android). */
 internal fun isSqliteFile(file: File): Boolean = try {
     FileInputStream(file).use { input ->
         val header = ByteArray(16)
         input.read(header) == 16 && header.decodeToString().startsWith("SQLite format 3")
-    }
-} catch (e: Exception) {
-    false
-}
-
-internal fun isZipFile(file: File): Boolean = try {
-    FileInputStream(file).use { input ->
-        val header = ByteArray(4)
-        input.read(header) == 4 &&
-                header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() &&
-                header[2] == 3.toByte() && header[3] == 4.toByte()
     }
 } catch (e: Exception) {
     false
@@ -1387,9 +1219,6 @@ sealed interface UiLoadState<out T> {
     ) : UiLoadState<T>
 }
 
-// ponytail: one snapshot per dataset. 3 kept a full copy of every full-year list
-// for up to 3 financial years in RAM at once (the OOM path on large books);
-// switching back to an older year now reloads it from SQLite instead.
 class UiDataCache<T>(private val maxEntries: Int = 1) {
     private data class Snapshot<T>(val value: T)
 
@@ -1426,3 +1255,4 @@ class UiDataCache<T>(private val maxEntries: Int = 1) {
         )
     }
 }
+

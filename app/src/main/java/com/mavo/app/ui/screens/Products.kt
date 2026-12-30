@@ -136,10 +136,6 @@ import java.util.Locale
 import java.util.UUID
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
-/**
- * Dispatcher router for ProductsScreen.
- * Delegates to [ProductsScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductsScreen(
@@ -209,21 +205,12 @@ private fun formatEditableNumber(value: Double): String =
 
 private data class ProductNameSuggestion(val unit: String, val hsn: String)
 
-// Keyword -> default Unit/HSN for common Indian products, incl. romanised
-// regional names (chal/chawal/rice, atta, cheeni, tel...). Specific items
-// come first; fuzzy tiers below catch misspellings (basmeti, bsmt...).
-// Only Unit + HSN are ever suggested — never prices, tax, or stock.
 private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>> = listOf(
     listOf("basmati") to ProductNameSuggestion("KG", "1006"),
-    // Rice: EN rice; HI/UR chawal; BN chaal/chal; MR tandul; TA arisi;
-    // TE biyyam; ML ari; KN akki; GU chokha; PA chawal; OR chaula; AS chaul/saul
     listOf(
         "rice", "chawal", "chaawal", "chaval", "chaul", "chaal", "chal", "charl", "chala",
         "arisi", "biyyam", "tandul", "tandula", "akki", "chokha", "chaula", "saul", "ari"
     ) to ProductNameSuggestion("KG", "1006"),
-    // Wheat/atta: HI gehu/gehun/atta; BN gom; MR gahu/peeth; TA godhumai/maavu;
-    // TE godhuma/pindi; ML godhumpu/maavu; KN godhi/hittu; GU ghaun/lot;
-    // PA kanaka; OR gaham; AS gom
     listOf(
         "atta", "aata", "wheat", "gehu", "gehun", "gom", "gahu", "godhumai", "godhuma", "godhumpu",
         "godhi", "ghaun", "kanaka", "gaham", "maavu", "pindi", "hittu", "peeth", "lot"
@@ -231,11 +218,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     listOf("maida", "flour") to ProductNameSuggestion("KG", "1101"),
     listOf("besan", "senagapindi") to ProductNameSuggestion("KG", "1106"),
     listOf("suji", "sooji", "rava", "rave", "semolina") to ProductNameSuggestion("KG", "1103"),
-    // Poha: HI/MR poha; TA/ML aval; TE atukulu; KN avalakki; GU pauva;
-    // BN/PA chira; OR chuda; AS sira
     listOf("poha", "aval", "atukulu", "avalakki", "pauva", "chira", "chuda", "sira") to
             ProductNameSuggestion("KG", "1104"),
-    // Maize: HI makka/bhutta; TA/ML cholam; TE makkajonna; GU makai; PA makki
     listOf(
         "maize",
         "corn",
@@ -249,17 +233,12 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     ) to
             ProductNameSuggestion("KG", "1005"),
     listOf("ragi", "nachni", "kezhvaragu", "ragulu") to ProductNameSuggestion("KG", "1007"),
-    // Bajra: HI bajra; MR bajri; TA kambu; TE sajjalu; KN sajje; GU bajro/bajri
     listOf("bajra", "bajri", "bajro", "kambu", "sajjalu", "sajje") to
             ProductNameSuggestion("KG", "1008"),
-    // Sugar: HI shakkar/cheeni; BN/AS sini/chini; MR sakhar; TA seeni/sarkarai;
-    // TE chakkera; ML panchasara; KN sakkare; GU khand/sakar; PA chini
     listOf(
         "sugar", "cheeni", "chini", "sakkar", "shakkar", "sarkarai", "sakhar", "seeni",
         "chakkera", "panchasara", "sakkare", "khand", "sakar", "sini"
     ) to ProductNameSuggestion("KG", "1701"),
-    // Jaggery: HI gud; BN/AS gur; MR gul; TA vellam; TE bellam; ML sharkara;
-    // KN bella; GU gol; OR guda
     listOf(
         "jaggery",
         "gur",
@@ -273,8 +252,6 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "guda"
     ) to
             ProductNameSuggestion("KG", "1701"),
-    // Salt: HI namak/noon; BN lobon; MR meeth; TA/TE/ML/KN uppu;
-    // GU meethu; PA loon; OR luna; AS nimokh
     listOf(
         "salt",
         "namak",
@@ -290,7 +267,6 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "nimokh"
     ) to
             ProductNameSuggestion("KG", "2501"),
-    // Dal: HI/BN dal; TA paruppu; TE pappu; ML parippu; KN bele; OR dali; AS dail
     listOf(
         "dal",
         "daal",
@@ -305,60 +281,41 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "dail"
     ) to
             ProductNameSuggestion("KG", "0713"),
-    // Turmeric: HI haldi; BN holud; MR halad; TA/ML manjal; TE pasupu;
-    // KN arishina; GU haldar; OR haladi; AS halodhi
     listOf(
         "turmeric", "haldi", "manjal", "holud", "halad", "pasupu", "arishina", "haldar",
         "haladi", "halodhi"
     ) to ProductNameSuggestion("KG", "0910"),
-    // Chilli: HI/MR mirchi; BN lonka; TA milagai/molagai; TE karam;
-    // ML mulaku; KN menasinkai; GU marcha; AS jola
     listOf(
         "chilli", "chili", "mirchi", "molagai", "milagai", "lonka", "lanka", "karam",
         "mulaku", "menasinkai", "marcha", "jola"
     ) to ProductNameSuggestion("KG", "0904"),
-    // Black pepper: HI kali mirch; BN golmorich; MR mire; TA milagu;
-    // TE miriyalu; ML kurumulaku; KN menasu; GU mari; OR golamoricha; AS jaluk
     listOf(
         "pepper", "milagu", "miriyalu", "golmorich", "mire", "kurumulaku", "menasu", "mari",
         "golamoricha", "jaluk"
     ) to ProductNameSuggestion("KG", "0904"),
-    // Tea: HI chai; BN cha/chaa; MR/KN chaha; TA teaneer; ML/OR/GU/PA cha; UR chaye
     listOf("tea", "chai", "chaye", "chaha", "cha", "chaa", "teaneer", "tey") to
             ProductNameSuggestion("KG", "0902"),
-    // Coffee: TA/TE/ML/KN kaapi; BN kopi
     listOf("coffee", "kaapi", "kaphi", "kopi") to ProductNameSuggestion("KG", "0901"),
-    // Milk: HI doodh; BN dudh; TA paal; TE/ML paalu; KN haalu; OR khira; AS gakhir
     listOf("milk", "doodh", "dudh", "paal", "paalu", "dudhu", "haalu", "khira", "gakhir") to
             ProductNameSuggestion("LTR", "0401"),
-    // Curd: HI/MR/GU/PA/OR dahi; BN/AS doi; TA/ML thayir; TE perugu; KN mosaru
     listOf("curd", "yogurt", "dahi", "thayir", "mosaru", "doi", "perugu") to
             ProductNameSuggestion("KG", "0403"),
-    // Ghee: HI ghi; MR tup; TA/ML nei/neyy; TE neyyi; KN tuppa; OR ghia
     listOf("ghee", "ghi", "nei", "neyy", "neii", "neyyi", "tup", "tuppa", "ghia") to
             ProductNameSuggestion("LTR", "0405"),
     listOf("paneer", "panir") to ProductNameSuggestion("KG", "0406"),
     listOf("sunflower", "surajmukhi") to ProductNameSuggestion("LTR", "1512"),
-    // Mustard: HI sarso; BN sorisha; TA kadugu; TE avalu; ML kaduku;
-    // KN sasive; GU rai; OR soru... (sorisha shared)
     listOf("mustard", "sorisha", "sarso", "sarson", "kadugu", "avalu", "kaduku", "sasive", "rai") to
             ProductNameSuggestion("LTR", "1514"),
-    // Oil: HI/BN/MR/GU/PA/AS tel; TA ennai; TE nune; ML enna; KN enne; OR tela
     listOf("oil", "tel", "ennay", "ennai", "tailam", "nune", "enna", "enne", "tela") to
             ProductNameSuggestion("LTR", "1512"),
-    // Groundnut: HI moongphali; BN chinabadam; MR shengdana; TA verkadalai;
-    // TE verusenaga/palli; KN kadale; GU magphali/singdana
     listOf(
         "groundnut", "peanut", "moongphali", "nelakadalai", "nilakkadalai", "nilakadalai",
         "chinabadam", "shengdana", "verkadalai", "verusenaga", "palli", "kadale", "magphali",
         "singdana"
     ) to ProductNameSuggestion("KG", "1202"),
-    // Cashew: HI/MR kaju; BN kajubadam; TA mundhiri; TE jeedipappu; ML kashuvandi
     listOf("cashew", "kaju", "kajubadam", "mundhiri", "jeedipappu", "kashuvandi") to
             ProductNameSuggestion("KG", "0801"),
     listOf("almond", "badam", "badami") to ProductNameSuggestion("KG", "0802"),
-    // Potato: HI/BN/PA/OR/AS alu/aalu; MR batata; TA urulai; TE bangaladumpa;
-    // ML urulakizhangu; GU bataka
     listOf(
         "potato",
         "aloo",
@@ -370,17 +327,12 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "bangaladumpa",
         "urulakizhangu"
     ) to ProductNameSuggestion("KG", "0701"),
-    // Onion: HI pyaz; BN peaj/piyaj; MR kanda; TA vengayam; TE ullipaya;
-    // ML savala; KN eerulli; GU dungli; OR piaja
     listOf(
         "onion", "pyaz", "peaj", "piyaj", "piaja", "vengayam", "kanda", "ullipaya", "savala",
         "eerulli", "dungli"
     ) to ProductNameSuggestion("KG", "0703"),
-    // Tomato: HI/MR/GU tamatar; TA/ML thakkali; TE/OR tamata; BN tometo; AS bilahi
     listOf("tomato", "tometo", "tamatar", "thakkali", "tamata", "bilahi") to
             ProductNameSuggestion("KG", "0702"),
-    // Banana: HI/GU/PA kela; BN kola; MR kele; TA vaazhai; TE arati;
-    // ML vaazha/pazham; KN bale; OR kadali
     listOf(
         "banana",
         "kela",
@@ -395,14 +347,9 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "kadali"
     ) to
             ProductNameSuggestion("DOZ", "0803"),
-    // Apple: HI/PA seb; BN/AS apel; GU safarjan
     listOf("apple", "apel", "seb", "safarjan") to ProductNameSuggestion("KG", "0808"),
-    // Mango: HI/BN/AS aam; MR aamba; TA/ML maampazham/mambazham; TE mamidi;
-    // GU keri; PA/OR amba
     listOf("mango", "aam", "aamba", "amba", "mamidi", "maampazham", "mambazham", "keri") to
             ProductNameSuggestion("KG", "0804"),
-    // Egg: HI/PA/OR anda; BN/AS dim/koni; MR ande; TA muttai; TE gudlu;
-    // ML mutta; KN motte; GU inda
     listOf(
         "egg",
         "eggs",
@@ -417,12 +364,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "koni"
     ) to
             ProductNameSuggestion("PCS", "0407"),
-    // Chicken: HI/BN/GU/PA murgi; MR kombdi; TA/ML kozhi; TE kodi; KN koli;
-    // OR kukuda; AS kukura
     listOf("chicken", "murgi", "kozhi", "kombdi", "kodi", "koli", "kukuda", "kukura") to
             ProductNameSuggestion("KG", "0207"),
-    // Fish: BN mach; MR maasa; TA/ML meen; TE chepa; KN meenu; GU maachli;
-    // PA machli; OR macha; AS maas
     listOf(
         "fish",
         "mach",
@@ -437,11 +380,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "maachli"
     ) to
             ProductNameSuggestion("KG", "0302"),
-    // Honey: HI shahad; BN modhu; MR madha; TA/ML then; TE tene; KN jenu
     listOf("honey", "shahad", "madhu", "madha", "then", "tene", "jenu") to
             ProductNameSuggestion("KG", "0409"),
-    // Soap: HI/PA/ML sabun; BN/AS saban/sabon; MR saban; TA saippu;
-    // TE/KN sabbu; GU sabu; OR sabuna
     listOf("soap", "sabun", "saban", "sabon", "sabuna", "sabu", "sabbu", "saippu") to
             ProductNameSuggestion("PCS", "3401"),
     listOf("detergent", "surf", "wheel", "tide", "ariel") to ProductNameSuggestion("KG", "3402"),
@@ -454,9 +394,7 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     listOf("bread", "bun", "pav") to ProductNameSuggestion("PCS", "1905"),
     listOf("chocolate", "choco") to ProductNameSuggestion("PCS", "1806"),
     listOf("cement") to ProductNameSuggestion("BAG", "2523"),
-    // Notebook: BN/AS khata/bahi; MR vahi
     listOf("notebook", "register", "khata", "bahi", "vahi") to ProductNameSuggestion("PCS", "4802"),
-    // Pen: HI/TE/PA kalam; BN/AS kolom; OR kalama; TA pena
     listOf("pen", "ballpen", "kalam", "kolom", "kalama", "pena") to ProductNameSuggestion(
         "PCS",
         "9608"
@@ -494,8 +432,6 @@ private fun levenshtein(a: String, b: String): Int {
     return previous[b.length]
 }
 
-/** Lower tier = better match; null = no match. Tiers: exact, prefix,
- *  same consonant skeleton, edit distance 1, keyword skeleton inside token. */
 private fun keywordMatchTier(token: String, keyword: String): Int? {
     if (token == keyword) return 0
     if (token.length >= 3 && kotlin.math.abs(token.length - keyword.length) <= 2 &&
@@ -506,9 +442,6 @@ private fun keywordMatchTier(token: String, keyword: String): Int? {
     val tokenSkeleton = consonantSkeleton(token)
     val keywordSkeleton = consonantSkeleton(keyword)
     if (tokenSkeleton.length >= 2 && tokenSkeleton == keywordSkeleton) return 2
-    // Edit-distance 1 on the raw word (short words included, e.g.
-    // char->chal), or on skeletons only when both are long enough that a
-    // 1-edit collision is unlikely (label vs lobon must not match).
     if ((token.length >= 4 && levenshtein(token, keyword) <= 1) ||
         (keywordSkeleton.length >= 4 && tokenSkeleton.length >= 4 &&
                 levenshtein(tokenSkeleton, keywordSkeleton) <= 1)
@@ -528,7 +461,6 @@ private fun suggestProductDefaults(rawName: String): ProductNameSuggestion? {
         .split(Regex("[^a-z0-9]+"))
         .filter { it.length >= 2 }
     if (tokens.isEmpty()) return null
-    // Also try the whole name squashed together ("bwas mti" -> "bwasmti").
     val candidates = tokens + tokens.joinToString("")
     var bestTier = Int.MAX_VALUE
     var best: ProductNameSuggestion? = null
@@ -573,10 +505,6 @@ private fun Product.toEditorState() = ProductEditorState(
 fun Product.isLowStockAlertTriggered(): Boolean =
     enableStockAlert && currentStock <= lowStockThreshold
 
-/**
- * Unified Android screen view for Products (phone and tablet).
- * Adapts grid layout, touch target sizes, and type scale based on [isTablet].
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductsScreenContent(
@@ -632,8 +560,6 @@ fun ProductsScreenContent(
         }
     }
 
-    // Restore the pre-search scroll place when the query is cleared, so
-    // closing search leaves the user where they were in the list/grid.
     LaunchedEffect(searchQuery) {
         if (searchQuery.isEmpty() && hasSavedScroll && filteredProducts.isNotEmpty()) {
             hasSavedScroll = false
@@ -661,8 +587,6 @@ fun ProductsScreenContent(
     }
 
     if (sheetMode != null) {
-        // Layer 1: New Product grows out of the tapped create FAB/button
-        // (edit mode opens from a row tap, so it keeps the plain screen).
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -738,15 +662,12 @@ fun ProductsScreenContent(
             }
         },
         floatingActionButton = {
-            // Same lime squircle create button as Vouchers/Parties (shell
-            // FAB metrics); landscape uses the header-line button instead.
             if (!isLandscapeWindow) {
                 val fabInteractionSource =
                     remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(if (isTablet) 76.dp else 56.dp)
-                        // Layer 1: this FAB is the morph origin for New Product.
                         .captureMorphOrigin { MorphOrigins.createFab = it }
                         .premiumFabEntrance()
                         .pressScale(interactionSource = fabInteractionSource)
@@ -774,8 +695,6 @@ fun ProductsScreenContent(
             }
         },
         bottomBar = {
-            // Samsung-style bottom search bar: thumb-reachable, rides above
-            // the keyboard, same field on phone and tablet.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1212,14 +1131,11 @@ fun ProductEditorScreenContent(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    // Tax rate only applies to GST-registered businesses (GSTIN saved).
     val productProfile by viewModel.profile.collectAsStateWithLifecycle()
     val showGstField = productProfile?.gstin?.isNotBlank() == true
     var editorState by remember(existingProduct?.id) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
-    // Last values we auto-filled from the name; a manually typed/differing
-    // Unit or HSN is never overwritten, and prices/tax/stock are untouched.
     var lastAutoUnit by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
     var lastAutoHsn by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
 
@@ -1227,8 +1143,6 @@ fun ProductEditorScreenContent(
         val suggestion = suggestProductDefaults(newName)
         val current = editorState
         if (suggestion == null) {
-            // Name no longer matches anything (e.g. deleted): drop any
-            // values we auto-filled so unit/HSN don't outlive the name.
             val clearedUnit = if (lastAutoUnit != null && current.unit == lastAutoUnit) {
                 lastAutoUnit = null
                 ""
@@ -1266,9 +1180,6 @@ fun ProductEditorScreenContent(
     val unitScrollable by remember {
         derivedStateOf { unitScrollState.maxValue > 0 }
     }
-    // Claim scroll the unit list itself cannot use (incl. overscroll at
-    // either end) so the page behind the card never moves while the user
-    // is scrolling inside the card; touches outside still scroll the page.
     val unitScrollBlocker = rememberBoundedListScrollBlocker(unitScrollState)
     var gstExpanded by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
@@ -1277,7 +1188,6 @@ fun ProductEditorScreenContent(
     val gstFocusRequester = remember { FocusRequester() }
     var isCoreDetailsExpanded by remember { mutableStateOf(true) }
     var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
-    // Code -> full name, shown on the left/right of the unit picker card.
     val unitOptions = listOf(
         "PCS" to "Pieces",
         "KG" to "Kilograms",
@@ -1470,7 +1380,6 @@ fun ProductEditorScreenContent(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Group 1: Product Information
             CollapsibleSectionCard(
                 title = "Product Information",
                 subtitle = "Core details, pricing & stock",
@@ -1514,9 +1423,6 @@ fun ProductEditorScreenContent(
                             }
                         )
 
-                        // Unit picker below the field (never above it):
-                        // darker grey card, no shadow, permanent header,
-                        // full unit name left / code right.
                         val filteredUnits = unitOptions.filter { (code, fullName) ->
                             code.contains(editorState.unit, ignoreCase = true) ||
                                     fullName.contains(editorState.unit, ignoreCase = true)
@@ -1757,7 +1663,6 @@ fun ProductEditorScreenContent(
                 }
             }
 
-            // Group 2: Additional Details
             CollapsibleSectionCard(
                 title = "Additional Details",
                 subtitle = "Secondary unit, batch, expiry & serial",
@@ -1824,9 +1729,6 @@ fun ProductEditorScreenContent(
             }
         }
 
-        // No divider/coloured strip here: the scroll bottom fade above must
-        // melt straight into this bar (same screenBg as the scroll area),
-        // not stop at a hard line over a padded band.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1874,8 +1776,6 @@ private fun CollapsibleSectionCard(
         border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Header band: deeper grey whether collapsed or expanded, so
-            // it reads as its own section above the normal-colour body.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2119,7 +2019,6 @@ fun ProductOptionalFields(
     }
 }
 
-// ponytail: no per-row GST % — HsnLookup has no tax data; upgrade path: add taxRate to HsnResult.
 @Composable
 fun HsnSearchDialog(
     onDismiss: () -> Unit,
@@ -2249,8 +2148,6 @@ fun LowStockScreen(
     modifier: Modifier = Modifier,
     onReorder: () -> Unit
 ) {
-    // ponytail: "Reorder" / "Create purchase order" both open an empty Purchase voucher — no line-item prefill;
-    // upgrade path: extend VoucherPrefillRequest with productIds.
     val items = remember(products) {
         products
             .filter { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }

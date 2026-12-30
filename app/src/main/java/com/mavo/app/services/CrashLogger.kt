@@ -10,10 +10,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Captures uncaught exceptions into app-private `filesDir/crash_logs/`
- * so offline users can export diagnostics when reporting support issues.
- */
 object CrashLogger {
     private const val CRASH_DIR = "crash_logs"
     private const val MAX_LOG_FILES = 10
@@ -57,7 +53,6 @@ object CrashLogger {
             appendLine()
             append(stackTrace)
         }
-        // Atomic: a second crash during this write must not leave a torn log.
         val tmp = File(dir, "${file.name}.tmp")
         tmp.writeText(content)
         if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true).also { tmp.delete() }

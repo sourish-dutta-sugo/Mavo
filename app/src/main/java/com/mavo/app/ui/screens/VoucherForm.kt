@@ -178,7 +178,6 @@ internal data class ParsedBillItemDraft(
 )
 
 internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
-    // Row 1
     VoucherTypeCardData(
         "QUOTATION",
         "Quotation",
@@ -201,7 +200,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("PROFORMA")
     ),
 
-    // Row 2
     VoucherTypeCardData(
         "DELIVERY_CHALLAN",
         "Delivery Challan",
@@ -224,7 +222,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("RECEIPT")
     ),
 
-    // Row 3
     VoucherTypeCardData(
         "CREDIT_NOTE",
         "Credit Note",
@@ -247,7 +244,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("INCOME")
     ),
 
-    // Row 4
     VoucherTypeCardData(
         "EXPENSE",
         "Expense",
@@ -270,7 +266,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("PETTY_CASH")
     ),
 
-    // Row 5
     VoucherTypeCardData(
         "PURCHASE_ORDER",
         "Purchase Order",
@@ -293,7 +288,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("PURCHASE")
     ),
 
-    // Row 6
     VoucherTypeCardData(
         "MATERIAL_NOTE",
         "Material In/Out",
@@ -316,7 +310,6 @@ internal fun orderedVoucherTypeTiles(): List<VoucherTypeCardData> = listOf(
         voucherBadgeColor("INQUIRY")
     ),
 
-    // Row 7
     VoucherTypeCardData(
         "JOURNAL",
         "Journal",
@@ -337,7 +330,6 @@ internal fun isInterstateSupply(party: Party?, profile: BusinessProfile?): Boole
             ?: it.state.trim()
     }.orEmpty()
     return when {
-        // No party state on record: treat as same-state, not interstate.
         pCode.isNotEmpty() && bCode.isNotEmpty() && !pCode.equals(bCode, ignoreCase = true) -> true
         else -> false
     }
@@ -350,7 +342,6 @@ internal fun requiresPartyForVoucher(type: String, paymentMode: String): Boolean
         "CREDIT_NOTE", "DEBIT_NOTE"
     ) || (type == "SALE" && paymentMode in setOf("CREDIT", "PART PAYMENT"))
 
-// These types use financial rows or one amount instead of inventory product rows.
 private val itemlessVoucherTypes =
     setOf("RECEIPT", "PAYMENT", "INCOME", "EXPENSE", "JOURNAL", "PETTY_CASH", "INQUIRY")
 
@@ -425,7 +416,6 @@ private fun VoucherDateField(
     }
 }
 
-// Interactive Sub-screen for Voucher Add / Post Flow
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NewVoucherScreen(
@@ -439,15 +429,12 @@ fun NewVoucherScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val parties by viewModel.parties.collectAsStateWithLifecycle()
     val products by viewModel.products.collectAsStateWithLifecycle()
-    // Picker balances run on SQL-grouped totals, not the full ledger list.
     val ledgerTotalsState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerTotals = ledgerTotalsState.valueOrEmpty()
     val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
     val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
     val voucherPrefillRequest by viewModel.voucherPrefillRequest.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // Tablet columns only on tablet-class devices; a phone in landscape
-    // keeps phone sizing.
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     val voucherConfig = LocalConfiguration.current
     val isTabletLandscapeWindow = isTablet &&
@@ -456,10 +443,9 @@ fun NewVoucherScreen(
     val coroutineScope = rememberCoroutineScope()
     val isEditMode = !voucherId.isNullOrBlank()
 
-    var step by remember { mutableStateOf(if (voucherId != null || initialType != null) 2 else 1) } // 1: Type selection, 2: Form & Line items
+    var step by remember { mutableStateOf(if (voucherId != null || initialType != null) 2 else 1) }
     var formStep by remember { mutableStateOf(1) }
 
-    // Voucher details
     var selectedType by remember { mutableStateOf(initialType ?: "SALE") }
     var voucherNo by remember { mutableStateOf("") }
     var voucherDate by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -520,12 +506,10 @@ fun NewVoucherScreen(
         mutableStateListOf(JournalUiRow(), JournalUiRow())
     }
 
-    // Line items
     val lineItems = remember { mutableStateListOf<VoucherItem>() }
     val additionalCharges = remember { mutableStateListOf<AdditionalCharge>() }
     val chargeRowIds = remember { mutableStateListOf<String>() }
     val chargeAmountTexts = remember { mutableStateMapOf<String, String>() }
-    // Rows playing their exit animation; removed from the lists after it.
     var removingChargeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun resetDraft() {
@@ -575,8 +559,6 @@ fun NewVoucherScreen(
         chargeAmountTexts.clear()
     }
 
-    // Any user-entered field counts as dirty, so back/close always confirms
-    // before discarding (cheque, transport, charges, attachment, part payment).
     val isDirty = isEditMode || selectedParty != null || lineItems.isNotEmpty() ||
             narration.isNotBlank() || chequeNo.isNotBlank() || bankName.isNotBlank() ||
             bankIfsc.isNotBlank() || bankAccountHolder.isNotBlank() || bankNameDetail.isNotBlank() ||
@@ -589,11 +571,6 @@ fun NewVoucherScreen(
             advanceForText.isNotBlank() || isAdvanceReceipt || financialAmount > 0.0 ||
             journalRows.any { it.accountHead.isNotBlank() || it.debitText.isNotBlank() || it.creditText.isNotBlank() }
 
-    // --- Crash-safe draft autosave (NEW vouchers only; edits keep the DB row as truth) ---
-    // Compose `remember` state dies with the process (OOM kill, crash, swipe-away),
-    // so the form snapshot is flushed to disk atomically every few seconds while
-    // dirty: a kill loses at most ~5s of typing, never the whole invoice, and a
-    // torn write can never replace the last good draft (see DraftStore).
     var draftSuppressed by remember { mutableStateOf(false) }
 
     fun isDraftDirty(): Boolean =
@@ -729,7 +706,6 @@ fun NewVoucherScreen(
             saleOtherReferences = draft.optString("saleOtherReferences")
             financialAmount = draft.optDouble("financialAmount", 0.0)
             directAmountText = draft.optString("directAmountText")
-            // Reuse the loaded-voucher party resolution effect (fires when parties load).
             loadedVoucherPartyId = draft.optString("partyId").ifBlank { null }
             savedAttachmentPath = draft.optString("savedAttachmentPath").ifBlank { null }
             attachmentName = savedAttachmentPath?.let {
@@ -810,8 +786,6 @@ fun NewVoucherScreen(
         }
     }
 
-    // Flush at most every 5s while dirty and changed: bounds crash loss to ~5s
-    // of typing without a disk write per keystroke (battery/flash wear).
     LaunchedEffect(isEditMode) {
         if (isEditMode) return@LaunchedEffect
         var lastWritten: String? = null
@@ -827,8 +801,6 @@ fun NewVoucherScreen(
         }
     }
 
-    // Flush immediately when leaving the foreground: the system may kill the
-    // cached process seconds later with no further chance to write.
     val draftLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(draftLifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -845,7 +817,6 @@ fun NewVoucherScreen(
         onDispose { draftLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Load existing data if editing (suspend DAO read so process death restores cleanly)
     LaunchedEffect(voucherId) {
         if (!voucherId.isNullOrBlank()) {
             val voucher = viewModel.getVoucherByIdSync(voucherId)
@@ -914,8 +885,6 @@ fun NewVoucherScreen(
                 }
             }
             if (voucher.type == "SALE_RETURN" || voucher.type == "PURCHASE_RETURN") {
-                // Restore the return source/reason so the voucher can be edited
-                // without re-picking the invoice (which would reset both).
                 returnReason = voucher.narration.ifBlank { returnReason }
                 val sourceType = if (voucher.type == "SALE_RETURN") "SALE" else "PURCHASE"
                 val sourceRef = saleReferenceNo.ifBlank { voucher.referenceNo }
@@ -965,8 +934,6 @@ fun NewVoucherScreen(
                         returnQtyTexts[loaded.id] = Utils.formatQtyCompact(loaded.qty)
                     }
                 } else {
-                    // Source invoice is not in the active FY list; keep the edit
-                    // possible by treating the loaded lines as their own originals.
                     selectedSourceVoucherId = sourceRef.ifBlank { voucher.id }
                     lineItems.forEach { item ->
                         originalReturnItems[item.id] = item
@@ -1019,7 +986,6 @@ fun NewVoucherScreen(
         }
     }
 
-    // GST control checking
     val hasGst = remember(profile) { !profile?.gstin.isNullOrBlank() }
     var globalGstEnabled by remember { mutableStateOf(false) }
     var globalGstRate by remember { mutableStateOf(18.0) }
@@ -1064,7 +1030,6 @@ fun NewVoucherScreen(
         }
     }
 
-    // Dialog trigger flags
     var showUpiPaymentDialog by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var saveShouldPrint by remember { mutableStateOf(false) }
@@ -1106,8 +1071,6 @@ fun NewVoucherScreen(
         }
     }
 
-// Keep a sensible voucher number in the background until the user edits it.
-    // There is intentionally no manual/automatic toggle: the field is always editable.
     LaunchedEffect(selectedType, voucherDate, voucherNoTouched) {
         if (!isEditMode && !voucherNoTouched) {
             val nextNo = viewModel.generateNextVoucherNo(selectedType, voucherDate)
@@ -1125,11 +1088,9 @@ fun NewVoucherScreen(
         }
     }
 
-    // Party selection
     var showPartyPickerSheet by remember { mutableStateOf(false) }
     var partySearchQuery by remember { mutableStateOf("") }
 
-    // Calculations
     val isFinancialVoucher = selectedType == "INCOME" || selectedType == "EXPENSE"
     val taxableAmount = remember(isFinancialVoucher) {
         derivedStateOf {
@@ -1298,7 +1259,6 @@ fun NewVoucherScreen(
 
     suspend fun restoreReturnSourceInvoice(invoice: Voucher) {
         val sourceItems = viewModel.getItemsForVoucher(invoice.id).firstOrNull().orEmpty()
-        // Subtract quantities already returned against this invoice in prior posted return vouchers.
         val expectedReturnType = if (invoice.type == "SALE") "SALE_RETURN" else "PURCHASE_RETURN"
         val priorReturns = vouchers.filter {
             it.type == expectedReturnType &&
@@ -1317,7 +1277,6 @@ fun NewVoucherScreen(
         }
         selectedSourceVoucherId = invoice.id
         saleReferenceNo = invoice.voucherNo
-        // A return against a credit invoice credits the party, not cash.
         if (invoice.paymentMode in setOf("CREDIT", "PART PAYMENT")) {
             paymentMode = "CREDIT"
         }
@@ -1364,8 +1323,6 @@ fun NewVoucherScreen(
                 it.type == invoiceType &&
                         it.partyId == selectedParty?.id &&
                         it.status == "POSTED" &&
-                        // Settled invoices stay listed only while this receipt's
-                        // loaded allocation still covers them (edit mode).
                         (it.outstandingAmount > 0.0 ||
                                 loadedAllocationsByInvoice.containsKey(it.id))
             }.sortedBy { it.date }
@@ -1460,7 +1417,6 @@ fun NewVoucherScreen(
             }
             viewModel.setVoucherPrefillRequest(null)
         } else if (request.voucherType == "PURCHASE" && request.sourceVoucherId.isNullOrBlank()) {
-            // ponytail: type preselect only, no line-item prefill — upgrade path: productIds in VoucherPrefillRequest.
             selectedType = "PURCHASE"
             viewModel.setVoucherPrefillRequest(null)
         }
@@ -1478,8 +1434,6 @@ fun NewVoucherScreen(
     }
 
     LaunchedEffect(isInterstate, hasGst) {
-        // In edit mode, loading the party/profile must not silently rewrite
-        // the stored GST split; only a user party change may re-split.
         if (isEditMode && !gstContextTouched) return@LaunchedEffect
         if (selectedType !in itemlessVoucherTypes) {
             for (i in lineItems.indices) {
@@ -1494,11 +1448,8 @@ fun NewVoucherScreen(
         }
     }
 
-    // Assigned below (after validation helpers); declared here so
-    // validateAndSave can post directly without a confirmation dialog.
     var saveTheVoucher: (Boolean, Boolean) -> Unit = { _, _ -> }
 
-    // Tapping Post posts immediately (UPI print still goes via its dialog).
     fun postValidatedVoucher() {
         val isSaleOrReturn = selectedType == "SALE" || selectedType == "SALE_RETURN"
         if (saveShouldPrint && paymentMode == "UPI" && isSaleOrReturn) {
@@ -1516,7 +1467,6 @@ fun NewVoucherScreen(
                 Toast.LENGTH_LONG
             ).show()
         } else if (isSaving) {
-            // Ignore double-tap while a save is already in flight.
         } else if (selectedType == "JOURNAL") {
             val totalDr = journalRows.sumOf { it.debitText.toDoubleOrNull() ?: 0.0 }
             val totalCr = journalRows.sumOf { it.creditText.toDoubleOrNull() ?: 0.0 }
@@ -1642,7 +1592,6 @@ fun NewVoucherScreen(
 
     saveTheVoucher = { shouldPrint, saveAsDraft ->
         if (isSaving) {
-            // In flight
         } else if (selectedType == "JOURNAL") {
             isSaving = true
             val finalId = voucherId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
@@ -1787,9 +1736,6 @@ fun NewVoucherScreen(
                         val check = pendingInvoiceChecks[invoice.id]
                         check == true || (!isEditMode && check != false)
                     }.mapNotNull { invoice ->
-                        // In edit mode re-use the loaded allocation amount: the
-                        // invoice's current outstanding is stale (it excludes
-                        // this receipt's own allocation).
                         val amount = loadedAllocationsByInvoice[invoice.id]
                             ?: minOf(remainingAllocation, invoice.outstandingAmount)
                         if (amount > 0.005) {
@@ -2009,8 +1955,6 @@ fun NewVoucherScreen(
                         )
                     }
                 } else {
-                    // Tablet: tiles grow in BOTH dimensions (taller + wider
-                    // spacing), not just more columns.
                     val typePickerGridState =
                         androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     LazyVerticalGrid(
@@ -2078,7 +2022,6 @@ fun NewVoucherScreen(
             }
         }
     } else {
-        // Step 2: Main Entry layout
         if (selectedType == "BILLS_RECEIVABLE") {
             val billsReceivable by viewModel.billsReceivable.collectAsStateWithLifecycle()
             Scaffold(
@@ -2243,7 +2186,6 @@ fun NewVoucherScreen(
         val listState = rememberLazyListState()
             val financialYearState by viewModel.financialYear.collectAsStateWithLifecycle()
         val fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() } ?: financialYearState
-        // ponytail: wizard chrome only — list/detail screens keep voucherTypeLabel wording.
         val wizardName = when (selectedType) {
             "SALE" -> "Sales"
             "PURCHASE" -> "Purchase"
@@ -2268,9 +2210,6 @@ fun NewVoucherScreen(
             else -> listOfNotNull(voucherNo.trim().takeIf { it.isNotBlank() }, "FY $fyLabel")
                 .joinToString(" · ")
         }
-        // Tablet landscape (new vouchers only): left pane (60%, draggable)
-        // holds heading steps + Details/Items; right pane always shows the
-        // Review ticket with Post. Portrait/phone keep the pager below.
             val useLandscapeTwoPane = isTabletLandscapeWindow
         val hasItemsForPost = selectedType in itemlessVoucherTypes || lineItems.isNotEmpty()
             val canPostLandscape = !isSaving && voucherNo.isNotBlank() &&
@@ -2281,8 +2220,6 @@ fun NewVoucherScreen(
             !hasItemsForPost -> "Add at least one item to post"
             else -> null
         }
-        // Hoisted so the Scaffold bottom bar segments line up with the
-        // body panes. Starts at 60% of the window width.
         var formWidthDp by com.mavo.app.ui.rememberDividerWidth(
             "voucher_form_master",
             voucherConfig.screenWidthDp * 0.6f
@@ -2292,9 +2229,6 @@ fun NewVoucherScreen(
             voucherConfig.screenWidthDp * 0.8f
         )
 
-        // System back follows the header back: step back in the wizard, or
-        // confirm before discarding a dirty draft. The stock sheet keeps its
-        // own BackHandler below (it is composed later and wins while shown).
         BackHandler(enabled = !showStockReportSheet) {
             if (pagerState.currentPage > 0) {
                 coroutineScope.launch {
@@ -2310,10 +2244,6 @@ fun NewVoucherScreen(
         }
 
         Scaffold(
-            // Two-pane landscape: draw the bottom bar to the physical
-            // bottom edge (zero insets here; WizardHeader pads the status
-            // bar itself and the bar's own navigationBarsPadding lifts
-            // the buttons). Other flows keep the default system insets.
             contentWindowInsets = if (useLandscapeTwoPane) {
                 androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
             } else {
@@ -2332,9 +2262,6 @@ fun NewVoucherScreen(
                             } else if (isDirty) {
                                 showDiscardConfirm = true
                             } else if (openedFromPicker) {
-                                // Launched from the tablet Vouchers picker
-                                // pane: back returns there (picker restored),
-                                // not to this screen's full-screen picker.
                                 onNavigateBack()
                             } else step = 1
                         },
@@ -2367,19 +2294,10 @@ fun NewVoucherScreen(
             },
             bottomBar = {
                 if (useLandscapeTwoPane) {
-                    // screenBg (not cardBg) + no divider: the scroll bottom
-                    // fade melts straight into this bar, no hard line/stripe.
                     Surface(
                         color = AppColors.screenBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Inset padding inside the surface: the background
-                        // fills to the physical bottom edge and
-                        // only the buttons are lifted clear of the nav bar.
-                        // imePadding lifts Post/Continue above the keyboard
-                        // (edge-to-edge: Scaffold insets here are zero, so
-                        // nothing else does). Content area shrinks by the
-                        // grown bar, so the focused field scrolls into view.
                         Column(modifier = Modifier
                             .navigationBarsPadding()
                             .imePadding()) {
@@ -2422,9 +2340,6 @@ fun NewVoucherScreen(
                                         )
                                     }
                                 }
-                                // Same 16dp divider column as the body
-                                // panes, so the split line continues under
-                                // the buttons instead of disappearing.
                                 Box(
                                     modifier = Modifier
                                         .width(16.dp)
@@ -2470,8 +2385,6 @@ fun NewVoucherScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            // Edge-to-edge + systemBars-only Scaffold insets
-                            // would leave this bar under the keyboard.
                             .imePadding()
                     ) {
                         Column {
@@ -3142,27 +3055,41 @@ fun NewVoucherScreen(
                                                     Spacer(Modifier.height(8.dp))
                                                     Button(
                                                         onClick = {
-                                                            val attachmentFile =
-                                                                com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
-                                                                    context = context,
-                                                                    pathOrToken = savedAttachmentPath,
-                                                                    cacheSubDir = "mavo-ocr-temp"
-                                                                )
-                                                            if (attachmentFile == null || !attachmentFile.exists()) {
+                                                            val attachmentPath = savedAttachmentPath
+                                                            attachScope.launch {
+                                                                isExtractingBill = true
                                                                 billExtractMessage =
-                                                                    "Bill attached for reference. Add items manually."
-                                                            } else {
-                                                                attachScope.launch {
-                                                                    isExtractingBill = true
-                                                                    billExtractMessage =
-                                                                        "Reading bill..."
-                                                                    val parsedItems = runCatching {
-                                                                        parseBillItemsFromText(
-                                                                            extractBillText(
-                                                                                attachmentFile
+                                                                    "Reading bill..."
+                                                                val attachmentFile =
+                                                                    runCatching {
+                                                                        withContext(Dispatchers.IO) {
+                                                                            com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                                                                                context = context,
+                                                                                pathOrToken = attachmentPath,
+                                                                                cacheSubDir = "mavo-ocr-temp"
                                                                             )
-                                                                        )
-                                                                    }.getOrElse { emptyList() }
+                                                                        }
+                                                                    }.getOrNull()
+                                                                if (attachmentFile == null || !attachmentFile.exists()) {
+                                                                    isExtractingBill = false
+                                                                    billExtractMessage =
+                                                                        "Bill attached for reference. Add items manually."
+                                                                } else {
+                                                                    val parsedItems = try {
+                                                                        runCatching {
+                                                                            withContext(Dispatchers.IO) {
+                                                                                parseBillItemsFromText(
+                                                                                    extractBillText(
+                                                                                        attachmentFile
+                                                                                    )
+                                                                                )
+                                                                            }
+                                                                        }.getOrElse { emptyList() }
+                                                                    } finally {
+                                                                        runCatching {
+                                                                            attachmentFile.delete()
+                                                                        }
+                                                                    }
                                                                     isExtractingBill = false
                                                                     if (parsedItems.isEmpty()) {
                                                                         billExtractMessage =
@@ -3358,7 +3285,6 @@ fun NewVoucherScreen(
                                         }
                                     }
 
-                                    // Line Items Panel for every bill type (itemless types get a direct amount below)
                                     val showsItemsPanel = selectedType !in itemlessVoucherTypes
 
                                     if (showsItemsPanel) {
@@ -3690,7 +3616,6 @@ fun NewVoucherScreen(
                                             )
                                         }
                                     } else {
-                                        // Non-invoice: direct Receipt/Payment amount dialog
                                         if (selectedType == "RECEIPT") {
                                             Card(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -3973,7 +3898,6 @@ fun NewVoucherScreen(
                                 }
 
                                 if (showPaymentChargesStep) {
-                                    // Payment Mode Selector (Individual chips at bottom, no container)
                                     val modes = if (selectedType == "SALE") {
                                         listOf(
                                             "CASH",
@@ -4031,7 +3955,6 @@ fun NewVoucherScreen(
                                         }
                                     }
 
-                                    // Payment Mode Details
                                     if (paymentMode != "CASH") {
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
@@ -4543,7 +4466,6 @@ fun NewVoucherScreen(
                                                                             )
 
                                                                             IconButton(onClick = {
-                                                                                // Animate out first, then remove from the lists.
                                                                                 val removedId =
                                                                                     chargeRowIds.getOrElse(
                                                                                         index
@@ -4741,7 +4663,6 @@ fun NewVoucherScreen(
                                                                         )
 
                                                                         IconButton(onClick = {
-                                                                            // Animate out first, then remove from the lists.
                                                                             val removedId =
                                                                                 chargeRowIds.getOrElse(
                                                                                     index
@@ -4940,11 +4861,6 @@ fun NewVoucherScreen(
                         .background(AppColors.screenBg)
                         .padding(top = innerPadding.calculateTopPadding())
                 ) {
-                    // Split starts at 60/40; the divider may only travel between
-                    // 40% and 80% of the window width so neither pane is ever
-                    // crushed. Width source is the window configuration (same
-                    // value the bottom bar segments use) so the body divider
-                    // and the bar split point always line up.
                     val minFormWidthDp = voucherConfig.screenWidthDp * 0.4f
                     val maxFormWidthDp = voucherConfig.screenWidthDp * 0.8f
                     val clampedFormWidthDp = formWidthDp.coerceIn(minFormWidthDp, maxFormWidthDp)
@@ -4988,10 +4904,6 @@ fun NewVoucherScreen(
                                         }
                                     ) { change, drag ->
                                         change.consume()
-                                        // Read the live state value, never a
-                                        // composition-time snapshot: pointerInput
-                                        // is created once, so a captured Float
-                                        // would reset the divider every event.
                                         formWidthDp = (formWidthDp + drag).coerceIn(
                                             minFormWidthDp,
                                             maxFormWidthDp
@@ -5079,7 +4991,6 @@ fun NewVoucherScreen(
         }
     }
 
-    // UPI Payment Confirmation Dialog (no auto-confirm simulation; requires manual confirmation)
     if (showUpiPaymentDialog) {
         AlertDialog(
             onDismissRequest = { showUpiPaymentDialog = false },
@@ -5162,7 +5073,6 @@ fun NewVoucherScreen(
         )
     }
 
-    // Direct Receipt Thermal-style Print Dialog
     if (showPrintReceiptDialog) {
         var savedInvoiceHtml by remember(printedVoucherId) { mutableStateOf<String?>(null) }
         var savedInvoiceLoading by remember(printedVoucherId) { mutableStateOf(true) }
@@ -5193,7 +5103,7 @@ fun NewVoucherScreen(
         AlertDialog(
             onDismissRequest = {
                 showPrintReceiptDialog = false
-                onNavigateBack() // Must navigate back as specified by "save and print means saving it and then printing directly"
+                onNavigateBack()
             },
             containerColor = AppColors.cardBg,
             titleContentColor = AppColors.textPrimary,
@@ -5463,7 +5373,6 @@ fun NewVoucherScreen(
         val partySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             sheetState = partySheetState,
-            // Default 640dp cap leaves large side gaps on portrait tablets.
             sheetMaxWidth = if (isTablet) 800.dp else BottomSheetDefaults.SheetMaxWidth,
             onDismissRequest = { showPartyPickerSheet = false },
             containerColor = AppColors.cardBg
@@ -5482,9 +5391,6 @@ fun NewVoucherScreen(
                     color = AppColors.textPrimary
                 )
 
-                // Same scroll wheel as the Parties list: LazyColumn +
-                // lazyListScrollbar + default fades, overscroll chaining to
-                // the sheet behind (no nested-scroll blocker).
                 val partyListState = rememberLazyListState()
                 val partyScrollable by remember {
                     derivedStateOf {
@@ -5531,13 +5437,9 @@ fun NewVoucherScreen(
                             state = partyListState,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                // Bounded to five rows (row = 24dp padding x2
-                                // + text line + 1dp dividers); wraps smaller
-                                // lists and scrolls internally beyond five.
                                 .heightIn(max = 342.dp)
                                 .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
                                 .lazyListScrollbar(partyListState),
-                            // Shift clear of the scrollbar thumb while it shows.
                             contentPadding = PaddingValues(
                                 end = if (partyScrollable) 16.dp else 0.dp
                             )
@@ -5583,7 +5485,7 @@ fun NewVoucherScreen(
                                                 end = 16.dp,
                                                 top = 24.dp,
                                                 bottom = 24.dp
-                                            ), // Generous tap target
+                                            ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {

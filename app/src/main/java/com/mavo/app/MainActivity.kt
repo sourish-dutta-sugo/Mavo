@@ -85,7 +85,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -209,8 +208,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
-        // Battery saver ON: drop any high-refresh preference so the panel falls
-        // back to the system saver rate instead of a forced 120/144Hz.
         val powerSave = (getSystemService(POWER_SERVICE)
                 as? android.os.PowerManager)?.isPowerSaveMode == true
         if (powerSave && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
@@ -225,10 +222,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // Leaving the foreground: fold the WAL into the main DB file (passive,
-        // off-thread) so the process can be killed without leaving a large
-        // un-checkpointed -wal behind. Committed data is safe either way;
-        // this only bounds file growth.
         com.mavo.app.data.AppDatabase.checkpointWalIfOpen()
         super.onStop()
     }
@@ -238,11 +231,8 @@ class MainActivity : ComponentActivity() {
         com.mavo.app.services.CrashLogger.install(this)
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        // Start DB unlock immediately on IO in parallel with Compose inflation.
         val appVm = viewModel
         val splashStartMs = android.os.SystemClock.elapsedRealtime()
-        // Keep the native splash up until DB unlock (or error / 1.5s fallback) so we
-        // skip rendering a duplicate Compose splash frame before Home.
         splashScreen.setKeepOnScreenCondition {
             val state = appVm.dbInitState.value
             val ready = state is AppViewModel.DbInitState.Success && appVm.setupStatusResolved.value
@@ -255,10 +245,6 @@ class MainActivity : ComponentActivity() {
         com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
-        // Prefer the panel's highest refresh rate at the current resolution
-        // (up to 144Hz): Compose animations are vsync-driven, so this lets
-        // the Layer 1–3 motion run at full panel rate instead of a capped
-        // 60Hz. No-op below API 30 or when no higher mode exists.
         val batterySaverOn = (getSystemService(POWER_SERVICE)
                 as? android.os.PowerManager)?.isPowerSaveMode == true
         if (!batterySaverOn && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
@@ -276,28 +262,19 @@ class MainActivity : ComponentActivity() {
                     window.attributes = params
                 }
             } catch (_: Exception) {
-                // Display mode hints are best-effort; never block startup.
             }
         }
         setContent {
             val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
 
-            // Dark-mode toggle reveal: theme flips instantly; a disc of the
-            // incoming background spreads from (ON) or contracts to (OFF)
-            // the switch UNDER the content (see LaunchedEffect below).
             var appliedTheme by remember { mutableStateOf(currentTheme) }
             val revealRadius = remember { Animatable(0f) }
             var revealActive by remember { mutableStateOf(false) }
             var pendingRevealBg by remember { mutableStateOf<Color?>(null) }
-            // Outgoing canvas colour held behind the scaffold during the
-            // reveal, so the ON disc expansion stays visible behind cards
-            // (the scaffold canvas goes transparent while revealing).
             var revealOutgoingBg by remember { mutableStateOf<Color?>(null) }
             val revealConfiguration = LocalConfiguration.current
             val revealDensity = LocalDensity.current
-            // First run only primes the applied theme (cold-start flow
-            // emission) — never play the reveal on launch.
             var revealPrimed by remember { mutableStateOf(false) }
             LaunchedEffect(currentTheme) {
                 if (!revealPrimed) {
@@ -307,9 +284,6 @@ class MainActivity : ComponentActivity() {
                     return@LaunchedEffect
                 }
                 if (currentTheme != appliedTheme) {
-                    // Animations toggle OFF: no reveal animation — snap
-                    // straight to the new theme (icons/text/colours change
-                    // instantly, exactly like every other motion setting).
                     if (!com.mavo.app.ui.MotionSettings.immersive) {
                         ThemeRuntime.currentTheme.value = currentTheme
                         appliedTheme = currentTheme
@@ -324,25 +298,14 @@ class MainActivity : ComponentActivity() {
                             revealConfiguration.screenHeightDp.dp.toPx()
                         )
                     }
-                    // Circular reveal from the switch, UNDER the content
-                    // (behind cards/text, above the scaffold canvas): the
-                    // theme flips instantly and the incoming background
-                    // disc spreads from (ON) or contracts to (OFF) the
-                    // toggle behind the UI — nothing covers the content.
                     val turningDark = currentTheme.isDark
                     pendingRevealBg =
                         if (turningDark) currentTheme.backgroundPrimary else appliedTheme.backgroundPrimary
-                    // Held canvas behind the (transparent) scaffold: outgoing
-                    // colour when turning ON (disc spreads over light), incoming
-                    // colour when turning OFF (dark disc contracts over light).
                     revealOutgoingBg =
                         if (turningDark) appliedTheme.backgroundPrimary else currentTheme.backgroundPrimary
                     revealActive = true
                     try {
                         if (turningDark) {
-                            // ON: disc spreads behind the still-light cards first
-                            // (prominent in the canvas gaps, mirroring OFF), theme
-                            // flips at ~55% coverage onto the already-dark canvas.
                             var flipped = false
                             val steps = 34
                             for (i in 1..steps) {
@@ -381,9 +344,6 @@ class MainActivity : ComponentActivity() {
             val barTheme = if (revealActive) currentTheme else appliedTheme
             @Suppress("DEPRECATION")
             LaunchedEffect(barTheme) {
-                // Bars follow the TARGET theme while a reveal runs, so the
-                // status/navigation area flips with the animation start
-                // instead of lagging behind it (visible "stuck" delay).
                 val barBg = barTheme.statusBarColor
                 window.statusBarColor = barBg.toArgb()
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barBg.toArgb()))
@@ -392,14 +352,6 @@ class MainActivity : ComponentActivity() {
                 windowInsetsController.isAppearanceLightNavigationBars = barTheme.statusBarDarkIcons
             }
 
-            // Real window size class, in every orientation: layout follows the
-            // *window* width (Android adaptive guidance), so a tablet in portrait
-            // gets the tablet panes and Samsung split-screen follows the divider.
-            // Never force Compact on a tablet - that was the pinched 640dp phone.
-            // Screen *implementation* (phone vs tablet files) follows the device
-            // class instead: smallest width >= 600dp. A phone in landscape is
-            // Expanded-width, but its smallest width is ~411dp - phone screens,
-            // phone spacing, in both orientations.
             val useTabletScreens =
                 revealConfiguration.smallestScreenWidthDp >= 600 &&
                     windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
@@ -446,10 +398,6 @@ fun MainAppEntry(
     val context = LocalContext.current
     val dbState by viewModel.dbInitState.collectAsStateWithLifecycle()
     val setupStatusResolved by viewModel.setupStatusResolved.collectAsStateWithLifecycle()
-    // Open the app as soon as the DB is unlocked and the one-row profile
-    // resolves (first-run vs Home). Dashboard aggregates warm in the
-    // background and fill Home in; gating on them held the splash until
-    // every warm query - incl. full party/ledger lists - had finished.
     val startupReady = dbState is AppViewModel.DbInitState.Success && setupStatusResolved
     var showLoadingMessage by remember { mutableStateOf(false) }
     LaunchedEffect(dbState, startupReady) {
@@ -553,13 +501,6 @@ private fun AppContent(
     revealRadius: Animatable<Float, *> = remember { Animatable(0f) }
 ) {
     val context = LocalContext.current
-    // Navigation follows the device class, not the window width: phones
-    // (smallest width < 600dp) keep the phone pill bar in both
-    // orientations - portrait at the bottom, landscape as a compact pill
-    // rail on the right (Home at top, search at the bottom, no bottom
-    // bar). Tablets: portrait windows keep the bottom bar, landscape
-    // windows get the floating vertical pill rail on the left
-    // (+ separate search circle below it).
     val appConfig = LocalConfiguration.current
     val isTabletWindow = appConfig.smallestScreenWidthDp >= 600
     val isPortraitTabletWindow = isTabletWindow &&
@@ -572,15 +513,12 @@ private fun AppContent(
     val pendingFinancialYear by viewModel.pendingFinancialYearAdvance.collectAsStateWithLifecycle()
     val activeProfileForFy by viewModel.profile.collectAsStateWithLifecycle()
     val currentFinancialYear by viewModel.financialYear.collectAsStateWithLifecycle()
-    // MainAppEntry already showed the branded splash while the DB opened.
-    // Keep no extra root Crossfade container in front of the app tree.
     Box(modifier = modifier) {
             var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
             var showChangelog by remember { mutableStateOf(false) }
             var appLockPinHash by remember { mutableStateOf<String?>(null) }
             var appLockUnlocked by remember { mutableStateOf(false) }
             val uiScope = rememberCoroutineScope()
-            // Re-lock whenever the app leaves the foreground.
             val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
             androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
                 val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -610,9 +548,6 @@ private fun AppContent(
 
             when {
                 !setupStatusResolved -> {
-                    // Silent wait: books load in the background (DB init above),
-                    // no loading text/progress flash on phone or tablet.
-                    // Re-enable AppPreferences.getAppLockPinHash + !appLockChecked gate with App Lock.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -624,8 +559,6 @@ private fun AppContent(
                     FirstRunFlow(viewModel = viewModel)
                 }
 
-                // App Lock disabled for now (Settings row also hidden);
-                // remove the `false &&` guard to re-enable the gate.
                 false && appLockPinHash != null && !appLockUnlocked -> {
                     AppLockGateScreen(
                         onUnlocked = { appLockUnlocked = true }
@@ -649,10 +582,6 @@ private fun AppContent(
                     LaunchedEffect(activeTabRoute) {
                         viewModel.shellSelectionActive.value = false
                     }
-                    // Tabs mount on first visit (selectTab adds them) and stay
-                    // mounted after that. Pre-mounting all four hidden tabs at
-                    // launch composed every screen + its full-list subscriptions
-                    // in RAM before the user opened any of them.
 
                     val isSearchActive by dashboardViewModel.isSearchActive.collectAsStateWithLifecycle()
                     val searchQuery by dashboardViewModel.searchQuery.collectAsStateWithLifecycle()
@@ -675,10 +604,6 @@ private fun AppContent(
 
                     val shellSelectionActive by viewModel.shellSelectionActive.collectAsStateWithLifecycle()
 
-                    // Phone landscape: keep every screen clear of the camera
-                    // cutout (punch-hole/notch) on the side edge - the inset
-                    // flips sides with the rotation direction, so content
-                    // never slides under the camera either way round.
                     val density = LocalDensity.current
                     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
                     val cutoutInsets = WindowInsets.displayCutout
@@ -699,8 +624,6 @@ private fun AppContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .statusBarsPadding(),
-                            // Transparent while the reveal disc runs: the
-                            // outgoing canvas (outer Box) + disc show through.
                             containerColor = if (revealActive) Color.Transparent else AppColors.screenBg
                         ) { innerPadding ->
                             val tabBottomBar: @Composable () -> Unit = {
@@ -718,10 +641,6 @@ private fun AppContent(
                                                 Routes.Settings
                                             )
                                         ) {
-                                            // Dedicated slots, never overlapping: the nav
-                                            // pill owns the left side up to
-                                            // (width - search - 8dp gap), the search
-                                            // circle is pinned in its own spot at the end.
                                             val searchSize = if (isTabletWindow) 72.dp else 60.dp
                                             BoxWithConstraints(
                                                 modifier = Modifier
@@ -774,8 +693,6 @@ private fun AppContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    // Bottom bar lives inside MavoNavHost's persistent tab layer so
-                                    // pushing/popping screens never resizes the 4 mounted tabs.
                                     .padding(
                                         start = innerPadding.calculateStartPadding(layoutDirection),
                                         top = innerPadding.calculateTopPadding(),
@@ -813,10 +730,6 @@ private fun AppContent(
                                         }
                                     }
                                 }
-                                // Track this Box's window position so the
-                                // reveal disc (origin in window coords, set
-                                // by the toggle switch) can be re-centred
-                                // into this Box's local coordinates.
                                 var contentBoxOrigin by remember {
                                     mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
                                 }
@@ -828,10 +741,6 @@ private fun AppContent(
                                             contentBoxOrigin = it.positionInWindow()
                                         }
                                 ) {
-                                    // Theme reveal disc UNDER the screen content
-                                    // (above the scaffold canvas): incoming
-                                    // background spreads from / contracts to the
-                                    // toggle behind cards/text; UI flips instantly.
                                     if (revealActive && revealBg != null) {
                                         Box(
                                             modifier = Modifier
@@ -846,8 +755,6 @@ private fun AppContent(
                                         )
                                     }
                                     val tabFabOverlay: @Composable () -> Unit = {
-                                        // Create FAB on Vouchers/Parties: kept inside the
-                                        // persistent tab layer so push/pop never rebuilds it.
                                         if (!shellSelectionActive && (showBottomBar || isPhoneLandscape)) {
                                             val currentRoute = activeTabRoute
                                             if (currentRoute in listOf(
@@ -864,7 +771,6 @@ private fun AppContent(
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(fabSize)
-                                                                // Layer 1: New Voucher grows out of this FAB.
                                                                 .captureMorphOrigin {
                                                                     MorphOrigins.createFab = it
                                                                 }
@@ -903,7 +809,6 @@ private fun AppContent(
 
                                                 Box(modifier = Modifier.fillMaxSize()) {
                                                     if (isPhoneLandscape) {
-                                                        // FAB fixed on the header line in phone landscape
                                                         Box(
                                                             modifier = Modifier
                                                                 .align(Alignment.TopEnd)
@@ -915,7 +820,6 @@ private fun AppContent(
                                                             createFab(1f, true)
                                                         }
                                                     } else {
-                                                        // Portrait: Create FAB always anchored at bottom right
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxSize()
@@ -945,12 +849,6 @@ private fun AppContent(
                                         tabFabOverlay = tabFabOverlay
                                     )
                                 }
-                                // Phone landscape: compact pill rail on the
-                                // right - Home at the top, then Vouchers,
-                                // Parties, More, and the search button at the
-                                // bottom. No bottom bar in this form factor.
-                                // Pill sits lower (not pinned to the top) with
-                                // a proper gap above the search button.
                                 if (isTopLevel && !shellSelectionActive && isPhoneLandscape) {
                                     Column(
                                         modifier = Modifier
@@ -1101,9 +999,6 @@ private fun AppContent(
                         )
                     }
 
-                    // Changelog only (no welcome screen): shows once when its
-                    // version hasn't been seen yet, then the app opens straight
-                    // to the dashboard. Bounded scroll; Got it stays pinned.
                     if (showChangelog && changelogData != null) {
                         val configuration = LocalConfiguration.current
                         val dismissChangelog: () -> Unit = {
@@ -1184,28 +1079,18 @@ private fun MavoNavHost(
     tabFabOverlay: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Two-pane ("desktop") branches are tablet-only: a phone in landscape is
-    // Expanded-width but must never enter them.
     val useTwoPaneContent = LocalUseTabletScreens.current &&
         LocalAppWindowSizeClass.current.usesTwoPaneLayout()
-    // Transition factories are @Composable, so build the lambdas here and
-    // branch on the destination route inside NavHost's (non-composable)
-    // transition lambdas below.
     val pushEnter = enterTransition(navigatingBack = false)
     val pushExit = exitTransition(navigatingBack = false)
     val pushPopEnter = enterTransition(navigatingBack = true)
     val pushPopExit = exitTransition(navigatingBack = true)
     val tabEnter = tabEnterTransition()
     val tabExit = tabExitTransition()
-    // Layer 1: entering/leaving New Voucher morphs out of / back into the
-    // create FAB (container transform); read origin lazily so FAB layout
-    // updates never recompose MavoNavHost.
     val morphEnter = morphEnterTransition { MorphOrigins.createFab }
     val morphExit = morphExitTransition { MorphOrigins.createFab }
     fun isCreateRoute(route: String?) = route?.startsWith(Routes.NewVoucherBase) == true &&
             MorphOrigins.createFab != null
-    // Hide the persistent tab layer after pushed-screen enter finishes to cut overdraw,
-    // while restoring it immediately on frame 0 when popping back to Dashboard.
     var tabLayerHidden by remember { mutableStateOf(false) }
     LaunchedEffect(isTopLevel) {
         if (isTopLevel) {
@@ -1218,14 +1103,11 @@ private fun MavoNavHost(
     Box(modifier = modifier
         .fillMaxSize()
         .clipToBounds()) {
-        // Keep top-level tabs, FAB, and bottom bar alive behind NavHost at a constant
-        // height so tab switches and pushed-screen back presses never re-layout them.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(0f)
                 .graphicsLayer {
-                    // Keep alpha at 1f so HWUI doesn't evict/re-record display lists on pop.
                     translationX = if (tabLayerHidden) 100_000f else 0f
                 }
                 .then(if (!isTopLevel) Modifier.clearAndSetSemantics {} else Modifier)
@@ -1239,7 +1121,6 @@ private fun MavoNavHost(
                         .zIndex(if (active) 1f else 0f)
                         .graphicsLayer {
                             alpha = if (active) 1f else 0f
-                            // Move hidden tabs off-screen for hit-testing while keeping them measured.
                             translationX = if (active) 0f else 100_000f
                         }
                         .then(
@@ -1352,8 +1233,6 @@ private fun MavoNavHost(
             tabBottomBar()
         }
 
-        // Opaque backdrop for pushed routes so transparent Scaffolds never bleed
-        // through to the persistent tab layer or leak stray taps to it.
         val pushedBackdrop = Modifier
             .fillMaxSize()
             .background(AppColors.screenBg)
@@ -1365,8 +1244,6 @@ private fun MavoNavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(1f),
-            // Lateral tab switches flip live layers behind NavHost; pushed
-            // sub-screens get the full immersive slide+zoom (reverse on pop).
             enterTransition = {
                 when {
                     navigationTransitionKind(targetState.destination.route) == NavTransitionKind.TAB -> tabEnter()
@@ -1595,16 +1472,6 @@ private fun MavoNavHost(
     }
 }
 
-private fun NavHostController.navigateToTopLevel(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
-        }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
 @Composable
 private fun AppLockGateScreen(
     onUnlocked: () -> Unit
@@ -1737,3 +1604,4 @@ private fun AppLockGateScreen(
         }
     }
 }
+
