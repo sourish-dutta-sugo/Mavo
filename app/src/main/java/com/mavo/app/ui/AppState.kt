@@ -672,6 +672,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun deleteProductAndAwait(productId: String): Result<Unit> =
+        runCatching { repository.deleteProduct(productId) }
+
     private fun financialYearForDate(timestamp: Long): String =
         if (timestamp > 0) FinancialYearUtils.financialYearCodeFor(timestamp) else financialYear.value
 
@@ -803,10 +806,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteVouchersBatch(
         voucherIds: List<String>,
-        onDone: (deletedCount: Int, failures: List<String>) -> Unit
+        onDone: (deletedCount: Int, failures: List<String>) -> Unit,
+        onProgress: (doneCount: Int, total: Int) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
             var deletedCount = 0
+            var doneCount = 0
             val failures = mutableListOf<String>()
             voucherIds.forEach { id ->
                 try {
@@ -817,6 +822,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: Exception) {
                     failures += (e.message ?: "Delete failed")
                 }
+                doneCount++
+                onProgress(doneCount, voucherIds.size)
             }
             onDone(deletedCount, failures)
         }

@@ -665,13 +665,15 @@ class AppRepository(private val db: AppDatabase) {
         db.withTransaction {
             if (financialYearCode != null) requireFinancialYearNotLocked(financialYearCode)
             requireNoLockedFinancialYear("party deletion")
-            val voucherCount = db.voucherDao().countByPartyId(id)
-            val entryCount = db.ledgerDao().countByPartyId(id)
-            val billCount = db.billReceivableDao().countByPartyId(id)
-            require(voucherCount == 0 && entryCount == 0 && billCount == 0) {
-                "This party has voucher/ledger history and cannot be deleted. " +
-                        "Keep the party, or open its ledger to review the history first."
+            // Deleting a party also deletes its own vouchers and reverses their
+            // postings (same cleanup as deleteVoucher), plus any orphan ledger
+            // entries / bills left for this party (e.g. imported directly).
+            db.voucherDao().getIdsByPartyId(id).forEach { deleteVoucherWithinTransaction(it) }
+            db.ledgerDao().deleteEntriesByPartyId(id)
+            db.partyDao().getPartyById(id)?.let { party ->
+                db.ledgerDao().deleteLegacyEntriesByHead("Party: ${party.name}")
             }
+            db.billReceivableDao().deleteBillsByPartyId(id)
             val account = db.ledgerAccountDao().getLedgerAccountByPartyId(id)
             db.partyDao().deleteParty(id)
             db.partyFinancialYearBalanceDao().deleteBalancesForParty(id)
@@ -1946,8 +1948,11 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     suspend fun deleteVoucher(id: String) {
-        db.withTransaction {
-            val voucher = db.voucherDao().getVoucherById(id) ?: return@withTransaction
+        db.withTransaction { deleteVoucherWithinTransaction(id) }
+    }
+
+    private suspend fun deleteVoucherWithinTransaction(id: String) {
+        val voucher = db.voucherDao().getVoucherById(id) ?: return
             val yearState = db.financialYearDao().getFinancialYearByCode(voucher.financialYearCode)
             require(yearState?.isLocked != true) { "Financial year ${voucher.financialYearCode} is locked." }
             val deletedProductIds =
@@ -1967,7 +1972,6 @@ class AppRepository(private val db: AppDatabase) {
             db.billReceivableDao().deleteBillByVoucherId(id)
             allocatedInvoiceIds.forEach { recalculateOutstandingForVoucher(it) }
             recalculateProductStocks(voucher.financialYearCode, deletedProductIds)
-        }
     }
 
     suspend fun saveJournalVoucher(

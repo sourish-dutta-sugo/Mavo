@@ -1191,7 +1191,7 @@ fun SetupTaxBankScreen(
     }
 
     importProgress?.let { (label, processed, total) ->
-        TransferProgressDialog(label, processed, total)
+        TransferProgressDialog(label, processed, total, title = "Importing file")
     }
     importSummary?.let { summary ->
         ImportSummaryDialog(summary, onDismiss = {

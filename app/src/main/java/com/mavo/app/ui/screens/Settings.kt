@@ -200,6 +200,7 @@ fun SettingsScreenContent(
     ).all { it is UiLoadState.Content<*> || it is UiLoadState.Empty<*> }
     val settingsScope = rememberCoroutineScope()
     var transferProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var transferTitle by remember { mutableStateOf("Importing file") }
     var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
     var transferError by remember { mutableStateOf<String?>(null) }
     val importLauncher = rememberLauncherForActivityResult(
@@ -207,6 +208,7 @@ fun SettingsScreenContent(
     ) { uri ->
         if (uri != null) {
             settingsScope.launch {
+                transferTitle = "Importing file"
                 transferProgress = Triple("Reading file", 0, 0)
                 try {
                     val summary = CsvTransferManager.importFile(
@@ -267,6 +269,7 @@ fun SettingsScreenContent(
                 "Data is still loading or had a read error. Wait or retry before exporting."
         } else {
             settingsScope.launch {
+                transferTitle = "Exporting file"
                 transferProgress = Triple("Preparing ${format.label} export", 0, 0)
                 try {
                     val snapshotVouchers = vouchersForExport
@@ -502,7 +505,7 @@ fun SettingsScreenContent(
     }
 
     transferProgress?.let { (label, processed, total) ->
-        TransferProgressDialog(label, processed, total, inPane = isDesktop)
+        TransferProgressDialog(label, processed, total, inPane = isDesktop, title = transferTitle)
     }
     importSummary?.let { summary ->
         ImportSummaryDialog(summary, { importSummary = null }, inPane = isDesktop)

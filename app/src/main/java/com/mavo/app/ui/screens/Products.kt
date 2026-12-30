@@ -57,6 +57,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -113,6 +114,7 @@ import com.mavo.app.ui.SecondaryButton
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
@@ -550,6 +552,7 @@ fun ProductsScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmProductIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val normalizedQuery = remember(searchQuery) { searchQuery.trim().lowercase(Locale.US) }
     val filteredProducts = remember(products, normalizedQuery) {
@@ -975,14 +978,46 @@ fun ProductsScreenContent(
                 stockUnits = selectedProducts.sumOf { it.currentStock },
                 stockValue = selectedProducts.sumOf { it.currentStock * it.purchaseRate },
                 onConfirm = {
-                    deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
+                    val idsToDelete = deleteConfirmProductIds
                     selectionController.exitSelection()
                     deleteConfirmProductIds = emptyList()
                     coroutineScope.launch {
-                        snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
+                        var failures = 0
+                        var firstError: String? = null
+                        if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+                        var doneCount = 0
+                        idsToDelete.forEach { id ->
+                            viewModel.deleteProductAndAwait(id).onFailure { error ->
+                                failures++
+                                if (firstError == null) firstError = error.message
+                            }
+                            doneCount++
+                            if (deleteCount > 1) bulkDeleteProgress = doneCount to deleteCount
+                        }
+                        bulkDeleteProgress = null
+                        snackbarHostState.showSnackbar(
+                            when {
+                                failures == 0 && deleteCount == 1 -> "Product deleted."
+                                failures == 0 -> "$deleteCount products deleted."
+                                else -> "Could not delete $failures product(s)" +
+                                        (firstError?.let { ": $it" } ?: "")
+                            },
+                            duration = if (failures > 0) SnackbarDuration.Long else SnackbarDuration.Short
+                        )
                     }
                 },
                 onDismiss = { deleteConfirmProductIds = emptyList() }
+            )
+        }
+    }
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting products…",
+                processed = done,
+                total = total,
+                title = "Deleting products"
             )
         }
     }

@@ -1,6 +1,7 @@
 package com.mavo.app.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -79,6 +80,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,6 +123,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.ui.screens.resolveIndianStateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import androidx.compose.material3.Surface as MaterialSurface
@@ -526,19 +529,85 @@ fun rememberBoundedListScrollBlocker(state: LazyListState): NestedScrollConnecti
     }
 
 @Composable
-fun Modifier.lazyListScrollbar(state: LazyListState): Modifier {
-    val trackColor = AppColors.border.copy(alpha = 0.35f)
-    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f)
+fun Modifier.lazyListScrollbar(
+    state: LazyListState,
+    onlyWhileScrolling: Boolean = false
+): Modifier {
+    var showThumb by remember(state, onlyWhileScrolling) {
+        mutableStateOf(!onlyWhileScrolling)
+    }
+    if (onlyWhileScrolling) {
+        LaunchedEffect(state.isScrollInProgress) {
+            if (state.isScrollInProgress) {
+                showThumb = true
+            } else {
+                delay(800)
+                showThumb = false
+            }
+        }
+    }
+    // Smooth the thumb position/size: row heights vary (headers vs vouchers) and
+    // paged lists grow while scrolling, so raw index fractions jump up/down.
+    // Height-based fraction + a short tween keeps the thumb steady.
+    val thumbFracAnim = remember(state) { Animatable(1f) }
+    val thumbPosAnim = remember(state) { Animatable(0f) }
+    LaunchedEffect(state) {
+        snapshotFlow {
+            val info = state.layoutInfo
+            val total = info.totalItemsCount
+            val visibleItems = info.visibleItemsInfo
+            val viewport = info.viewportSize.height.toFloat()
+            if (total <= 0 || visibleItems.isEmpty() || viewport <= 0f) {
+                null
+            } else {
+                val first = visibleItems.first()
+                val avgItemHeight = visibleItems.map { it.size }
+                    .average().toFloat().coerceAtLeast(1f)
+                val totalHeight = (avgItemHeight * total).coerceAtLeast(viewport)
+                val scrolled = first.index * avgItemHeight - first.offset
+                val frac = if (totalHeight > viewport) {
+                    (scrolled / (totalHeight - viewport)).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                frac to (viewport / totalHeight).coerceIn(0.02f, 1f)
+            }
+        }.collectLatest { target ->
+            if (target != null) {
+                val (frac, thumbFrac) = target
+                thumbPosAnim.animateTo(frac, tween(120))
+                thumbFracAnim.animateTo(thumbFrac, tween(120))
+            }
+        }
+    }
+    val thumbAlpha by animateFloatAsState(
+        targetValue = if (showThumb) 1f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "lazy_scrollbar_alpha"
+    )
+    val trackColor = AppColors.border.copy(alpha = 0.35f * thumbAlpha)
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f * thumbAlpha)
     return drawBehind {
+        if (thumbAlpha <= 0.01f) return@drawBehind
         if (!state.canScrollForward && !state.canScrollBackward) return@drawBehind
-        val info = state.layoutInfo
-        val total = info.totalItemsCount
-        val visible = info.visibleItemsInfo.size
-        if (total <= 0 || visible <= 0) return@drawBehind
-        val thumbFrac = visible.toFloat() / total
-        val denom = (total - visible).coerceAtLeast(1).toFloat()
-        val frac = state.firstVisibleItemIndex.toFloat() / denom
-        drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
+        if (state.layoutInfo.totalItemsCount <= 0) return@drawBehind
+        drawInCardScrollbar(thumbPosAnim.value, thumbFracAnim.value, trackColor, thumbColor)
+    }
+}
+
+/** Pill-shaped dark snackbar matching the app chrome; used instead of the stock square one. */
+@Composable
+fun AppSnackbarHost(
+    hostState: androidx.compose.material3.SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.material3.SnackbarHost(hostState = hostState, modifier = modifier) { data ->
+        androidx.compose.material3.Snackbar(
+            snackbarData = data,
+            shape = RoundedCornerShape(percent = 50),
+            containerColor = BrandColors.aubergineInk,
+            contentColor = Color.White
+        )
     }
 }
 
@@ -1545,10 +1614,7 @@ fun UiLoadStateNotice(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
-                )
+                AppProgressBar(progress = null, label = loadingLabel, size = 64.dp)
             }
             Text(
                 modifier = Modifier.weight(1f),
@@ -2309,7 +2375,7 @@ fun PartyDeleteSheet(
     DeleteConfirmSheet(
         visible = visible,
         title = if (count == 1) "Delete this party?" else "Delete $count parties?",
-        body = "This will permanently remove the selected parties. A party with voucher or ledger history cannot be deleted. This action cannot be undone.",
+        body = "This will permanently remove the selected parties along with their vouchers and ledger history. This action cannot be undone.",
         stats = listOf(
             "Parties" to count.toString(),
             "Ledger entries" to ledgerEntryCount.toString(),

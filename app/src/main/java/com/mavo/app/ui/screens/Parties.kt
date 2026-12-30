@@ -2,6 +2,9 @@ package com.mavo.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.view.View
+import android.view.WindowInsetsController
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -57,7 +60,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,6 +84,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -100,6 +104,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppSnackbarHost
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.CircleIconButton
@@ -107,6 +112,7 @@ import com.mavo.app.ui.GstinValidationFeedback
 import com.mavo.app.ui.LoadingCard
 import com.mavo.app.ui.LoadingListItem
 import com.mavo.app.ui.LoadingText
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.MorphOrigins
@@ -117,6 +123,7 @@ import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.StateDropdownMenu
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
@@ -274,6 +281,7 @@ fun PartiesScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmPartyIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(deleteConfirmPartyIds, parties) {
         ledgerDeleteCount = if (deleteConfirmPartyIds.isEmpty()) 0 else {
             val legacyHeads = deleteConfirmPartyIds.mapNotNull { id ->
@@ -428,7 +436,7 @@ fun PartiesScreenContent(
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
                     topBar = {
                         if (selectionController.isSelectionActive) {
                             UniversalSelectionTopAppBar(
@@ -688,7 +696,19 @@ fun PartiesScreenContent(
             Scaffold(
                 modifier = modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                snackbarHost = {
+                    // Sit above the shell create FAB (bottom-end, portrait modes).
+                    val isLandscape = partiesConfig.screenWidthDp > partiesConfig.screenHeightDp
+                    val fabClearance = when {
+                        isLandscape -> 16.dp
+                        isTablet -> 128.dp
+                        else -> 104.dp
+                    }
+                    AppSnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(bottom = fabClearance)
+                    )
+                },
                 topBar = {
                     if (selectionController.isSelectionActive) {
                         UniversalSelectionTopAppBar(
@@ -890,12 +910,17 @@ fun PartiesScreenContent(
                 coroutineScope.launch {
                     var failures = 0
                     var firstError: String? = null
+                    if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+                    var doneCount = 0
                     idsToDelete.forEach { id ->
                         viewModel.deletePartyAndAwait(id).onFailure { error ->
                             failures++
                             if (firstError == null) firstError = error.message
                         }
+                        doneCount++
+                        if (deleteCount > 1) bulkDeleteProgress = doneCount to deleteCount
                     }
+                    bulkDeleteProgress = null
                     if (failures == 0) {
                         snackbarHostState.showSnackbar(
                             if (deleteCount == 1) "Party deleted." else "$deleteCount parties deleted."
@@ -911,6 +936,17 @@ fun PartiesScreenContent(
             },
             onDismiss = { deleteConfirmPartyIds = emptyList() }
         )
+    }
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting parties…",
+                processed = done,
+                total = total,
+                title = "Deleting parties"
+            )
+        }
     }
 }
 
@@ -1331,6 +1367,31 @@ private fun PartyFormContent(
                 decorFitsSystemWindows = false
             )
         ) {
+            // The dialog is its own window, so the activity's status-bar icon
+            // appearance doesn't apply: its default light icons vanish on the
+            // light canvas. Match the app theme's icon appearance here.
+            val dialogView = LocalView.current
+            val darkStatusIcons = LocalAppTheme.current.statusBarDarkIcons
+            SideEffect {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val appearance = if (darkStatusIcons) {
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    } else {
+                        0
+                    }
+                    dialogView.windowInsetsController?.setSystemBarsAppearance(
+                        appearance,
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    dialogView.systemUiVisibility = if (darkStatusIcons) {
+                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    } else {
+                        0
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1583,7 +1644,8 @@ private fun PartyFormBody(
                             ),
                             border = BorderStroke(
                                 1.dp,
-                                if (isSelected) AppColors.primary else AppColors.border
+                                // No outline on the selected chip: the black fill is the selection.
+                                if (isSelected) ThemeColors.chipSelectedBg else AppColors.border
                             )
                         ) {
                             Box(

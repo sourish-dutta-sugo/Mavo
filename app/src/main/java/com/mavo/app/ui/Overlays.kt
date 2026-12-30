@@ -52,7 +52,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +86,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -102,6 +105,8 @@ import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.screens.getVoucherDisplayName
+import io.github.zainkhalid91.loaders.LoaderConfig
+import io.github.zainkhalid91.loaders.SlidingBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -938,31 +943,112 @@ fun ExportFormatDialog(
     }
 }
 
+/**
+ * App-wide operation progress: repo SlidingBar in app primary color.
+ * Determinate [progress] 0f..1f draws a filled track matching the percent;
+ * null runs the SlidingBar indeterminate segment.
+ */
 @Composable
-fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Boolean = false) {
+fun AppProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    label: String = "Loading",
+    size: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified
+) {
+    val barColor = AppColors.primaryText
+    if (progress != null) {
+        val fraction = progress.coerceIn(0f, 1f)
+        BoxWithConstraints(
+            modifier = (if (size == androidx.compose.ui.unit.Dp.Unspecified) {
+                modifier.fillMaxWidth()
+            } else {
+                modifier.size(size, 8.dp)
+            })
+                .height(8.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(barColor.copy(alpha = 0.22f))
+                .semantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                }
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .size(maxWidth * fraction, 8.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(barColor)
+                )
+            }
+        }
+    } else {
+        SlidingBar(
+            modifier = modifier,
+            color = barColor,
+            width = if (size == androidx.compose.ui.unit.Dp.Unspecified) 160.dp else size,
+            height = 8.dp,
+            progress = null,
+            config = LoaderConfig(label = label)
+        )
+    }
+}
+
+private fun transferDialogTitle(label: String, explicitTitle: String?): String {
+    explicitTitle?.let { return it }
+    val clean = label.trim().trimEnd('…', '.')
+    return when {
+        clean.startsWith("Deleting", ignoreCase = true) -> clean
+        clean.contains("import", ignoreCase = true) ||
+                clean.equals("Reading file", ignoreCase = true) -> "Importing file"
+
+        clean.contains("export", ignoreCase = true) -> "Exporting file"
+        clean.isBlank() -> "Please wait"
+        else -> clean
+    }
+}
+
+@Composable
+fun TransferProgressDialog(
+    label: String,
+    processed: Int,
+    total: Int,
+    inPane: Boolean = false,
+    title: String? = null
+) {
+    val dialogTitle = transferDialogTitle(label, title)
     val body: @Composable () -> Unit = {
-        Column {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             if (total > 0) {
                 val fraction = (processed.toFloat() / total).coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("$processed of $total records · ${(fraction * 100).toInt()}%")
+                AppProgressBar(progress = fraction, label = label)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("$processed of $total records")
+                    Text(
+                        "${(fraction * 100).toInt()}%",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text(label)
+                AppProgressBar(progress = null, label = label)
+                Spacer(Modifier.height(12.dp))
+                Text(label, textAlign = TextAlign.Center)
             }
         }
     }
     if (inPane) {
-        PaneDialog("Please wait…", onDismiss = {}, content = body)
+        PaneDialog(dialogTitle, onDismiss = {}, content = body)
     } else {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("Please wait…") },
+            title = { Text(dialogTitle) },
             text = { body() },
             confirmButton = {},
             dismissButton = {}
@@ -1028,7 +1114,9 @@ fun rememberTableExporter(
             }
         )
     }
-    progress?.let { (label, processed, total) -> TransferProgressDialog(label, processed, total) }
+    progress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total, title = "Exporting file")
+    }
 
     return remember {
         { baseName: String, sheetName: String, headers: List<String>, rows: List<List<String>> ->

@@ -24,11 +24,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -64,6 +62,7 @@ import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppProgressBar
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
 import kotlinx.coroutines.launch
@@ -244,7 +243,7 @@ fun InvoiceScreenContent(
                 contentAlignment = Alignment.Center
             ) {
                 if (isWorking) {
-                    CircularProgressIndicator(color = AppColors.primaryText)
+                    AppProgressBar(progress = null, label = "Loading invoice")
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,10 +308,14 @@ fun InvoiceScreenContent(
                 }
 
                 if (isWorking) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = AppColors.primaryText
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppProgressBar(progress = null, label = "Loading invoice")
+                    }
                 }
 
                 Surface(

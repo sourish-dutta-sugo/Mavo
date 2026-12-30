@@ -39,7 +39,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +77,7 @@ import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppSnackbarHost
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
@@ -88,6 +88,7 @@ import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SegmentedTabs
 import com.mavo.app.ui.Surface
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
@@ -95,6 +96,7 @@ import com.mavo.app.ui.UniversalSelectionIndicator
 import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.VoucherDeleteSheet
 import com.mavo.app.ui.blocksContent
+import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.rememberDividerWidth
 import com.mavo.app.ui.rememberTableExporter
@@ -184,11 +186,26 @@ fun VouchersScreenContent(
     val exportSelectedVouchers =
         rememberTableExporter(context) { selectionController.exitSelection() }
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(deleteConfirmVoucherIds) {
         ledgerDeleteCount = if (deleteConfirmVoucherIds.isEmpty()) 0
         else viewModel.countLedgerEntriesForVouchers(deleteConfirmVoucherIds)
     }
     var statusTab by remember { mutableStateOf(0) }
+
+    // Filter/sort are per-visit only: reset them when the user leaves this tab
+    // (tabs stay composed in the shell, so plain remember would keep them).
+    LaunchedEffect(tabActive) {
+        if (!tabActive) {
+            appliedFilterOption = "ALL"
+            pendingFilterOption = "ALL"
+            appliedSortOption = "DEFAULT"
+            pendingSortOption = "DEFAULT"
+            statusTab = 0
+            showFilterSheet = false
+            showSortSheet = false
+        }
+    }
 
     val statusFilter = when (statusTab) {
         1 -> "POSTED"
@@ -342,7 +359,18 @@ fun VouchersScreenContent(
     val voucherListPane: @Composable () -> Unit = {
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                // Sit above the shell create FAB (bottom-end, portrait modes).
+                val fabClearance = when {
+                    isTwoPane || isLandscapeWindow -> 16.dp
+                    isTablet -> 128.dp
+                    else -> 104.dp
+                }
+                AppSnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = fabClearance)
+                )
+            },
             topBar = {
                 if (selectionController.isSelectionActive) {
                     UniversalSelectionTopAppBar(
@@ -503,6 +531,7 @@ fun VouchersScreenContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .lazyListScrollbar(voucherListState, onlyWhileScrolling = true)
                         ) {
                             voucherGroupedListItems(
                                 groupedVouchers = groupedVouchers,
@@ -543,6 +572,7 @@ fun VouchersScreenContent(
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
+                        .lazyListScrollbar(voucherListState, onlyWhileScrolling = true)
                 ) {
                     item(key = "segmented_tabs") {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -745,7 +775,9 @@ fun VouchersScreenContent(
             val ids = deleteConfirmVoucherIds
             val deleteCount = ids.size
             deleteConfirmVoucherIds = emptyList()
-            viewModel.deleteVouchersBatch(ids) { deletedCountDone, failures ->
+            if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+            viewModel.deleteVouchersBatch(ids, onDone = { deletedCountDone, failures ->
+                bulkDeleteProgress = null
                 selectionController.exitSelection()
                 coroutineScope.launch {
                     val message = when {
@@ -756,10 +788,23 @@ fun VouchersScreenContent(
                     }
                     snackbarHostState.showSnackbar(message)
                 }
-            }
+            }, onProgress = { done, total ->
+                bulkDeleteProgress = done to total
+            })
         },
         onDismiss = { deleteConfirmVoucherIds = emptyList() }
     )
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting vouchers…",
+                processed = done,
+                total = total,
+                title = "Deleting vouchers"
+            )
+        }
+    }
 }
 
 @Composable

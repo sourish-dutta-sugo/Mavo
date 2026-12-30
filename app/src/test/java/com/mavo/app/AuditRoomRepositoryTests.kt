@@ -229,9 +229,20 @@ class AuditRoomRepositoryTests {
                 0.001
             )
 
-            // Deleting a party with history is refused.
-            assertTrue(runCatching { repo.deleteParty("p1", fy) }.isFailure)
-            assertNotNull(db.partyDao().getPartyById("p1"))
+            // Deleting a party also deletes its vouchers and ledger history.
+            repo.deleteParty("p1", fy)
+            assertEquals(null, db.partyDao().getPartyById("p1"))
+            assertEquals(null, db.voucherDao().getVoucherById("s1"))
+            assertEquals(null, db.voucherDao().getVoucherById("r1"))
+            assertTrue(db.ledgerDao().countByPartyId("p1") == 0)
+            // Restore the scenario below: deleting an already-deleted party is a no-op.
+            repo.insertParty(party(), fy)
+            repo.saveAndPostVoucher(
+                creditSale(), creditSaleItems(), "Ramesh"
+            )
+            repo.saveAndPostVoucher(
+                receipt, emptyList(), "Ramesh", allocations = receiptAllocs(1180.0)
+            )
 
             repo.deleteVoucher("r1")
             assertEquals(

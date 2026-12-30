@@ -38,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -98,6 +97,7 @@ import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppProgressBar
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.MavoTextField
@@ -1446,7 +1446,7 @@ private fun ImageCropDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isProcessing) {
-                        CircularProgressIndicator(color = AppColors.textPrimary)
+                        AppProgressBar(progress = null, label = "Processing logo", size = 72.dp)
                     } else if (bitmap != null) {
                         val bmp = bitmap!!
                         val isCircular = selectedShape == CropShape.CIRCLE

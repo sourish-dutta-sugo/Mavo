@@ -488,6 +488,9 @@ interface VoucherDao {
     @Query("SELECT COUNT(*) FROM vouchers WHERE partyId = :partyId")
     suspend fun countByPartyId(partyId: String): Int
 
+    @Query("SELECT id FROM vouchers WHERE partyId = :partyId")
+    suspend fun getIdsByPartyId(partyId: String): List<String>
+
     @Query("SELECT * FROM vouchers WHERE id IN (:ids)")
     suspend fun getVouchersByIdsSync(ids: List<String>): List<Voucher>
 
@@ -606,6 +609,12 @@ interface LedgerDao {
 
     @Query("DELETE FROM ledger_entries WHERE voucherId = :voucherId")
     suspend fun deleteLedgerEntriesForVoucher(voucherId: String)
+
+    @Query("DELETE FROM ledger_entries WHERE partyId = :partyId")
+    suspend fun deleteEntriesByPartyId(partyId: String)
+
+    @Query("DELETE FROM ledger_entries WHERE partyId IS NULL AND accountHead = :legacyHead")
+    suspend fun deleteLegacyEntriesByHead(legacyHead: String)
 }
 
 @Dao
@@ -765,6 +774,9 @@ interface BillReceivableDao {
 
     @Query("DELETE FROM bills_receivable WHERE voucherId = :voucherId")
     suspend fun deleteBillByVoucherId(voucherId: String)
+
+    @Query("DELETE FROM bills_receivable WHERE partyId = :partyId")
+    suspend fun deleteBillsByPartyId(partyId: String)
 }
 
 @Dao
