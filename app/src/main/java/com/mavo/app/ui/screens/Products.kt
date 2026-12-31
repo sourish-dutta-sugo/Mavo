@@ -110,7 +110,6 @@ import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.ProductDeleteSheet
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
-import com.mavo.app.ui.SecondaryButton
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
@@ -2545,8 +2544,7 @@ fun LowStockScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     WizardTitle(
-                        text = "Low & Out of Stock",
-                        subtitle = "Reorder before your next dispatch cycle."
+                        text = "Low & Out of Stock"
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = ScreenBorder)
@@ -2618,30 +2616,6 @@ fun LowStockScreen(
                         }
                     }
                 }
-            }
-        }
-
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .background(AppColors.cardBg)) {
-            HorizontalDivider(color = ScreenBorder)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                SecondaryButton(
-                    label = "Dismiss",
-                    onClick = onBack,
-                    modifier = Modifier.weight(1f)
-                )
-                PrimaryButton(
-                    label = "Create purchase order",
-                    onClick = onReorder,
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }
