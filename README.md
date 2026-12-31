@@ -21,19 +21,19 @@ intentionally not included.
 
 | Home overview                                                                                                    | Create vouchers                                                                                                      |
 |------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| <img src="docs/screenshots/Mavo_PlayStore_01_Home_Overview.png" alt="Mavo home overview screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_02_Create_Vouchers.png" alt="Mavo create vouchers screenshot" width="280"> |
+| <img src="docs/screenshots/Mavo_PlayStore_01_Home_Overview.svg" alt="Mavo home overview screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_02_Create_Vouchers.svg" alt="Mavo create vouchers screenshot" width="280"> |
 
 | Clean invoice                                                                                                    | Vouchers register                                                                                                        |
 |------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| <img src="docs/screenshots/Mavo_PlayStore_03_Clean_Invoice.png" alt="Mavo clean invoice screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_04_Vouchers_Register.png" alt="Mavo vouchers register screenshot" width="280"> |
+| <img src="docs/screenshots/Mavo_PlayStore_03_Clean_Invoice.svg" alt="Mavo clean invoice screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_04_Vouchers_Register.svg" alt="Mavo vouchers register screenshot" width="280"> |
 
 | Parties and ledgers                                                                                                      | Stock and products                                                                                                     |
 |--------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| <img src="docs/screenshots/Mavo_PlayStore_05_Parties_Ledgers.png" alt="Mavo parties and ledgers screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_06_Stock_Products.png" alt="Mavo stock and products screenshot" width="280"> |
+| <img src="docs/screenshots/Mavo_PlayStore_05_Parties_Ledgers.svg" alt="Mavo parties and ledgers screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_06_Stock_Products.svg" alt="Mavo stock and products screenshot" width="280"> |
 
 | Business reports                                                                                                       | Settings and control                                                                                                       |
 |------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| <img src="docs/screenshots/Mavo_PlayStore_07_Business_Reports.png" alt="Mavo business reports screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_08_Settings_Control.png" alt="Mavo settings and control screenshot" width="280"> |
+| <img src="docs/screenshots/Mavo_PlayStore_07_Business_Reports.svg" alt="Mavo business reports screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_08_Settings_Control.svg" alt="Mavo settings and control screenshot" width="280"> |
 
 ## What is Mavo?
 
