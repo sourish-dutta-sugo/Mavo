@@ -742,7 +742,7 @@ export default function App() {
                   </svg>
                   <span className="platform-name">Android</span>
                   <span className="platform-sep" aria-hidden="true">·</span>
-                  <span className="platform-status platform-status--live">In production</span>
+                  <span className="platform-status platform-status--live">Released</span>
                 </li>
                 <li className="hero-platform-item">
                   <svg

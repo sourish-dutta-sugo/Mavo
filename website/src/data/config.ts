@@ -425,11 +425,52 @@ export const ANDROID_RELEASE = {
   version: 'v0.0.01',
   displayName: 'Mavo · v0.0.01',
   githubUrl: 'https://github.com/sourish-dutta-sugo/Mavo',
-  fileName: 'Mavo-v0.0.01.apk',
-  downloadPath: `${BASE_URL}downloads/mavo-v0.0.01.apk`,
+  latestReleaseApiUrl: 'https://api.github.com/repos/sourish-dutta-sugo/Mavo/releases/latest',
+  latestDownloadUrl: 'https://github.com/sourish-dutta-sugo/Mavo/releases/latest/download/Mavo.apk',
   minAndroid: 'Android 8.0+',
-  channel: 'In production',
+  channel: 'Released',
 } as const;
+
+export interface LatestAndroidRelease {
+  version: string;
+  displayName: string;
+  downloadUrl: string;
+}
+
+export function parseLatestAndroidRelease(payload: unknown): LatestAndroidRelease | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+
+  const release = payload as { tag_name?: unknown; assets?: unknown };
+  const version = typeof release.tag_name === 'string' ? release.tag_name.trim() : '';
+  if (!version || !Array.isArray(release.assets)) return null;
+
+  const asset = release.assets.find((candidate) => {
+    if (typeof candidate !== 'object' || candidate === null) return false;
+
+    const item = candidate as { name?: unknown; browser_download_url?: unknown };
+    if (item.name !== 'Mavo.apk' || typeof item.browser_download_url !== 'string') {
+      return false;
+    }
+
+    try {
+      const url = new URL(item.browser_download_url);
+      return (
+        url.origin === 'https://github.com' &&
+        url.pathname.startsWith('/sourish-dutta-sugo/Mavo/releases/download/') &&
+        url.pathname.endsWith('/Mavo.apk')
+      );
+    } catch {
+      return false;
+    }
+  }) as { browser_download_url: string } | undefined;
+
+  if (!asset) return null;
+  return {
+    version,
+    displayName: `Mavo · ${version}`,
+    downloadUrl: asset.browser_download_url,
+  };
+}
 
 export interface ChangelogEntry {
   version: string;

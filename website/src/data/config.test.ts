@@ -16,6 +16,7 @@ import {
   computeLedgerTotal,
   formatINR,
   getWebsiteChangelog,
+  parseLatestAndroidRelease,
   getShowcaseStages,
   isKnownScreenId,
   resolveShowcaseStage,
@@ -120,18 +121,45 @@ test('ANDROID_RELEASE, MAVO_CHANGELOG, and buildQrMatrix provide valid release &
   assert.equal(ANDROID_RELEASE.version, 'v0.0.01');
   assert.equal(ANDROID_RELEASE.displayName, 'Mavo · v0.0.01');
   assert.equal(ANDROID_RELEASE.githubUrl, 'https://github.com/sourish-dutta-sugo/Mavo');
-  assert.equal(ANDROID_RELEASE.downloadPath, '/downloads/mavo-v0.0.01.apk');
+  assert.equal(
+    ANDROID_RELEASE.latestReleaseApiUrl,
+    'https://api.github.com/repos/sourish-dutta-sugo/Mavo/releases/latest'
+  );
+  assert.equal(
+    ANDROID_RELEASE.latestDownloadUrl,
+    'https://github.com/sourish-dutta-sugo/Mavo/releases/latest/download/Mavo.apk'
+  );
+  assert.equal(ANDROID_RELEASE.channel, 'Released');
   assert.equal(MAVO_CHANGELOG.length, 3);
   assert.equal(MAVO_CHANGELOG[0].version, 'Unreleased');
   assert.equal(MAVO_CHANGELOG[1].version, ANDROID_RELEASE.version);
   assert.ok(MAVO_CHANGELOG[1].highlights.length >= 6);
   assert.ok(MAVO_CHANGELOG[2].highlights.length >= 3);
 
-  const qr = buildQrMatrix(ANDROID_RELEASE.githubUrl);
+  const qr = buildQrMatrix(ANDROID_RELEASE.latestDownloadUrl);
   assert.ok(qr.size >= 21);
   assert.equal(qr.cells.length, qr.size * qr.size);
   assert.ok(qr.cells.some(Boolean));
   assert.ok(qr.cells.some((c) => !c));
+});
+
+test('parseLatestAndroidRelease selects the current Mavo APK and rejects unsafe URLs', () => {
+  const url =
+    'https://github.com/sourish-dutta-sugo/Mavo/releases/download/New/Mavo.apk';
+  assert.deepEqual(
+    parseLatestAndroidRelease({
+      tag_name: 'New',
+      assets: [{ name: 'Mavo.apk', browser_download_url: url }],
+    }),
+    { version: 'New', displayName: 'Mavo · New', downloadUrl: url }
+  );
+  assert.equal(
+    parseLatestAndroidRelease({
+      tag_name: 'New',
+      assets: [{ name: 'Mavo.apk', browser_download_url: 'https://example.com/Mavo.apk' }],
+    }),
+    null
+  );
 });
 
 test("ABOUT_DOCUMENTS exposes Owner's Declaration pointers, Terms & Conditions, and Privacy Policy clauses", () => {

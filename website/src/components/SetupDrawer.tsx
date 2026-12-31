@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy, Download } from 'lucide-react';
-import { ANDROID_RELEASE } from '../data/config';
+import { ANDROID_RELEASE, parseLatestAndroidRelease } from '../data/config';
+import type { LatestAndroidRelease } from '../data/config';
 import { QrCodeMatrix } from './QrCode';
+
+const FALLBACK_ANDROID_RELEASE: LatestAndroidRelease = {
+  version: 'Latest',
+  displayName: 'Mavo · Latest release',
+  downloadUrl: ANDROID_RELEASE.latestDownloadUrl,
+};
 
 interface SetupDrawerProps {
   open: boolean;
@@ -22,11 +29,33 @@ export function SetupDrawer({ open, onClose }: SetupDrawerProps) {
   const [copyLabel, setCopyLabel] = useState<'Copy link' | 'Copied link'>(
     'Copy link'
   );
+  const [release, setRelease] = useState(FALLBACK_ANDROID_RELEASE);
   const copyLabelRef = useRef<HTMLSpanElement | null>(null);
   const copyRevertTimerRef = useRef<number | null>(null);
   const textSwapTimerRef = useRef<number | null>(null);
   const textSwapRafRef = useRef<number>(0);
-  const downloadUrl = ANDROID_RELEASE.githubUrl;
+  const downloadUrl = release.downloadUrl;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const controller = new AbortController();
+    setRelease(FALLBACK_ANDROID_RELEASE);
+    fetch(ANDROID_RELEASE.latestReleaseApiUrl, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: unknown) => {
+        const latest = parseLatestAndroidRelease(payload);
+        if (latest && !controller.signal.aborted) setRelease(latest);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRelease(FALLBACK_ANDROID_RELEASE);
+      });
+
+    return () => controller.abort();
+  }, [open]);
 
   const swapCopyLabel = (next: 'Copy link' | 'Copied link') => {
     const el = copyLabelRef.current;
@@ -201,12 +230,12 @@ export function SetupDrawer({ open, onClose }: SetupDrawerProps) {
                   <QrCodeMatrix
                     value={downloadUrl}
                     sizePx={124}
-                    label={`QR code to download ${ANDROID_RELEASE.displayName}`}
+                    label={`QR code to download ${release.displayName}`}
                   />
                 </div>
                 <div className="qr-download-copy">
                   <div className="qr-download-heading">
-                    <span>{ANDROID_RELEASE.displayName}</span>
+                    <span>{release.displayName}</span>
                   </div>
                   <p className="qr-download-note">
                     Point your phone or tablet camera at this code to open the direct APK installer on your device, or use the copy link button.
