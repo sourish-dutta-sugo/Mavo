@@ -1,5 +1,10 @@
 # Mavo
 
+[![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
+[![Material 3](https://img.shields.io/badge/Material%203-6750A4?logo=materialdesign&logoColor=white)](https://m3.material.io/)
+
 **Simple business software for Indian sellers.**
 
 Mavo is a free, easy-to-use business app for running day-to-day operations from one place. It helps
@@ -8,6 +13,27 @@ stock, customers/suppliers, payments, and business records without accounting ja
 setup.
 
 This repository contains the native Android app built with Kotlin and Jetpack Compose.
+
+## App screenshots
+
+The eight primary app shots below show Mavo’s screens in the app. The separate moodboard is
+intentionally not included.
+
+| Home overview                                                                                                    | Create vouchers                                                                                                      |
+|------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| <img src="docs/screenshots/Mavo_PlayStore_01_Home_Overview.png" alt="Mavo home overview screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_02_Create_Vouchers.png" alt="Mavo create vouchers screenshot" width="280"> |
+
+| Clean invoice                                                                                                    | Vouchers register                                                                                                        |
+|------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| <img src="docs/screenshots/Mavo_PlayStore_03_Clean_Invoice.png" alt="Mavo clean invoice screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_04_Vouchers_Register.png" alt="Mavo vouchers register screenshot" width="280"> |
+
+| Parties and ledgers                                                                                                      | Stock and products                                                                                                     |
+|--------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| <img src="docs/screenshots/Mavo_PlayStore_05_Parties_Ledgers.png" alt="Mavo parties and ledgers screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_06_Stock_Products.png" alt="Mavo stock and products screenshot" width="280"> |
+
+| Business reports                                                                                                       | Settings and control                                                                                                       |
+|------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| <img src="docs/screenshots/Mavo_PlayStore_07_Business_Reports.png" alt="Mavo business reports screenshot" width="280"> | <img src="docs/screenshots/Mavo_PlayStore_08_Settings_Control.png" alt="Mavo settings and control screenshot" width="280"> |
 
 ## What is Mavo?
 

@@ -1,6 +1,6 @@
 # CHANGELOG.md — Mavo
 
-> Last updated: 2026-12-30  
+> Last updated: 2026-12-31<br>
 > Version source of truth: `app/build.gradle.kts` → `versionName`  
 > In-app source: `app/src/main/assets/changelog.json`
 
@@ -58,6 +58,8 @@
 
 ### Changed
 
+- The in-app changelog now covers current business-profile, godown, search, report, and
+  data-transfer updates; the website Change Log reads from the same app asset.
 - Mobile voucher list chrome is permanent: on phones the header, segmented tabs (All/Posted/Drafts)
   and the Filter/Sort row stay pinned at the top while only the voucher list scrolls (tablet already
   behaved this way). DB migration: no for all of the above.
