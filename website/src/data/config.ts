@@ -56,19 +56,21 @@ export interface ContactValidationResult {
   normalized: string;
 }
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 export const BRAND_LOGOS = {
-  icon: '/assets/logos/favicon.svg',
-  iconLight: '/assets/logos/icon-dark.svg',
-  iconDark: '/assets/logos/icon-light.svg',
-  horizontal: '/assets/logos/secondary.svg',
-  horizontalWhite: '/assets/logos/secondary-white.svg',
-  stacked: '/assets/logos/primary.svg',
-  stackedWhite: '/assets/logos/primary-white.svg',
-  submark: '/assets/logos/submark.svg',
-  submarkWhite: '/assets/logos/submark-white.svg',
+  icon: `${BASE_URL}assets/logos/favicon.svg`,
+  iconLight: `${BASE_URL}assets/logos/icon-dark.svg`,
+  iconDark: `${BASE_URL}assets/logos/icon-light.svg`,
+  horizontal: `${BASE_URL}assets/logos/secondary.svg`,
+  horizontalWhite: `${BASE_URL}assets/logos/secondary-white.svg`,
+  stacked: `${BASE_URL}assets/logos/primary.svg`,
+  stackedWhite: `${BASE_URL}assets/logos/primary-white.svg`,
+  submark: `${BASE_URL}assets/logos/submark.svg`,
+  submarkWhite: `${BASE_URL}assets/logos/submark-white.svg`,
 } as const;
 
-export const APP_EMBED_PATH = '/preview/index.html';
+export const APP_EMBED_PATH = `${BASE_URL}preview/index.html`;
 
 export const APP_ROUTES: Record<ScreenId, AppRouteMeta> = {
   dashboard: {
@@ -424,7 +426,7 @@ export const ANDROID_RELEASE = {
   displayName: 'Mavo · v0.0.01',
   githubUrl: 'https://github.com/sourish-dutta-sugo/Mavo',
   fileName: 'Mavo-v0.0.01.apk',
-  downloadPath: '/downloads/mavo-v0.0.01.apk',
+  downloadPath: `${BASE_URL}downloads/mavo-v0.0.01.apk`,
   minAndroid: 'Android 8.0+',
   channel: 'In production',
 } as const;
@@ -775,7 +777,7 @@ export function computeLedgerTotal(entries: readonly SystemVoucherEntry[]): numb
 }
 
 export function buildQrMatrix(text: string): { size: number; cells: boolean[] } {
-  const safeText = text.trim() || 'https://mavo.app';
+  const safeText = text.trim() || 'https://sourish-dutta-sugo.github.io/Mavo/';
   const qr = QRCode.create(safeText, { errorCorrectionLevel: 'M' });
   const size = qr.modules.size;
   const cells: boolean[] = new Array(size * size);

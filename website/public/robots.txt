@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /preview/
+Disallow: /Mavo/preview/
 
-Sitemap: https://mavo.app/sitemap.xml
+Sitemap: https://sourish-dutta-sugo.github.io/Mavo/sitemap.xml
