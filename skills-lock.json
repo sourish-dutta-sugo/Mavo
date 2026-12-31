@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "app-store-screenshots": {
+      "commit": "ed6801a4d6c09f287e4d9a9bd6260d699082d2d5",
+      "computedHash": "111feb38f338b58e5356d6f21e20fb72097ae07179f39fae53fe1a6932038e81",
+      "skillPath": "skills/app-store-screenshots/SKILL.md",
+      "source": "ParthJadhav/app-store-screenshots",
+      "sourceType": "github"
+    },
+    "brag": {
+      "commit": "51a7c5adb8d8dbd766882b12aa35dd167dfa358f",
+      "computedHash": "68ff5131aa2d73f4f5a9c25c81ed84886b075e5fa03b572aabb9c86131585ca1",
+      "skillPath": "skills/brag/SKILL.md",
+      "source": "latent-spaces/brag",
+      "sourceType": "github"
+    },
+    "brag-slim": {
+      "commit": "51a7c5adb8d8dbd766882b12aa35dd167dfa358f",
+      "computedHash": "b6f0c560a66fc73b19197784d00f39b108ca8372ae60d45a324ed6b4566e4826",
+      "skillPath": "skills/brag-slim/SKILL.md",
+      "source": "latent-spaces/brag",
+      "sourceType": "github"
+    },
+    "taste-brand-mark": {
+      "commit": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "computedHash": "5a1e2b813eaabfc9020c93183192f0f81500f49cf19252cb50a2b1111a8f9801",
+      "skillPath": "skills/taste-skill/subskills/brand-mark/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

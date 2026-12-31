@@ -1,0 +1,2166 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": false,
+    "errorCount": 2,
+    "warningCount": 24,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"scene\" data-start=\"0\" data-track-index=\"0\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"scene\" data-start=\"3\" data-track-index=\"1\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"scene\" data-start=\"8\" data-track-index=\"2\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"8\" data-track-index=\"2\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"12.6\" data-track-index=\"3\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"17.3\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"scene\" data-start=\"22\" data-track-index=\"5\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"22\" data-track-index=\"5\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"24\" data-track-index=\"6\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div data-start=\"26\" data-track-index=\"7\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"scene\" data-start=\"28\" data-track-index=\"8\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"0\" data-track-index=\"20\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"3\" data-track-index=\"21\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"4.18\" data-track-index=\"22\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"5.24\" data-track-index=\"23\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"6.30\" data-track-index=\"24\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"7.72\" data-track-index=\"25\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"10.36\" data-track-index=\"26\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"16.02\" data-track-index=\"27\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"19.74\" data-track-index=\"28\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"24.72\" data-track-index=\"29\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<audio data-start=\"28.05\" data-track-index=\"30\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "media_missing_id",
+        "severity": "error",
+        "message": "<audio> has data-start but no id attribute. The renderer requires id to discover media elements, so this audio will be SILENT in renders.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a unique id attribute: <audio id=\"my-audio\" ...>"
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "info",
+        "message": "This HTML file has 11 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div> is a timeline element that contains nested <h1>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "multiple_root_compositions",
+        "severity": "error",
+        "message": "Multiple root-level HTML files with data-composition-id: index.html, landscape.html. The runtime may discover both as entry points, causing duplicate audio playback.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "A project should have exactly one root index.html with data-composition-id. Remove or rename extra files."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 31,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .home-word not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .home-screen not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .home-screen not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .home-callout not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .tap-home not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .tap-dot-home not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .tap-dot-home not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .home-callout not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target .tap-flow not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-1\" is 0.54s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.54s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-2\" is 0.54s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.54s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-3\" is 0.54s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.54s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-4\" is 0.54s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.54s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-5\" is 0.18s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.18s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-6\" is 0.01s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-7\" is 0.01s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-8\" is 0.01s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-9\" is 0.01s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"hf-audio-10\" is 0.65s but its slot (data-duration) is 2.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.65s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 8.889,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 8.889,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 8.889,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 12.444,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 12.444,
+        "url": "",
+        "line": 9
+      },
+      {
+        "code": "console_warning",
+        "severity": "warning",
+        "message": "GSAP target  not found. https://gsap.com",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "vertical",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-duration": "32",
+          "data-fps": "30",
+          "data-start": "0"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 19.556,
+        "url": "",
+        "line": 9
+      }
+    ]
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 5,
+    "warningCount": 14,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 8.889,
+        "selector": "#root > div:nth-of-type(4) > div:nth-of-type(1) > h2:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 242.17,
+          "top": 223.59,
+          "right": 837.8,
+          "bottom": 465.63,
+          "width": 595.63,
+          "height": 242.04
+        },
+        "containerSelector": "#root > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)",
+        "text": "Know your numbers.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 8,
+          "end": 12.6
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 242.17,
+          "y": 223.59,
+          "width": 595.63,
+          "height": 242.04
+        },
+        "firstSeen": 8.889,
+        "lastSeen": 12.444,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          8.889,
+          12.444
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 16,
+        "selector": "[data-start=\"12.6\"] > h2:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 130.92,
+          "top": 223.59,
+          "right": 949.03,
+          "bottom": 370.59,
+          "width": 818.11,
+          "height": 147
+        },
+        "containerSelector": "img.flow-shot.flow-review",
+        "text": "Bill in seconds.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 12.6,
+          "end": 17.3
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 130.92,
+          "y": 223.59,
+          "width": 818.11,
+          "height": 147
+        },
+        "firstSeen": 16,
+        "lastSeen": 16,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 19.556,
+        "selector": "h2.party-word.proof-word",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 97.45,
+          "top": 223.59,
+          "right": 982.52,
+          "bottom": 370.59,
+          "width": 885.07,
+          "height": 147
+        },
+        "containerSelector": "img.proof-screen.party-screen",
+        "text": "Who owes what.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 17.3,
+          "end": 22
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 97.45,
+          "y": 223.59,
+          "width": 885.07,
+          "height": 147
+        },
+        "firstSeen": 19.556,
+        "lastSeen": 19.556,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          19.556
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 23.111,
+        "selector": "#root > div:nth-of-type(5) > div:nth-of-type(1) > h2:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 64.02,
+          "top": 400.95,
+          "right": 1015.94,
+          "bottom": 689.39,
+          "width": 951.92,
+          "height": 288.44
+        },
+        "containerSelector": "img.feature-img.feature-products",
+        "text": "Stock updates itself.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.89,
+        "lifetime": {
+          "start": 22,
+          "end": 24
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 64.02,
+          "y": 400.95,
+          "width": 951.92,
+          "height": 288.44
+        },
+        "firstSeen": 23.111,
+        "lastSeen": 23.111,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          23.111
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 26.667,
+        "selector": "[data-start=\"26\"] > h2:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 67.78,
+          "top": 400.95,
+          "right": 1012.19,
+          "bottom": 577.95,
+          "width": 944.41,
+          "height": 177
+        },
+        "containerSelector": "img.feature-img.feature-offline",
+        "text": "Works offline.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.78,
+        "lifetime": {
+          "start": 26,
+          "end": 28
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 67.78,
+          "y": 400.95,
+          "width": 944.41,
+          "height": 177
+        },
+        "firstSeen": 26.667,
+        "lastSeen": 26.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          26.667
+        ]
+      },
+      {
+        "selector": "h1.headline.hook-b",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 175.69,
+          "y": 898.97,
+          "width": 729.01,
+          "height": 359.14
+        },
+        "time": 1.778,
+        "rect": {
+          "left": 175.69,
+          "top": 898.97,
+          "right": 904.7,
+          "bottom": 1258.11,
+          "width": 729.01,
+          "height": 359.14
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Your old workflow is dead.",
+        "message": "<h1> \"Your old workflow is dead.\" is outside the safe area: TikTok (right edge), Instagram Reels (bottom edge), YouTube Shorts (right and bottom edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 1.778,
+        "lastSeen": 1.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          1.778
+        ]
+      },
+      {
+        "selector": "div.filler-word.filler-3",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 259.64,
+          "y": 644.72,
+          "width": 561.11,
+          "height": 279.11
+        },
+        "time": 5.333,
+        "rect": {
+          "left": 259.64,
+          "top": 644.72,
+          "right": 820.75,
+          "bottom": 923.83,
+          "width": 561.11,
+          "height": 279.11
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Slow.",
+        "message": "<div> \"Slow.\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 5.333,
+        "lastSeen": 5.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          5.333
+        ]
+      },
+      {
+        "selector": "#root > div:nth-of-type(4) > div:nth-of-type(1) > h2:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 242.17,
+          "y": 223.59,
+          "width": 595.63,
+          "height": 242.04
+        },
+        "time": 8.889,
+        "rect": {
+          "left": 242.17,
+          "top": 223.59,
+          "right": 837.8,
+          "bottom": 465.63,
+          "width": 595.63,
+          "height": 242.04
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Know your numbers.",
+        "message": "<h2> \"Know your numbers.\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 8.889,
+        "lastSeen": 12.444,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          8.889,
+          12.444
+        ]
+      },
+      {
+        "selector": "#root > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 98.8,
+          "y": 1425.25,
+          "width": 351.25,
+          "height": 59
+        },
+        "time": 8.889,
+        "rect": {
+          "left": 98.8,
+          "top": 1425.25,
+          "right": 450.05,
+          "bottom": 1484.25,
+          "width": 351.25,
+          "height": 59
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Sales. Stock. Due.",
+        "message": "<div> \"Sales. Stock. Due.\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 8.889,
+        "lastSeen": 12.444,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          8.889,
+          12.444
+        ]
+      },
+      {
+        "selector": "[data-start=\"12.6\"] > h2:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 130.92,
+          "y": 223.59,
+          "width": 818.11,
+          "height": 147
+        },
+        "time": 16,
+        "rect": {
+          "left": 130.92,
+          "top": 223.59,
+          "right": 949.03,
+          "bottom": 370.59,
+          "width": 818.11,
+          "height": 147
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Bill in seconds.",
+        "message": "<h2> \"Bill in seconds.\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top and right edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 16,
+        "lastSeen": 16,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16
+        ]
+      },
+      {
+        "selector": "div.flow-callout",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 98.8,
+          "y": 1425.25,
+          "width": 408.42,
+          "height": 59
+        },
+        "time": 16,
+        "rect": {
+          "left": 98.8,
+          "top": 1425.25,
+          "right": 507.22,
+          "bottom": 1484.25,
+          "width": 408.42,
+          "height": 59
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Item → bill → shared.",
+        "message": "<div> \"Item → bill → shared.\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 16,
+        "lastSeen": 16,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16
+        ]
+      },
+      {
+        "selector": "h2.party-word.proof-word",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 97.45,
+          "y": 223.59,
+          "width": 885.07,
+          "height": 147
+        },
+        "time": 19.556,
+        "rect": {
+          "left": 97.45,
+          "top": 223.59,
+          "right": 982.52,
+          "bottom": 370.59,
+          "width": 885.07,
+          "height": 147
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Who owes what.",
+        "message": "<h2> \"Who owes what.\" is outside the safe area: TikTok (left and top and right edges), Instagram Reels (top edge), YouTube Shorts (top and right edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 19.556,
+        "lastSeen": 19.556,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          19.556
+        ]
+      },
+      {
+        "selector": "div.proof-callout.party-callout",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 98.8,
+          "y": 1425.25,
+          "width": 350.29,
+          "height": 59
+        },
+        "time": 19.556,
+        "rect": {
+          "left": 98.8,
+          "top": 1425.25,
+          "right": 449.09,
+          "bottom": 1484.25,
+          "width": 350.29,
+          "height": 59
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Parties. Balances.",
+        "message": "<div> \"Parties. Balances.\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 19.556,
+        "lastSeen": 19.556,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          19.556
+        ]
+      },
+      {
+        "selector": "#root > div:nth-of-type(5) > div:nth-of-type(1) > h2:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 64.02,
+          "y": 400.95,
+          "width": 951.92,
+          "height": 288.44
+        },
+        "time": 23.111,
+        "rect": {
+          "left": 64.02,
+          "top": 400.95,
+          "right": 1015.94,
+          "bottom": 689.39,
+          "width": 951.92,
+          "height": 288.44
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Stock updates itself.",
+        "message": "<h2> \"Stock updates itself.\" is outside the safe area: TikTok (left and right edges), Instagram Reels (left and right edges), YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 23.111,
+        "lastSeen": 23.111,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          23.111
+        ]
+      },
+      {
+        "selector": "div.feature-label.label-products",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 94.8,
+          "y": 1467.67,
+          "width": 271.47,
+          "height": 56
+        },
+        "time": 23.111,
+        "rect": {
+          "left": 94.8,
+          "top": 1467.67,
+          "right": 366.27,
+          "bottom": 1523.67,
+          "width": 271.47,
+          "height": 56
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Live inventory.",
+        "message": "<div> \"Live inventory.\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 23.111,
+        "lastSeen": 23.111,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          23.111
+        ]
+      },
+      {
+        "selector": "[data-start=\"26\"] > h2:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 67.78,
+          "y": 400.95,
+          "width": 944.41,
+          "height": 177
+        },
+        "time": 26.667,
+        "rect": {
+          "left": 67.78,
+          "top": 400.95,
+          "right": 1012.19,
+          "bottom": 577.95,
+          "width": 944.41,
+          "height": 177
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Works offline.",
+        "message": "<h2> \"Works offline.\" is outside the safe area: TikTok (left and right edges), YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 26.667,
+        "lastSeen": 26.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          26.667
+        ]
+      },
+      {
+        "selector": "div.feature-label.label-offline",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 94.8,
+          "y": 1467.67,
+          "width": 341.79,
+          "height": 56
+        },
+        "time": 26.667,
+        "rect": {
+          "left": 94.8,
+          "top": 1467.67,
+          "right": 436.59,
+          "bottom": 1523.67,
+          "width": 341.79,
+          "height": 56
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Fast local-first DB.",
+        "message": "<div> \"Fast local-first DB.\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 26.667,
+        "lastSeen": 26.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          26.667
+        ]
+      },
+      {
+        "selector": "div.final-tagline.tagline-text",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 290.84,
+          "y": 1110.59,
+          "width": 498.32,
+          "height": 55
+        },
+        "time": 30.222,
+        "rect": {
+          "left": 290.84,
+          "top": 1110.59,
+          "right": 789.16,
+          "bottom": 1165.59,
+          "width": 498.32,
+          "height": 55
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Record. Transact. Grow.",
+        "message": "<div> \"Record. Transact. Grow.\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 30.222,
+        "lastSeen": 31.967,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          30.222,
+          31.967
+        ]
+      },
+      {
+        "selector": "div.final-cta.cta-inner > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 403.72,
+          "y": 1416.59,
+          "width": 236.28,
+          "height": 45
+        },
+        "time": 31.967,
+        "rect": {
+          "left": 403.72,
+          "top": 1416.59,
+          "right": 640,
+          "bottom": 1461.59,
+          "width": 236.28,
+          "height": 45
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Launching now",
+        "message": "<span> \"Launching now\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 31.967,
+        "lastSeen": 31.967,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          31.967
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 5.333,
+        "selector": "div.slash.slash-a",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": -923.29,
+          "top": -192,
+          "right": -84.71,
+          "bottom": 2112,
+          "width": 838.59,
+          "height": 2304
+        },
+        "containerSelector": "div[data-start=\"3\"]",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1080,
+          "bottom": 1920,
+          "width": 1080,
+          "height": 1920
+        },
+        "overflow": {
+          "left": 923.29,
+          "top": 192,
+          "bottom": 192
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -923.29,
+          "y": -192,
+          "width": 838.59,
+          "height": 2304
+        },
+        "firstSeen": 5.333,
+        "lastSeen": 5.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          5.333
+        ]
+      }
+    ],
+    "duration": 32,
+    "samples": [
+      1.778,
+      5.333,
+      8.889,
+      12.444,
+      16,
+      19.556,
+      23.111,
+      26.667,
+      30.222,
+      31.967
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 20,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.778,
+      8.889,
+      16,
+      23.111,
+      30.222
+    ],
+    "checked": 6,
+    "passed": 6
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 4,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"YOUR OLD WORKFLOW IS DEAD.\" (5 words) is on screen 1.40 s (±0.01 s), under its 1.50 s floor: hold it about 0.5 s + 0.3 s a word (2.00 s here) before it leaves or changes, or, if it is a caption timed to speech, put data-track-kind=\"captions\" on its clip or host so this check skips it; see references/motion.md.",
+        "text": "YOUR OLD WORKFLOW IS DEAD.",
+        "selector": "h1.headline.hook-b",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 211.24,
+          "y": 951.29,
+          "width": 657.91,
+          "height": 326.18000000000006
+        },
+        "time": 1.602,
+        "words": 5,
+        "seconds": 1.398,
+        "floorSeconds": 1.5,
+        "measured": [
+          {
+            "time": 1.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.625,
+            "opacity": 0.72,
+            "heightPx": 326
+          },
+          {
+            "time": 1.75,
+            "opacity": 1,
+            "heightPx": 361
+          },
+          {
+            "time": 1.875,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 2,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 2.5,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 2.625,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 2.75,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 2.875,
+            "opacity": 1,
+            "heightPx": 350
+          },
+          {
+            "time": 3,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.25,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 4.50 s (8.00–12.50 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 8,
+        "seconds": 4.5,
+        "floorSeconds": 3,
+        "until": 12.5
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"Launching now\" (2 words) is on screen 1.57 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends, or, if it is a caption timed to speech, put data-track-kind=\"captions\" on its clip or host so this check skips it; see references/motion.md.",
+        "text": "Launching now",
+        "selector": "div.final-cta.cta-inner > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 407.69,
+          "y": 1424.27,
+          "width": 229.38999999999993,
+          "height": 43.680000000000064
+        },
+        "time": 30.438,
+        "words": 2,
+        "seconds": 1.566,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 30.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 30.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 30.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 30.5,
+            "opacity": 0.88,
+            "heightPx": 44
+          },
+          {
+            "time": 30.625,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 30.75,
+            "opacity": 1,
+            "heightPx": 45
+          },
+          {
+            "time": 30.875,
+            "opacity": 1,
+            "heightPx": 45
+          },
+          {
+            "time": 31.5,
+            "opacity": 1,
+            "heightPx": 45
+          },
+          {
+            "time": 31.625,
+            "opacity": 1,
+            "heightPx": 45
+          },
+          {
+            "time": 31.75,
+            "opacity": 1,
+            "heightPx": 45
+          },
+          {
+            "time": 31.875,
+            "opacity": 1,
+            "heightPx": 45
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 256
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "audio_check_unavailable",
+        "severity": "info",
+        "message": "Audio was not checked: ffmpeg is required to analyze audio; run: npx hyperframes doctor",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ]
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

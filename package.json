@@ -1,0 +1,22 @@
+{
+  "name": "mavo",
+  "version": "1.0.0",
+  "description": "**Simple business software for Indian sellers.**",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sourish-dutta-sugo/Mavo.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sourish-dutta-sugo/Mavo/issues"
+  },
+  "homepage": "https://github.com/sourish-dutta-sugo/Mavo#readme"
+}
