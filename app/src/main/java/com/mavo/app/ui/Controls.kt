@@ -104,6 +104,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -122,6 +126,7 @@ import androidx.compose.ui.unit.sp
 import com.mavo.app.data.Utils
 import com.mavo.app.ui.screens.resolveIndianStateInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
@@ -446,47 +451,159 @@ fun SecondaryButton(
     }
 }
 
+private fun scrollbarThumbRect(
+    widthPx: Float,
+    heightPx: Float,
+    thumbWidthPx: Float,
+    insetPx: Float,
+    vInsetPx: Float,
+    frac: Float,
+    thumbFrac: Float
+): Pair<Offset, Size> {
+    val trackHeight = (heightPx - vInsetPx * 2).coerceAtLeast(0f)
+    val thumbHeight = trackHeight * thumbFrac.coerceIn(0.08f, 0.6f)
+    val thumbY = vInsetPx + (trackHeight - thumbHeight) * frac.coerceIn(0f, 1f)
+    val x = widthPx - insetPx - thumbWidthPx
+    return Offset(x, thumbY) to Size(thumbWidthPx, thumbHeight)
+}
+
 private fun DrawScope.drawInCardScrollbar(
     frac: Float,
     thumbFrac: Float,
     trackColor: Color,
     thumbColor: Color
 ) {
-    val thumbWidth = 5.dp.toPx()
-    val inset = 3.dp.toPx()
+    val thumbWidth = 6.dp.toPx()
+    val inset = 4.dp.toPx()
     val vInset = 8.dp.toPx()
     val trackHeight = (size.height - vInset * 2).coerceAtLeast(0f)
     if (trackHeight <= 0f) return
-    val thumbHeight = trackHeight * thumbFrac.coerceIn(0.10f, 0.55f)
-    val thumbY = vInset + (trackHeight - thumbHeight) * frac.coerceIn(0f, 1f)
-    val x = size.width - inset - thumbWidth
+    val (thumbPos, thumbSize) = scrollbarThumbRect(
+        size.width, size.height, thumbWidth, inset, vInset, frac, thumbFrac
+    )
     val radius = CornerRadius(thumbWidth / 2, thumbWidth / 2)
     val trackWidth = 1.dp.toPx()
     drawRoundRect(
         color = trackColor.copy(alpha = trackColor.alpha * 0.45f),
-        topLeft = Offset(x + thumbWidth / 2 - trackWidth / 2, vInset),
+        topLeft = Offset(thumbPos.x + thumbWidth / 2 - trackWidth / 2, vInset),
         size = Size(trackWidth, trackHeight),
         cornerRadius = CornerRadius(trackWidth / 2, trackWidth / 2)
     )
     drawRoundRect(
         color = thumbColor,
-        topLeft = Offset(x, thumbY),
-        size = Size(thumbWidth, thumbHeight),
+        topLeft = thumbPos,
+        size = thumbSize,
         cornerRadius = radius
     )
+}
+
+/**
+ * Draggable scrollbar interaction shared by the lazy-list and scroll-state
+ * scrollbar modifiers. Runs in the Initial pass so a drag starting on the
+ * thumb/track is claimed before the list's own scrolling sees it; presses
+ * outside the right-edge hot zone are left completely alone (rows/buttons
+ * keep working). Dragging the thumb scrolls proportionally; tapping the
+ * track outside the thumb pages toward the tap.
+ */
+private fun Modifier.scrollbarPointerDrag(
+    scrollKey: Any,
+    fracAndThumbFrac: () -> Pair<Float, Float>?,
+    viewportPx: () -> Float,
+    maxScrollPx: () -> Float,
+    sendScrollPx: (Float) -> Unit
+): Modifier = pointerInput(scrollKey) {
+    val hotzonePx = 20.dp.toPx()
+    val vInsetPx = 8.dp.toPx()
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() }
+                ?: continue
+            if (down.position.x < size.width - hotzonePx) continue
+            val (frac, thumbFrac) = fracAndThumbFrac() ?: continue
+            val (thumbPos, thumbSize) = scrollbarThumbRect(
+                size.width.toFloat(), size.height.toFloat(),
+                6.dp.toPx(), 4.dp.toPx(), vInsetPx, frac, thumbFrac
+            )
+            val expand = 10.dp.toPx()
+            val onThumb = down.position.y in
+                    (thumbPos.y - expand)..(thumbPos.y + thumbSize.height + expand)
+            down.consume()
+            if (onThumb) {
+                var lastY = down.position.y
+                var dragging = true
+                while (dragging) {
+                    val moveEvent = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = moveEvent.changes.firstOrNull { it.id == down.id }
+                    if (change == null) {
+                        dragging = false
+                    } else if (change.changedToUpIgnoreConsumed()) {
+                        change.consume()
+                        dragging = false
+                    } else {
+                        val dy = change.position.y - lastY
+                        lastY = change.position.y
+                        val trackTravelPx =
+                            (size.height - vInsetPx * 2 - thumbSize.height).coerceAtLeast(1f)
+                        val maxScroll = maxScrollPx()
+                        if (maxScroll > 0f) {
+                            sendScrollPx(dy * maxScroll / trackTravelPx)
+                        }
+                        change.consume()
+                    }
+                }
+            } else {
+                val dir = if (down.position.y < thumbPos.y) -1f else 1f
+                sendScrollPx(dir * viewportPx() * 0.9f)
+                var waiting = true
+                while (waiting) {
+                    val upEvent = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = upEvent.changes.firstOrNull { it.id == down.id }
+                    if (change == null || change.changedToUpIgnoreConsumed()) {
+                        change?.consume()
+                        waiting = false
+                    } else {
+                        change.consume()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
 fun Modifier.verticalListScrollbar(state: ScrollState): Modifier {
     val trackColor = AppColors.border.copy(alpha = 0.35f)
-    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f)
-    return drawBehind {
-        if (state.maxValue <= 0) return@drawBehind
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.65f)
+    fun fracThumb(): Pair<Float, Float>? {
+        if (state.maxValue <= 0) return null
         val viewport = state.viewportSize.toFloat()
         val thumbFrac = viewport / (viewport + state.maxValue)
         val frac = state.value.toFloat() / state.maxValue
-        drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
+        return frac to thumbFrac
     }
+    // Pointer-input scopes are restricted-suspend, so scrollbar drag deltas are
+    // handed to this effect, which applies them via the state's scroll block.
+    val scrollChannel = remember(state) { Channel<Float>(Channel.BUFFERED) }
+    LaunchedEffect(state) {
+        for (delta in scrollChannel) {
+            state.scroll { scrollBy(delta) }
+        }
+    }
+    return this
+        .drawWithContent {
+            drawContent()
+            fracThumb()?.let { (frac, thumbFrac) ->
+                drawInCardScrollbar(frac, thumbFrac, trackColor, thumbColor)
+            }
+        }
+        .scrollbarPointerDrag(
+            scrollKey = state,
+            fracAndThumbFrac = { fracThumb() },
+            viewportPx = { state.viewportSize.toFloat() },
+            maxScrollPx = { state.maxValue.toFloat() },
+            sendScrollPx = { scrollChannel.trySend(it) }
+        )
 }
 
 private fun boundedListScrollBlocker(
@@ -533,24 +650,23 @@ fun Modifier.lazyListScrollbar(
     state: LazyListState,
     onlyWhileScrolling: Boolean = false
 ): Modifier {
-    var showThumb by remember(state, onlyWhileScrolling) {
-        mutableStateOf(!onlyWhileScrolling)
-    }
-    if (onlyWhileScrolling) {
-        LaunchedEffect(state.isScrollInProgress) {
-            if (state.isScrollInProgress) {
-                showThumb = true
-            } else {
-                delay(800)
-                showThumb = false
-            }
-        }
-    }
+    // Always visible while the list is scrollable (onlyWhileScrolling kept for
+    // call-site compatibility; fading it out hid the thumb mid-read).
     // Smooth the thumb position/size: row heights vary (headers vs vouchers) and
     // paged lists grow while scrolling, so raw index fractions jump up/down.
     // Height-based fraction + a short tween keeps the thumb steady.
     val thumbFracAnim = remember(state) { Animatable(1f) }
     val thumbPosAnim = remember(state) { Animatable(0f) }
+    fun estimatedTotalHeight(): Float {
+        val info = state.layoutInfo
+        val total = info.totalItemsCount
+        val visibleItems = info.visibleItemsInfo
+        val viewport = info.viewportSize.height.toFloat()
+        if (total <= 0 || visibleItems.isEmpty() || viewport <= 0f) return viewport
+        val avgItemHeight = visibleItems.map { it.size }
+            .average().toFloat().coerceAtLeast(1f)
+        return (avgItemHeight * total).coerceAtLeast(viewport)
+    }
     LaunchedEffect(state) {
         snapshotFlow {
             val info = state.layoutInfo
@@ -580,21 +696,111 @@ fun Modifier.lazyListScrollbar(
             }
         }
     }
-    val thumbAlpha by animateFloatAsState(
-        targetValue = if (showThumb) 1f else 0f,
-        animationSpec = tween(durationMillis = 200),
-        label = "lazy_scrollbar_alpha"
-    )
-    val trackColor = AppColors.border.copy(alpha = 0.35f * thumbAlpha)
-    val thumbColor = AppColors.textTertiary.copy(alpha = 0.55f * thumbAlpha)
-    return drawBehind {
-        if (thumbAlpha <= 0.01f) return@drawBehind
-        if (!state.canScrollForward && !state.canScrollBackward) return@drawBehind
-        if (state.layoutInfo.totalItemsCount <= 0) return@drawBehind
-        drawInCardScrollbar(thumbPosAnim.value, thumbFracAnim.value, trackColor, thumbColor)
+    val trackColor = AppColors.border.copy(alpha = 0.35f)
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.65f)
+    // See verticalListScrollbar: deltas go through a channel to a scroll effect.
+    val scrollChannel = remember(state) { Channel<Float>(Channel.BUFFERED) }
+    LaunchedEffect(state) {
+        for (delta in scrollChannel) {
+            state.scroll { scrollBy(delta) }
+        }
     }
+    return this
+        .drawWithContent {
+            drawContent()
+            if (state.canScrollForward || state.canScrollBackward) {
+                if (state.layoutInfo.totalItemsCount > 0) {
+                    drawInCardScrollbar(
+                        thumbPosAnim.value,
+                        thumbFracAnim.value,
+                        trackColor,
+                        thumbColor
+                    )
+                }
+            }
+        }
+        .scrollbarPointerDrag(
+            scrollKey = state,
+            fracAndThumbFrac = {
+                if (!state.canScrollForward && !state.canScrollBackward) null
+                else thumbPosAnim.value to thumbFracAnim.value
+            },
+            viewportPx = { state.layoutInfo.viewportSize.height.toFloat() },
+            maxScrollPx = {
+                (estimatedTotalHeight() - state.layoutInfo.viewportSize.height.toFloat())
+                    .coerceAtLeast(0f)
+            },
+            sendScrollPx = { scrollChannel.trySend(it) }
+        )
 }
 
+@Composable
+fun Modifier.lazyGridScrollbar(state: LazyGridState): Modifier {
+    val thumbFracAnim = remember(state) { Animatable(1f) }
+    val thumbPosAnim = remember(state) { Animatable(0f) }
+
+    // (frac, thumbFrac, maxScrollPx) estimated from the grid layout: items are
+    // grouped into rows by their y offset; row count derives from the column
+    // count of the first visible row.
+    fun metrics(): Triple<Float, Float, Float>? {
+        val info = state.layoutInfo
+        val total = info.totalItemsCount
+        val visible = info.visibleItemsInfo
+        val viewport = info.viewportSize.height.toFloat()
+        if (total <= 0 || visible.isEmpty() || viewport <= 0f) return null
+        val first = visible.first()
+        val cols = visible.count { it.offset.y == first.offset.y }.coerceAtLeast(1)
+        val rowYs = visible.map { it.offset.y }.distinct().sorted()
+        val avgRowHeight = if (rowYs.size > 1) {
+            rowYs.zipWithNext { a, b -> b - a }.average().toFloat()
+        } else {
+            first.size.height.toFloat()
+        }.coerceAtLeast(1f)
+        val rowCount = ((total + cols - 1) / cols).toFloat()
+        val totalHeight = (avgRowHeight * rowCount).coerceAtLeast(viewport)
+        val firstRow = (first.index / cols).toFloat()
+        val scrolled = (firstRow * avgRowHeight - first.offset.y).coerceAtLeast(0f)
+        val maxScroll = (totalHeight - viewport).coerceAtLeast(0f)
+        val frac = if (maxScroll > 0f) (scrolled / maxScroll).coerceIn(0f, 1f) else 0f
+        return Triple(frac, (viewport / totalHeight).coerceIn(0.02f, 1f), maxScroll)
+    }
+
+    LaunchedEffect(state) {
+        snapshotFlow { metrics() }.collectLatest { target ->
+            if (target != null) {
+                thumbPosAnim.animateTo(target.first, tween(120))
+                thumbFracAnim.animateTo(target.second, tween(120))
+            }
+        }
+    }
+    val trackColor = AppColors.border.copy(alpha = 0.35f)
+    val thumbColor = AppColors.textTertiary.copy(alpha = 0.65f)
+    val scrollChannel = remember(state) { Channel<Float>(Channel.BUFFERED) }
+    LaunchedEffect(state) {
+        for (delta in scrollChannel) {
+            state.scroll { scrollBy(delta) }
+        }
+    }
+    return this
+        .drawWithContent {
+            drawContent()
+            val m = metrics()
+            if (m != null && m.third > 0f) {
+                drawInCardScrollbar(thumbPosAnim.value, thumbFracAnim.value, trackColor, thumbColor)
+            }
+        }
+        .scrollbarPointerDrag(
+            scrollKey = state,
+            fracAndThumbFrac = {
+                val m = metrics()
+                if (m == null || m.third <= 0f) null
+                else thumbPosAnim.value to thumbFracAnim.value
+            },
+            viewportPx = { state.layoutInfo.viewportSize.height.toFloat() },
+            maxScrollPx = { metrics()?.third ?: 0f },
+            sendScrollPx = { scrollChannel.trySend(it) }
+        )
+}
 /** Pill-shaped dark snackbar matching the app chrome; used instead of the stock square one. */
 @Composable
 fun AppSnackbarHost(
@@ -1122,7 +1328,18 @@ fun SearchField(
             },
             readOnly = readOnly,
             singleLine = true,
-            trailingIcon = trailingIcon,
+            trailingIcon = trailingIcon ?: if (value.isNotEmpty() && !readOnly && onClick == null) {
+                {
+                    IconButton(onClick = { onValueChange("") }) {
+                        Icon(
+                            AppIcons.Close,
+                            contentDescription = "Clear search",
+                            tint = AppColors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            } else null,
             enabled = onClick == null,
             textStyle = TextStyle(
                 color = AppColors.inputText,
@@ -2404,6 +2621,32 @@ fun ProductDeleteSheet(
             "Stock units removed" to (if (stockUnits % 1.0 == 0.0) stockUnits.toLong()
                 .toString() else stockUnits.toString()),
             "Stock value removed" to Utils.formatIndianCurrency(stockValue)
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun GodownDeleteSheet(
+    visible: Boolean,
+    count: Int,
+    itemCount: Int,
+    includesDefault: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    DeleteConfirmSheet(
+        visible = visible,
+        title = if (count == 1) "Delete this godown?" else "Delete $count godowns?",
+        body = if (includesDefault) {
+            "Goods in the selected godowns will move to the Main / Default godown. The Main / Default godown itself cannot be deleted and will be kept. This action cannot be undone."
+        } else {
+            "Goods stored in the selected godowns will move to the Main / Default godown. This action cannot be undone."
+        },
+        stats = listOf(
+            "Godowns" to count.toString(),
+            "Items moved to default" to itemCount.toString()
         ),
         onConfirm = onConfirm,
         onDismiss = onDismiss

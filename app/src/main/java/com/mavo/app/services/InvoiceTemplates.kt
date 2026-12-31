@@ -5,6 +5,7 @@ import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
 import com.mavo.app.data.Party
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.DocumentHtmlComponents.buildBusinessHeader
 import com.mavo.app.services.DocumentHtmlComponents.buildPartySection
 import com.mavo.app.services.DocumentHtmlComponents.buildTermsSection
@@ -1097,9 +1098,8 @@ class TaxInvoiceGenerator : DocumentGenerator {
     override val documentType = DocumentType.TAX_INVOICE
 
     override fun getDocumentTitle(voucher: Voucher, business: BusinessProfile): String {
-        // Non-registered or composition suppliers must issue a Bill of
-        // Supply (Sec 31(3)(c) CGST Act, Rule 46A), never a tax invoice.
-        return if (business.gstin.isNotBlank() && !business.compositionScheme) "TAX INVOICE" else "BILL OF SUPPLY"
+        // GSTIN + regular scheme: Tax Invoice. Otherwise: Sales Invoice.
+        return business.saleInvoiceTitle().uppercase(Locale.ROOT)
     }
 
     override fun generateHtml(
@@ -1235,7 +1235,6 @@ class TaxInvoiceGenerator : DocumentGenerator {
         <body>
           <div class='page'>
             <div class='title'>$title</div>
-            <div style='text-align:right;font-size:9px;font-weight:bold;margin:-8px 0 8px;'>ORIGINAL FOR RECIPIENT</div>
             <table>
               <tr>
                 <td style='width:58%;'><div class='section-body'>$sellerHtml</div></td>

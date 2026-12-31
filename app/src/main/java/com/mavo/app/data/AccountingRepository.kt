@@ -2221,7 +2221,7 @@ class AppRepository(private val db: AppDatabase) {
                 "receipt_allocations", "bills_receivable", "bank_cash_transactions",
                 "journal_draft_lines", "voucher_items", "ledger_entries", "vouchers",
                 "party_financial_year_balances", "product_financial_year_balances",
-                "ledger_account_financial_year_balances", "parties", "products",
+                "ledger_account_financial_year_balances", "parties", "products", "godowns",
                 "ledger_accounts", "financial_year_audit_logs", "expenses", "incomes",
                 "email_automation_rules", "email_history", "reminder_schedules", "financial_years"
             ).forEach { sql.execSQL("DELETE FROM $it") }

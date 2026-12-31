@@ -129,7 +129,6 @@ import com.mavo.app.ui.darkDropdownItemColors
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -1826,7 +1825,12 @@ fun VoucherItemEntrySheet(
     }
     val productName = productNameValue.text
     var productId by remember { mutableStateOf(existingItem?.productId ?: "") }
-    var godownId by remember { mutableStateOf(existingItem?.godownId ?: "") }
+    var godownId by remember {
+        mutableStateOf(
+            existingItem?.godownId?.takeIf { it.isNotBlank() }
+                ?: godowns.firstOrNull { it.isDefault }?.id.orEmpty()
+        )
+    }
     var batchNumber by remember { mutableStateOf(existingItem?.batchNumber ?: "") }
     var expiryDate by remember { mutableStateOf(existingItem?.expiryDate ?: "") }
     var serialNumber by remember { mutableStateOf(existingItem?.serialNumber ?: "") }
@@ -1898,7 +1902,8 @@ fun VoucherItemEntrySheet(
             )
             focusQty = true
             hsnCode = prod.hsnCode
-            godownId = prod.godownId
+            godownId = prod.godownId.takeIf { it.isNotBlank() }
+                ?: godowns.firstOrNull { it.isDefault }?.id.orEmpty()
             batchNumber = prod.batchNumber
             expiryDate = prod.expiryDate
             unit = prod.unit
@@ -2074,7 +2079,6 @@ fun VoucherItemEntrySheet(
                                         productDropdownScrollState,
                                         fadeColor = AppColors.cardBg
                                     )
-                                    .verticalListScrollbar(productDropdownScrollState)
                                     .padding(vertical = 8.dp)
                             ) {
                                 filteredProducts.forEachIndexed { index, prod ->
@@ -2284,32 +2288,13 @@ fun VoucherItemEntrySheet(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .alpha(fieldsDimmed),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
-                            color = TextDark,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (discountType == "AMOUNT") "Switch to %" else "Switch to ₹",
-                            color = AppColors.primaryText,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp, vertical = 16.dp)
-                                .clickable(enabled = !showProductDropdown) {
-                                    discountType =
-                                        if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
-                                }
-                        )
-                    }
+                    Text(
+                        if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
+                        color = TextDark,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.alpha(fieldsDimmed)
+                    )
                     DecimalInputField(
                         value = discountText,
                         enabled = !showProductDropdown,
@@ -2391,9 +2376,9 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-                if (godowns.isNotEmpty() || batchNumber.isNotBlank() || expiryDate.isNotBlank() || serialNumber.isNotBlank()) {
+                if (godowns.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (godowns.isNotEmpty()) {
+                        run {
                             var godownExpanded by remember { mutableStateOf(false) }
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
@@ -2426,33 +2411,6 @@ fun VoucherItemEntrySheet(
                                 }
                             }
                         }
-                        OutlinedTextField(
-                            value = batchNumber,
-                            onValueChange = { batchNumber = it },
-                            label = { Text("Batch number (optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = ShapeTokens.input
-                        )
-                        OutlinedTextField(
-                            value = expiryDate,
-                            onValueChange = { expiryDate = it },
-                            label = { Text("Expiry date DD-MM-YYYY (optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = ShapeTokens.input
-                        )
-                        OutlinedTextField(
-                            value = serialNumber,
-                            onValueChange = { serialNumber = it },
-                            label = { Text("Serial number (optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = ShapeTokens.input
-                        )
                     }
                 }
 

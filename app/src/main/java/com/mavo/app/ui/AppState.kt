@@ -684,6 +684,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun deleteGodownAndAwait(id: String): Result<Unit> =
+        runCatching { repository.deleteGodown(id) }
+
     fun deleteProduct(productId: String) {
         viewModelScope.launch {
             runCatching { repository.deleteProduct(productId) }.onFailure(::showDefaultError)

@@ -49,8 +49,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -168,6 +166,24 @@ private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
+}
+
+@Composable
+private fun BankTaxCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+        border = BorderStroke(1.dp, Surface.cardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -595,6 +611,8 @@ fun BusinessProfileSettingsSection(
                                 )
                             )
 
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             if (showAltPhone || altPhone.isNotBlank()) {
                                 MavoTextField(
                                     value = altPhone,
@@ -697,6 +715,8 @@ fun BusinessProfileSettingsSection(
                                 }
                             }
 
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             ChoiceRow(
                                 label = "Type of Business",
                                 options = BUSINESS_TYPES,
@@ -714,6 +734,7 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Location & State",
@@ -1223,6 +1244,7 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2072,7 +2094,7 @@ fun BankAndTaxSettingsSection(
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SetupCard {
+            BankTaxCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2113,6 +2135,7 @@ fun BankAndTaxSettingsSection(
                         label = "IFSC Code",
                         readOnly = !isEditing
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
                     if (showBranch || branchName.isNotBlank()) {
                         MavoTextField(
                             value = branchName,
@@ -2176,7 +2199,7 @@ fun BankAndTaxSettingsSection(
                 }
             }
 
-            SetupCard {
+            BankTaxCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2211,47 +2234,6 @@ fun BankAndTaxSettingsSection(
                         label = "PAN",
                         readOnly = !isEditing
                     )
-                    MavoTextField(
-                        value = previousFyTurnoverText,
-                        onValueChange = { input ->
-                            if (isEditing) previousFyTurnoverText =
-                                input.filter { it.isDigit() || it == '.' }
-                        },
-                        label = "Previous FY aggregate turnover (₹)",
-                        readOnly = !isEditing,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        supportingText = {
-                            Text(
-                                "Used for HSN digits: 4 minimum up to ₹5 crore; 6 minimum above.",
-                                fontSize = 10.sp
-                            )
-                        }
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Composition scheme",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.textPrimary
-                            )
-                            Text(
-                                "Issues Bill of Supply instead of Tax Invoice; GST is not shown separately.",
-                                fontSize = 13.sp,
-                                color = AppColors.textSecondary
-                            )
-                        }
-                        Switch(
-                            checked = compositionScheme,
-                            onCheckedChange = { if (isEditing) compositionScheme = it },
-                            enabled = isEditing,
-                            colors = SwitchDefaults.colors(checkedTrackColor = AppColors.primary)
-                        )
-                    }
                 }
             }
 

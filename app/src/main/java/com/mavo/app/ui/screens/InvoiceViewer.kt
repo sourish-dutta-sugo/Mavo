@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.RestrictedInvoiceWebViewClient
@@ -407,7 +408,7 @@ fun InvoiceScreenContent(
                             "QUOTATION" -> "Convert to Invoice"
                             "DELIVERY_CHALLAN" -> "Convert Challan to Invoice"
                             "SALES_ORDER" -> "Convert to Invoice"
-                            "PROFORMA" -> "Convert to Tax Invoice"
+                            "PROFORMA" -> "Convert to ${bundle.document.business.saleInvoiceTitle()}"
                             "PURCHASE_ORDER" -> "Convert to Purchase"
                             "GOODS_RECEIPT_NOTE" -> "Convert to Purchase"
                             else -> "Convert"

@@ -29,6 +29,16 @@ fun isBusinessKindPairIncomplete(businessType: String, sellingType: String): Boo
 fun BusinessProfile?.isServicesBusiness(): Boolean =
     this?.sellingType?.equals("Services", ignoreCase = true) == true
 
+fun isTaxInvoiceEligible(gstin: String, compositionScheme: Boolean): Boolean =
+    gstin.isNotBlank() && !compositionScheme
+
+fun BusinessProfile?.saleInvoiceTitle(): String =
+    if (this != null && isTaxInvoiceEligible(
+            gstin,
+            compositionScheme
+        )
+    ) "Tax Invoice" else "Sales Invoice"
+
 /**
  * Voucher types a business may create, by (businessType, sellingType).
  * Only the create picker is filtered — existing vouchers of any type stay

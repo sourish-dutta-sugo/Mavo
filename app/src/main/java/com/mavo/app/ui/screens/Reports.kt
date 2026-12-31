@@ -104,7 +104,6 @@ import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
-import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
@@ -3399,12 +3398,17 @@ private fun MinimalReportsMenuContent(
     modifier: Modifier = Modifier
 ) {
     val (seriesByReport, monthLabels) = remember(vouchers) {
-        val starts = (5 downTo 0).map { offset ->
+        // All 12 months of the current financial year (Apr–Mar), zero-filled,
+        // so every report card's monthly analytics chart is fully populated.
+        val fyStartYear = Calendar.getInstance().run {
+            val year = get(Calendar.YEAR)
+            if (get(Calendar.MONTH) >= Calendar.APRIL) year else year - 1
+        }
+        val starts = (0..11).map { offset ->
             Calendar.getInstance().apply {
-                add(Calendar.MONTH, -offset)
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                clear()
+                set(fyStartYear, Calendar.APRIL, 1, 0, 0)
+                add(Calendar.MONTH, offset)
             }.timeInMillis
         }
 
@@ -3571,7 +3575,9 @@ private fun MinimalReportsMenuContent(
         }
 
         if (isTablet) {
+            val reportsTabletGridState = rememberLazyGridState()
             LazyVerticalGrid(
+                state = reportsTabletGridState,
                 columns = GridCells.Fixed(columns),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -4105,8 +4111,7 @@ fun StockReportScreen(
                         .fillMaxWidth()
                         .nestedScroll(stockListBlocker)
                         .padding(end = if (stockScrollable) 12.dp else 0.dp)
-                        .verticalFadeEdges(productPickerListState, fadeColor = AppColors.cardBg)
-                        .lazyListScrollbar(productPickerListState),
+                        .verticalFadeEdges(productPickerListState, fadeColor = AppColors.cardBg),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     itemsIndexed(filteredProducts) { index, product ->

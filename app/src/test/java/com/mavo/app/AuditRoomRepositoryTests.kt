@@ -152,10 +152,15 @@ class AuditRoomRepositoryTests {
             val repo = AppRepository(db)
             repo.insertParty(party(), fy)
             repo.saveAndPostVoucher(creditSale(), creditSaleItems(), "Ramesh")
+            repo.insertGodown(
+                com.mavo.app.data.Godown(id = "g1", name = "Warehouse 2", isDefault = false)
+            )
             assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isNotEmpty())
+            assertTrue(db.godownDao().getGodownsSync().isNotEmpty())
 
             repo.deleteAllBusinessData(fy)
 
+            assertTrue(db.godownDao().getGodownsSync().isEmpty())
             assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isEmpty())
             assertTrue(db.partyDao().getAllPartiesSync().isEmpty())
             assertTrue(db.ledgerDao().getAllLedgerEntriesForYearSync(fy).isEmpty())

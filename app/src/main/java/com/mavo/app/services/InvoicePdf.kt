@@ -27,6 +27,7 @@ import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
 import com.mavo.app.data.Party
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.DocumentHtmlComponents.escapeHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -498,7 +499,7 @@ object InvoiceGenerator {
             source.voucher.type == "CONTRA" -> "CONTRA"
             source.voucher.type == "INCOME" -> "INCOME"
             source.voucher.type == "EXPENSE" -> "EXPENSE"
-            else -> if (source.profile.gstin.isNotBlank() && !source.profile.compositionScheme) "TAX INVOICE" else "BILL OF SUPPLY"
+            else -> source.profile.saleInvoiceTitle().uppercase(Locale.ENGLISH)
         }
         return InvoiceDocument(
             voucherId = source.voucher.id,
@@ -583,7 +584,6 @@ object InvoiceGenerator {
         val otherReferencesValue = document.otherReferences.ifBlank { "-" }
         val heading = document.displayTitle
         val copyMarking = when (voucher.type) {
-            "SALE", "PURCHASE" -> "ORIGINAL FOR RECIPIENT"
             "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE" -> "CONSIGNEE / RECEIVER COPY"
             else -> ""
         }

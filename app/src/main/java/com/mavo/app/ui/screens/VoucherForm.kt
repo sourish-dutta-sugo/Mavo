@@ -134,6 +134,7 @@ import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.isCreditNotePastDeclarationDeadline
 import com.mavo.app.data.isServicesBusiness
 import com.mavo.app.data.remainingVoucherItems
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
@@ -151,7 +152,6 @@ import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.WizardHeader
 import com.mavo.app.ui.horizontalFadeEdges
-import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
@@ -182,7 +182,8 @@ internal data class ParsedBillItemDraft(
 )
 
 internal fun orderedVoucherTypeTiles(
-    allowedTypes: Set<String> = com.mavo.app.data.ALL_VOUCHER_TYPES.toSet()
+    allowedTypes: Set<String> = com.mavo.app.data.ALL_VOUCHER_TYPES.toSet(),
+    saleTitle: String = "Sales Invoice"
 ): List<VoucherTypeCardData> = listOf(
     VoucherTypeCardData(
         "QUOTATION",
@@ -215,7 +216,7 @@ internal fun orderedVoucherTypeTiles(
     ),
     VoucherTypeCardData(
         "SALE",
-        "Tax Invoice",
+        saleTitle,
         "Record sales to customers",
         AppIcons.ReceiptLong,
         voucherBadgeColor("SALE")
@@ -2017,11 +2018,12 @@ fun NewVoucherScreen(
         val allowedTypeKeys = remember(profile?.businessType, profile?.sellingType) {
             profile.allowedVoucherTypes()
         }
-        val typeTiles = remember(searchQuery, allowedTypeKeys) {
-            if (searchQuery.isBlank()) orderedVoucherTypeTiles(allowedTypeKeys)
+        val saleTitle = profile.saleInvoiceTitle()
+        val typeTiles = remember(searchQuery, allowedTypeKeys, saleTitle) {
+            if (searchQuery.isBlank()) orderedVoucherTypeTiles(allowedTypeKeys, saleTitle)
             else {
                 val q = searchQuery.lowercase().trim()
-                orderedVoucherTypeTiles(allowedTypeKeys).filter {
+                orderedVoucherTypeTiles(allowedTypeKeys, saleTitle).filter {
                     it.title.lowercase().contains(q) ||
                             it.description.lowercase().contains(q) ||
                             it.key.lowercase().contains(q)
@@ -2325,7 +2327,7 @@ fun NewVoucherScreen(
             "PURCHASE" -> "Purchase"
             "GOODS_RECEIPT_NOTE" -> "GRN"
             "INQUIRY" -> "Inquiry RFQ"
-            else -> voucherTypeLabel(selectedType)
+            else -> voucherTypeLabel(selectedType, profile.saleInvoiceTitle())
         }
         val wizardTitle = when {
             formStep == 2 -> "$wizardName · Line items"
@@ -2387,7 +2389,7 @@ fun NewVoucherScreen(
             topBar = {
                 Column(modifier = Modifier) {
                     WizardHeader(
-                        title = voucherTypeLabel(selectedType),
+                        title = voucherTypeLabel(selectedType, profile.saleInvoiceTitle()),
                         onBack = {
                             if (pagerState.currentPage > 0) {
                                 coroutineScope.launch {
@@ -5667,8 +5669,7 @@ fun NewVoucherScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 342.dp)
-                                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
-                                .lazyListScrollbar(partyListState),
+                                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg),
                             contentPadding = PaddingValues(
                                 end = if (partyScrollable) 16.dp else 0.dp
                             )
@@ -5874,8 +5875,7 @@ fun NewVoucherScreen(
                         .heightIn(max = 420.dp)
                         .nestedScroll(returnListBlocker)
                         .padding(end = if (returnScrollable) 12.dp else 0.dp)
-                        .verticalFadeEdges(returnInvoicesListState, fadeColor = Surface.card)
-                        .lazyListScrollbar(returnInvoicesListState),
+                        .verticalFadeEdges(returnInvoicesListState, fadeColor = Surface.card),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(returnSourceInvoices, key = { it.id }) { invoice ->

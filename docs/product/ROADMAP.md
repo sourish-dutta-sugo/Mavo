@@ -1,6 +1,6 @@
 # ROADMAP.md — Mavo Product Roadmap & Milestones
 
-> Last updated: 2026-10-03
+> Last updated: 2026-12-30
 > Single source of truth for active development phases, prioritized tasks, and platform evolution.
 
 ---
@@ -27,7 +27,11 @@ Mavo is evolving from a single-device native Android billing app into an omnicha
 - [x] Automated GST tax engine (CGST/SGST/IGST detection, HSN lookup, round-off)
 - [x] Double-entry ledger posting, party running balances, and FY carry-forward
 - [x] Local Room SQLite database with multi-version schema migrations
-- [x] In-app PDF generation, JavaMail export, and CameraX barcode scanning
+- [x] In-app PDF generation with system share/print (no email sender implemented — see DECISIONS D8)
+- [x] Godowns/warehouses with a single default location; services mode with auto-filled SAC codes
+- [x] Tablet reports cards with full financial-year monthly analytics (phone cards show none); Chart
+  of Accounts menu entry cards as a 2-column report-style grid (inner ledger/godown screens stay
+  lists) — corrected 2026-12-31
 
 ---
 
@@ -81,3 +85,15 @@ Mavo is evolving from a single-device native Android billing app into an omnicha
 - **2026-12-14 device QA fixes:** on-device click-through (214 screenshots, light+dark) found and fixed: broken Print (all entry points), unbalanced Trial Balance (hardcoded capital + stock injection + missing expense heads), P&L opening-stock/indirect-expense gaps, party ledger statement matching/opening row, dashboard receivables basis, dead notification bell and Recent rows, GSTIN setup bypass, wizard step gates, back-stack navigation + discard confirmation, expense edit/delete, FY switch range/View All, dark semantic tints + nav-inactive contrast + teal date pickers, invoice titles/GSTIN/discount/itemless types, sample-data timestamps/units. Counter Sale, Bank & Cash, PIN lock and barcode entry points were explicitly excluded by the developer for this pass.
 - **Voucher edit wizard (2026-12-17):** editing a voucher from its detail screen now reuses the create flow's three-step wizard (Details → Items → Review) on phone and tablet portrait, and the tablet-landscape two-pane layout with the live Review ticket, instead of one long flat form. Journal edit keeps its dedicated entry screen.
 - **Verification Checklist:** Unit tests (`./gradlew testDebugUnitTest`) pass with 0 warnings.
+- **2026-12-30 shipped:** Godown long-press multi-select with Select all + Edit + sliding-up delete
+  sheet with bulk progress (matching party/voucher/product flows); add-godown dialog with "make
+  default" checkbox on both the godowns screen and the product editor; app-wide search clear (✕)
+  buttons and godown search pinned above the keyboard; Business Profile field grouping (no cards)
+  and Bank & Tax grouped cards (previous-FY turnover + composition scheme hidden from UI, still
+  stored); plain New Service form (name/SAC auto-fill/sale price); mobile voucher
+  header/tabs/Filter-Sort pinned while the list scrolls; Chart of Accounts menu cards as a 2-column
+  report-style grid on phone + tablet (inner screens remain lists — corrected 2026-12-31); "Delete
+  app data" now also deletes godowns; tablet report-card analytics expanded from a rolling 6 months
+  to all 12 financial-year months (phone cards show no analytics). **2026-12-31:** scrollbars fixed
+  app-wide — drawn on top of content, always visible while scrollable, and draggable (thumb drag
+  scrolls, track tap pages), verified on a Galaxy A34 with screenshots and simulated drags.

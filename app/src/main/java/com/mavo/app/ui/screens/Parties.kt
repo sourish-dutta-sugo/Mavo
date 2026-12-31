@@ -131,7 +131,6 @@ import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.createMorphEnter
-import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.premiumCombinedClickable
@@ -1091,9 +1090,15 @@ private fun GroupedPartySurface(
             state = partyListState,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = if (isTablet) 504.dp else 440.dp)
-                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg)
-                .lazyListScrollbar(partyListState),
+                // ponytail: tablet cap tracks screen height (was phone-sized 504dp,
+                // leaving half a portrait tablet blank); upgrade: weight(1f) list.
+                .heightIn(
+                    max = if (isTablet) {
+                        (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 280)
+                            .coerceAtLeast(504).dp
+                    } else 440.dp
+                )
+                .verticalFadeEdges(partyListState, fadeColor = AppColors.cardBg),
             contentPadding = PaddingValues(
                 end = if (partyListScrollable) 16.dp else 0.dp,
                 bottom = 0.dp

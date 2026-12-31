@@ -121,7 +121,6 @@ import com.mavo.app.ui.ZbCard
 import com.mavo.app.ui.captureMorphOrigin
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
-import com.mavo.app.ui.lazyListScrollbar
 import com.mavo.app.ui.m3SpringPress
 import com.mavo.app.ui.premiumClickable
 import com.mavo.app.ui.valueOrEmpty
@@ -1173,9 +1172,14 @@ private fun DashboardRecentTransactionsSection(
                         state = recentListState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = if (isTablet) 480.dp else 380.dp)
-                            .verticalFadeEdges(recentListState, fadeColor = AppColors.cardBg)
-                            .lazyListScrollbar(recentListState),
+                            // ponytail: tablet cap tracks screen height (was phone-sized 480dp).
+                            .heightIn(
+                                max = if (isTablet) {
+                                    (LocalConfiguration.current.screenHeightDp - 280)
+                                        .coerceAtLeast(480).dp
+                                } else 380.dp
+                            )
+                            .verticalFadeEdges(recentListState, fadeColor = AppColors.cardBg),
                         contentPadding = PaddingValues(
                             end = if (recentScrollable) 16.dp else 0.dp
                         )

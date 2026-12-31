@@ -5,6 +5,7 @@ import com.mavo.app.data.SacLookup
 import com.mavo.app.data.allowedVoucherTypes
 import com.mavo.app.data.isBusinessKindPairIncomplete
 import com.mavo.app.data.isCreditNotePastDeclarationDeadline
+import com.mavo.app.data.isTaxInvoiceEligible
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +20,13 @@ class BusinessKindTest {
         assertFalse(isBusinessKindPairIncomplete("Manufacturer", "Products"))
         assertTrue(isBusinessKindPairIncomplete("Manufacturer", ""))
         assertTrue(isBusinessKindPairIncomplete("", "Services"))
+    }
+
+    @Test
+    fun taxInvoiceRequiresGstinAndRegularScheme() {
+        assertFalse(isTaxInvoiceEligible("", false))
+        assertFalse(isTaxInvoiceEligible("19ABCDE1234F1ZX", true))
+        assertTrue(isTaxInvoiceEligible("19ABCDE1234F1ZX", false))
     }
 
     @Test

@@ -46,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -131,7 +132,6 @@ import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
@@ -1192,6 +1192,7 @@ fun ProductEditorScreenContent(
     val productProfile by viewModel.profile.collectAsStateWithLifecycle()
     val godowns by viewModel.godowns.collectAsStateWithLifecycle()
     var newGodownName by remember { mutableStateOf("") }
+    var newGodownMakeDefault by remember { mutableStateOf(false) }
     var showAddGodownDialog by remember { mutableStateOf(false) }
     val isServiceItem = productProfile.isServicesBusiness()
     val itemLabel = if (isServiceItem) "Service" else "Product"
@@ -1275,32 +1276,63 @@ fun ProductEditorScreenContent(
     if (showAddGodownDialog) {
         AlertDialog(
             onDismissRequest = { showAddGodownDialog = false },
-            title = { Text("Add godown") },
+            containerColor = AppColors.cardBg,
+            title = { Text("Add godown / warehouse", color = AppColors.textPrimary) },
             text = {
-                MavoTextField(
-                    value = newGodownName,
-                    onValueChange = { newGodownName = it },
-                    label = "Godown name",
-                    placeholder = if (godowns.isEmpty()) "Main Godown" else "e.g. Warehouse 2"
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MavoTextField(
+                        value = newGodownName,
+                        onValueChange = { newGodownName = it },
+                        label = "Godown name",
+                        placeholder = if (godowns.isEmpty()) "Main Godown" else "e.g. Warehouse 2"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { newGodownMakeDefault = !newGodownMakeDefault }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = newGodownMakeDefault,
+                            onCheckedChange = { newGodownMakeDefault = it }
+                        )
+                        Text(
+                            "Make this the default godown / warehouse",
+                            fontSize = 13.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val name = newGodownName.trim().ifBlank { "Main Godown" }
-                    val godown = com.mavo.app.data.Godown(
-                        id = UUID.randomUUID().toString(),
-                        name = name,
-                        isDefault = godowns.isEmpty()
+                Button(
+                    onClick = {
+                        val name = newGodownName.trim().ifBlank { "Main Godown" }
+                        val godown = com.mavo.app.data.Godown(
+                            id = UUID.randomUUID().toString(),
+                            name = name,
+                            isDefault = newGodownMakeDefault || godowns.isEmpty()
+                        )
+                        viewModel.saveGodown(godown)
+                        editorState = editorState.copy(godownId = godown.id)
+                        newGodownName = ""
+                        newGodownMakeDefault = false
+                        showAddGodownDialog = false
+                        godownExpanded = true
+                    },
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.utilityBg,
+                        contentColor = ThemeColors.utilityContent
                     )
-                    viewModel.saveGodown(godown)
-                    editorState = editorState.copy(godownId = godown.id)
-                    newGodownName = ""
-                    showAddGodownDialog = false
-                    godownExpanded = true
-                }) { Text("Add") }
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddGodownDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddGodownDialog = false }) {
+                    Text("Cancel", color = AppColors.textPrimary)
+                }
             }
         )
     }
@@ -1497,9 +1529,44 @@ fun ProductEditorScreenContent(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CollapsibleSectionCard(
-                title = if (isServiceItem) "Service Information" else "Product Information",
-                subtitle = if (isServiceItem) "Core details & pricing" else "Core details, pricing & stock",
+            if (isServiceItem) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MavoTextField(
+                        value = editorState.name,
+                        onValueChange = {
+                            applyNameSuggestions(it)
+                            if (it.isNotBlank()) showError = false
+                        },
+                        label = "Service name",
+                        placeholder = "e.g. Consultancy, Installation"
+                    )
+                    MavoTextField(
+                        value = editorState.hsnCode,
+                        onValueChange = {
+                            editorState =
+                                editorState.copy(hsnCode = it.filter { c -> c.isDigit() }
+                                    .take(8))
+                        },
+                        label = "SAC code",
+                        trailingIcon = {
+                            IconButton(onClick = { showHsnDialog = true }) {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = "Search SAC"
+                                )
+                            }
+                        }
+                    )
+                    DecimalField(
+                        value = editorState.saleRate,
+                        onValueChange = { editorState = editorState.copy(saleRate = it) },
+                        label = "Sale price",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else CollapsibleSectionCard(
+                title = "Product Information",
+                subtitle = "Core details, pricing & stock",
                 icon = AppIcons.Business,
                 isExpanded = isCoreDetailsExpanded,
                 onToggle = { isCoreDetailsExpanded = !isCoreDetailsExpanded }
@@ -1508,15 +1575,11 @@ fun ProductEditorScreenContent(
                     MavoTextField(
                         value = editorState.name,
                         onValueChange = {
-                            if (isServiceItem) {
-                                editorState = editorState.copy(name = it)
-                            } else {
-                                applyNameSuggestions(it)
-                            }
+                            applyNameSuggestions(it)
                             if (it.isNotBlank()) showError = false
                         },
-                        label = if (isServiceItem) "Service name" else "Product name",
-                        placeholder = if (isServiceItem) "e.g. Consultancy, Installation" else "e.g. Basmati Rice 5kg"
+                        label = "Product name",
+                        placeholder = "e.g. Basmati Rice 5kg"
                     )
 
                     if (!isServiceItem) Column(modifier = Modifier.fillMaxWidth()) {
@@ -1599,7 +1662,6 @@ fun ProductEditorScreenContent(
                                                 unitScrollState,
                                                 fadeColor = AppColors.cardBg
                                             )
-                                            .verticalListScrollbar(unitScrollState)
                                             .padding(vertical = 8.dp)
                                     ) {
                                         filteredUnits.forEachIndexed { index, (code, fullName) ->
@@ -1879,7 +1941,10 @@ fun ProductEditorScreenContent(
                                         }
                                         HorizontalDivider(color = AppColors.divider)
                                         TextButton(
-                                            onClick = { showAddGodownDialog = true },
+                                            onClick = {
+                                                newGodownMakeDefault = godowns.isEmpty()
+                                                showAddGodownDialog = true
+                                            },
                                             modifier = Modifier.fillMaxWidth()
                                         ) { Text("Add godown / warehouse") }
                                     }
