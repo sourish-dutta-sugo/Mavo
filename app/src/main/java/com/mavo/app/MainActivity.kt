@@ -205,8 +205,33 @@ class MainActivity : ComponentActivity() {
     private val themeViewModel: ThemeViewModel by viewModels()
     private val dashboardViewModel: DashboardViewModel by viewModels()
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: android.content.Intent?) {
+        val action = intent?.getStringExtra(com.mavo.app.services.LocalNotifications.EXTRA_ACTION)
+            ?: return
+        com.mavo.app.services.NotificationRouter.pending.value =
+            com.mavo.app.services.PendingNav(
+                action = action,
+                targetId = intent.getStringExtra(
+                    com.mavo.app.services.LocalNotifications.EXTRA_TARGET
+                ).orEmpty(),
+                key = intent.getStringExtra(
+                    com.mavo.app.services.LocalNotifications.EXTRA_KEY
+                ).orEmpty()
+            )
+    }
+
     override fun onResume() {
         super.onResume()
+        com.mavo.app.services.NotificationRouter.readKeys.value =
+            com.mavo.app.services.NotificationStore.readKeys(this)
+        com.mavo.app.services.NotificationRouter.reminders.value =
+            com.mavo.app.services.NotificationStore.reminders(this)
         com.mavo.app.ui.MotionSettings.refreshAnimationScale(this)
         val powerSave = (getSystemService(POWER_SERVICE)
                 as? android.os.PowerManager)?.isPowerSaveMode == true
@@ -231,6 +256,9 @@ class MainActivity : ComponentActivity() {
         com.mavo.app.services.CrashLogger.install(this)
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.mavo.app.services.LocalNotifications.ensureChannel(this)
+        com.mavo.app.services.LocalNotifications.recordLaunch(this)
+        handleNotificationIntent(intent)
         val appVm = viewModel
         val splashStartMs = android.os.SystemClock.elapsedRealtime()
         splashScreen.setKeepOnScreenCondition {
@@ -578,6 +606,53 @@ private fun AppContent(
                     }
                     LaunchedEffect(activeTabRoute) {
                         viewModel.shellSelectionActive.value = false
+                    }
+
+                    // Local notifications: ask once (Android 13+) after setup, and route
+                    // a tapped system notification to the screen it was raised from.
+                    val notifPermissionLauncher =
+                        androidx.activity.compose.rememberLauncherForActivityResult(
+                            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                        ) { /* denied: in-app notifications still work */ }
+                    LaunchedEffect(isSetupCompleted) {
+                        if (isSetupCompleted &&
+                            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, android.Manifest.permission.POST_NOTIFICATIONS
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    val pendingNav by com.mavo.app.services.NotificationRouter.pending
+                        .collectAsStateWithLifecycle()
+                    LaunchedEffect(pendingNav) {
+                        val nav = pendingNav ?: return@LaunchedEffect
+                        com.mavo.app.services.NotificationRouter.pending.value = null
+                        if (nav.key.isNotBlank()) {
+                            com.mavo.app.services.NotificationStore.markRead(context, nav.key)
+                            com.mavo.app.services.NotificationRouter.readKeys.value =
+                                com.mavo.app.services.NotificationStore.readKeys(context)
+                            com.mavo.app.services.LocalNotifications.cancel(context, nav.key)
+                        }
+                        when (nav.action) {
+                            "VOUCHER_DETAIL" -> if (nav.targetId.isNotBlank()) {
+                                navController.navigate(voucherDetailRoute(nav.targetId))
+                            }
+
+                            "PARTY_DETAIL" -> if (nav.targetId.isNotBlank()) {
+                                navController.navigate(partyDetailRoute(nav.targetId))
+                            }
+
+                            "LOW_STOCK" -> navController.navigate(Routes.LowStock)
+                            "PRODUCTS" -> navController.navigate(Routes.Products)
+                            "REPORTS" -> navController.navigate(Routes.Reports)
+                            "EXPENSES" -> navController.navigate(Routes.Expenses)
+                            "RECEIPT", "PAYMENT" -> navController.navigate(Routes.BankCash)
+                            "PARTY", "PARTIES" -> selectTab(Routes.Parties)
+                            "VOUCHERS" -> selectTab(Routes.Vouchers)
+                            "DASHBOARD" -> selectTab(Routes.Dashboard)
+                        }
                     }
 
                     val isSearchActive by dashboardViewModel.isSearchActive.collectAsStateWithLifecycle()
@@ -1134,6 +1209,18 @@ private fun MavoNavHost(
                                 dashboardViewModel = dashboardViewModel,
                                 isDesktop = false,
                                 onQuickAction = { action ->
+                                    if (action.startsWith("VOUCHER_DETAIL:")) {
+                                        navController.navigate(
+                                            voucherDetailRoute(action.substringAfter(':'))
+                                        )
+                                        return@DashboardScreen
+                                    }
+                                    if (action.startsWith("PARTY_DETAIL:")) {
+                                        navController.navigate(
+                                            partyDetailRoute(action.substringAfter(':'))
+                                        )
+                                        return@DashboardScreen
+                                    }
                                     when (action) {
                                         "SALE", "PURCHASE", "NEW_VOUCHER", "CREATE" -> navController.navigate(
                                             newVoucherRoute()

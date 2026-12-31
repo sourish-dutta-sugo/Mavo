@@ -45,8 +45,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,8 +61,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +73,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -85,11 +83,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.R
@@ -398,7 +399,8 @@ fun DashboardScreenContent(
     val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
     val cashBankOpeningsReadState by viewModel.dashboardCashBankOpeningsUiState.collectAsStateWithLifecycle()
     val recentTransactions = vouchersReadState.valueOrEmpty()
-    val lowStockProducts = emptyList<com.mavo.app.data.DashboardLowStockProduct>()
+    val lowStockReadState by viewModel.dashboardLowStockUiState.collectAsStateWithLifecycle()
+    val lowStockProducts = lowStockReadState.valueOrEmpty()
     val partySummaries = partySummariesReadState.valueOrEmpty()
     val cashBankOpenings = cashBankOpeningsReadState.valueOrEmpty()
     val profile = when (val state = profileReadState) {
@@ -517,13 +519,80 @@ fun DashboardScreenContent(
 
     var showNotifications by remember { mutableStateOf(false) }
 
-    val notifications = emptyList<DashboardNotification>()
-    var readNotificationKeys by rememberSaveable(
-        stateSaver = listSaver<Set<String>, String>(
-            save = { it.toList() },
-            restore = { it.toSet() }
-        )
-    ) { mutableStateOf(emptySet<String>()) }
+    // Alerts are derived live from data; each key embeds the figures it was raised
+    // for, so an unchanged alert stays read forever (persisted in NotificationStore)
+    // and only a genuinely new/changed alert comes back unread.
+    val context = LocalContext.current
+    val derivedAlerts = remember(lowStockProducts, balanceSnapshot, partyBalancesReady) {
+        buildList {
+            lowStockProducts.forEach { product ->
+                val out = product.currentStock <= 0.0
+                add(
+                    DashboardNotification(
+                        key = "low:${product.id}:${product.currentStock}:${product.lowStockThreshold}",
+                        title = if (out) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
+                        subtitle = "Stock ${Utils.formatQtyCompact(product.currentStock)} ${product.unit} · reorder at ${
+                            Utils.formatQtyCompact(
+                                product.lowStockThreshold
+                            )
+                        }",
+                        action = "LOW_STOCK"
+                    )
+                )
+            }
+            if (partyBalancesReady && balanceSnapshot.outstandingReceivable > 0.0) {
+                add(
+                    DashboardNotification(
+                        key = "recv:${(balanceSnapshot.outstandingReceivable * 100).toLong()}",
+                        title = "Receivables outstanding",
+                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect",
+                        action = "PARTIES"
+                    )
+                )
+            }
+            if (partyBalancesReady && balanceSnapshot.outstandingPayable > 0.0) {
+                add(
+                    DashboardNotification(
+                        key = "pay:${(balanceSnapshot.outstandingPayable * 100).toLong()}",
+                        title = "Payables outstanding",
+                        subtitle = "${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay",
+                        action = "PARTIES"
+                    )
+                )
+            }
+        }
+    }
+    val storedReminders by com.mavo.app.services.NotificationRouter.reminders
+        .collectAsStateWithLifecycle()
+    val readNotificationKeys by com.mavo.app.services.NotificationRouter.readKeys
+        .collectAsStateWithLifecycle()
+    val notifications = remember(derivedAlerts, storedReminders) {
+        (derivedAlerts + storedReminders.asReversed().map { r ->
+            DashboardNotification(r.key, r.title, r.body, r.action, r.targetId)
+        }).distinctBy { it.key }
+    }
+    LaunchedEffect(Unit) {
+        com.mavo.app.services.NotificationRouter.reminders.value =
+            com.mavo.app.services.NotificationStore.reminders(context)
+        com.mavo.app.services.NotificationRouter.readKeys.value =
+            com.mavo.app.services.NotificationStore.readKeys(context)
+    }
+    LaunchedEffect(derivedAlerts, lowStockReadState) {
+        if (lowStockReadState != UiLoadState.Loading && partyBalancesReady) {
+            com.mavo.app.services.LocalNotifications.syncToShade(
+                context,
+                derivedAlerts.map {
+                    com.mavo.app.services.AppNotification(
+                        it.key,
+                        it.title,
+                        it.subtitle,
+                        it.action,
+                        it.targetId
+                    )
+                }
+            )
+        }
+    }
     val unreadNotificationCount = notifications.count { it.key !in readNotificationKeys }
 
     val showGstCard by remember(profile) { derivedStateOf { profile?.gstin?.isNotBlank() == true } }
@@ -608,7 +677,8 @@ fun DashboardScreenContent(
                                     .size(48.dp)
                                     .clip(CircleShape)
                                     .background(Surface.sectionHeaderBg)
-                                    .border(1.dp, Surface.borderLight, CircleShape),
+                                    .border(1.dp, Surface.borderLight, CircleShape)
+                                    .clickable { showNotifications = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -617,102 +687,202 @@ fun DashboardScreenContent(
                                     tint = AppColors.textPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
+                                if (unreadNotificationCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 6.dp, end = 6.dp)
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.error)
+                                    )
+                                }
                             }
-                            DropdownMenu(
-                                expanded = showNotifications,
-                                onDismissRequest = { showNotifications = false },
-                                modifier = Modifier.background(
-                                    AppColors.cardBg,
-                                    RoundedCornerShape(16.dp)
-                                ),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
+                            // Popup, not DropdownMenu: menus measure intrinsics, which
+                            // crashes on LazyColumn (SubcomposeLayout).
+                            if (showNotifications) {
+                                Popup(
+                                    alignment = Alignment.TopEnd,
+                                    offset = IntOffset(
+                                        0,
+                                        with(LocalDensity.current) { 56.dp.roundToPx() }
+                                    ),
+                                    onDismissRequest = { showNotifications = false },
+                                    properties = PopupProperties(focusable = true)
+                                ) {
+                                    Card(
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = AppColors.cardBg
+                                        ),
+                                        border = BorderStroke(1.dp, AppColors.border)
+                                    ) {
+                                        val panelWidth =
+                                            (LocalConfiguration.current.screenWidthDp - 32)
+                                                .coerceAtMost(340).dp
+                                        val listMaxHeight =
+                                            (LocalConfiguration.current.screenHeightDp - 250)
+                                                .coerceIn(160, 560).dp
+                                        val notificationListState = rememberLazyListState()
+                                        Column(modifier = Modifier.width(panelWidth)) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                                    .padding(horizontal = 16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                         Text(
-                                            "Notifications",
+                                            text = "Notifications",
                                             fontWeight = FontWeight.Bold,
                                             color = AppColors.textPrimary
                                         )
-                                    },
-                                    onClick = {}
-                                )
-                                if (lowStockProducts.isEmpty() && balanceSnapshot.outstandingReceivable <= 0.0 && balanceSnapshot.outstandingPayable <= 0.0) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "All caught up. No stock alerts or outstanding dues.",
-                                                color = AppColors.textSecondary
+                                                if (unreadNotificationCount > 0) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .background(AppColors.error)
+                                                            .padding(
+                                                                horizontal = 7.dp,
+                                                                vertical = 3.dp
+                                                            )
+                                                    ) {
+                                                Text(
+                                                    text = unreadNotificationCount.toString(),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White
+                                                )
+                                                    }
+                                                }
+                                            }
+                                            HorizontalDivider(color = AppColors.divider)
+                                            if (notifications.isEmpty()) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(Surface.sectionHeaderBg)
+                                                        .height(132.dp)
+                                                        .padding(horizontal = 20.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "All caught up. No stock alerts or outstanding dues.",
+                                                        fontSize = 13.sp,
+                                                        color = AppColors.textTertiary,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
+                                            } else {
+                                                LazyColumn(
+                                                    state = notificationListState,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(Surface.sectionHeaderBg)
+                                                        .heightIn(max = listMaxHeight)
+                                                        .verticalFadeEdges(
+                                                            notificationListState,
+                                                            fadeColor = Surface.sectionHeaderBg
+                                                        )
+                                                ) {
+                                                    itemsIndexed(
+                                                        items = notifications,
+                                                        key = { _, notification -> notification.key }
+                                                    ) { index, notification ->
+                                                        if (index > 0) {
+                                                            HorizontalDivider(
+                                                                color = AppColors.divider,
+                                                                modifier = Modifier.padding(
+                                                                    horizontal = 16.dp
+                                                                )
+                                                            )
+                                                        }
+                                                        val isUnread =
+                                                            notification.key !in readNotificationKeys
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .heightIn(min = 56.dp)
+                                                                .premiumClickable {
+                                                                    showNotifications = false
+                                                                    com.mavo.app.services.NotificationRouter.readKeys.value =
+                                                                        readNotificationKeys + notification.key
+                                                                    com.mavo.app.services.NotificationStore.markRead(
+                                                                        context,
+                                                                        notification.key
+                                                                    )
+                                                                    com.mavo.app.services.LocalNotifications.cancel(
+                                                                        context,
+                                                                        notification.key
+                                                                    )
+                                                                    onQuickAction(notification.route)
+                                                                }
+                                                                .padding(
+                                                                    start = 16.dp,
+                                                                    end = 16.dp,
+                                                                    top = 9.dp,
+                                                                    bottom = 9.dp
+                                                                ),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(
+                                                                10.dp
+                                                            )
+                                                        ) {
+                                                            if (isUnread) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(8.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(AppColors.error)
+                                                                )
+                                                            }
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                Text(
+                                                                    text = notification.title,
+                                                                    fontSize = 15.sp,
+                                                                    fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                                                    color = AppColors.textPrimary,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Spacer(modifier = Modifier.height(3.dp))
+                                                                Text(
+                                                                    text = notification.subtitle,
+                                                                    fontSize = 12.sp,
+                                                                    color = AppColors.textSecondary,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            HorizontalDivider(color = AppColors.divider)
+                                            TextButton(
+                                        onClick = {
+                                            val keys = notifications.map { it.key }
+                                            com.mavo.app.services.NotificationRouter.readKeys.value =
+                                                readNotificationKeys + keys
+                                            com.mavo.app.services.NotificationStore.markAllRead(
+                                                context,
+                                                keys
+                                            )
+                                            com.mavo.app.services.LocalNotifications.cancel(
+                                                context,
+                                                keys
                                             )
                                         },
-                                        onClick = { showNotifications = false }
-                                    )
-                                }
-                                lowStockProducts.forEach { product ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    text = if (product.currentStock <= 0.0) "Out of stock: ${product.name}" else "Low stock: ${product.name}",
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = AppColors.textPrimary
-                                                )
-                                                Text(
-                                                    "Stock ${product.currentStock} ${product.unit} · reorder at ${product.lowStockThreshold}",
-                                                    fontSize = 13.sp,
-                                                    color = AppColors.textSecondary
-                                                )
+                                                enabled = unreadNotificationCount > 0,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                            ) {
+                                                Text("Mark all read")
                                             }
-                                        },
-                                        onClick = {
-                                            showNotifications = false
-                                            onQuickAction("LOW_STOCK")
-                                        }
-                                    )
                                 }
-                                if (balanceSnapshot.outstandingReceivable > 0.0) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    "Receivables outstanding",
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = AppColors.textPrimary
-                                                )
-                                                Text(
-                                                    "${Utils.formatIndianCurrency(balanceSnapshot.outstandingReceivable)} to collect",
-                                                    fontSize = 13.sp,
-                                                    color = AppColors.textSecondary
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            showNotifications = false
-                                            onQuickAction("PARTIES")
-                                        }
-                                    )
-                                }
-                                if (balanceSnapshot.outstandingPayable > 0.0) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    "Payables outstanding",
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = AppColors.textPrimary
-                                                )
-                                                Text(
-                                                    "${Utils.formatIndianCurrency(balanceSnapshot.outstandingPayable)} to pay",
-                                                    fontSize = 13.sp,
-                                                    color = AppColors.textSecondary
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            showNotifications = false
-                                            onQuickAction("PARTIES")
-                                        }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -879,16 +1049,30 @@ fun DashboardScreenContent(
                             readKeys = readNotificationKeys,
                             unreadCount = unreadNotificationCount,
                             onItemClick = { notification ->
-                                readNotificationKeys = readNotificationKeys + notification.key
-                                onQuickAction(notification.action)
+                                com.mavo.app.services.NotificationRouter.readKeys.value =
+                                    readNotificationKeys + notification.key
+                                com.mavo.app.services.NotificationStore.markRead(
+                                    context,
+                                    notification.key
+                                )
+                                com.mavo.app.services.LocalNotifications.cancel(
+                                    context,
+                                    notification.key
+                                )
+                                onQuickAction(notification.route)
                             },
                             onMarkAllRead = {
-                                readNotificationKeys = notifications.map { it.key }.toSet()
+                                val keys = notifications.map { it.key }
+                                com.mavo.app.services.NotificationRouter.readKeys.value =
+                                    readNotificationKeys + keys
+                                com.mavo.app.services.NotificationStore.markAllRead(context, keys)
+                                com.mavo.app.services.LocalNotifications.cancel(context, keys)
                             }
                         )
                     }
                     if (isPortraitWindow) {
                         recentSection()
+                        notificationsSection()
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -896,6 +1080,7 @@ fun DashboardScreenContent(
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(modifier = Modifier.weight(1.15f)) { recentSection() }
+                            Box(modifier = Modifier.weight(1f)) { notificationsSection() }
                         }
                     }
                 } else {
@@ -947,8 +1132,12 @@ private data class DashboardNotification(
     val key: String,
     val title: String,
     val subtitle: String,
-    val action: String
-)
+    val action: String,
+    val targetId: String = ""
+) {
+    /** Encoded route for onQuickAction: "ACTION" or "ACTION:targetId". */
+    val route: String get() = if (targetId.isBlank()) action else "$action:$targetId"
+}
 
 @Composable
 private fun DashboardNotificationsSection(
@@ -958,9 +1147,15 @@ private fun DashboardNotificationsSection(
     onItemClick: (DashboardNotification) -> Unit,
     onMarkAllRead: () -> Unit
 ) {
+    // Mirrors Recent: 48dp header row outside the card, so both sit on the same
+    // baseline in the tablet landscape row and stack cleanly in portrait.
+    val configuration = LocalConfiguration.current
+    val listMaxHeight = (configuration.screenHeightDp - 300).coerceIn(240, 640).dp
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -975,93 +1170,109 @@ private fun DashboardNotificationsSection(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(AppColors.error)
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = unreadCount.toString(),
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
-            if (unreadCount > 0) {
-                Text(
-                    text = "Mark all read",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.textSecondary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onMarkAllRead)
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                )
-            }
         }
 
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (notifications.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "All caught up. No stock alerts or outstanding dues.",
-                        fontSize = 16.sp,
-                        color = AppColors.textTertiary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                val scrollState = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(scrollState)
-                        .verticalFadeEdges(scrollState, fadeColor = AppColors.screenBg)
-                ) {
-                    notifications.forEachIndexed { index, notification ->
-                        if (index > 0) {
-                            HorizontalDivider(color = AppColors.divider)
-                        }
-                        val isUnread = notification.key !in readKeys
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .premiumClickable { onItemClick(notification) }
-                                .padding(vertical = 16.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            if (isUnread) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 8.dp)
-                                        .size(9.dp)
-                                        .clip(CircleShape)
-                                        .background(AppColors.error)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+            elevation = CardDefaults.cardElevation(0.dp),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, AppColors.border)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (notifications.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "All caught up. No stock alerts or outstanding dues.",
+                            fontSize = 15.sp,
+                            color = AppColors.textTertiary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = listMaxHeight)
+                            .verticalFadeEdges(listState, fadeColor = AppColors.cardBg)
+                    ) {
+                        itemsIndexed(
+                            items = notifications,
+                            key = { _, notification -> notification.key }
+                        ) { index, notification ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = AppColors.divider,
+                                    modifier = Modifier.padding(horizontal = 20.dp)
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = notification.title,
-                                    fontSize = 16.sp,
-                                    fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = AppColors.textPrimary
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = notification.subtitle,
-                                    fontSize = 13.sp,
-                                    color = AppColors.textSecondary
-                                )
+                            val isUnread = notification.key !in readKeys
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 64.dp)
+                                    .premiumClickable { onItemClick(notification) }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (isUnread) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.error)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = notification.title,
+                                        fontSize = 16.sp,
+                                        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = AppColors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = notification.subtitle,
+                                        fontSize = 13.sp,
+                                        color = AppColors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
+                }
+                HorizontalDivider(color = AppColors.divider)
+                TextButton(
+                    onClick = onMarkAllRead,
+                    enabled = unreadCount > 0,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Text("Mark all read")
                 }
             }
         }
