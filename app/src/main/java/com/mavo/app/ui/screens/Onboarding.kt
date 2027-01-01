@@ -853,15 +853,6 @@ private fun RequiredFieldError(label: String, tail: String) {
     )
 }
 
-@Composable
-private fun FieldErrorIcon() {
-    Icon(
-        imageVector = AppIcons.Warning,
-        contentDescription = "Required",
-        tint = AppColors.error,
-        modifier = Modifier.size(20.dp)
-    )
-}
 
 @Composable
 fun SetupBasicScreen(
@@ -876,17 +867,21 @@ fun SetupBasicScreen(
     val altPhoneValid = draft.altPhone.isBlank() || Utils.isValidPhone(draft.altPhone)
     val emailValid = draft.email.isBlank() || Utils.isValidEmail(draft.email)
     val kindPairIncomplete = isBusinessKindPairIncomplete(draft.businessType, draft.sellingType)
-    val basicHint = when {
-        kindPairIncomplete -> "Pick the other option too — or leave both blank"
-        !phoneValid -> "Enter a valid phone number (at least 10 digits)"
-        !altPhoneValid -> "Enter a valid alternate phone number"
-        !emailValid -> "Enter a valid email address"
-        else -> null
+    val basicHint = if (kindPairIncomplete) {
+        "Pick the other option too — or leave both blank"
+    } else {
+        null
     }
     // Continue is always tappable; a press with a missing required field
     // marks that field (see businessError) and focuses it instead of disabling.
     var attemptedBusiness by remember { mutableStateOf(false) }
+    var attemptedPhone by remember { mutableStateOf(false) }
+    var attemptedAltPhone by remember { mutableStateOf(false) }
+    var attemptedEmail by remember { mutableStateOf(false) }
     val businessError = attemptedBusiness && draft.businessName.isBlank()
+    val phoneError = attemptedPhone && !phoneValid
+    val altPhoneError = attemptedAltPhone && !altPhoneValid
+    val emailError = attemptedEmail && !emailValid
     val focusManager = LocalFocusManager.current
     val businessFocus = remember { FocusRequester() }
     val ownerFocus = remember { FocusRequester() }
@@ -904,9 +899,18 @@ fun SetupBasicScreen(
                     attemptedBusiness = true
                     businessFocus.requestFocus()
                 }
-                !phoneValid -> phoneFocus.requestFocus()
-                !altPhoneValid -> altPhoneFocus.requestFocus()
-                !emailValid -> emailFocus.requestFocus()
+                !phoneValid -> {
+                    attemptedPhone = true
+                    phoneFocus.requestFocus()
+                }
+                !altPhoneValid -> {
+                    attemptedAltPhone = true
+                    altPhoneFocus.requestFocus()
+                }
+                !emailValid -> {
+                    attemptedEmail = true
+                    emailFocus.requestFocus()
+                }
                 kindPairIncomplete -> Unit // footer hint already says what's wrong
                 else -> onNext()
             }
@@ -925,9 +929,6 @@ fun SetupBasicScreen(
                 supportingText = if (businessError) {
                     { RequiredFieldError("Business Name", "to continue") }
                 } else null,
-                trailingIcon = if (businessError) {
-                    { FieldErrorIcon() }
-                } else null,
                 modifier = Modifier.testTag("setup_business_name").staggeredEntrance(140)
                     .focusRequester(businessFocus)
             )
@@ -945,6 +946,17 @@ fun SetupBasicScreen(
                     updateDraft { d -> d.copy(phone = input.filter(Char::isDigit).take(15)) }
                 },
                 label = "Phone Number",
+                prefix = {
+                    Text(
+                        text = "+91 ",
+                        fontSize = 16.sp,
+                        color = if (phoneError) AppColors.error else AppColors.textPrimary
+                    )
+                },
+                isError = phoneError,
+                supportingText = if (phoneError) {
+                    { RequiredFieldError("Phone Number", "properly to continue") }
+                } else null,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone,
                     imeAction = ImeAction.Next
@@ -968,6 +980,17 @@ fun SetupBasicScreen(
                         updateDraft { d -> d.copy(altPhone = input.filter(Char::isDigit).take(15)) }
                     },
                     label = "Alternate Phone Number",
+                    prefix = {
+                        Text(
+                            text = "+91 ",
+                            fontSize = 16.sp,
+                            color = if (altPhoneError) AppColors.error else AppColors.textPrimary
+                        )
+                    },
+                    isError = altPhoneError,
+                    supportingText = if (altPhoneError) {
+                        { RequiredFieldError("Alternate Phone Number", "properly to continue") }
+                    } else null,
                     modifier = Modifier.staggeredEntrance(320).focusRequester(altPhoneFocus),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone,
@@ -1023,6 +1046,10 @@ fun SetupBasicScreen(
                     value = draft.email,
                     onValueChange = { updateDraft { d -> d.copy(email = it) } },
                     label = "Email Address",
+                    isError = emailError,
+                    supportingText = if (emailError) {
+                        { RequiredFieldError("Email Address", "properly to continue") }
+                    } else null,
                     modifier = Modifier.staggeredEntrance(380).focusRequester(emailFocus),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
@@ -1348,9 +1375,6 @@ fun SetupLocationScreen(
                 supportingText = if (addressError) {
                     { RequiredFieldError("Address", "to continue") }
                 } else null,
-                trailingIcon = if (addressError) {
-                    { FieldErrorIcon() }
-                } else null,
                 modifier = Modifier.staggeredEntrance(140).focusRequester(addressFocus)
             )
             Box(modifier = Modifier.fillMaxWidth().staggeredEntrance(200)) {
@@ -1372,9 +1396,6 @@ fun SetupLocationScreen(
                         isError = pinError,
                         supportingText = if (pinError) {
                             { RequiredFieldError("PIN Code", "properly to continue") }
-                        } else null,
-                        trailingIcon = if (pinError) {
-                            { FieldErrorIcon() }
                         } else null,
                         modifier = Modifier.focusRequester(pinFocus)
                     )

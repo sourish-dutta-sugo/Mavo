@@ -604,6 +604,13 @@ fun BusinessProfileSettingsSection(
                                     }
                                 },
                                 label = "Phone Number",
+                                prefix = {
+                                    Text(
+                                        text = "+91 ",
+                                        fontSize = 16.sp,
+                                        color = AppColors.textPrimary
+                                    )
+                                },
                                 readOnly = !isEditing,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Phone,
@@ -622,6 +629,13 @@ fun BusinessProfileSettingsSection(
                                         }
                                     },
                                     label = "Alternate Phone Number",
+                                    prefix = {
+                                        Text(
+                                            text = "+91 ",
+                                            fontSize = 16.sp,
+                                            color = AppColors.textPrimary
+                                        )
+                                    },
                                     readOnly = !isEditing,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Phone,

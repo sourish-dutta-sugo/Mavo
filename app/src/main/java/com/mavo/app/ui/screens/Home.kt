@@ -667,7 +667,7 @@ fun DashboardScreenContent(
                             )
                         } else {
                             Text(
-                                text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }),
+                                text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }, charsPerLine = 20),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.textPrimary
@@ -681,10 +681,9 @@ fun DashboardScreenContent(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                     if (isTablet) {
                         Text(
-                            text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }),
+                            text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }, charsPerLine = 28),
                             fontSize = 25.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,

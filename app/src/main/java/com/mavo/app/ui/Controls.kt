@@ -817,59 +817,15 @@ fun AppSnackbarHost(
 }
 
 
+// No-op: the top/bottom edge effect was removed (progressive blur crashed the app
+// and read as invisible). Signatures kept so the ~35 call sites stay untouched.
 @Composable
 fun Modifier.verticalFadeEdges(
     state: ScrollState,
     fadeColor: Color = AppColors.screenBg,
     topFadeHeight: Dp = 36.dp,
     bottomFadeHeight: Dp = 36.dp
-): Modifier {
-    val topAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollBackward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "fade_edge_top"
-    )
-    val bottomAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollForward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "fade_edge_bottom"
-    )
-    return drawWithContent {
-        drawContent()
-        val scrollY = state.value.toFloat()
-        val viewportH = if (state.viewportSize > 0) state.viewportSize.toFloat() else size.height
-        val topFadeH = topFadeHeight.toPx()
-        val bottomFadeH = bottomFadeHeight.toPx()
-        if (topAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0.92f * topAlpha),
-                        fadeColor.copy(alpha = 0f)
-                    ),
-                    startY = scrollY,
-                    endY = scrollY + topFadeH
-                ),
-                topLeft = Offset(0f, scrollY),
-                size = Size(size.width, topFadeH)
-            )
-        }
-        if (bottomAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0f),
-                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
-                    ),
-                    startY = scrollY + viewportH - bottomFadeH,
-                    endY = scrollY + viewportH
-                ),
-                topLeft = Offset(0f, scrollY + viewportH - bottomFadeH),
-                size = Size(size.width, bottomFadeH)
-            )
-        }
-    }
-}
+): Modifier = this
 
 @Composable
 fun Modifier.verticalFadeEdges(
@@ -877,51 +833,7 @@ fun Modifier.verticalFadeEdges(
     fadeColor: Color = AppColors.screenBg,
     topFadeHeight: Dp = 36.dp,
     bottomFadeHeight: Dp = 36.dp
-): Modifier {
-    val topAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollBackward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "lazy_fade_edge_top"
-    )
-    val bottomAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollForward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "lazy_fade_edge_bottom"
-    )
-    return drawWithContent {
-        drawContent()
-        val topFadeH = topFadeHeight.toPx()
-        val bottomFadeH = bottomFadeHeight.toPx()
-        if (topAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0.92f * topAlpha),
-                        fadeColor.copy(alpha = 0f)
-                    ),
-                    startY = 0f,
-                    endY = topFadeH
-                ),
-                topLeft = Offset.Zero,
-                size = Size(size.width, topFadeH)
-            )
-        }
-        if (bottomAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0f),
-                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
-                    ),
-                    startY = size.height - bottomFadeH,
-                    endY = size.height
-                ),
-                topLeft = Offset(0f, size.height - bottomFadeH),
-                size = Size(size.width, bottomFadeH)
-            )
-        }
-    }
-}
+): Modifier = this
 
 @Composable
 fun Modifier.verticalFadeEdges(
@@ -929,51 +841,7 @@ fun Modifier.verticalFadeEdges(
     fadeColor: Color = AppColors.screenBg,
     topFadeHeight: Dp = 36.dp,
     bottomFadeHeight: Dp = 36.dp
-): Modifier {
-    val topAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollBackward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "grid_fade_edge_top"
-    )
-    val bottomAlpha by animateFloatAsState(
-        targetValue = if (state.canScrollForward) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "grid_fade_edge_bottom"
-    )
-    return drawWithContent {
-        drawContent()
-        val topFadeH = topFadeHeight.toPx()
-        val bottomFadeH = bottomFadeHeight.toPx()
-        if (topAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0.92f * topAlpha),
-                        fadeColor.copy(alpha = 0f)
-                    ),
-                    startY = 0f,
-                    endY = topFadeH
-                ),
-                topLeft = Offset.Zero,
-                size = Size(size.width, topFadeH)
-            )
-        }
-        if (bottomAlpha > 0.01f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        fadeColor.copy(alpha = 0f),
-                        fadeColor.copy(alpha = 0.92f * bottomAlpha)
-                    ),
-                    startY = size.height - bottomFadeH,
-                    endY = size.height
-                ),
-                topLeft = Offset(0f, size.height - bottomFadeH),
-                size = Size(size.width, bottomFadeH)
-            )
-        }
-    }
-}
+): Modifier = this
 
 @Composable
 fun Modifier.horizontalFadeEdges(
