@@ -9,8 +9,12 @@ import android.location.Location
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -38,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,6 +56,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -77,6 +85,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -86,7 +96,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +130,9 @@ import com.mavo.app.ui.ThemeColors
 import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.WizardScaffold
 import com.mavo.app.ui.normalizeIfsc
+import com.mavo.app.ui.rememberPremiumMotionPrefs
+import com.mavo.app.ui.wizardScreenTransition
+import com.mavo.app.ui.staggeredEntrance
 import com.mavo.app.ui.parseGstinInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -193,6 +209,11 @@ fun FirstRunFlow(
 ) {
     var stepIndex by rememberSaveable { mutableStateOf(0) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(SetupDraft()) }
+    // Per-wizard-run flag (plain remember, never restored): the location sheet
+    // is offered once per run when the location fields are blank. Hoisting it
+    // here stops Step 1↔2 back-and-forth re-showing it, while a fresh run
+    // (first install, or relaunch after the app data was wiped) always can.
+    var locationSheetAsked by remember { mutableStateOf(false) }
 
     fun goTo(index: Int) {
         stepIndex = index.coerceIn(0, 3)
@@ -200,7 +221,16 @@ fun FirstRunFlow(
 
     BackHandler(enabled = stepIndex > 0) { goTo(stepIndex - 1) }
 
-    when (stepIndex) {
+    val motionPrefs = rememberPremiumMotionPrefs()
+    AnimatedContent(
+        targetState = stepIndex,
+        transitionSpec = {
+            wizardScreenTransition(motionPrefs, forward = targetState > initialState)
+                .using(SizeTransform(clip = false))
+        },
+        label = "firstRunFlow"
+    ) { index ->
+    when (index) {
         0 -> OnboardingNotesScreen(
             onContinue = { goTo(1) },
             modifier = modifier
@@ -218,10 +248,12 @@ fun FirstRunFlow(
             draft = draft,
             updateDraft = { transform -> draft = transform(draft) },
             onBack = { goTo(1) },
-            onNext = { goTo(3) }
+            onNext = { goTo(3) },
+            locationSheetAsked = locationSheetAsked,
+            onLocationSheetAsked = { locationSheetAsked = true }
         )
 
-        3 -> SetupTaxBankScreen(
+        else -> SetupTaxBankScreen(
             viewModel = viewModel,
             draft = draft,
             updateDraft = { transform -> draft = transform(draft) },
@@ -241,6 +273,7 @@ fun FirstRunFlow(
                 )
             }
         )
+    }
     }
 }
 
@@ -496,18 +529,26 @@ private fun OnboardingNotesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val continueBg by animateColorAsState(
+                    targetValue = if (allAccepted) AppColors.gold else AppColors.border,
+                    animationSpec = tween(250, easing = FastOutSlowInEasing),
+                    label = "continueBg"
+                )
+                val continueFg by animateColorAsState(
+                    targetValue = if (allAccepted) AppColors.textOnPrimary else AppColors.textSecondary,
+                    animationSpec = tween(250, easing = FastOutSlowInEasing),
+                    label = "continueFg"
+                )
                 Card(
                     onClick = onContinue,
                     enabled = allAccepted,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(32.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (allAccepted) AppColors.gold else AppColors.border
-                    ),
+                    colors = CardDefaults.cardColors(containerColor = continueBg),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
                     Box(
@@ -520,7 +561,7 @@ private fun OnboardingNotesScreen(
                             text = "Continue",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (allAccepted) AppColors.textOnPrimary else AppColors.textSecondary,
+                            color = continueFg,
                             letterSpacing = 0.5.sp
                         )
                     }
@@ -798,8 +839,29 @@ private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-private fun stepHint(missing: List<RequiredBusinessField>): String? =
-    if (missing.isEmpty()) null else "Required to continue: ${missing.joinToString(", ") { it.label }}"
+/** Red line under a required field after a failed Continue: Enter "PIN Code" properly to continue. */
+@Composable
+private fun RequiredFieldError(label: String, tail: String) {
+    Text(
+        text = buildAnnotatedString {
+            append("Enter ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("\"$label\"") }
+            append(" $tail.")
+        },
+        color = AppColors.error,
+        fontSize = 12.sp
+    )
+}
+
+@Composable
+private fun FieldErrorIcon() {
+    Icon(
+        imageVector = AppIcons.Warning,
+        contentDescription = "Required",
+        tint = AppColors.error,
+        modifier = Modifier.size(20.dp)
+    )
+}
 
 @Composable
 fun SetupBasicScreen(
@@ -808,7 +870,6 @@ fun SetupBasicScreen(
     onBack: () -> Unit,
     onNext: () -> Unit
 ) {
-    val missing = missingFieldsFor(SetupStep.Basic, draft.businessName, draft.address, draft.pin)
     var showAltPhone by rememberSaveable { mutableStateOf(draft.altPhone.isNotBlank()) }
     var showEmail by rememberSaveable { mutableStateOf(draft.email.isNotBlank()) }
     val phoneValid = draft.phone.isBlank() || Utils.isValidPhone(draft.phone)
@@ -816,20 +877,41 @@ fun SetupBasicScreen(
     val emailValid = draft.email.isBlank() || Utils.isValidEmail(draft.email)
     val kindPairIncomplete = isBusinessKindPairIncomplete(draft.businessType, draft.sellingType)
     val basicHint = when {
-        missing.isNotEmpty() -> stepHint(missing)
         kindPairIncomplete -> "Pick the other option too — or leave both blank"
         !phoneValid -> "Enter a valid phone number (at least 10 digits)"
         !altPhoneValid -> "Enter a valid alternate phone number"
         !emailValid -> "Enter a valid email address"
         else -> null
     }
+    // Continue is always tappable; a press with a missing required field
+    // marks that field (see businessError) and focuses it instead of disabling.
+    var attemptedBusiness by remember { mutableStateOf(false) }
+    val businessError = attemptedBusiness && draft.businessName.isBlank()
+    val focusManager = LocalFocusManager.current
+    val businessFocus = remember { FocusRequester() }
+    val ownerFocus = remember { FocusRequester() }
+    val phoneFocus = remember { FocusRequester() }
+    val altPhoneFocus = remember { FocusRequester() }
+    val emailFocus = remember { FocusRequester() }
 
     WizardScaffold(
         title = "Basic details",
         stepProgress = 1,
         onBack = onBack,
-        onNext = onNext,
-        nextEnabled = missing.isEmpty() && !kindPairIncomplete && phoneValid && altPhoneValid && emailValid,
+        onNext = {
+            when {
+                draft.businessName.isBlank() -> {
+                    attemptedBusiness = true
+                    businessFocus.requestFocus()
+                }
+                !phoneValid -> phoneFocus.requestFocus()
+                !altPhoneValid -> altPhoneFocus.requestFocus()
+                !emailValid -> emailFocus.requestFocus()
+                kindPairIncomplete -> Unit // footer hint already says what's wrong
+                else -> onNext()
+            }
+        },
+        nextEnabled = true,
         hint = basicHint
     ) {
         SetupCard {
@@ -838,13 +920,24 @@ fun SetupBasicScreen(
                 onValueChange = { updateDraft { d -> d.copy(businessName = it) } },
                 label = "Business Name",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                modifier = Modifier.testTag("setup_business_name")
+                keyboardActions = KeyboardActions(onNext = { ownerFocus.requestFocus() }),
+                isError = businessError,
+                supportingText = if (businessError) {
+                    { RequiredFieldError("Business Name", "to continue") }
+                } else null,
+                trailingIcon = if (businessError) {
+                    { FieldErrorIcon() }
+                } else null,
+                modifier = Modifier.testTag("setup_business_name").staggeredEntrance(140)
+                    .focusRequester(businessFocus)
             )
             MavoTextField(
                 value = draft.ownerName,
                 onValueChange = { updateDraft { d -> d.copy(ownerName = it) } },
                 label = "Owner / Signatory Name",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { phoneFocus.requestFocus() }),
+                modifier = Modifier.staggeredEntrance(200).focusRequester(ownerFocus)
             )
             MavoTextField(
                 value = draft.phone,
@@ -855,7 +948,15 @@ fun SetupBasicScreen(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone,
                     imeAction = ImeAction.Next
-                )
+                ),
+                keyboardActions = KeyboardActions(onNext = {
+                    when {
+                        showAltPhone || draft.altPhone.isNotBlank() -> altPhoneFocus.requestFocus()
+                        showEmail || draft.email.isNotBlank() -> emailFocus.requestFocus()
+                        else -> focusManager.clearFocus()
+                    }
+                }),
+                modifier = Modifier.staggeredEntrance(260).focusRequester(phoneFocus)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -867,10 +968,18 @@ fun SetupBasicScreen(
                         updateDraft { d -> d.copy(altPhone = input.filter(Char::isDigit).take(15)) }
                     },
                     label = "Alternate Phone Number",
+                    modifier = Modifier.staggeredEntrance(320).focusRequester(altPhoneFocus),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone,
                         imeAction = ImeAction.Next
                     ),
+                    keyboardActions = KeyboardActions(onNext = {
+                        if (showEmail || draft.email.isNotBlank()) {
+                            emailFocus.requestFocus()
+                        } else {
+                            focusManager.clearFocus()
+                        }
+                    }),
                     trailingIcon = {
                         IconButton(onClick = {
                             showAltPhone = false
@@ -888,6 +997,7 @@ fun SetupBasicScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredEntrance(320)
                         .clickable { showAltPhone = true }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -913,10 +1023,12 @@ fun SetupBasicScreen(
                     value = draft.email,
                     onValueChange = { updateDraft { d -> d.copy(email = it) } },
                     label = "Email Address",
+                    modifier = Modifier.staggeredEntrance(380).focusRequester(emailFocus),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Done
                     ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     trailingIcon = {
                         IconButton(onClick = {
                             showEmail = false
@@ -934,6 +1046,7 @@ fun SetupBasicScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredEntrance(380)
                         .clickable { showEmail = true }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -955,29 +1068,36 @@ fun SetupBasicScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            Box(modifier = Modifier.fillMaxWidth().staggeredEntrance(440)) {
             ChoiceRow(
                 label = "Type of Business",
                 options = BUSINESS_TYPES,
                 selected = draft.businessType,
                 onSelect = { updateDraft { d -> d.copy(businessType = it) } }
             )
+            }
+            Box(modifier = Modifier.fillMaxWidth().staggeredEntrance(500)) {
             ChoiceRow(
                 label = "What do you sell?",
                 options = SELLING_TYPES,
                 selected = draft.sellingType,
                 onSelect = { updateDraft { d -> d.copy(sellingType = it) } }
             )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupLocationScreen(
     viewModel: AppViewModel,
     draft: SetupDraft,
     updateDraft: DraftUpdate,
     onBack: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    locationSheetAsked: Boolean,
+    onLocationSheetAsked: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -985,20 +1105,78 @@ fun SetupLocationScreen(
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     var dropdownExpanded by remember { mutableStateOf(false) }
     var stateSuggestionsDismissed by remember { mutableStateOf(false) }
-    var showLocationPopup by rememberSaveable { mutableStateOf(draft.pin.isBlank() && draft.city.isBlank() && draft.address.isBlank() && draft.state.isBlank()) }
-    val missing = missingFieldsFor(SetupStep.Location, draft.businessName, draft.address, draft.pin)
+    val addressFocus = remember { FocusRequester() }
+    val pinFocus = remember { FocusRequester() }
+    val cityFocus = remember { FocusRequester() }
+    val stateFocus = remember { FocusRequester() }
+    var attemptedAddress by remember { mutableStateOf(false) }
+    var attemptedPin by remember { mutableStateOf(false) }
+    var attemptedSubmit by remember { mutableStateOf(false) }
+    // Plain remember (never saveable-restored): a restored "already asked" or
+    // mid-flow phase from a previous run/process is what used to suppress the
+    // sheet after a data wipe + relaunch. The per-run flag itself is hoisted
+    // to FirstRunFlow (locationSheetAsked); here we only derive "wanted" from
+    // the current draft + that flag, on every entry to this step.
+    var showLocationPopup by remember {
+        mutableStateOf(
+            !locationSheetAsked &&
+                draft.pin.isBlank() && draft.city.isBlank() &&
+                draft.address.isBlank() && draft.state.isBlank()
+        )
+    }
+    // The sheet only rises once the step's entrance animation has settled, so
+    // the user sees the screen assemble first and the sheet second.
+    var locationSheetVisible by remember { mutableStateOf(false) }
+    val locationSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val locationMotionPrefs = rememberPremiumMotionPrefs()
+    LaunchedEffect(showLocationPopup) {
+        if (showLocationPopup && !locationSheetVisible) {
+            delay(
+                when {
+                    !locationMotionPrefs.animationsEnabled || !locationMotionPrefs.immersive -> 0L
+                    locationMotionPrefs.reducedMotion -> 450L
+                    else -> 950L
+                }
+            )
+            onLocationSheetAsked()
+            locationSheetVisible = true
+        }
+    }
+    fun dismissLocationSheet(animated: Boolean = true) {
+        showLocationPopup = false
+        if (animated) {
+            coroutineScope.launch {
+                runCatching { locationSheetState.hide() }
+                locationSheetVisible = false
+            }
+        } else {
+            locationSheetVisible = false
+        }
+    }
+    // Manual entry path: sheet drops, then Address takes focus (keyboard opens)
+    // so the user types straight away instead of tapping the field first.
+    fun dismissToManualEntry() {
+        dismissLocationSheet(animated = false)
+        coroutineScope.launch {
+            delay(350)
+            addressFocus.requestFocus()
+        }
+    }
     val pinValid = Utils.isValidPin(draft.pin)
     val resolvedState = remember(draft.state) { resolveIndianStateInfo(draft.state) }
-    val locationHint = when {
-        missing.isNotEmpty() -> stepHint(missing)
-        !pinValid -> "Enter a valid 6-digit PIN code"
-        resolvedState == null -> "Select a valid Indian state"
-        else -> null
+    val addressError = attemptedAddress && draft.address.isBlank()
+    val pinError = attemptedPin && !pinValid
+    val locationHint = if (attemptedSubmit && resolvedState == null) {
+        "Select a valid Indian state"
+    } else {
+        null
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        // The sheet already slid away before this request was launched (see
+        // allowLocation below); granting only fills the fields behind it.
         if (granted) {
             coroutineScope.launch {
                 val detected = detectGstStateInfoFromLocation(context)
@@ -1012,7 +1190,22 @@ fun SetupLocationScreen(
                         )
                     }
                 }
+                // PIN/city/state are filled (or still blank if no fix yet);
+                // Address never auto-fills, so land straight in it, keyboard up.
+                addressFocus.requestFocus()
             }
+        }
+    }
+
+    // Two taps total, nothing in between: Allow Location drops the sheet
+    // first, and only once it has fully slid away does Android's own
+    // permission prompt appear over the plain screen.
+    fun allowLocation() {
+        showLocationPopup = false
+        coroutineScope.launch {
+            runCatching { locationSheetState.hide() }
+            locationSheetVisible = false
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 
@@ -1031,46 +1224,69 @@ fun SetupLocationScreen(
         }
     )
 
-    if (showLocationPopup) {
-        AlertDialog(
-            onDismissRequest = { showLocationPopup = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = AppColors.cardBg,
-            title = {
-                Text(
-                    "Location Access",
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    "Allow location access to collect your real location, or enter manually?",
-                    color = AppColors.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLocationPopup = false
-                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White
-                    )
+    if (locationSheetVisible) {
+        ModalBottomSheet(
+            onDismissRequest = { dismissToManualEntry() },
+            sheetState = locationSheetState,
+            containerColor = AppColors.cardBg
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(AppColors.gold.copy(alpha = 0.18f), CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Allow Location", color = Color.White)
+                    Icon(
+                        imageVector = AppIcons.Location,
+                        contentDescription = null,
+                        tint = AppColors.textPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showLocationPopup = false
-                }) {
-                    Text("Enter Manually", color = AppColors.textPrimary)
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Location Access",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Allow location access to collect your real location, or enter manually?",
+                        fontSize = 13.sp,
+                        color = AppColors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = { allowLocation() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Allow Location", color = Color.White)
+                    }
+                    TextButton(onClick = { dismissToManualEntry() }) {
+                        Text("Enter Manually", color = AppColors.textPrimary)
+                    }
                 }
             }
-        )
+        }
     }
 
     val stateSuggestions = remember(draft.state) {
@@ -1091,17 +1307,33 @@ fun SetupLocationScreen(
         stepProgress = 2,
         onBack = onBack,
         onNext = {
-            if (resolvedState != null && (draft.state != resolvedState.first || draft.stateCode != resolvedState.second)) {
-                updateDraft { d ->
-                    d.copy(
-                        state = resolvedState.first,
-                        stateCode = resolvedState.second
-                    )
+            when {
+                draft.address.isBlank() -> {
+                    attemptedAddress = true
+                    addressFocus.requestFocus()
+                }
+                !pinValid -> {
+                    attemptedPin = true
+                    pinFocus.requestFocus()
+                }
+                resolvedState == null -> {
+                    attemptedSubmit = true
+                    stateFocus.requestFocus()
+                }
+                else -> {
+                    if (draft.state != resolvedState.first || draft.stateCode != resolvedState.second) {
+                        updateDraft { d ->
+                            d.copy(
+                                state = resolvedState.first,
+                                stateCode = resolvedState.second
+                            )
+                        }
+                    }
+                    onNext()
                 }
             }
-            onNext()
         },
-        nextEnabled = missing.isEmpty() && pinValid && resolvedState != null,
+        nextEnabled = true,
         hint = locationHint
     ) {
         SetupCard {
@@ -1110,8 +1342,18 @@ fun SetupLocationScreen(
                 onValueChange = { updateDraft { d -> d.copy(address = it) } },
                 label = "Address (Street / Area)",
                 singleLine = false,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { pinFocus.requestFocus() }),
+                isError = addressError,
+                supportingText = if (addressError) {
+                    { RequiredFieldError("Address", "to continue") }
+                } else null,
+                trailingIcon = if (addressError) {
+                    { FieldErrorIcon() }
+                } else null,
+                modifier = Modifier.staggeredEntrance(140).focusRequester(addressFocus)
             )
+            Box(modifier = Modifier.fillMaxWidth().staggeredEntrance(200)) {
             AdaptivePair(
                 isTablet = isTablet,
                 first = {
@@ -1125,7 +1367,16 @@ fun SetupLocationScreen(
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next
-                        )
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { cityFocus.requestFocus() }),
+                        isError = pinError,
+                        supportingText = if (pinError) {
+                            { RequiredFieldError("PIN Code", "properly to continue") }
+                        } else null,
+                        trailingIcon = if (pinError) {
+                            { FieldErrorIcon() }
+                        } else null,
+                        modifier = Modifier.focusRequester(pinFocus)
                     )
                 },
                 second = {
@@ -1133,12 +1384,15 @@ fun SetupLocationScreen(
                         value = draft.city,
                         onValueChange = { updateDraft { d -> d.copy(city = it) } },
                         label = "City / District",
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { stateFocus.requestFocus() }),
+                        modifier = Modifier.focusRequester(cityFocus)
                     )
                 }
             )
+            }
 
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().staggeredEntrance(260)) {
                 MavoTextField(
                     value = draft.state,
                     onValueChange = { input ->
@@ -1150,7 +1404,9 @@ fun SetupLocationScreen(
                     },
                     label = "State",
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.focusRequester(stateFocus),
                     trailingIcon = {
                         Icon(
                             imageVector = AppIcons.ChevronDown,
@@ -1243,7 +1499,7 @@ fun SetupLocationScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().staggeredEntrance(320),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -1272,6 +1528,7 @@ fun SetupLocationScreen(
                     value = draft.stateCode,
                     onValueChange = {},
                     label = "GST State Code",
+                    modifier = Modifier.staggeredEntrance(380),
                     readOnly = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
                 )
@@ -1400,6 +1657,7 @@ fun SetupTaxBankScreen(
                 value = draft.bankName,
                 onValueChange = { updateDraft { d -> d.copy(bankName = it) } },
                 label = "Bank Name",
+                modifier = Modifier.staggeredEntrance(140),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
 
@@ -1416,6 +1674,7 @@ fun SetupTaxBankScreen(
                         }
                     },
                     label = "Account Number",
+                    modifier = Modifier.staggeredEntrance(200),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next
@@ -1437,6 +1696,7 @@ fun SetupTaxBankScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredEntrance(200)
                         .clickable { showAccountNo = true }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1468,6 +1728,7 @@ fun SetupTaxBankScreen(
                         }
                     },
                     label = "IFSC Code",
+                    modifier = Modifier.staggeredEntrance(260),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     trailingIcon = {
@@ -1497,6 +1758,7 @@ fun SetupTaxBankScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredEntrance(260)
                         .clickable { showIfsc = true }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1537,6 +1799,7 @@ fun SetupTaxBankScreen(
                     value = draft.bankBranch,
                     onValueChange = { updateDraft { d -> d.copy(bankBranch = it) } },
                     label = "Bank Branch",
+                    modifier = Modifier.staggeredEntrance(320),
                     keyboardOptions = KeyboardOptions(imeAction = if (draft.gstEnabled) ImeAction.Next else ImeAction.Done),
                     trailingIcon = {
                         IconButton(onClick = {
@@ -1555,6 +1818,7 @@ fun SetupTaxBankScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredEntrance(320)
                         .clickable { showBankBranch = true }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1611,6 +1875,7 @@ fun SetupTaxBankScreen(
                         }
                     },
                     label = "GSTIN",
+                    modifier = Modifier.staggeredEntrance(380),
                     isError = gstinValid == false,
                     supportingText = if (gstinValid == false) {
                         {
@@ -1638,6 +1903,7 @@ fun SetupTaxBankScreen(
                         value = draft.pan,
                         onValueChange = { input -> updateDraft { d -> d.copy(pan = input.uppercase()) } },
                         label = "PAN",
+                        modifier = Modifier.staggeredEntrance(440),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         trailingIcon = {
                             IconButton(onClick = {
@@ -1656,6 +1922,7 @@ fun SetupTaxBankScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .staggeredEntrance(440)
                             .clickable { showPan = true }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1681,6 +1948,7 @@ fun SetupTaxBankScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .staggeredEntrance(380)
                     .padding(top = 40.dp, bottom = 24.dp),
                 contentAlignment = Alignment.Center
             ) {

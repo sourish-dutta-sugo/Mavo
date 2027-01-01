@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -1094,12 +1093,8 @@ fun ZbField(
     fieldModifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
-    val isImeVisible = WindowInsets.isImeVisible
-    LaunchedEffect(isImeVisible) {
-        if (!isImeVisible) {
-            focusManager.clearFocus()
-        }
-    }
+    // No IME-visibility focus effect here (deliberately): see MavoTextField —
+    // reacting to inset flicker with a global clearFocus() races focus hops.
 
     val mergedKeyboardActions = remember(keyboardActions, focusManager) {
         KeyboardActions(
@@ -1192,15 +1187,11 @@ fun MavoTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     shape: Shape = RoundedCornerShape(16.dp)
 ) {
-    val focusManager = LocalFocusManager.current
-    val isImeVisible = WindowInsets.isImeVisible
-    LaunchedEffect(isImeVisible) {
-        if (!isImeVisible) {
-            focusManager.clearFocus()
-        }
-    }
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    // No IME-visibility focus effect here (deliberately): reacting to inset
+    // flicker with a global clearFocus() races every focus change — it killed
+    // the target field on IME Next hops and ate the first tap on any field.
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> Semantic.error
@@ -2283,21 +2274,33 @@ fun WizardScaffold(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        if (onBack != null || stepLabel != null) {
+        if (onBack != null || stepLabel != null || stepProgress != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
-                    CircleIconButton(
-                        icon = AppIcons.Back,
-                        contentDescription = "Back",
-                        onClick = onBack
-                    )
+                    Box(modifier = Modifier.staggeredEntrance(0)) {
+                        CircleIconButton(
+                            icon = AppIcons.Back,
+                            contentDescription = "Back",
+                            onClick = onBack
+                        )
+                    }
                 } else {
                     Spacer(modifier = Modifier.width(48.dp))
+                }
+                if (stepProgress != null) {
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .staggeredEntrance(50)
+                    ) {
+                        StepProgress(step = stepProgress)
+                    }
                 }
                 if (stepLabel != null) {
                     Spacer(modifier = Modifier.width(16.dp))
@@ -2320,12 +2323,9 @@ fun WizardScaffold(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            if (stepProgress != null) {
-                StepProgress(step = stepProgress)
-                Spacer(modifier = Modifier.height(24.dp))
+            Box(modifier = Modifier.staggeredEntrance(90)) {
+                WizardTitle(text = title, subtitle = subtitle)
             }
-            WizardTitle(text = title, subtitle = subtitle)
             content()
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -2334,7 +2334,8 @@ fun WizardScaffold(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp, top = 8.dp),
+                .padding(bottom = 16.dp, top = 8.dp)
+                .staggeredEntrance(440),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (hint != null) {

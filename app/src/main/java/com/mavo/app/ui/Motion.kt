@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val PressedScale = 0.97f
@@ -253,6 +254,40 @@ fun screenSwapTransition(
     }
 }
 
+/**
+ * Wizard (first-run setup) screen swap, tuned smoother than [screenSwapTransition]:
+ * tween-based with one long ease-out glide instead of springs, so steps settle
+ * without spring overshoot. Same 1/3-width travel, scale and fade family.
+ */
+fun wizardScreenTransition(
+    prefs: PremiumMotionPrefs,
+    forward: Boolean
+): androidx.compose.animation.ContentTransform {
+    if (!prefs.immersive || !prefs.animationsEnabled) {
+        return fadeIn(tween(premiumDuration(200, prefs), easing = FastOutSlowInEasing)) togetherWith
+                fadeOut(tween(premiumDuration(160, prefs), easing = FastOutSlowInEasing))
+    }
+    val enterMs = premiumDuration(420, prefs)
+    val exitMs = premiumDuration(320, prefs)
+    return (slideInHorizontally(
+        animationSpec = tween(enterMs, easing = FastOutSlowInEasing),
+        initialOffsetX = { if (forward) it / 3 else -(it / 3) }
+    ) + scaleIn(
+        animationSpec = tween(enterMs, easing = FastOutSlowInEasing),
+        initialScale = if (prefs.reducedMotion) 0.995f else 0.985f
+    ) + fadeIn(
+        tween(premiumDuration(240, prefs), easing = FastOutSlowInEasing),
+        initialAlpha = 0.45f
+    )) togetherWith
+            (slideOutHorizontally(
+                animationSpec = tween(exitMs, easing = FastOutSlowInEasing),
+                targetOffsetX = { if (forward) -(it / 3) else it / 3 }
+            ) + scaleOut(
+                animationSpec = tween(exitMs, easing = FastOutSlowInEasing),
+                targetScale = if (prefs.reducedMotion) 0.997f else 0.99f
+            ) + fadeOut(tween(premiumDuration(200, prefs), easing = FastOutSlowInEasing)))
+}
+
 enum class NavTransitionKind { TAB, PUSH }
 
 private val TopLevelRoutes = setOf("dashboard", "vouchers", "parties", "settings")
@@ -290,6 +325,52 @@ fun tabExitTransition(): AnimatedContentTransitionScope<*>.() -> ExitTransition 
                 targetScale = if (prefs.reducedMotion) 0.997f else 0.995f
             ) + fadeOut(tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing))
         }
+    }
+}
+
+/**
+ * One-shot staggered entry for wizard screens: after [delayMs] the element
+ * slides in from the right (+64dp) while fading in, on a soft near-critically
+ * damped spring. Callers pass increasing delays (back → progress → title → fields →
+ * footer) so a screen assembles in hierarchy instead of snapping in whole.
+ * Reduced motion gets a short fade only; animations-off snaps straight in.
+ * graphicsLayer only — no measurement changes, so no scroll-column jitter.
+ */
+@Composable
+fun Modifier.staggeredEntrance(delayMs: Int): Modifier {
+    val prefs = rememberPremiumMotionPrefs()
+    val density = LocalDensity.current
+    val offsetPx = with(density) { 64.dp.toPx() }
+    val progress = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!prefs.animationsEnabled || !prefs.immersive) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (prefs.reducedMotion) {
+            delay((delayMs * 0.5f).roundToInt().coerceAtMost(200).toLong())
+            progress.animateTo(
+                1f,
+                tween(premiumDuration(120, prefs), easing = FastOutSlowInEasing)
+            )
+            return@LaunchedEffect
+        }
+        delay((delayMs * prefs.durationScale).roundToInt().toLong())
+        // Smoother than the shared press spring: near-critically damped, lower
+        // stiffness — a longer glide with no visible overshoot/settle bounce.
+        progress.animateTo(
+            1f,
+            spring(
+                dampingRatio = if (prefs.reducedMotion) 0.96f else 0.92f,
+                stiffness = if (prefs.reducedMotion) 520f else 340f
+            )
+        )
+    }
+    if (!prefs.animationsEnabled || !prefs.immersive) return this
+    val slidePx = if (prefs.reducedMotion) 0f else offsetPx
+    return graphicsLayer {
+        alpha = progress.value.coerceIn(0f, 1f)
+        translationX = (1f - progress.value) * slidePx
     }
 }
 
