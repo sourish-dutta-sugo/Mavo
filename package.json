@@ -1,7 +1,7 @@
 {
   "name": "mavo",
   "version": "1.0.0",
-  "description": "**Simple business software for Indian sellers.**",
+  "description": "[![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/) [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose) [![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)](https://www.android.com/) [![Material 3](https://img.shields.io/badge/Material%203-6750A4?logo=materialdesign&logoColor=white)](https://m3.material.io/)",
   "main": "index.js",
   "directories": {
     "doc": "docs"
@@ -11,12 +11,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sourish-dutta-sugo/Mavo.git"
+    "url": "git+https://github.com/sourish-dutta-sugo/ZeroBook.git"
   },
   "keywords": [],
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/sourish-dutta-sugo/Mavo/issues"
+    "url": "https://github.com/sourish-dutta-sugo/ZeroBook/issues"
   },
-  "homepage": "https://github.com/sourish-dutta-sugo/Mavo#readme"
+  "homepage": "https://github.com/sourish-dutta-sugo/ZeroBook#readme"
 }
