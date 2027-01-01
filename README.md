@@ -24,16 +24,8 @@ This repository contains the native Android app built with Kotlin and Jetpack Co
 
 ## App screenshots
 
-<p>
-  <img src="docs/screenshots/Mavo_PlayStore_01_Home_Overview.png" alt="Mavo home overview screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_02_Create_Vouchers.png" alt="Mavo create vouchers screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_03_Clean_Invoice.png" alt="Mavo clean invoice screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_04_Vouchers_Register.png" alt="Mavo vouchers register screenshot" width="230">
-  <br>
-  <img src="docs/screenshots/Mavo_PlayStore_05_Parties_Ledgers.png" alt="Mavo parties and ledgers screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_06_Stock_Products.png" alt="Mavo stock and products screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_07_Business_Reports.png" alt="Mavo business reports screenshot" width="230">
-  <img src="docs/screenshots/Mavo_PlayStore_08_Settings_Control.png" alt="Mavo settings and control screenshot" width="230">
+<p align="center">
+  <img src="docs/screenshots/Mavo_PlayStore_Moodboard.png" alt="Mavo app screenshots moodboard — all eight screens in one board" width="920">
 </p>
 
 ## What is Mavo?
