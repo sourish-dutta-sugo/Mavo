@@ -1,6 +1,6 @@
 # GLOSSARY.md — Mavo
 
-> Last updated: 2026-10-03
+> Last updated: 2026-12-30
 
 Project-specific accounting, taxation, and application terms used in Mavo.
 
@@ -26,26 +26,27 @@ Project-specific accounting, taxation, and application terms used in Mavo.
 
 ## Indian GST & Compliance Terms
 
-| Term | Meaning in Mavo |
-|------|-----------------|
-| **GSTIN** | 15-character Goods and Services Tax Identification Number of a business or party. |
+| Term           | Meaning in Mavo                                                                                                                                             |
+|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **GSTIN**      | 15-character Goods and Services Tax Identification Number of a business or party.                                                                           |
 | **State Code** | First 2 digits of GSTIN identifying the Indian state/UT (e.g., `19` for West Bengal, `27` for Maharashtra). Used to determine intrastate vs interstate tax. |
-| **CGST** | Central GST — applied equally with SGST on intrastate transactions (same state). |
-| **SGST** | State GST — applied equally with CGST on intrastate transactions (same state). |
-| **IGST** | Integrated GST — applied on interstate transactions (different states) instead of CGST + SGST. |
-| **HSN Code** | Harmonized System of Nomenclature code for product goods classification under GST. |
-| **SAC Code** | Services Accounting Code under GST (TODO: full service catalog expansion). |
-| **E-Way Bill** | Electronic waybill for consignment goods transport (TODO: e-way bill generation logic). |
+| **CGST**       | Central GST — applied equally with SGST on intrastate transactions (same state).                                                                            |
+| **SGST**       | State GST — applied equally with CGST on intrastate transactions (same state).                                                                              |
+| **IGST**       | Integrated GST — applied on interstate transactions (different states) instead of CGST + SGST.                                                              |
+| **HSN Code**   | Harmonized System of Nomenclature code for product goods classification under GST.                                                                          |
+| **SAC Code**   | Services Accounting Code under GST. Mavo ships a built-in SAC catalog (`SacLookup` in `HsnCatalog.kt`); typing a service name auto-fills its SAC code.      |
+| **E-Way Bill** | Electronic waybill for consignment goods transport (TODO: e-way bill generation logic).                                                                     |
 
 ---
 
 ## App Architecture & Data Terms
 
-| Term | Meaning in Mavo |
-|------|-----------------|
-| **Room / SQLite** | Local offline-first relational database engine powering Mavo (`Mavo.db`). Current schema version: 16. |
-| **AppRepository** | Central data repository orchestrating DAOs, business rules, double-entry validation, and transactions. |
-| **DesignTokens** | Single source of truth for color tokens, spacing, radiuses, elevations, and semantic colors. |
+| Term                   | Meaning in Mavo                                                                                                                                                                                                                                   |
+|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Godown / Warehouse** | A stock location (table `godowns`). Products and voucher items belong to one godown; exactly one is the Main/Default godown (seeded on fresh install). Deleting a godown moves its products to the default. Service businesses don't use godowns. |
+| **Room / SQLite**      | Local offline-first relational database engine powering Mavo (`Mavo.db`). Current schema version: 19, 22 entities.                                                                                                                                |
+| **AppRepository**      | Central data repository orchestrating DAOs, business rules, double-entry validation, and transactions.                                                                                                                                            |
+| **Theme tokens**       | Single source of truth for color tokens, spacing, radiuses, elevations, and semantic colors (`ui/Theme.kt`: `AppColors`, `Surface`, `ThemeColors`, `ShapeTokens`).                                                                                |
 
 ---
 

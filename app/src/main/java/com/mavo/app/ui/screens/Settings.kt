@@ -60,7 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,11 +79,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.mavo.app.BuildConfig
 import com.mavo.app.R
@@ -93,8 +92,6 @@ import com.mavo.app.data.AppPreferences
 import com.mavo.app.data.ChangelogData
 import com.mavo.app.data.ChangelogLoader
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.data.copyUriToInternalStorage
-import com.mavo.app.services.CrashLogger
 import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.AppColors
@@ -106,6 +103,7 @@ import com.mavo.app.ui.DeleteAllDataDialogs
 import com.mavo.app.ui.ExportFormatDialog
 import com.mavo.app.ui.ImportSummaryDialog
 import com.mavo.app.ui.Lime
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.MotionSettings
@@ -133,10 +131,6 @@ import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * Dispatcher router for SettingsScreen.
- * Delegates to [SettingsScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -160,10 +154,6 @@ fun SettingsScreen(
     )
 }
 
-/**
- * Unified Android screen view for Settings (phone and tablet).
- * Supports single-column navigation on phones/portrait and resizable two-pane split when [isDesktop] is true.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreenContent(
@@ -176,13 +166,23 @@ fun SettingsScreenContent(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val origProfile by viewModel.profile.collectAsState()
-    val currentTheme by themeViewModel.currentTheme.collectAsState()
-    val vouchersState by viewModel.vouchersUiState.collectAsState()
-    val partiesState by viewModel.partiesUiState.collectAsState()
-    val productsState by viewModel.productsUiState.collectAsState()
-    val ledgerState by viewModel.ledgerEntriesUiState.collectAsState()
-    val ledgerAccountsState by viewModel.ledgerAccountsUiState.collectAsState()
+    var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
+    val origProfile by viewModel.profile.collectAsStateWithLifecycle()
+    val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
+    var vouchersState by remember { mutableStateOf(viewModel.vouchersUiState.value) }
+    var partiesState by remember { mutableStateOf(viewModel.partiesUiState.value) }
+    var productsState by remember { mutableStateOf(viewModel.productsUiState.value) }
+    var ledgerState by remember { mutableStateOf(viewModel.ledgerEntriesUiState.value) }
+    var ledgerAccountsState by remember { mutableStateOf(viewModel.ledgerAccountsUiState.value) }
+
+    LaunchedEffect(activeSubMode) {
+        if (activeSubMode != "DATA") return@LaunchedEffect
+        launch { viewModel.vouchersUiState.collect { vouchersState = it } }
+        launch { viewModel.partiesUiState.collect { partiesState = it } }
+        launch { viewModel.productsUiState.collect { productsState = it } }
+        launch { viewModel.ledgerEntriesUiState.collect { ledgerState = it } }
+        launch { viewModel.ledgerAccountsUiState.collect { ledgerAccountsState = it } }
+    }
 
     val vouchersForExport = vouchersState.valueOrEmpty()
     val partiesForExport = partiesState.valueOrEmpty()
@@ -199,6 +199,7 @@ fun SettingsScreenContent(
     ).all { it is UiLoadState.Content<*> || it is UiLoadState.Empty<*> }
     val settingsScope = rememberCoroutineScope()
     var transferProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var transferTitle by remember { mutableStateOf("Importing file") }
     var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
     var transferError by remember { mutableStateOf<String?>(null) }
     val importLauncher = rememberLauncherForActivityResult(
@@ -206,6 +207,7 @@ fun SettingsScreenContent(
     ) { uri ->
         if (uri != null) {
             settingsScope.launch {
+                transferTitle = "Importing file"
                 transferProgress = Triple("Reading file", 0, 0)
                 try {
                     val summary = CsvTransferManager.importFile(
@@ -228,14 +230,14 @@ fun SettingsScreenContent(
         }
     }
 
-    var activeSubMode by remember { mutableStateOf(if (isDesktop) "BUSINESS" else "MENU") }
     val settingsConfig = LocalConfiguration.current
     var menuWidthDp by rememberDividerWidth(
         "settings_menu",
         (settingsConfig.screenWidthDp * 0.46f).coerceIn(340f, 560f)
     )
     val motionPrefs = rememberPremiumMotionPrefs()
-    BackHandler(enabled = !isDesktop && activeSubMode != "MENU") {
+    val tabActive = com.mavo.app.ui.LocalTabActive.current
+    BackHandler(enabled = tabActive && !isDesktop && activeSubMode != "MENU") {
         activeSubMode = "MENU"
     }
     var changelogData by remember { mutableStateOf<ChangelogData?>(null) }
@@ -266,6 +268,7 @@ fun SettingsScreenContent(
                 "Data is still loading or had a read error. Wait or retry before exporting."
         } else {
             settingsScope.launch {
+                transferTitle = "Exporting file"
                 transferProgress = Triple("Preparing ${format.label} export", 0, 0)
                 try {
                     val snapshotVouchers = vouchersForExport
@@ -274,8 +277,13 @@ fun SettingsScreenContent(
                     val snapshotLedger = ledgerForExport
                     val snapshotAccounts = ledgerAccountsForExport
                     val results = withContext(Dispatchers.IO) {
-                        val snapshotItems = AppDatabase.getDatabase(context).voucherItemDao()
-                            .getAllItemsForYearSync(viewModel.financialYear.value)
+                        val db = AppDatabase.getDatabase(context)
+                        val fy = viewModel.financialYear.value
+                        val snapshotItems = db.voucherItemDao().getAllItemsForYearSync(fy)
+                        val snapshotExpenses = db.expenseDao().getExpensesSync(fy)
+                        val snapshotIncomes = db.incomeDao().getIncomesSync(fy)
+                        val snapshotBankCash = db.bankCashDao().getAllTransactionsForYearSync(fy)
+                        val snapshotBills = db.billReceivableDao().getAllBillsSync(fy)
                         CsvTransferManager.exportAll(
                             context = context,
                             vouchers = snapshotVouchers,
@@ -283,10 +291,14 @@ fun SettingsScreenContent(
                             products = snapshotProducts,
                             ledgerEntries = snapshotLedger,
                             partyLookup = snapshotParties.associate { it.id to it.name },
-                            financialYearLabel = viewModel.financialYear.value,
+                            financialYearLabel = fy,
                             ledgerAccounts = snapshotAccounts,
                             voucherItems = snapshotItems,
-                            format = format
+                            format = format,
+                            expenses = snapshotExpenses,
+                            incomes = snapshotIncomes,
+                            bankCashTransactions = snapshotBankCash,
+                            billsReceivable = snapshotBills
                         ) { processed, total, label ->
                             settingsScope.launch(Dispatchers.Main) {
                                 if (transferProgress != null) transferProgress =
@@ -388,8 +400,6 @@ fun SettingsScreenContent(
                     }
                 }
             }
-            // Wider drag handle than Parties/Vouchers because menu touch
-            // targets sit right against this edge.
             Box(
                 modifier = Modifier
                     .width(28.dp)
@@ -493,10 +503,8 @@ fun SettingsScreenContent(
         )
     }
 
-    // Transfer dialogs live at the Settings root so navigating away mid-transfer
-    // never hides progress or the summary.
     transferProgress?.let { (label, processed, total) ->
-        TransferProgressDialog(label, processed, total, inPane = isDesktop)
+        TransferProgressDialog(label, processed, total, inPane = isDesktop, title = transferTitle)
     }
     importSummary?.let { summary ->
         ImportSummaryDialog(summary, { importSummary = null }, inPane = isDesktop)
@@ -614,7 +622,10 @@ private fun AboutSettingsSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_mavo_logo),
+                        painter = painterResource(
+                            if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                            else R.drawable.ic_mavo_logo
+                        ),
                         contentDescription = "Mavo",
                         modifier = Modifier.size(44.dp),
                         contentScale = ContentScale.Fit
@@ -648,7 +659,6 @@ private fun AboutSettingsSection(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -684,6 +694,7 @@ private fun AboutSettingsSection(
     }
 
     if (readingDoc != null && isDesktop) {
+        BackHandler(enabled = com.mavo.app.ui.LocalTabActive.current) { readingDoc = null }
         AboutPanePopup(
             title = if (readingDoc == "terms") "Terms & Conditions" else "Privacy Policy",
             onDismiss = { readingDoc = null }
@@ -777,8 +788,8 @@ private fun FinancialYearSettingsSection(
     onBackToMenu: () -> Unit
 ) {
     val context = LocalContext.current
-    val currentFyLabel = viewModel.financialYear.collectAsState().value
-    val fyRecords by viewModel.financialYearRecords.collectAsState()
+    val currentFyLabel = viewModel.financialYear.collectAsStateWithLifecycle().value
+    val fyRecords by viewModel.financialYearRecords.collectAsStateWithLifecycle()
     var showSwitchPopup by remember { mutableStateOf(false) }
     var selectedFyToSwitch by remember { mutableStateOf(currentFyLabel) }
     var showAllHistory by remember { mutableStateOf(false) }
@@ -1064,6 +1075,20 @@ private fun FinancialYearSettingsSection(
 }
 
 @Composable
+private fun SettingsGroupSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ShapeTokens.card)
+            .background(AppColors.cardBg),
+        content = content
+    )
+}
+
+@Composable
 fun SettingsMenuSection(
     viewModel: AppViewModel,
     currentThemeLabel: String,
@@ -1075,8 +1100,8 @@ fun SettingsMenuSection(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val profile by viewModel.profile.collectAsState()
-    val currentFy = viewModel.financialYear.collectAsState().value
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val currentFy = viewModel.financialYear.collectAsStateWithLifecycle().value
     val fyDisplayLabel = FinancialYearUtils.toDisplayLabel(currentFy)
 
     val outerHPad = if (isTablet) 24.dp else 20.dp
@@ -1093,7 +1118,6 @@ fun SettingsMenuSection(
             .fillMaxSize()
             .background(Color.Transparent)
             .verticalScroll(scrollState)
-            .verticalFadeEdges(scrollState, bottomFadeHeight = 120.dp)
             .imePadding()
             .statusBarsPadding()
             .padding(bottom = 96.dp),
@@ -1122,13 +1146,8 @@ fun SettingsMenuSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = outerHPad),
-            colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-            border = BorderStroke(1.dp, AppColors.border),
-            shape = ShapeTokens.card
+        SettingsGroupSurface(
+            modifier = Modifier.padding(horizontal = outerHPad)
         ) {
             Row(
                 modifier = Modifier
@@ -1160,8 +1179,23 @@ fun SettingsMenuSection(
                 Spacer(modifier = Modifier.width(16.dp))
                 val logoPath = profile?.logoPath
                 if (!logoPath.isNullOrBlank()) {
+                    var logoModel by remember(logoPath) {
+                        mutableStateOf<Any?>(null)
+                    }
+                    LaunchedEffect(logoPath) {
+                        logoModel = withContext(Dispatchers.IO) {
+                            if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(logoPath)) {
+                                com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                    context,
+                                    logoPath
+                                )
+                            } else {
+                                logoPath
+                            }
+                        }
+                    }
                     AsyncImage(
-                        model = logoPath,
+                        model = logoModel,
                         contentDescription = "Business Logo",
                         modifier = Modifier
                             .size(logoSize)
@@ -1196,15 +1230,9 @@ fun SettingsMenuSection(
                 .fillMaxWidth()
                 .background(Color.Transparent)
                 .padding(horizontal = outerHPad),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
+            SettingsGroupSurface {
                 Column {
                     SettingsRow(
                         icon = AppIcons.User,
@@ -1227,13 +1255,7 @@ fun SettingsMenuSection(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
+            SettingsGroupSurface {
                 SettingsRow(
                     icon = AppIcons.CalendarMonth,
                     title = "Financial Year",
@@ -1243,13 +1265,7 @@ fun SettingsMenuSection(
                 )
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
+            SettingsGroupSurface {
                 Column {
                     Row(
                         modifier = Modifier
@@ -1314,7 +1330,7 @@ fun SettingsMenuSection(
                     }
                     HorizontalDivider(
                         color = AppColors.divider,
-                        modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
+                        modifier = Modifier.padding(horizontal = rowHPad)
                     )
                     Row(
                         modifier = Modifier
@@ -1361,14 +1377,12 @@ fun SettingsMenuSection(
                             )
                         )
                     }
-                    // App Lock disabled for now: row + PIN dialog hidden,
-                    // code kept intact below for later re-enabling.
                     val appLockUiEnabled = false
                     if (appLockUiEnabled) {
-                    HorizontalDivider(
-                        color = AppColors.divider,
-                        modifier = if (isTablet) Modifier.padding(horizontal = 24.dp) else Modifier
-                    )
+                        HorizontalDivider(
+                            color = AppColors.divider,
+                            modifier = Modifier.padding(horizontal = rowHPad)
+                        )
                     var appLockEnabled by remember { mutableStateOf(false) }
                     var showSetPinDialog by remember { mutableStateOf(false) }
                     var pinDialogIsDisable by remember { mutableStateOf(false) }
@@ -1520,13 +1534,7 @@ fun SettingsMenuSection(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeTokens.card,
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                border = BorderStroke(1.dp, AppColors.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
+            SettingsGroupSurface {
                 Column {
                     SettingsRow(
                         icon = AppIcons.Database,
@@ -1658,7 +1666,6 @@ private fun AboutSocialButton(
     url: String,
     appPackage: String? = null,
     modifier: Modifier = Modifier,
-    // Non-null tints only the icon (Sponsor: red heart); border/fill stay default.
     tint: Color? = null
 ) {
     val context = LocalContext.current
@@ -1703,6 +1710,13 @@ private fun AboutSocialButton(
     }
 }
 
+private fun formatDbSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024 -> "%.1f KB".format(Locale.US, bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(Locale.US, bytes / (1024.0 * 1024))
+    else -> "%.2f GB".format(Locale.US, bytes / (1024.0 * 1024 * 1024))
+}
+
 @Composable
 private fun DataManagementContent(
     viewModel: AppViewModel,
@@ -1727,7 +1741,11 @@ private fun DataManagementContent(
         context.getDatabasePath("Mavo.db")
             .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
     }
-    val dbSizeMb = dbFile.length() / (1024.0 * 1024.0)
+    val dbSizeBytes = listOf(
+        dbFile,
+        File(dbFile.path + "-wal"),
+        File(dbFile.path + "-shm")
+    ).sumOf { if (it.exists()) it.length() else 0L }
     var showExportFormat by remember { mutableStateOf(false) }
     var showBackupFormat by remember { mutableStateOf(false) }
     var backupChoice by remember { mutableStateOf("DB") }
@@ -1740,7 +1758,13 @@ private fun DataManagementContent(
     fun runDbBackup() {
         val password = backupPassword.takeIf { it.isNotBlank() }
         scope.launch(Dispatchers.IO) {
-            val result = viewModel.backupDatabase(context, password)
+            var errorMessage: String? = null
+            val result = try {
+                viewModel.backupDatabase(context, password)
+            } catch (e: IllegalStateException) {
+                errorMessage = e.message
+                null
+            }
             withContext(Dispatchers.Main) {
                 if (result != null) {
                     val now = System.currentTimeMillis()
@@ -1752,7 +1776,11 @@ private fun DataManagementContent(
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
-                    Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        errorMessage ?: "Backup failed",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
@@ -1809,13 +1837,13 @@ private fun DataManagementContent(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(AppColors.primary),
+                                .background(AppColors.borderLight),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = AppIcons.Database,
                                 contentDescription = null,
-                                tint = AppColors.textOnPrimary,
+                                tint = AppColors.textPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1830,7 +1858,7 @@ private fun DataManagementContent(
                                 color = AppColors.textPrimary
                             )
                             Text(
-                                text = "$recordCount records · %.1f MB".format(Locale.US, dbSizeMb),
+                                text = "$recordCount records · ${formatDbSize(dbSizeBytes)}",
                                 fontSize = 13.sp,
                                 color = AppColors.textSecondary
                             )
@@ -1909,28 +1937,6 @@ private fun DataManagementContent(
                         isTablet = isTablet,
                         onClick = importCsv
                     )
-                }
-
-                val crashLogCount = remember(context) { CrashLogger.listLogs(context).size }
-                if (crashLogCount > 0) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    ZbCard(contentPadding = 0) {
-                        SettingsRow(
-                            icon = AppIcons.Warning,
-                            title = "Export crash logs",
-                            subtitle = "$crashLogCount local crash log(s) saved",
-                            isTablet = isTablet,
-                            onClick = {
-                                if (!CrashLogger.shareLatestLog(context)) {
-                                    Toast.makeText(
-                                        context,
-                                        "No crash logs available.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2031,21 +2037,32 @@ private fun DataManagementContent(
                 Button(onClick = {
                     restoreUri.value = null
                     scope.launch(Dispatchers.IO) {
-                        val path = copyUriToInternalStorage(
-                            context, pendingUri, "restore_${System.currentTimeMillis()}.db"
+                        val tmpFile = File(
+                            context.cacheDir,
+                            "restore_${System.currentTimeMillis()}.db"
                         )
-                        val tmpFile = path?.let { File(it) }
-                        if (tmpFile != null && isEncryptedBackupFile(tmpFile)) {
+                        val copiedOk = runCatching {
+                            context.contentResolver.openInputStream(pendingUri)?.use { src ->
+                                tmpFile.outputStream().use { dst -> src.copyTo(dst) }
+                                true
+                            } ?: false
+                        }.getOrDefault(false)
+                        if (!copiedOk) tmpFile.delete()
+                        val effectiveFile = tmpFile.takeIf { copiedOk }
+                        if (effectiveFile != null && isEncryptedBackupFile(effectiveFile)) {
                             withContext(Dispatchers.Main) {
-                                pendingRestorePasswordFile = tmpFile
+                                pendingRestorePasswordFile = effectiveFile
                                 restorePassword = ""
                             }
                             return@launch
                         }
                         val ok = try {
-                            tmpFile != null && viewModel.restoreDatabase(context, tmpFile)
+                            effectiveFile != null && viewModel.restoreDatabase(
+                                context,
+                                effectiveFile
+                            )
                         } finally {
-                            tmpFile?.delete()
+                            effectiveFile?.delete()
                         }
                         withContext(Dispatchers.Main) { handleRestoreResult(ok) }
                     }

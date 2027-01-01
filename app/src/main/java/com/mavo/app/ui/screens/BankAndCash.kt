@@ -1,5 +1,6 @@
 package com.mavo.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.BankCashTransaction
 import com.mavo.app.data.Party
 import com.mavo.app.data.Utils
@@ -101,31 +102,29 @@ fun BankCashScreenContent(
     isTablet: Boolean = false
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
-    val transactionsReadState by viewModel.transactionsUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-    val ledgerAccounts by viewModel.ledgerAccounts.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val transactionsReadState by viewModel.transactionsUiState.collectAsStateWithLifecycle()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
+    val ledgerAccounts by viewModel.ledgerAccounts.collectAsStateWithLifecycle()
+    val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
     val transactions = transactionsReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
 
     var activeTab by remember { mutableStateOf("CASH") }
     var showAddForm by remember { mutableStateOf(false) }
     var deleteTargetTx by remember { mutableStateOf<BankCashTransaction?>(null) }
 
-    val (cashTotal, bankTotal) = remember(ledgerAccounts, ledgerEntries) {
+    val (cashTotal, bankTotal) = remember(ledgerAccounts, ledgerTotals) {
         var cash = ledgerAccounts.filter { it.name == "Cash" }.sumOf {
             if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
         }
         var bank = ledgerAccounts.filter { it.name == "Bank" }.sumOf {
             if (it.balanceType == "DR") it.openingBalance else -it.openingBalance
         }
-        ledgerEntries.forEach { entry ->
-            val delta = entry.debit - entry.credit
-            if (entry.accountHead == "Cash") {
-                cash += delta
-            } else if (entry.accountHead == "Bank") {
-                bank += delta
+        ledgerTotals.forEach { total ->
+            when (total.accountHead) {
+                "Cash" -> cash += total.amount
+                "Bank" -> bank += total.amount
             }
         }
         cash to bank
@@ -163,6 +162,7 @@ fun BankCashScreenContent(
     }
 
     if (showAddForm) {
+        BackHandler { showAddForm = false }
         AddTransactionForm(
             viewModel = viewModel,
             parties = parties,
@@ -226,7 +226,6 @@ fun BankCashScreenContent(
                             vertical = if (isTablet) 16.dp else 8.dp
                         )
                 ) {
-                    // Two Account Summary Cards
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
@@ -292,16 +291,9 @@ fun BankCashScreenContent(
                     Spacer(modifier = Modifier.height(if (isTablet) 8.dp else 8.dp))
 
                     UiLoadStateNotice(transactionsReadState, viewModel::retryFailedReads)
-                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                    UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
                     if (transactionsReadState.blocksContent() && matchedTransactions.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = AppColors.primaryText)
-                        }
+                        Spacer(modifier = Modifier.weight(1f))
                     } else if (matchedTransactions.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -325,7 +317,7 @@ fun BankCashScreenContent(
                                 .verticalFadeEdges(txListState),
                             verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 8.dp)
                         ) {
-                            items(matchedTransactions) { tx ->
+                            items(matchedTransactions, key = { it.id }) { tx ->
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -463,7 +455,6 @@ private fun AddTransactionForm(
                     .padding(if (isTablet) 24.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
             ) {
-                // Transaction Type (Payment or Receipt)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 8.dp)
@@ -505,7 +496,6 @@ private fun AddTransactionForm(
                     }
                 }
 
-                // Payment Mode
                 Text(
                     "Payment Method",
                     fontWeight = FontWeight.SemiBold,
@@ -671,13 +661,22 @@ private fun AddTransactionForm(
                         .testTag("save_manual_tx_button"),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = if (isTablet) 8.dp else 8.dp)
-                    )
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .padding(end = if (isTablet) 8.dp else 8.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = AppIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = if (isTablet) 8.dp else 8.dp)
+                        )
+                    }
                     Text(
-                        "Commit Transaction",
+                        if (isSaving) "Saving..." else "Commit Transaction",
                         fontWeight = FontWeight.Bold,
                         fontSize = if (isTablet) 16.sp else MaterialTheme.typography.labelLarge.fontSize
                     )

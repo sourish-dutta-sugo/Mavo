@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,11 +40,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -73,6 +76,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -80,15 +84,21 @@ import com.google.android.gms.location.LocationServices
 import com.mavo.app.R
 import com.mavo.app.data.BusinessProfile
 import com.mavo.app.data.Utils
+import com.mavo.app.data.isBusinessKindPairIncomplete
+import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.IfscVerifyEffect
+import com.mavo.app.ui.ImportSummaryDialog
+import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.PremiumFadeSpec
 import com.mavo.app.ui.PremiumSpringSpec
 import com.mavo.app.ui.StateDropdownMenu
+import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.WizardScaffold
 import com.mavo.app.ui.normalizeIfsc
 import com.mavo.app.ui.parseGstinInput
@@ -140,7 +150,10 @@ fun SplashScreen(
             }
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_mavo_logo),
+                painter = painterResource(
+                    if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                    else R.drawable.ic_mavo_logo
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(72.dp)
             )
@@ -156,9 +169,6 @@ fun SplashScreen(
     }
 }
 
-/**
- * First-run flow: onboarding quick notes -> basic setup -> location -> tax/bank.
- */
 @Composable
 fun FirstRunFlow(
     viewModel: AppViewModel,
@@ -223,7 +233,7 @@ private fun OnboardingNotesScreen(
     modifier: Modifier = Modifier
 ) {
     var agreementsAccepted by rememberSaveable { mutableStateOf(false) }
-    var readingDoc by rememberSaveable { mutableStateOf<String?>(null) } // "terms" or "privacy"
+    var readingDoc by rememberSaveable { mutableStateOf<String?>(null) }
 
     val allAccepted = agreementsAccepted
 
@@ -278,7 +288,6 @@ private fun OnboardingNotesScreen(
     val pagerState = rememberPagerState(pageCount = { notes.size })
     val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
 
-    // Smooth auto scroll sideways (pauses while user is interacting)
     LaunchedEffect(pagerState, isPagerDragged) {
         while (!isPagerDragged) {
             delay(2500)
@@ -303,33 +312,13 @@ private fun OnboardingNotesScreen(
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top sliding animation / indicator row with card background and proper distinction
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
-                elevation = CardDefaults.cardElevation(0.dp)
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Step ${pagerState.currentPage + 1} of ${notes.size}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.textPrimary
-                    )
-                    OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
-                }
+                OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
             }
 
-            // HorizontalPager for smooth sideways liquid scrolling of quick notes
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -341,7 +330,8 @@ private fun OnboardingNotesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(vertical = 24.dp),
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier.size(128.dp),
@@ -376,7 +366,6 @@ private fun OnboardingNotesScreen(
                 }
             }
 
-            // Universal T&C and Privacy Policy agreement
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -385,9 +374,15 @@ private fun OnboardingNotesScreen(
             ) {
                 Checkbox(
                     checked = agreementsAccepted,
-                    onCheckedChange = { agreementsAccepted = it }
+                    onCheckedChange = { agreementsAccepted = it },
+                    modifier = Modifier.graphicsLayer { scaleX = 1.12f; scaleY = 1.12f },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = AppColors.textPrimary,
+                        checkmarkColor = Color.White,
+                        uncheckedColor = AppColors.textSecondary
+                    )
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -396,32 +391,31 @@ private fun OnboardingNotesScreen(
                 ) {
                     Text(
                         text = "I accept ",
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
                     )
                     Text(
                         text = "Terms & Conditions",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primaryText,
+                        color = AppColors.textPrimary,
                         modifier = Modifier.clickable { readingDoc = "terms" }
                     )
                     Text(
                         text = " & ",
-                        fontSize = 13.sp,
-                        color = AppColors.textSecondary
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
                     )
                     Text(
                         text = "Privacy Policy",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.primaryText,
+                        color = AppColors.textPrimary,
                         modifier = Modifier.clickable { readingDoc = "privacy" }
                     )
                 }
             }
 
-            // Enlarged Continue button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -476,7 +470,7 @@ private fun OnboardingDots(
                     modifier = Modifier
                         .width(24.dp)
                         .height(8.dp)
-                        .background(AppColors.primary, RoundedCornerShape(8.dp))
+                        .background(AppColors.textPrimary, RoundedCornerShape(8.dp))
                 )
             } else {
                 Box(
@@ -489,12 +483,6 @@ private fun OnboardingDots(
     }
 }
 
-/**
- * State shared by every setup step - one object, so stepping Back never drops
- * what the user already typed.
- * ponytail: saved as a serialized blob instead of a field-by-field Saver; upgrade
- * path to a real Saver (or a ViewModel-scoped holder) if the draft outgrows the wizard.
- */
 data class SetupDraft(
     val businessName: String = "",
     val ownerName: String = "",
@@ -548,7 +536,6 @@ typealias DraftUpdate = (transform: (SetupDraft) -> SetupDraft) -> Unit
 internal val BUSINESS_TYPES = listOf("Manufacturer", "Wholesaler", "Retailer")
 internal val SELLING_TYPES = listOf("Products", "Services")
 
-/** Row of fields on tablets (side-by-side), stacked on phones vertically. */
 @Composable
 private fun AdaptivePair(
     isTablet: Boolean,
@@ -590,11 +577,31 @@ private fun ChoiceRow(
         )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, option ->
+                val isSelected = selected == option
                 SegmentedButton(
-                    selected = selected == option,
-                    onClick = { onSelect(option) },
+                    selected = isSelected,
+                    // Optional groups: tapping the selected option clears it,
+                    // so "neither picked" stays reachable after a tap.
+                    onClick = { onSelect(if (isSelected) "" else option) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    label = { Text(option, fontSize = 13.sp) }
+                    border = BorderStroke(1.dp, AppColors.border),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
+                        inactiveContainerColor = AppColors.cardBg,
+                        inactiveContentColor = AppColors.textSecondary,
+                        disabledActiveContainerColor = ThemeColors.chipSelectedBg,
+                        disabledActiveContentColor = ThemeColors.chipSelectedContent,
+                        disabledInactiveContainerColor = AppColors.cardBg,
+                        disabledInactiveContentColor = AppColors.textSecondary
+                    ),
+                    label = {
+                        Text(
+                            option,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 )
             }
         }
@@ -626,8 +633,10 @@ fun SetupBasicScreen(
     val phoneValid = draft.phone.isBlank() || Utils.isValidPhone(draft.phone)
     val altPhoneValid = draft.altPhone.isBlank() || Utils.isValidPhone(draft.altPhone)
     val emailValid = draft.email.isBlank() || Utils.isValidEmail(draft.email)
+    val kindPairIncomplete = isBusinessKindPairIncomplete(draft.businessType, draft.sellingType)
     val basicHint = when {
         missing.isNotEmpty() -> stepHint(missing)
+        kindPairIncomplete -> "Pick the other option too — or leave both blank"
         !phoneValid -> "Enter a valid phone number (at least 10 digits)"
         !altPhoneValid -> "Enter a valid alternate phone number"
         !emailValid -> "Enter a valid email address"
@@ -636,12 +645,10 @@ fun SetupBasicScreen(
 
     WizardScaffold(
         title = "Basic details",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 1 of 3",
         stepProgress = 1,
         onBack = onBack,
         onNext = onNext,
-        nextEnabled = missing.isEmpty() && phoneValid && altPhoneValid && emailValid,
+        nextEnabled = missing.isEmpty() && !kindPairIncomplete && phoneValid && altPhoneValid && emailValid,
         hint = basicHint
     ) {
         SetupCard {
@@ -669,6 +676,8 @@ fun SetupBasicScreen(
                     imeAction = ImeAction.Next
                 )
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             if (showAltPhone || draft.altPhone.isNotBlank()) {
                 MavoTextField(
@@ -706,14 +715,14 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Alternate Phone Number",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
@@ -752,19 +761,19 @@ fun SetupBasicScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Email Address",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
 
-            HorizontalDivider(color = AppColors.divider)
+            Spacer(modifier = Modifier.height(16.dp))
             ChoiceRow(
                 label = "Type of Business",
                 options = BUSINESS_TYPES,
@@ -865,16 +874,19 @@ fun SetupLocationScreen(
                         showLocationPopup = false
                         locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text("Allow Location")
+                    Text("Allow Location", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showLocationPopup = false
                 }) {
-                    Text("Enter Manually", color = AppColors.primaryText)
+                    Text("Enter Manually", color = AppColors.textPrimary)
                 }
             }
         )
@@ -895,8 +907,6 @@ fun SetupLocationScreen(
 
     WizardScaffold(
         title = "Where you are",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 2 of 3",
         stepProgress = 2,
         onBack = onBack,
         onNext = {
@@ -998,7 +1008,7 @@ fun SetupLocationScreen(
                                     "Dismiss",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AppColors.primaryText,
+                                    color = AppColors.textPrimary,
                                     modifier = Modifier.clickable {
                                         stateSuggestionsDismissed = true
                                     }
@@ -1049,6 +1059,8 @@ fun SetupLocationScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1056,8 +1068,8 @@ fun SetupLocationScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Registered under GST",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
                     )
                     Text(
@@ -1066,6 +1078,7 @@ fun SetupLocationScreen(
                         color = AppColors.textSecondary
                     )
                 }
+                Spacer(modifier = Modifier.width(16.dp))
                 Switch(
                     checked = draft.gstEnabled,
                     onCheckedChange = { checked -> updateDraft { d -> d.copy(gstEnabled = checked) } },
@@ -1115,17 +1128,83 @@ fun SetupTaxBankScreen(
     var showBankBranch by rememberSaveable { mutableStateOf(draft.bankBranch.isNotBlank()) }
     var showPan by rememberSaveable { mutableStateOf(draft.pan.isNotBlank()) }
 
+    val finishScope = rememberCoroutineScope()
+    fun finishWith(loadSampleData: Boolean) {
+        if (isSaving) return
+        isSaving = true
+        askForSampleData = false
+        onFinish(
+            loadSampleData,
+            { isSaving = false },
+            { err ->
+                isSaving = false
+                android.widget.Toast.makeText(
+                    context,
+                    err.message ?: "Failed to save profile",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
+
+    var importProgress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var importSummary by remember { mutableStateOf<CsvTransferManager.ImportSummary?>(null) }
+    var importing by remember { mutableStateOf(false) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            finishWith(false)
+        } else {
+            importing = true
+            finishScope.launch {
+                importProgress = Triple("Reading file", 0, 0)
+                try {
+                    val summary = CsvTransferManager.importFile(
+                        context, uri, viewModel.financialYear.value
+                    ) { processed, total, label ->
+                        finishScope.launch(Dispatchers.Main) {
+                            if (importProgress != null) importProgress =
+                                Triple(label, processed, total)
+                        }
+                    }
+                    importProgress = null
+                    importing = false
+                    importSummary = summary
+                } catch (e: Exception) {
+                    importProgress = null
+                    importing = false
+                    android.widget.Toast.makeText(
+                        context,
+                        "Import failed: ${e.message ?: "could not read file"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    finishWith(false)
+                }
+            }
+        }
+    }
+
+    importProgress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total, title = "Importing file")
+    }
+    importSummary?.let { summary ->
+        ImportSummaryDialog(summary, onDismiss = {
+            importSummary = null
+            finishWith(false)
+        })
+    }
+
     val canFinish =
         (!draft.gstEnabled || (draft.gstin.length == 15 && gstinValid == true)) && panValid && ifscValid
     WizardScaffold(
         title = "Tax & bank",
-        subtitle = "Business Profile Setup",
-        stepLabel = "Step 3 of 3",
         stepProgress = 3,
         onBack = onBack,
-        onNext = { if (!isSaving) askForSampleData = true },
+        onNext = { if (!isSaving && !importing) askForSampleData = true },
         nextLabel = if (isSaving) "Saving..." else "Finish Setup",
-        nextEnabled = canFinish && !isSaving,
+        nextEnabled = canFinish && !isSaving && !importing,
         hint = when {
             !ifscValid -> "Enter a valid 11-character IFSC code"
             !panValid -> "Enter a valid 10-character PAN"
@@ -1135,16 +1214,7 @@ fun SetupTaxBankScreen(
             else -> null
         }
     ) {
-        // Bank Details first
         SetupCard {
-            Text(
-                text = "Bank Details for Invoice Payments",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.primaryText
-            )
-
-            // Bank Name first (open text field)
             MavoTextField(
                 value = draft.bankName,
                 onValueChange = { updateDraft { d -> d.copy(bankName = it) } },
@@ -1152,7 +1222,6 @@ fun SetupTaxBankScreen(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
 
-            // Optional Account Number
             if (showAccountNo || draft.accountNo.isNotBlank()) {
                 MavoTextField(
                     value = draft.accountNo,
@@ -1195,19 +1264,18 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Account Number",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
 
-            // Optional IFSC Code
             if (showIfsc || draft.ifsc.isNotBlank()) {
                 MavoTextField(
                     value = draft.ifsc,
@@ -1256,14 +1324,14 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add IFSC Code",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
@@ -1280,10 +1348,9 @@ fun SetupTaxBankScreen(
             )
 
             if (ifscMessage.isNotBlank()) {
-                Text(text = ifscMessage, color = AppColors.primaryText, fontSize = 13.sp)
+                Text(text = ifscMessage, color = AppColors.textPrimary, fontSize = 13.sp)
             }
 
-            // Optional Bank Branch
             if (showBankBranch || draft.bankBranch.isNotBlank()) {
                 MavoTextField(
                     value = draft.bankBranch,
@@ -1315,30 +1382,22 @@ fun SetupTaxBankScreen(
                     Icon(
                         imageVector = AppIcons.Add,
                         contentDescription = null,
-                        tint = AppColors.primaryText,
+                        tint = AppColors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Add Bank Branch",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppColors.primaryText
+                        color = AppColors.textPrimary
                     )
                 }
             }
         }
 
-        // Tax Details second (if GST enabled)
         if (draft.gstEnabled) {
+            Spacer(modifier = Modifier.height(16.dp))
             SetupCard {
-                Text(
-                    text = "Tax Details (GST)",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.primaryText
-                )
-
-                // GSTIN remains open
                 MavoTextField(
                     value = draft.gstin,
                     onValueChange = { input ->
@@ -1393,7 +1452,6 @@ fun SetupTaxBankScreen(
                     }
                 )
 
-                // Optional PAN
                 if (showPan || draft.pan.isNotBlank()) {
                     MavoTextField(
                         value = draft.pan,
@@ -1425,16 +1483,43 @@ fun SetupTaxBankScreen(
                         Icon(
                             imageVector = AppIcons.Add,
                             contentDescription = null,
-                            tint = AppColors.primaryText,
+                            tint = AppColors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Add PAN",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = AppColors.primaryText
+                            color = AppColors.textPrimary
                         )
                     }
+                }
+            }
+        }
+        if (!draft.gstEnabled) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 40.dp, bottom = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Warning,
+                        contentDescription = "Caution",
+                        tint = AppColors.error,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = "Tax details are not shown because GST was not enabled on the previous screen.",
+                        fontSize = 13.sp,
+                        color = AppColors.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
                 }
             }
         }
@@ -1442,74 +1527,102 @@ fun SetupTaxBankScreen(
 
     if (askForSampleData) {
         AlertDialog(
-            onDismissRequest = { askForSampleData = false },
+            onDismissRequest = { if (!isSaving) askForSampleData = false },
             containerColor = AppColors.cardBg,
             titleContentColor = AppColors.textPrimary,
             textContentColor = AppColors.textSecondary,
             title = {
                 Text(
-                    "Explore with Sample Data?",
+                    "Namaste, Welcome!",
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
                 )
             },
             text = {
-                Text(
-                    "Would you like to load sample products, parties, and vouchers to instantly see how the charts, outstanding balances, and GST summary ledger reports operate?",
-                    color = AppColors.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isSaving,
-                    onClick = {
-                        if (!isSaving) {
-                            isSaving = true
-                            askForSampleData = false
-                            onFinish(
-                                true,
-                                { isSaving = false },
-                                { err ->
-                                    isSaving = false
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        err.message ?: "Failed to save profile",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            )
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
-                ) {
-                    Text("Yes, Import")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Welcome to Mavo. Your business books, vouchers, parties, stock and GST reports in one place.",
+                        color = AppColors.textSecondary,
+                        fontSize = 14.sp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "•  Start fresh with a new dashboard.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "•  Import your own data from a CSV or Excel file.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "•  Or use the test data to see how the app works.",
+                            color = AppColors.textSecondary,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(
-                    enabled = !isSaving,
-                    onClick = {
-                        if (!isSaving) {
-                            isSaving = true
-                            askForSampleData = false
-                            onFinish(
-                                false,
-                                { isSaving = false },
-                                { err ->
-                                    isSaving = false
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        err.message ?: "Failed to save profile",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(48.dp)
+                            .clickable(enabled = !isSaving) { finishWith(true) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .border(1.5.dp, AppColors.textPrimary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "!",
+                                color = AppColors.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                ) {
-                    Text("No, Start Clean", color = AppColors.primaryText)
+                    OutlinedButton(
+                        enabled = !isSaving,
+                        onClick = {
+                            askForSampleData = false
+                            importLauncher.launch(CsvTransferManager.importMimeTypes)
+                        },
+                        modifier = Modifier.width(104.dp),
+                        border = BorderStroke(1.5.dp, AppColors.textPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = AppColors.textPrimary
+                        )
+                    ) {
+                        Text(
+                            "Import",
+                            color = AppColors.textPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Button(
+                        enabled = !isSaving,
+                        onClick = { finishWith(false) },
+                        modifier = Modifier.width(122.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Start", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
+            },
+            dismissButton = {}
         )
     }
 }
@@ -1524,7 +1637,6 @@ enum class SetupStep {
     Onboarding1, Onboarding2, Terms, Permission, Basic, Location, TaxBank
 }
 
-/** Fields a given wizard step refuses to advance without. */
 fun missingFieldsFor(
     step: SetupStep,
     businessName: String,
@@ -1633,8 +1745,6 @@ private suspend fun reverseGeocodeStateInfo(
             .getFromLocation(latitude, longitude, 5)
             .orEmpty()
 
-        // ponytail: geocoder postalCode is town-level approximate (may be a neighbouring town's pin);
-        // upgrade path = cross-check via fetchPinLookup, which already runs on the prefilled pin in SetupLocationScreen
         addresses.firstNotNullOfOrNull { address ->
             val stateInfo = sequenceOf(
                 address.adminArea,
@@ -1661,16 +1771,55 @@ suspend fun detectGstStateInfoFromLocation(context: Context): DetectedLocation? 
     return reverseGeocodeStateInfo(context, location.latitude, location.longitude)
 }
 
-/**
- * Single source of truth for the Terms & Conditions and Privacy Policy
- * texts. Used by both the onboarding agreement screen (FirstRunFlow) and
- * the About Mavo screen popups, so updating the wording in one place
- * updates it everywhere.
- */
 object LegalTexts {
     const val TERMS =
-        "1. Acceptance of Terms: By using Mavo, you agree to comply with and be bound by these terms.\n\n2. Usage: Mavo is an offline-first accounting companion. You are responsible for maintaining the security of your device and data.\n\n3. Liability: Mavo is provided as-is without warranty of any kind."
+        "Effective Date: December 2026\n\n" +
+                "1. Acceptance of Terms\n" +
+                "By downloading, installing, or using Mavo (\"the App\"), you agree to these Terms & Conditions. If you do not agree, do not use the App.\n\n" +
+                "2. Nature of the App\n" +
+                "Mavo is a local-first business billing, inventory, party, and accounting utility designed for Indian sellers. Mavo does not operate a hosted cloud database or user-account server for your business records.\n\n" +
+                "3. Not Tax, Accounting, or Legal Advice\n" +
+                "Calculations, GST summaries, HSN/SAC entries, ledgers, and invoice templates generated by Mavo are provided solely as software tools. Mavo is not a Chartered Accountant, tax advisor, or legal service. You are solely responsible for verifying the accuracy of your invoices, GST rates, tax filings, and compliance with applicable Indian laws (including the CGST/SGST/IGST Acts and record-keeping requirements).\n\n" +
+                "4. Your Data, Security & Backups\n" +
+                "Your business records are stored locally on your device. You are responsible for maintaining device security (screen lock, OS updates, trusted devices) and keeping regular backups. Password-encrypted backups (.zip.enc) require your password to restore — lost passwords cannot be recovered by Mavo.\n\n" +
+                "5. Optional Third-Party Lookups\n" +
+                "When you choose to verify a PIN code, IFSC code, or GSTIN, Mavo sends only that identifier to third-party public lookup services over HTTPS. Availability and accuracy of third-party services are outside Mavo's control.\n\n" +
+                "6. Acceptable Use & Intellectual Property\n" +
+                "All rights in Mavo's software, branding, and design belong to its developer. You may not reverse-engineer, copy, redistribute, or use the App for unlawful purposes.\n\n" +
+                "7. Disclaimer of Warranties & Limitation of Liability\n" +
+                "Mavo is provided \"AS IS\" and \"AS AVAILABLE\" without warranties of any kind, express or implied. To the maximum extent permitted by applicable law, the developer shall not be liable for any direct, indirect, incidental, or consequential loss, including data loss, business interruption, tax penalties, or accounting discrepancies arising from use of the App.\n\n" +
+                "8. Data Deletion & Uninstall\n" +
+                "You may permanently delete all local business data at any time from Settings → Data Management → Delete all data. Uninstalling the App removes app-private local data (files you manually exported to Downloads or shared remain under your control).\n\n" +
+                "9. Updates & Governing Law\n" +
+                "These terms may be updated as the App evolves; continued use after an update indicates acceptance. These terms are governed by the laws of India."
 
     const val PRIVACY =
-        "1. Data Privacy: Mavo works offline first. Your books are stored only on this device unless you export or share them yourself.\n\n2. Backups and exports: Database backups, Excel/CSV exports and invoice PDFs are plain files you save or share yourself. They are not encrypted by Mavo, so keep them somewhere safe.\n\n3. Optional online lookups: Only with your permission, Mavo may send a PIN code, IFSC or GSTIN you type to a public lookup service (postalpincode.in, ifsc.razorpay.com, api.copreco.com) to fill in city, state or bank details. Nothing else is sent.\n\n4. No Tracking: We do not sell or share your personal business data with third parties, and Mavo has no ads or analytics."
+        "Effective Date: December 2026\n\n" +
+                "1. Local-First Data Storage\n" +
+                "Mavo stores your business profile, parties, products, invoices/vouchers, expenses, incomes, ledgers, and attachments locally on your device in an on-device SQLite database (Mavo.db). Mavo does not upload your business records to any Mavo-operated server, and does not require a cloud account or login.\n\n" +
+                "2. Android Auto-Backup & Transfers\n" +
+                "To reduce accidental exposure of financial records, Android auto-backup is disabled (allowBackup=false) and app databases, preferences, and crash logs are excluded from cloud backups and device-to-device transfers.\n\n" +
+                "3. Backups & Exports You Control\n" +
+                "• Database backups (.zip): Contain your local database and attachments. If you set an optional password, the backup is encrypted using AES-256-GCM (.zip.enc). Without a password, the backup is unencrypted.\n" +
+                "• Exports (PDF, CSV, Excel .xlsx): Plain files saved to your Downloads/Mavo folder or shared via Android's share sheet (e.g., WhatsApp, email, print) only when you tap Export, Save, Print, or Share. Once exported or shared, those files are outside Mavo's control.\n\n" +
+                "4. Permissions & How They Are Used\n" +
+                "• Internet (INTERNET): Used only for optional PIN code, IFSC, and GSTIN lookups described below.\n" +
+                "• Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION): Optional and requested only during setup if you choose to auto-detect your state and PIN code using your device's Geocoder. Location coordinates are not stored or sent to any Mavo server.\n" +
+                "• Legacy Storage (WRITE_EXTERNAL_STORAGE, Android 9 and below only): Used solely to save exported files to Downloads/Mavo on older Android versions.\n\n" +
+                "5. Optional Online Lookups (Third-Party Services)\n" +
+                "When you enter a valid PIN code, IFSC code, or GSTIN for auto-fill, Mavo sends only that code over HTTPS to the corresponding public lookup service:\n" +
+                "• PIN Code → api.postalpincode.in\n" +
+                "• IFSC Code → ifsc.razorpay.com\n" +
+                "• GSTIN → api.copreco.com\n" +
+                "No invoice data, customer lists, balances, or business documents are ever sent.\n\n" +
+                "6. On-Device Processing (ML Kit)\n" +
+                "Receipt/text recognition features use Google ML Kit text recognition on-device.\n\n" +
+                "7. Crash Logs & Diagnostics\n" +
+                "If the App crashes, technical stack traces (without uploading automatically) are saved locally in app-private storage (up to the 10 most recent logs). They are never uploaded.\n\n" +
+                "8. No Ads, Analytics, or Data Selling\n" +
+                "Mavo contains no advertising SDKs, no behavioral analytics, no third-party trackers, and does not sell or rent your data.\n\n" +
+                "9. Your Rights & Data Deletion\n" +
+                "You have full control over your data on your device. You can export your records or permanently erase all business data anytime via Settings → Data Management → Delete all data, or by uninstalling the App.\n\n" +
+                "10. Contact & Policy Reference\n" +
+                "For privacy questions or security reports, contact the developer privately via GitHub (https://github.com/sourish-dutta-sugo)."
 }

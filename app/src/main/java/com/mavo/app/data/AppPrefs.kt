@@ -4,15 +4,14 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import java.io.IOException
-import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
+import java.io.IOException
+import java.time.LocalDate
 
 private val Context.dataStore by preferencesDataStore(name = "mavo_prefs")
 
@@ -25,7 +24,6 @@ object AppPreferences {
     private val fyLastCheckedDateKey = stringPreferencesKey("fy_last_checked_date")
     private val lastSeenChangelogVersionKey = stringPreferencesKey("last_seen_changelog_version")
     private val appLockPinKey = stringPreferencesKey("app_lock_pin_hash")
-    private val onlineLookupConsentKey = booleanPreferencesKey("online_lookup_consent")
 
     suspend fun getFyLastCheckedDate(context: Context): LocalDate? =
         context.safePreferencesFlow().first()[fyLastCheckedDateKey]?.let { raw ->
@@ -57,14 +55,7 @@ object AppPreferences {
         }
     }
 
-    suspend fun getOnlineLookupConsent(context: Context): Boolean =
-        context.safePreferencesFlow().first()[onlineLookupConsentKey] == true
 
-    suspend fun setOnlineLookupConsent(context: Context, granted: Boolean) {
-        context.dataStore.edit { prefs -> prefs[onlineLookupConsentKey] = granted }
-    }
-
-    /** Legacy single-round hash, kept only to verify (and upgrade) old installs. */
     fun hashPin(pin: String): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
             .digest("mavo_pin_v1:${pin.trim()}".toByteArray(Charsets.UTF_8))
@@ -114,7 +105,6 @@ object AppPreferences {
         setAppLockPinHash(context, newPinHash(pin))
     }
 
-    /** Returns true when [pin] matches; upgrades a legacy hash in place on success. */
     suspend fun verifyAppLockPin(context: Context, pin: String): Boolean {
         val stored = getAppLockPinHash(context) ?: return false
         val matches = verifyPin(pin, stored)
@@ -205,3 +195,4 @@ object ChangelogLoader {
         )
     }.getOrNull()
 }
+

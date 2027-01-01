@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "historyId": "280457bd-18ba-4134-a5fe-d92edf28c161",
+  "currentRevision": "9cd9a23c-ca47-4827-8e70-1b98bcda8d75",
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/inter_bold.ttf": {
+      "hash": "16586b28b0432e68f0099445946195dc97909ff7744f764eed708b38e61ca6c9",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\16\\16586b28b0432e68f0099445946195dc97909ff7744f764eed708b38e61ca6c9"
+    },
+    "assets/fonts/inter_medium.ttf": {
+      "hash": "6906c67c75ca4ab456b46fa2a06150dcca99db018cccef86fd35183ac74b21e3",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\69\\6906c67c75ca4ab456b46fa2a06150dcca99db018cccef86fd35183ac74b21e3"
+    },
+    "assets/fonts/inter_regular.ttf": {
+      "hash": "db2007cac3f58427030755b0ff368cceef98dc503cf6d3d2aa366a4743f9749f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\db\\db2007cac3f58427030755b0ff368cceef98dc503cf6d3d2aa366a4743f9749f"
+    },
+    "assets/fonts/inter_semibold.ttf": {
+      "hash": "1bfc2a55504add1a87771cde89865a8b1a2cf6137e4309e9e03cfa9134786f7f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\1b\\1bfc2a55504add1a87771cde89865a8b1a2cf6137e4309e9e03cfa9134786f7f"
+    },
+    "assets/fonts/manrope_bold.ttf": {
+      "hash": "56d62da3a06bedae1651058bb06954f2e78e7380ea0cb8524aae666dd89afa44",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\56\\56d62da3a06bedae1651058bb06954f2e78e7380ea0cb8524aae666dd89afa44"
+    },
+    "assets/fonts/manrope_extrabold.ttf": {
+      "hash": "c83f2ab167b500fc2fca3bb5b632d5d4fd24f686e33c7ee0a5e9affdb3770b16",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\c8\\c83f2ab167b500fc2fca3bb5b632d5d4fd24f686e33c7ee0a5e9affdb3770b16"
+    },
+    "assets/fonts/manrope_medium.ttf": {
+      "hash": "91dabc703a5a7121757fd10f777b9ed55b1efdf01abbffb26d45fc19e53b1617",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\91\\91dabc703a5a7121757fd10f777b9ed55b1efdf01abbffb26d45fc19e53b1617"
+    },
+    "assets/fonts/manrope_regular.ttf": {
+      "hash": "15084d2e52daf3041ea9efbe9d50b08baf70b7ac694a695f7e792953282e5a57",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\15\\15084d2e52daf3041ea9efbe9d50b08baf70b7ac694a695f7e792953282e5a57"
+    },
+    "assets/fonts/manrope_semibold.ttf": {
+      "hash": "96c91a588c5c3c303628c7228b33a4cadb708e614f076d5aa8eebf8b7b32256a",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\96\\96c91a588c5c3c303628c7228b33a4cadb708e614f076d5aa8eebf8b7b32256a"
+    },
+    "assets/gsap.min.js": {
+      "hash": "3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\3d\\3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b"
+    },
+    "assets/logos/mavo-lockup-horizontal.svg": {
+      "hash": "b968fe05cc9e580146a4a5ca269c7dfa2760d09230bba4608946857f41b549e3",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\b9\\b968fe05cc9e580146a4a5ca269c7dfa2760d09230bba4608946857f41b549e3"
+    },
+    "assets/logos/mavo-mark-mono.svg": {
+      "hash": "b1fb1d09695df7b3f653fa8697fc3ef82702dc3327be2ed0b982c70152cc9edc",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\b1\\b1fb1d09695df7b3f653fa8697fc3ef82702dc3327be2ed0b982c70152cc9edc"
+    },
+    "assets/music/cues/happy-beats-business-moves-vol-12-by-ende-dot-app.music-cues.json": {
+      "hash": "76eea97e347e63e8037dc4fdbc08ab373bc83c10f797d1a8abd5509e73892aab",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\76\\76eea97e347e63e8037dc4fdbc08ab373bc83c10f797d1a8abd5509e73892aab"
+    },
+    "assets/music/cues/happy-beats-business-moves-vol-12-by-ende-dot-app.music-cues.md": {
+      "hash": "9441eb1c04d3278fe7e9d9820396345d206dc5aa97828610410ff28beab28936",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\94\\9441eb1c04d3278fe7e9d9820396345d206dc5aa97828610410ff28beab28936"
+    },
+    "assets/preview/README.md": {
+      "hash": "a4dd717b98ee038642a98134b15b7d61110001339fe3ed93d76535d9023c97d2",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\a4\\a4dd717b98ee038642a98134b15b7d61110001339fe3ed93d76535d9023c97d2"
+    },
+    "assets/preview/app.js": {
+      "hash": "232d6deb367abe3647875a9e755441f3c60d16a1152697230c36be43b9ddab9c",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\23\\232d6deb367abe3647875a9e755441f3c60d16a1152697230c36be43b9ddab9c"
+    },
+    "assets/preview/assets/fonts/inter_bold.ttf": {
+      "hash": "16586b28b0432e68f0099445946195dc97909ff7744f764eed708b38e61ca6c9",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\16\\16586b28b0432e68f0099445946195dc97909ff7744f764eed708b38e61ca6c9"
+    },
+    "assets/preview/assets/fonts/inter_medium.ttf": {
+      "hash": "6906c67c75ca4ab456b46fa2a06150dcca99db018cccef86fd35183ac74b21e3",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\69\\6906c67c75ca4ab456b46fa2a06150dcca99db018cccef86fd35183ac74b21e3"
+    },
+    "assets/preview/assets/fonts/inter_regular.ttf": {
+      "hash": "db2007cac3f58427030755b0ff368cceef98dc503cf6d3d2aa366a4743f9749f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\db\\db2007cac3f58427030755b0ff368cceef98dc503cf6d3d2aa366a4743f9749f"
+    },
+    "assets/preview/assets/fonts/inter_semibold.ttf": {
+      "hash": "1bfc2a55504add1a87771cde89865a8b1a2cf6137e4309e9e03cfa9134786f7f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\1b\\1bfc2a55504add1a87771cde89865a8b1a2cf6137e4309e9e03cfa9134786f7f"
+    },
+    "assets/preview/assets/fonts/manrope_bold.ttf": {
+      "hash": "56d62da3a06bedae1651058bb06954f2e78e7380ea0cb8524aae666dd89afa44",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\56\\56d62da3a06bedae1651058bb06954f2e78e7380ea0cb8524aae666dd89afa44"
+    },
+    "assets/preview/assets/fonts/manrope_extrabold.ttf": {
+      "hash": "c83f2ab167b500fc2fca3bb5b632d5d4fd24f686e33c7ee0a5e9affdb3770b16",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\c8\\c83f2ab167b500fc2fca3bb5b632d5d4fd24f686e33c7ee0a5e9affdb3770b16"
+    },
+    "assets/preview/assets/fonts/manrope_medium.ttf": {
+      "hash": "91dabc703a5a7121757fd10f777b9ed55b1efdf01abbffb26d45fc19e53b1617",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\91\\91dabc703a5a7121757fd10f777b9ed55b1efdf01abbffb26d45fc19e53b1617"
+    },
+    "assets/preview/assets/fonts/manrope_regular.ttf": {
+      "hash": "15084d2e52daf3041ea9efbe9d50b08baf70b7ac694a695f7e792953282e5a57",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\15\\15084d2e52daf3041ea9efbe9d50b08baf70b7ac694a695f7e792953282e5a57"
+    },
+    "assets/preview/assets/fonts/manrope_semibold.ttf": {
+      "hash": "96c91a588c5c3c303628c7228b33a4cadb708e614f076d5aa8eebf8b7b32256a",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\96\\96c91a588c5c3c303628c7228b33a4cadb708e614f076d5aa8eebf8b7b32256a"
+    },
+    "assets/preview/assets/logo/favicon.svg": {
+      "hash": "bd1f19832491509f527802a298bd50f68c54ca883f73f0dddc60076ada678aa1",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\bd\\bd1f19832491509f527802a298bd50f68c54ca883f73f0dddc60076ada678aa1"
+    },
+    "assets/preview/assets/logo/mavo-mark-reverse.svg": {
+      "hash": "eb1edaaee98009ef2c329da36554591928a5c6d75b7f8f19886c65dd3ba2af7e",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\eb\\eb1edaaee98009ef2c329da36554591928a5c6d75b7f8f19886c65dd3ba2af7e"
+    },
+    "assets/preview/assets/logo/mavo-mark.svg": {
+      "hash": "fe91cede852626f7d896bbf1692e4573210e7e8385ebf14d3a967c697389cefd",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\fe\\fe91cede852626f7d896bbf1692e4573210e7e8385ebf14d3a967c697389cefd"
+    },
+    "assets/preview/captures/dashboard.png": {
+      "hash": "e61fc62e4316e75068c04d7315efc150899bc6cb17b69223f2319688ca8135c7",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\e6\\e61fc62e4316e75068c04d7315efc150899bc6cb17b69223f2319688ca8135c7"
+    },
+    "assets/preview/captures/home-light.png": {
+      "hash": "36a46a8941e16da25429a62dc1830dc00442192af8b1a50a4d471dbe8ff8bfeb",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\36\\36a46a8941e16da25429a62dc1830dc00442192af8b1a50a4d471dbe8ff8bfeb"
+    },
+    "assets/preview/captures/invoice.png": {
+      "hash": "d35edd0b00811862353f3714c32c916c2ac41441bf9072f4ae77d867a8785d09",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\d3\\d35edd0b00811862353f3714c32c916c2ac41441bf9072f4ae77d867a8785d09"
+    },
+    "assets/preview/captures/new_voucher.png": {
+      "hash": "21af3d5b018487a40e9de17aeccfe07998e9bd57cb926000fde79f99c3c96e8b",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\21\\21af3d5b018487a40e9de17aeccfe07998e9bd57cb926000fde79f99c3c96e8b"
+    },
+    "assets/preview/captures/parties.png": {
+      "hash": "e27c019275656c3eb49bb07c15118edc323600846b3d2ea0e9aa9eb1a6bc20a9",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\e2\\e27c019275656c3eb49bb07c15118edc323600846b3d2ea0e9aa9eb1a6bc20a9"
+    },
+    "assets/preview/captures/products.png": {
+      "hash": "4c33e1b470b15744dcb2b0bf61f7bdfc0dbddeaa4d35fd88f6a48e32017e73d1",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\4c\\4c33e1b470b15744dcb2b0bf61f7bdfc0dbddeaa4d35fd88f6a48e32017e73d1"
+    },
+    "assets/preview/captures/reports.png": {
+      "hash": "683192675a3389a0f56affca4c73f6cad62657edadf5684b9ae5f8fb8dc6384f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\68\\683192675a3389a0f56affca4c73f6cad62657edadf5684b9ae5f8fb8dc6384f"
+    },
+    "assets/preview/captures/voucher_form.png": {
+      "hash": "a489d4bdcdb98e28cb90d1d89deed4c5b769600946f3840a9d4bae2461bf9b94",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\a4\\a489d4bdcdb98e28cb90d1d89deed4c5b769600946f3840a9d4bae2461bf9b94"
+    },
+    "assets/preview/captures/voucher_preview.png": {
+      "hash": "155960cc373814c35b7c2992ede4e34fbaa9356c28fbaf3781c43d240cffdfd3",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\15\\155960cc373814c35b7c2992ede4e34fbaa9356c28fbaf3781c43d240cffdfd3"
+    },
+    "assets/preview/captures/vouchers.png": {
+      "hash": "3abe6be3446c336a6f4bff2afa8f39eb15e211cafacfbe6b0fe594d0e066fc2c",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\3a\\3abe6be3446c336a6f4bff2afa8f39eb15e211cafacfbe6b0fe594d0e066fc2c"
+    },
+    "assets/preview/icons.js": {
+      "hash": "f6e960af1aab783eb7c3285660860c636f99a5148bb2f9e60b9b7ad5c889f778",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\f6\\f6e960af1aab783eb7c3285660860c636f99a5148bb2f9e60b9b7ad5c889f778"
+    },
+    "assets/preview/index.html": {
+      "hash": "c29c04d200327664eaa062ba5984f06664c87faac23bad684584d229c74d09a4",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\c2\\c29c04d200327664eaa062ba5984f06664c87faac23bad684584d229c74d09a4"
+    },
+    "assets/preview/styles.css": {
+      "hash": "4e0b31a3271a17760efa38c41a99d3e8c7c4a0ce6b939a2a7bcc4b90e74b6c45",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\4e\\4e0b31a3271a17760efa38c41a99d3e8c7c4a0ce6b939a2a7bcc4b90e74b6c45"
+    },
+    "assets/sfx/casino/card-slide-1.ogg": {
+      "hash": "006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\00\\006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690"
+    },
+    "assets/sfx/impact/impactBell_heavy_003.ogg": {
+      "hash": "5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\55\\5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514"
+    },
+    "assets/sfx/impact/impactPunch_heavy_001.ogg": {
+      "hash": "f92f5cb6ba4ff2766497292ffd90865654317eeca976f5652e0708dbdcdc0dd9",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\f9\\f92f5cb6ba4ff2766497292ffd90865654317eeca976f5652e0708dbdcdc0dd9"
+    },
+    "assets/sfx/impact/impactSoft_medium_001.ogg": {
+      "hash": "7642a4fd43e547afe4f7adfadb3dabb681c0ff512f52c1674bae30a726841faf",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\76\\7642a4fd43e547afe4f7adfadb3dabb681c0ff512f52c1674bae30a726841faf"
+    },
+    "assets/sfx/interface/click_003.ogg": {
+      "hash": "2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\2f\\2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292"
+    },
+    "assets/sfx/interface/glitch_002.ogg": {
+      "hash": "1da06a2e63ce131f5e0316ca27c75fc0d672db7a8f9b986c70693f2bd992eabc",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\1d\\1da06a2e63ce131f5e0316ca27c75fc0d672db7a8f9b986c70693f2bd992eabc"
+    },
+    "assets/style.css": {
+      "hash": "252d5fa9588519a173783256ffb5dc3e7c2291f89a4e5339dcc8224262a1df92",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\25\\252d5fa9588519a173783256ffb5dc3e7c2291f89a4e5339dcc8224262a1df92"
+    },
+    "assets/timeline.js": {
+      "hash": "2a1d26bbc3b5c964c66986446ed253feaea94791cd13450efd960c42ced80115",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\2a\\2a1d26bbc3b5c964c66986446ed253feaea94791cd13450efd960c42ced80115"
+    },
+    "index.html": {
+      "hash": "e0147f714435aa9fbf328567e923c1dd6864660c5a586e2c1667f8fb4d457309",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\e0\\e0147f714435aa9fbf328567e923c1dd6864660c5a586e2c1667f8fb4d457309"
+    },
+    "assets/music/custom-chords.wav": {
+      "hash": "04f2dbabfbab8e78ec88710c13416dcd2ae6def713b4da98980ad8aaec281bc4",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\04\\04f2dbabfbab8e78ec88710c13416dcd2ae6def713b4da98980ad8aaec281bc4"
+    },
+    "assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3": {
+      "hash": "5888d4bd2ba0119b87a94e502ae2cc401c08192945cc5e5c2f8e8a33aa47a0a1",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\58\\5888d4bd2ba0119b87a94e502ae2cc401c08192945cc5e5c2f8e8a33aa47a0a1"
+    },
+    "assets/screens/Screenshot_20261231_165131_Mavo.svg": {
+      "hash": "23652651255cdadf08875b5053313058f7077294928b19184cdba825b3e70ace",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\23\\23652651255cdadf08875b5053313058f7077294928b19184cdba825b3e70ace"
+    },
+    "assets/screens/Screenshot_20261231_165134_Mavo.svg": {
+      "hash": "086b0f0affaf7914d651102563a39f348e539ce147861f5e40ddd7fb0372c16e",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\08\\086b0f0affaf7914d651102563a39f348e539ce147861f5e40ddd7fb0372c16e"
+    },
+    "assets/screens/Screenshot_20261231_165137_Mavo.svg": {
+      "hash": "aa53dda54e5fd342daab99b5cdcdebed0fa274b647d2e05171d6f831a1e692ff",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\aa\\aa53dda54e5fd342daab99b5cdcdebed0fa274b647d2e05171d6f831a1e692ff"
+    },
+    "assets/screens/Screenshot_20261231_165148_Mavo.svg": {
+      "hash": "e71ebdd32a21e08245b6a45e0070ff1df4c2c57e05e9a64c1391db6741a2e8a6",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\e7\\e71ebdd32a21e08245b6a45e0070ff1df4c2c57e05e9a64c1391db6741a2e8a6"
+    },
+    "assets/screens/Screenshot_20261231_165153_Mavo.svg": {
+      "hash": "6fd381180a1907fe8673ea821f8889116fa6924d49f5b90266e78e7c493548e1",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\6f\\6fd381180a1907fe8673ea821f8889116fa6924d49f5b90266e78e7c493548e1"
+    },
+    "assets/screens/Screenshot_20261231_165156_Mavo.svg": {
+      "hash": "f3d579a7be5b4cbbb56b5ee60dac4264643779b61a3e41d7c6e538c3d4e8c58f",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\f3\\f3d579a7be5b4cbbb56b5ee60dac4264643779b61a3e41d7c6e538c3d4e8c58f"
+    },
+    "assets/screens/Screenshot_20261231_165208_Mavo.svg": {
+      "hash": "28518084ca134de1a89442ed4ff4406d185b9092cfef2f70c4b39a4ac58cc027",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\28\\28518084ca134de1a89442ed4ff4406d185b9092cfef2f70c4b39a4ac58cc027"
+    },
+    "assets/screens/Screenshot_20261231_165227_Mavo.svg": {
+      "hash": "283bf460f61907747e0a82f4e3852be01b61587d3be18cf9abd48309dffd884b",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\28\\283bf460f61907747e0a82f4e3852be01b61587d3be18cf9abd48309dffd884b"
+    },
+    "assets/screens/Screenshot_20261231_165232_Mavo.svg": {
+      "hash": "f7a4cd05b16f4880a4323baf46c0fe9dbe0dc89dd97c4872440795d08033ad15",
+      "content": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\f7\\f7a4cd05b16f4880a4323baf46c0fe9dbe0dc89dd97c4872440795d08033ad15"
+    }
+  },
+  "revisions": {
+    "9cd9a23c-ca47-4827-8e70-1b98bcda8d75": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1798728513910,
+      "endedAt": 1798728514095,
+      "files": {
+        "assets/style.css": {
+          "before": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\44\\44843cfe313805938663982c6e296ca5fa81ec0cce2c2572f3db4634b4892c27",
+          "after": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\25\\252d5fa9588519a173783256ffb5dc3e7c2291f89a4e5339dcc8224262a1df92"
+        },
+        "index.html": {
+          "before": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\1a\\1a7a4e2a79f10157f0255572bbe8cda64c5c6fbfd652c1041332c12c0eb14b2f",
+          "after": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\e0\\e0147f714435aa9fbf328567e923c1dd6864660c5a586e2c1667f8fb4d457309"
+        },
+        "landscape.html": {
+          "before": "C:\\Users\\SOURISH DUTTA\\.cache\\hyperframes\\history\\280457bd-18ba-4134-a5fe-d92edf28c161\\blobs\\dc\\dc875055058e98cc94207f1d19a1f2fb7d7ea3521f3b2e50742e0dced85e6bd1",
+          "after": null
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "9cd9a23c-ca47-4827-8e70-1b98bcda8d75",
+      "id": "2608fe9a-f9bd-4bf2-8303-9a5e5a3b34b4"
+    },
+    "revisions": {
+      "9cd9a23c-ca47-4827-8e70-1b98bcda8d75": [
+        {
+          "id": "2608fe9a-f9bd-4bf2-8303-9a5e5a3b34b4",
+          "scope": "project",
+          "report": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\2608fe9a-f9bd-4bf2-8303-9a5e5a3b34b4.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798728586736,
+          "contentHash": "722e020cb7773848cee9d298681a1a813366428ceddce986a8f44fc862213567",
+          "revision": "9cd9a23c-ca47-4827-8e70-1b98bcda8d75",
+          "inputFingerprint": "467aff28323191ec8852d7e93c7852a5f288ac0a92de00052c32cfb263dea658",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "3a6e53c8-d755-40dd-b39e-e2ddea191953",
+        "scope": "project",
+        "report": "C:\\Users\\SOURISH DUTTA\\AndroidStudioProjects\\Mavo\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\3a6e53c8-d755-40dd-b39e-e2ddea191953.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "faces": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1798728371894,
+        "contentHash": "aa3b2ad5b46e96570e91d5c264985b48fe099082e494fd8e644c6fc19ce9f4f4",
+        "revision": null,
+        "inputFingerprint": "812707551d1e9fa25244b55e2f50d37fa2c517def8f9c9de464640e3faffa081",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  }
+}

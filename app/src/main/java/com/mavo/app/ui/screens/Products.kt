@@ -46,17 +46,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -65,7 +63,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,11 +86,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.HsnLookup
 import com.mavo.app.data.HsnResult
 import com.mavo.app.data.Product
+import com.mavo.app.data.SacLookup
 import com.mavo.app.data.Utils
 import com.mavo.app.data.filterDecimalInput
+import com.mavo.app.data.isServicesBusiness
+import com.mavo.app.data.isValidCodeDigits
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
@@ -109,10 +110,10 @@ import com.mavo.app.ui.PrimaryButton
 import com.mavo.app.ui.ProductDeleteSheet
 import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
-import com.mavo.app.ui.SecondaryButton
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
 import com.mavo.app.ui.UniversalSelectionIndicator
@@ -130,16 +131,11 @@ import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
-/**
- * Dispatcher router for ProductsScreen.
- * Delegates to [ProductsScreenContent] with `isTablet` based on device window size.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductsScreen(
@@ -186,7 +182,7 @@ private data class ProductEditorState(
     val unit: String = "",
     val saleRate: String = "",
     val purchaseRate: String = "",
-    val gstRate: String = "18",
+    val gstRate: String = "",
     val openingStock: String = "0",
     val currentStock: String = "0",
     val lowStockThreshold: String = "5",
@@ -197,11 +193,15 @@ private data class ProductEditorState(
     val batchNumber: String = "",
     val expiryEnabled: Boolean = false,
     val expiryDate: String = "",
-    val serialEnabled: Boolean = false
+    val serialEnabled: Boolean = false,
+    val godownId: String = ""
 )
 
-private val KNOWN_GST_SLABS =
-    setOf(0.0, 0.1, 0.25, 1.0, 1.5, 3.0, 5.0, 6.0, 7.5, 12.0, 14.0, 18.0, 28.0)
+// GST 2.0 (56th Council, w.e.f. 22 Sep 2025): 0/5/18/40, plus 1.5/3 for
+// precious metals. Legacy rates stay accepted on save so pre-2025 products
+// can still be edited without a forced change.
+private val KNOWN_GST_SLABS = setOf(0.0, 1.5, 3.0, 5.0, 18.0, 40.0)
+private val LEGACY_GST_SLABS = setOf(0.1, 0.25, 1.0, 6.0, 7.5, 12.0, 14.0, 28.0)
 
 private fun formatEditableNumber(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString()
@@ -209,21 +209,12 @@ private fun formatEditableNumber(value: Double): String =
 
 private data class ProductNameSuggestion(val unit: String, val hsn: String)
 
-// Keyword -> default Unit/HSN for common Indian products, incl. romanised
-// regional names (chal/chawal/rice, atta, cheeni, tel...). Specific items
-// come first; fuzzy tiers below catch misspellings (basmeti, bsmt...).
-// Only Unit + HSN are ever suggested — never prices, tax, or stock.
 private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>> = listOf(
     listOf("basmati") to ProductNameSuggestion("KG", "1006"),
-    // Rice: EN rice; HI/UR chawal; BN chaal/chal; MR tandul; TA arisi;
-    // TE biyyam; ML ari; KN akki; GU chokha; PA chawal; OR chaula; AS chaul/saul
     listOf(
         "rice", "chawal", "chaawal", "chaval", "chaul", "chaal", "chal", "charl", "chala",
         "arisi", "biyyam", "tandul", "tandula", "akki", "chokha", "chaula", "saul", "ari"
     ) to ProductNameSuggestion("KG", "1006"),
-    // Wheat/atta: HI gehu/gehun/atta; BN gom; MR gahu/peeth; TA godhumai/maavu;
-    // TE godhuma/pindi; ML godhumpu/maavu; KN godhi/hittu; GU ghaun/lot;
-    // PA kanaka; OR gaham; AS gom
     listOf(
         "atta", "aata", "wheat", "gehu", "gehun", "gom", "gahu", "godhumai", "godhuma", "godhumpu",
         "godhi", "ghaun", "kanaka", "gaham", "maavu", "pindi", "hittu", "peeth", "lot"
@@ -231,11 +222,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     listOf("maida", "flour") to ProductNameSuggestion("KG", "1101"),
     listOf("besan", "senagapindi") to ProductNameSuggestion("KG", "1106"),
     listOf("suji", "sooji", "rava", "rave", "semolina") to ProductNameSuggestion("KG", "1103"),
-    // Poha: HI/MR poha; TA/ML aval; TE atukulu; KN avalakki; GU pauva;
-    // BN/PA chira; OR chuda; AS sira
     listOf("poha", "aval", "atukulu", "avalakki", "pauva", "chira", "chuda", "sira") to
             ProductNameSuggestion("KG", "1104"),
-    // Maize: HI makka/bhutta; TA/ML cholam; TE makkajonna; GU makai; PA makki
     listOf(
         "maize",
         "corn",
@@ -249,17 +237,12 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     ) to
             ProductNameSuggestion("KG", "1005"),
     listOf("ragi", "nachni", "kezhvaragu", "ragulu") to ProductNameSuggestion("KG", "1007"),
-    // Bajra: HI bajra; MR bajri; TA kambu; TE sajjalu; KN sajje; GU bajro/bajri
     listOf("bajra", "bajri", "bajro", "kambu", "sajjalu", "sajje") to
             ProductNameSuggestion("KG", "1008"),
-    // Sugar: HI shakkar/cheeni; BN/AS sini/chini; MR sakhar; TA seeni/sarkarai;
-    // TE chakkera; ML panchasara; KN sakkare; GU khand/sakar; PA chini
     listOf(
         "sugar", "cheeni", "chini", "sakkar", "shakkar", "sarkarai", "sakhar", "seeni",
         "chakkera", "panchasara", "sakkare", "khand", "sakar", "sini"
     ) to ProductNameSuggestion("KG", "1701"),
-    // Jaggery: HI gud; BN/AS gur; MR gul; TA vellam; TE bellam; ML sharkara;
-    // KN bella; GU gol; OR guda
     listOf(
         "jaggery",
         "gur",
@@ -273,8 +256,6 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "guda"
     ) to
             ProductNameSuggestion("KG", "1701"),
-    // Salt: HI namak/noon; BN lobon; MR meeth; TA/TE/ML/KN uppu;
-    // GU meethu; PA loon; OR luna; AS nimokh
     listOf(
         "salt",
         "namak",
@@ -290,7 +271,6 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "nimokh"
     ) to
             ProductNameSuggestion("KG", "2501"),
-    // Dal: HI/BN dal; TA paruppu; TE pappu; ML parippu; KN bele; OR dali; AS dail
     listOf(
         "dal",
         "daal",
@@ -305,60 +285,39 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "dail"
     ) to
             ProductNameSuggestion("KG", "0713"),
-    // Turmeric: HI haldi; BN holud; MR halad; TA/ML manjal; TE pasupu;
-    // KN arishina; GU haldar; OR haladi; AS halodhi
     listOf(
         "turmeric", "haldi", "manjal", "holud", "halad", "pasupu", "arishina", "haldar",
         "haladi", "halodhi"
     ) to ProductNameSuggestion("KG", "0910"),
-    // Chilli: HI/MR mirchi; BN lonka; TA milagai/molagai; TE karam;
-    // ML mulaku; KN menasinkai; GU marcha; AS jola
     listOf(
         "chilli", "chili", "mirchi", "molagai", "milagai", "lonka", "lanka", "karam",
         "mulaku", "menasinkai", "marcha", "jola"
     ) to ProductNameSuggestion("KG", "0904"),
-    // Black pepper: HI kali mirch; BN golmorich; MR mire; TA milagu;
-    // TE miriyalu; ML kurumulaku; KN menasu; GU mari; OR golamoricha; AS jaluk
     listOf(
         "pepper", "milagu", "miriyalu", "golmorich", "mire", "kurumulaku", "menasu", "mari",
         "golamoricha", "jaluk"
     ) to ProductNameSuggestion("KG", "0904"),
-    // Tea: HI chai; BN cha/chaa; MR/KN chaha; TA teaneer; ML/OR/GU/PA cha; UR chaye
     listOf("tea", "chai", "chaye", "chaha", "cha", "chaa", "teaneer", "tey") to
             ProductNameSuggestion("KG", "0902"),
-    // Coffee: TA/TE/ML/KN kaapi; BN kopi
     listOf("coffee", "kaapi", "kaphi", "kopi") to ProductNameSuggestion("KG", "0901"),
-    // Milk: HI doodh; BN dudh; TA paal; TE/ML paalu; KN haalu; OR khira; AS gakhir
     listOf("milk", "doodh", "dudh", "paal", "paalu", "dudhu", "haalu", "khira", "gakhir") to
             ProductNameSuggestion("LTR", "0401"),
-    // Curd: HI/MR/GU/PA/OR dahi; BN/AS doi; TA/ML thayir; TE perugu; KN mosaru
     listOf("curd", "yogurt", "dahi", "thayir", "mosaru", "doi", "perugu") to
             ProductNameSuggestion("KG", "0403"),
-    // Ghee: HI ghi; MR tup; TA/ML nei/neyy; TE neyyi; KN tuppa; OR ghia
     listOf("ghee", "ghi", "nei", "neyy", "neii", "neyyi", "tup", "tuppa", "ghia") to
             ProductNameSuggestion("LTR", "0405"),
     listOf("paneer", "panir") to ProductNameSuggestion("KG", "0406"),
     listOf("sunflower", "surajmukhi") to ProductNameSuggestion("LTR", "1512"),
-    // Mustard: HI sarso; BN sorisha; TA kadugu; TE avalu; ML kaduku;
-    // KN sasive; GU rai; OR soru... (sorisha shared)
     listOf("mustard", "sorisha", "sarso", "sarson", "kadugu", "avalu", "kaduku", "sasive", "rai") to
             ProductNameSuggestion("LTR", "1514"),
-    // Oil: HI/BN/MR/GU/PA/AS tel; TA ennai; TE nune; ML enna; KN enne; OR tela
-    listOf("oil", "tel", "ennay", "ennai", "tailam", "nune", "enna", "enne", "tela") to
-            ProductNameSuggestion("LTR", "1512"),
-    // Groundnut: HI moongphali; BN chinabadam; MR shengdana; TA verkadalai;
-    // TE verusenaga/palli; KN kadale; GU magphali/singdana
     listOf(
         "groundnut", "peanut", "moongphali", "nelakadalai", "nilakkadalai", "nilakadalai",
         "chinabadam", "shengdana", "verkadalai", "verusenaga", "palli", "kadale", "magphali",
         "singdana"
     ) to ProductNameSuggestion("KG", "1202"),
-    // Cashew: HI/MR kaju; BN kajubadam; TA mundhiri; TE jeedipappu; ML kashuvandi
     listOf("cashew", "kaju", "kajubadam", "mundhiri", "jeedipappu", "kashuvandi") to
             ProductNameSuggestion("KG", "0801"),
     listOf("almond", "badam", "badami") to ProductNameSuggestion("KG", "0802"),
-    // Potato: HI/BN/PA/OR/AS alu/aalu; MR batata; TA urulai; TE bangaladumpa;
-    // ML urulakizhangu; GU bataka
     listOf(
         "potato",
         "aloo",
@@ -370,17 +329,12 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "bangaladumpa",
         "urulakizhangu"
     ) to ProductNameSuggestion("KG", "0701"),
-    // Onion: HI pyaz; BN peaj/piyaj; MR kanda; TA vengayam; TE ullipaya;
-    // ML savala; KN eerulli; GU dungli; OR piaja
     listOf(
         "onion", "pyaz", "peaj", "piyaj", "piaja", "vengayam", "kanda", "ullipaya", "savala",
         "eerulli", "dungli"
     ) to ProductNameSuggestion("KG", "0703"),
-    // Tomato: HI/MR/GU tamatar; TA/ML thakkali; TE/OR tamata; BN tometo; AS bilahi
     listOf("tomato", "tometo", "tamatar", "thakkali", "tamata", "bilahi") to
             ProductNameSuggestion("KG", "0702"),
-    // Banana: HI/GU/PA kela; BN kola; MR kele; TA vaazhai; TE arati;
-    // ML vaazha/pazham; KN bale; OR kadali
     listOf(
         "banana",
         "kela",
@@ -395,14 +349,9 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "kadali"
     ) to
             ProductNameSuggestion("DOZ", "0803"),
-    // Apple: HI/PA seb; BN/AS apel; GU safarjan
     listOf("apple", "apel", "seb", "safarjan") to ProductNameSuggestion("KG", "0808"),
-    // Mango: HI/BN/AS aam; MR aamba; TA/ML maampazham/mambazham; TE mamidi;
-    // GU keri; PA/OR amba
     listOf("mango", "aam", "aamba", "amba", "mamidi", "maampazham", "mambazham", "keri") to
             ProductNameSuggestion("KG", "0804"),
-    // Egg: HI/PA/OR anda; BN/AS dim/koni; MR ande; TA muttai; TE gudlu;
-    // ML mutta; KN motte; GU inda
     listOf(
         "egg",
         "eggs",
@@ -417,12 +366,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "koni"
     ) to
             ProductNameSuggestion("PCS", "0407"),
-    // Chicken: HI/BN/GU/PA murgi; MR kombdi; TA/ML kozhi; TE kodi; KN koli;
-    // OR kukuda; AS kukura
     listOf("chicken", "murgi", "kozhi", "kombdi", "kodi", "koli", "kukuda", "kukura") to
             ProductNameSuggestion("KG", "0207"),
-    // Fish: BN mach; MR maasa; TA/ML meen; TE chepa; KN meenu; GU maachli;
-    // PA machli; OR macha; AS maas
     listOf(
         "fish",
         "mach",
@@ -437,11 +382,8 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
         "maachli"
     ) to
             ProductNameSuggestion("KG", "0302"),
-    // Honey: HI shahad; BN modhu; MR madha; TA/ML then; TE tene; KN jenu
     listOf("honey", "shahad", "madhu", "madha", "then", "tene", "jenu") to
             ProductNameSuggestion("KG", "0409"),
-    // Soap: HI/PA/ML sabun; BN/AS saban/sabon; MR saban; TA saippu;
-    // TE/KN sabbu; GU sabu; OR sabuna
     listOf("soap", "sabun", "saban", "sabon", "sabuna", "sabu", "sabbu", "saippu") to
             ProductNameSuggestion("PCS", "3401"),
     listOf("detergent", "surf", "wheel", "tide", "ariel") to ProductNameSuggestion("KG", "3402"),
@@ -454,9 +396,7 @@ private val PRODUCT_SUGGESTIONS: List<Pair<List<String>, ProductNameSuggestion>>
     listOf("bread", "bun", "pav") to ProductNameSuggestion("PCS", "1905"),
     listOf("chocolate", "choco") to ProductNameSuggestion("PCS", "1806"),
     listOf("cement") to ProductNameSuggestion("BAG", "2523"),
-    // Notebook: BN/AS khata/bahi; MR vahi
-    listOf("notebook", "register", "khata", "bahi", "vahi") to ProductNameSuggestion("PCS", "4802"),
-    // Pen: HI/TE/PA kalam; BN/AS kolom; OR kalama; TA pena
+    listOf("notebook", "register", "khata", "bahi", "vahi") to ProductNameSuggestion("PCS", "4820"),
     listOf("pen", "ballpen", "kalam", "kolom", "kalama", "pena") to ProductNameSuggestion(
         "PCS",
         "9608"
@@ -494,8 +434,6 @@ private fun levenshtein(a: String, b: String): Int {
     return previous[b.length]
 }
 
-/** Lower tier = better match; null = no match. Tiers: exact, prefix,
- *  same consonant skeleton, edit distance 1, keyword skeleton inside token. */
 private fun keywordMatchTier(token: String, keyword: String): Int? {
     if (token == keyword) return 0
     if (token.length >= 3 && kotlin.math.abs(token.length - keyword.length) <= 2 &&
@@ -506,9 +444,6 @@ private fun keywordMatchTier(token: String, keyword: String): Int? {
     val tokenSkeleton = consonantSkeleton(token)
     val keywordSkeleton = consonantSkeleton(keyword)
     if (tokenSkeleton.length >= 2 && tokenSkeleton == keywordSkeleton) return 2
-    // Edit-distance 1 on the raw word (short words included, e.g.
-    // char->chal), or on skeletons only when both are long enough that a
-    // 1-edit collision is unlikely (label vs lobon must not match).
     if ((token.length >= 4 && levenshtein(token, keyword) <= 1) ||
         (keywordSkeleton.length >= 4 && tokenSkeleton.length >= 4 &&
                 levenshtein(tokenSkeleton, keywordSkeleton) <= 1)
@@ -528,7 +463,6 @@ private fun suggestProductDefaults(rawName: String): ProductNameSuggestion? {
         .split(Regex("[^a-z0-9]+"))
         .filter { it.length >= 2 }
     if (tokens.isEmpty()) return null
-    // Also try the whole name squashed together ("bwas mti" -> "bwasmti").
     val candidates = tokens + tokens.joinToString("")
     var bestTier = Int.MAX_VALUE
     var best: ProductNameSuggestion? = null
@@ -567,16 +501,13 @@ private fun Product.toEditorState() = ProductEditorState(
     batchNumber = batchNumber,
     expiryEnabled = expiryEnabled,
     expiryDate = expiryDate,
-    serialEnabled = serialEnabled
+    serialEnabled = serialEnabled,
+    godownId = godownId
 )
 
 fun Product.isLowStockAlertTriggered(): Boolean =
     enableStockAlert && currentStock <= lowStockThreshold
 
-/**
- * Unified Android screen view for Products (phone and tablet).
- * Adapts grid layout, touch target sizes, and type scale based on [isTablet].
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductsScreenContent(
@@ -593,8 +524,12 @@ fun ProductsScreenContent(
     val isLandscapeWindow = productsConfig.screenWidthDp > productsConfig.screenHeightDp
     val useTwoColGrid = isTablet && isLandscapeWindow
 
-    val productsReadState by viewModel.productsUiState.collectAsState()
+    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
     val products = productsReadState.valueOrEmpty()
+    val itemProfile by viewModel.profile.collectAsStateWithLifecycle()
+    val isServiceItem = itemProfile.isServicesBusiness()
+    val itemLabel = if (isServiceItem) "Service" else "Product"
+    val itemsLabel = if (isServiceItem) "Services" else "Products"
     var searchQuery by remember { mutableStateOf("") }
     val productsListState = rememberLazyListState()
     val productsGridState = rememberLazyGridState()
@@ -604,7 +539,7 @@ fun ProductsScreenContent(
     var hasSavedScroll by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf<ProductSheetMode?>(null) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
-    val openCreateProduct by viewModel.openCreateProduct.collectAsState()
+    val openCreateProduct by viewModel.openCreateProduct.collectAsStateWithLifecycle()
     LaunchedEffect(openCreateProduct) {
         if (openCreateProduct) {
             sheetMode = ProductSheetMode.ADD
@@ -622,6 +557,7 @@ fun ProductsScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var deleteConfirmProductIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val normalizedQuery = remember(searchQuery) { searchQuery.trim().lowercase(Locale.US) }
     val filteredProducts = remember(products, normalizedQuery) {
@@ -632,8 +568,6 @@ fun ProductsScreenContent(
         }
     }
 
-    // Restore the pre-search scroll place when the query is cleared, so
-    // closing search leaves the user where they were in the list/grid.
     LaunchedEffect(searchQuery) {
         if (searchQuery.isEmpty() && hasSavedScroll && filteredProducts.isNotEmpty()) {
             hasSavedScroll = false
@@ -648,8 +582,8 @@ fun ProductsScreenContent(
         }
     }
 
-    val lowStockCount = remember(products) {
-        products.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
+    val lowStockCount = remember(products, isServiceItem) {
+        if (isServiceItem) 0 else products.count { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
     }
 
     BackHandler(enabled = sheetMode != null) {
@@ -661,8 +595,6 @@ fun ProductsScreenContent(
     }
 
     if (sheetMode != null) {
-        // Layer 1: New Product grows out of the tapped create FAB/button
-        // (edit mode opens from a row tap, so it keeps the plain screen).
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -718,7 +650,7 @@ fun ProductsScreenContent(
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
-                        text = if (isTablet) "Manage Products" else "Products",
+                        text = if (isTablet) "Manage $itemsLabel" else itemsLabel,
                         fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary
@@ -730,7 +662,7 @@ fun ProductsScreenContent(
                                 editingProductId = null
                                 sheetMode = ProductSheetMode.ADD
                             },
-                            contentDescription = "Add Product",
+                            contentDescription = "Add $itemLabel",
                             testTag = "add_product_fab"
                         )
                     }
@@ -738,15 +670,12 @@ fun ProductsScreenContent(
             }
         },
         floatingActionButton = {
-            // Same lime squircle create button as Vouchers/Parties (shell
-            // FAB metrics); landscape uses the header-line button instead.
             if (!isLandscapeWindow) {
                 val fabInteractionSource =
                     remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(if (isTablet) 76.dp else 56.dp)
-                        // Layer 1: this FAB is the morph origin for New Product.
                         .captureMorphOrigin { MorphOrigins.createFab = it }
                         .premiumFabEntrance()
                         .pressScale(interactionSource = fabInteractionSource)
@@ -766,7 +695,7 @@ fun ProductsScreenContent(
                 ) {
                     Icon(
                         AppIcons.Add,
-                        contentDescription = "Add Product",
+                        contentDescription = "Add $itemLabel",
                         tint = BrandColors.aubergineInk,
                         modifier = Modifier.size(if (isTablet) 36.dp else 26.dp)
                     )
@@ -774,8 +703,6 @@ fun ProductsScreenContent(
             }
         },
         bottomBar = {
-            // Samsung-style bottom search bar: thumb-reachable, rides above
-            // the keyboard, same field on phone and tablet.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -799,7 +726,7 @@ fun ProductsScreenContent(
                         }
                         searchQuery = newQuery
                     },
-                    placeholder = "Search products",
+                    placeholder = "Search $itemsLabel",
                     shape = RoundedCornerShape(32.dp),
                     trailingIcon = if (searchQuery.isNotEmpty()) {
                         {
@@ -873,7 +800,7 @@ fun ProductsScreenContent(
                 } else if (filteredProducts.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            "No products configured yet.",
+                            "No $itemsLabel configured yet.",
                             color = AppColors.textSecondary,
                             fontSize = 13.sp
                         )
@@ -921,6 +848,7 @@ fun ProductsScreenContent(
                                         isSelected = selectionController.isSelected(product.id),
                                         selectionActive = selectionController.isSelectionActive,
                                         isTablet = true,
+                                        isServiceItem = isServiceItem,
                                         onOpenDetail = {
                                             if (selectionController.isSelectionActive) {
                                                 selectionController.toggleSelection(product.id)
@@ -963,12 +891,13 @@ fun ProductsScreenContent(
                             )
                         ) {
                             items(items = filteredProducts, key = { it.id }) { product ->
-                                Box(modifier = Modifier.animateItem()) {
+                                Box {
                                     ProductRow(
                                         product = product,
                                         isSelected = selectionController.isSelected(product.id),
                                         selectionActive = selectionController.isSelectionActive,
                                         isTablet = isTablet,
+                                        isServiceItem = isServiceItem,
                                         onOpenDetail = {
                                             if (selectionController.isSelectionActive) {
                                                 selectionController.toggleSelection(product.id)
@@ -996,23 +925,29 @@ fun ProductsScreenContent(
                 title = { Text(product.name, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("HSN: ${product.hsnCode.ifBlank { "N/A" }}")
-                        Text("Unit: ${product.unit}")
-                        Text("Sale Rate: ${Utils.formatIndianCurrency(product.saleRate)}")
-                        Text("Purchase Rate: ${Utils.formatIndianCurrency(product.purchaseRate)}")
-                        Text("GST: ${product.gstRate}%")
-                        Text("Opening Stock: ${product.openingStock}")
-                        Text("Current Stock: ${product.currentStock}")
-                        if (product.enableStockAlert) {
-                            Text("Low stock alert below ${product.lowStockThreshold}")
+                        if (isServiceItem) {
+                            Text("SAC: ${product.hsnCode.ifBlank { "N/A" }}")
+                            Text("Sale Rate: ${Utils.formatIndianCurrency(product.saleRate)}")
+                            Text("GST: ${product.gstRate}%")
                         } else {
-                            Text("Low stock alert disabled")
-                        }
-                        if (product.barcodeValue.isNotBlank()) {
-                            Text("Barcode: ${product.barcodeValue}")
-                        }
-                        if (product.secondaryUnit.isNotBlank()) {
-                            Text("Secondary Unit: ${product.secondaryUnit} (${product.conversionFactor} ${product.unit})")
+                            Text("HSN: ${product.hsnCode.ifBlank { "N/A" }}")
+                            Text("Unit: ${product.unit}")
+                            Text("Sale Rate: ${Utils.formatIndianCurrency(product.saleRate)}")
+                            Text("Purchase Rate: ${Utils.formatIndianCurrency(product.purchaseRate)}")
+                            Text("GST: ${product.gstRate}%")
+                            Text("Opening Stock: ${product.openingStock}")
+                            Text("Current Stock: ${product.currentStock}")
+                            if (product.enableStockAlert) {
+                                Text("Low stock alert below ${product.lowStockThreshold}")
+                            } else {
+                                Text("Low stock alert disabled")
+                            }
+                            if (product.barcodeValue.isNotBlank()) {
+                                Text("Barcode: ${product.barcodeValue}")
+                            }
+                            if (product.secondaryUnit.isNotBlank()) {
+                                Text("Secondary Unit: ${product.secondaryUnit} (${product.conversionFactor} ${product.unit})")
+                            }
                         }
                     }
                 },
@@ -1056,14 +991,46 @@ fun ProductsScreenContent(
                 stockUnits = selectedProducts.sumOf { it.currentStock },
                 stockValue = selectedProducts.sumOf { it.currentStock * it.purchaseRate },
                 onConfirm = {
-                    deleteConfirmProductIds.forEach { id -> viewModel.deleteProduct(id) }
+                    val idsToDelete = deleteConfirmProductIds
                     selectionController.exitSelection()
                     deleteConfirmProductIds = emptyList()
                     coroutineScope.launch {
-                        snackbarHostState.showSnackbar(if (deleteCount == 1) "Product deleted." else "$deleteCount products deleted.")
+                        var failures = 0
+                        var firstError: String? = null
+                        if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+                        var doneCount = 0
+                        idsToDelete.forEach { id ->
+                            viewModel.deleteProductAndAwait(id).onFailure { error ->
+                                failures++
+                                if (firstError == null) firstError = error.message
+                            }
+                            doneCount++
+                            if (deleteCount > 1) bulkDeleteProgress = doneCount to deleteCount
+                        }
+                        bulkDeleteProgress = null
+                        snackbarHostState.showSnackbar(
+                            when {
+                                failures == 0 && deleteCount == 1 -> "Product deleted."
+                                failures == 0 -> "$deleteCount products deleted."
+                                else -> "Could not delete $failures product(s)" +
+                                        (firstError?.let { ": $it" } ?: "")
+                            },
+                            duration = if (failures > 0) SnackbarDuration.Long else SnackbarDuration.Short
+                        )
                     }
                 },
                 onDismiss = { deleteConfirmProductIds = emptyList() }
+            )
+        }
+    }
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting products…",
+                processed = done,
+                total = total,
+                title = "Deleting products"
             )
         }
     }
@@ -1076,6 +1043,7 @@ private fun ProductRow(
     isSelected: Boolean,
     selectionActive: Boolean,
     isTablet: Boolean,
+    isServiceItem: Boolean = false,
     modifier: Modifier = Modifier,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit,
@@ -1103,7 +1071,8 @@ private fun ProductRow(
             .premiumCombinedClickable(
                 onClick = onOpenDetail,
                 onLongClick = onLongPress,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                animatePress = false
             ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -1136,25 +1105,31 @@ private fun ProductRow(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "HSN: ${product.hsnCode.ifBlank { "N/A" }} | Unit: ${product.stockUnit.ifBlank { product.unit }}",
+                        text = if (isServiceItem) {
+                            "SAC: ${product.hsnCode.ifBlank { "N/A" }}"
+                        } else {
+                            "HSN: ${product.hsnCode.ifBlank { "N/A" }} | Unit: ${product.stockUnit.ifBlank { product.unit }}"
+                        },
                         fontSize = if (isTablet) 13.sp else 13.sp,
                         color = AppColors.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(statusColor, RoundedCornerShape(8.dp))
-                        )
-                        Text(
-                            text = "$statusText • $stock ${product.stockUnit.ifBlank { product.unit }}",
-                            fontSize = if (isTablet) 13.sp else 13.sp,
-                            color = AppColors.textSecondary
-                        )
+                    if (!isServiceItem) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(statusColor, RoundedCornerShape(8.dp))
+                            )
+                            Text(
+                                text = "$statusText • $stock ${product.stockUnit.ifBlank { product.unit }}",
+                                fontSize = if (isTablet) 13.sp else 13.sp,
+                                color = AppColors.textSecondary
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.width(16.dp))
@@ -1174,18 +1149,20 @@ private fun ProductRow(
                             fontSize = if (isTablet) 16.sp else 13.sp,
                             color = AppColors.textPrimary
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Purchase",
-                            fontSize = 10.sp,
-                            color = AppColors.textTertiary
-                        )
-                        Text(
-                            text = Utils.formatIndianCurrency(product.purchaseRate),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (isTablet) 16.sp else 13.sp,
-                            color = AppColors.textPrimary
-                        )
+                        if (!isServiceItem) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Purchase",
+                                fontSize = 10.sp,
+                                color = AppColors.textTertiary
+                            )
+                            Text(
+                                text = Utils.formatIndianCurrency(product.purchaseRate),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isTablet) 16.sp else 13.sp,
+                                color = AppColors.textPrimary
+                            )
+                        }
                     }
                     IconButton(onClick = onEdit) {
                         Icon(
@@ -1211,51 +1188,50 @@ fun ProductEditorScreenContent(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    // Tax rate only applies to GST-registered businesses (GSTIN saved).
-    val productProfile by viewModel.profile.collectAsState()
+    val productProfile by viewModel.profile.collectAsStateWithLifecycle()
+    val godowns by viewModel.godowns.collectAsStateWithLifecycle()
+    var newGodownName by remember { mutableStateOf("") }
+    var newGodownMakeDefault by remember { mutableStateOf(false) }
+    var showAddGodownDialog by remember { mutableStateOf(false) }
+    val isServiceItem = productProfile.isServicesBusiness()
+    val itemLabel = if (isServiceItem) "Service" else "Product"
     val showGstField = productProfile?.gstin?.isNotBlank() == true
     var editorState by remember(existingProduct?.id) {
         mutableStateOf(existingProduct?.toEditorState() ?: ProductEditorState())
     }
-    // Last values we auto-filled from the name; a manually typed/differing
-    // Unit or HSN is never overwritten, and prices/tax/stock are untouched.
     var lastAutoUnit by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
     var lastAutoHsn by remember(existingProduct?.id) { mutableStateOf<String?>(null) }
 
     fun applyNameSuggestions(newName: String) {
         val suggestion = suggestProductDefaults(newName)
         val current = editorState
-        if (suggestion == null) {
-            // Name no longer matches anything (e.g. deleted): drop any
-            // values we auto-filled so unit/HSN don't outlive the name.
-            val clearedUnit = if (lastAutoUnit != null && current.unit == lastAutoUnit) {
+        val suggestedHsn = if (isServiceItem) {
+            SacLookup.search(newName).firstOrNull()?.hsnCode
+        } else {
+            suggestion?.hsn ?: HsnLookup.search(newName).firstOrNull()?.hsnCode
+        }
+        val newHsn = when {
+            suggestedHsn != null && (current.hsnCode.isBlank() || current.hsnCode == lastAutoHsn) -> suggestedHsn
+            suggestedHsn == null && current.hsnCode == lastAutoHsn -> ""
+            else -> current.hsnCode
+        }
+        if (newHsn != current.hsnCode) lastAutoHsn = newHsn.takeIf { it.isNotBlank() }
+        val clearedUnit =
+            if (suggestion == null && lastAutoUnit != null && current.unit == lastAutoUnit) {
                 lastAutoUnit = null
                 ""
             } else {
                 current.unit
             }
-            val clearedHsn = if (lastAutoHsn != null && current.hsnCode == lastAutoHsn) {
-                lastAutoHsn = null
-                ""
-            } else {
-                current.hsnCode
-            }
-            editorState = current.copy(name = newName, unit = clearedUnit, hsnCode = clearedHsn)
-            return
-        }
-        val newUnit = if (current.unit.isBlank() || current.unit == lastAutoUnit) {
-            suggestion.unit
-        } else {
-            current.unit
-        }
-        val newHsn = if (current.hsnCode.isBlank() || current.hsnCode == lastAutoHsn) {
-            suggestion.hsn
-        } else {
-            current.hsnCode
-        }
-        if (newUnit != current.unit) lastAutoUnit = newUnit
-        if (newHsn != current.hsnCode) lastAutoHsn = newHsn
-        editorState = current.copy(name = newName, unit = newUnit, hsnCode = newHsn)
+        val newUnit = if (suggestion != null &&
+            (current.unit.isBlank() || current.unit == lastAutoUnit)
+        ) suggestion.unit else clearedUnit
+        if (newUnit != current.unit) lastAutoUnit = newUnit.takeIf { it.isNotBlank() }
+        editorState = current.copy(
+            name = newName,
+            unit = newUnit,
+            hsnCode = newHsn
+        )
     }
     var showError by remember { mutableStateOf(false) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
@@ -1265,18 +1241,15 @@ fun ProductEditorScreenContent(
     val unitScrollable by remember {
         derivedStateOf { unitScrollState.maxValue > 0 }
     }
-    // Claim scroll the unit list itself cannot use (incl. overscroll at
-    // either end) so the page behind the card never moves while the user
-    // is scrolling inside the card; touches outside still scroll the page.
     val unitScrollBlocker = rememberBoundedListScrollBlocker(unitScrollState)
     var gstExpanded by remember { mutableStateOf(false) }
+    var godownExpanded by remember { mutableStateOf(false) }
     var showHsnDialog by remember { mutableStateOf(false) }
 
     val unitFocusRequester = remember { FocusRequester() }
     val gstFocusRequester = remember { FocusRequester() }
     var isCoreDetailsExpanded by remember { mutableStateOf(true) }
     var isAdditionalDetailsExpanded by remember { mutableStateOf(false) }
-    // Code -> full name, shown on the left/right of the unit picker card.
     val unitOptions = listOf(
         "PCS" to "Pieces",
         "KG" to "Kilograms",
@@ -1299,6 +1272,70 @@ fun ProductEditorScreenContent(
     val gstRates = KNOWN_GST_SLABS.sorted().map { formatEditableNumber(it) }
     val scrollState = rememberScrollState()
 
+    if (showAddGodownDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddGodownDialog = false },
+            containerColor = AppColors.cardBg,
+            title = { Text("Add godown / warehouse", color = AppColors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MavoTextField(
+                        value = newGodownName,
+                        onValueChange = { newGodownName = it },
+                        label = "Godown name",
+                        placeholder = if (godowns.isEmpty()) "Main Godown" else "e.g. Warehouse 2"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { newGodownMakeDefault = !newGodownMakeDefault }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = newGodownMakeDefault,
+                            onCheckedChange = { newGodownMakeDefault = it }
+                        )
+                        Text(
+                            "Make this the default godown / warehouse",
+                            fontSize = 13.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val name = newGodownName.trim().ifBlank { "Main Godown" }
+                        val godown = com.mavo.app.data.Godown(
+                            id = UUID.randomUUID().toString(),
+                            name = name,
+                            isDefault = newGodownMakeDefault || godowns.isEmpty()
+                        )
+                        viewModel.saveGodown(godown)
+                        editorState = editorState.copy(godownId = godown.id)
+                        newGodownName = ""
+                        newGodownMakeDefault = false
+                        showAddGodownDialog = false
+                        godownExpanded = true
+                    },
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.utilityBg,
+                        contentColor = ThemeColors.utilityContent
+                    )
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddGodownDialog = false }) {
+                    Text("Cancel", color = AppColors.textPrimary)
+                }
+            }
+        )
+    }
+
     if (showHsnDialog) {
         HsnSearchDialog(
             onDismiss = { showHsnDialog = false },
@@ -1306,15 +1343,24 @@ fun ProductEditorScreenContent(
                 editorState = editorState.copy(hsnCode = result.hsnCode)
                 showHsnDialog = false
             },
-            initialQuery = editorState.name
+            initialQuery = editorState.name,
+            isSac = isServiceItem
         )
     }
 
     val onSave: () -> Unit = save@{
         if (isSaving) return@save
         val saleRate = editorState.saleRate.trim().toDoubleOrNull()
-        val purchaseRate = editorState.purchaseRate.trim().toDoubleOrNull()
-        val gstRateParsed = editorState.gstRate.trim().toDoubleOrNull()
+        // Services have no purchase price or stock; stored as 0.
+        val purchaseRate =
+            if (isServiceItem) 0.0 else editorState.purchaseRate.trim().toDoubleOrNull()
+        // Tax button is products-only. Services keep any existing rate untouched.
+        // Non-GST businesses may leave tax blank (= 0); GST businesses must pick a slab.
+        val gstRateParsed = when {
+            isServiceItem -> existingProduct?.gstRate ?: 0.0
+            editorState.gstRate.isBlank() -> if (showGstField) null else 0.0
+            else -> editorState.gstRate.trim().toDoubleOrNull()
+        }
         val openingStockParsed =
             if (editorState.openingStock.isBlank()) 0.0 else editorState.openingStock.trim()
                 .toDoubleOrNull()
@@ -1334,32 +1380,42 @@ fun ProductEditorScreenContent(
 
         val errorMsg = when {
             editorState.name.isBlank() || saleRate == null || purchaseRate == null ->
-                "Product name, sale price and purchase price are required."
+                if (isServiceItem) "Service name and sale price are required."
+                else "Product name, sale price and purchase price are required."
 
             saleRate < 0.0 || purchaseRate < 0.0 ->
                 "Prices cannot be negative."
 
-            gstRateParsed == null || gstRateParsed !in KNOWN_GST_SLABS ->
+            editorState.hsnCode.isNotBlank() && !isValidCodeDigits(
+                editorState.hsnCode,
+                isServiceItem,
+                productProfile?.previousFyAggregateTurnover ?: 0.0
+            ) -> if (isServiceItem) "SAC code must be exactly 6 digits."
+            else if ((productProfile?.previousFyAggregateTurnover ?: 0.0) > 50_000_000.0)
+                "HSN code must be 6 or 8 digits when previous-year turnover exceeds ₹5 crore."
+            else "HSN code must be 4, 6 or 8 digits."
+
+            gstRateParsed == null || (gstRateParsed !in KNOWN_GST_SLABS && gstRateParsed !in LEGACY_GST_SLABS) ->
                 "Enter a valid GST slab (${
                     KNOWN_GST_SLABS.sorted().joinToString(", ") { formatEditableNumber(it) }
                 }%)."
 
-            openingStockParsed == null || openingStockParsed < 0.0 ->
+            !isServiceItem && (openingStockParsed == null || openingStockParsed < 0.0) ->
                 "Opening stock must be a valid non-negative number."
 
-            currentStockParsed == null || currentStockParsed < 0.0 ->
+            !isServiceItem && (currentStockParsed == null || currentStockParsed < 0.0) ->
                 "Current stock must be a valid non-negative number."
 
-            lowStockParsed == null || lowStockParsed < 0.0 ->
+            !isServiceItem && (lowStockParsed == null || lowStockParsed < 0.0) ->
                 "Low stock threshold must be a valid non-negative number."
 
-            conversionParsed == null || conversionParsed < 1.0 ->
+            !isServiceItem && (conversionParsed == null || conversionParsed < 1.0) ->
                 "Conversion factor must be at least 1."
 
-            editorState.expiryEnabled && editorState.expiryDate.isBlank() ->
+            !isServiceItem && editorState.expiryEnabled && editorState.expiryDate.isBlank() ->
                 "Enter an expiry date, or turn expiry off."
 
-            editorState.expiryEnabled && editorState.expiryDate.isNotBlank() && expiryMillis == null ->
+            !isServiceItem && editorState.expiryEnabled && editorState.expiryDate.isNotBlank() && expiryMillis == null ->
                 "Enter a valid expiry date (DD-MM-YYYY or DD/MM/YYYY)."
 
             else -> null
@@ -1372,7 +1428,7 @@ fun ProductEditorScreenContent(
             isCoreDetailsExpanded = true
             isAdditionalDetailsExpanded = true
         } else {
-            val unitText = editorState.unit.trim().ifBlank { "PCS" }
+            val unitText = if (isServiceItem) "" else editorState.unit.trim().ifBlank { "PCS" }
             val resolvedOpening = openingStockParsed!!
             val resolvedCurrent =
                 if (mode == ProductSheetMode.ADD && editorState.currentStock.trim() == "0" && resolvedOpening > 0.0) {
@@ -1406,18 +1462,21 @@ fun ProductEditorScreenContent(
                     saleRate = saleRate!!,
                     purchaseRate = purchaseRate!!,
                     gstRate = gstRateParsed!!,
-                    openingStock = resolvedOpening,
-                    currentStock = resolvedCurrent,
-                    enableStockAlert = editorState.enableStockAlert,
-                    lowStockThreshold = lowStockParsed!!,
+                    openingStock = if (isServiceItem) 0.0 else resolvedOpening,
+                    currentStock = if (isServiceItem) 0.0 else resolvedCurrent,
+                    enableStockAlert = !isServiceItem && editorState.enableStockAlert,
+                    lowStockThreshold = lowStockParsed ?: 5.0,
                     stockUnit = unitText,
-                    secondaryUnit = editorState.secondaryUnit.trim(),
-                    conversionFactor = conversionParsed!!,
-                    batchEnabled = editorState.batchEnabled,
-                    batchNumber = if (editorState.batchEnabled) editorState.batchNumber.trim() else "",
-                    expiryEnabled = editorState.expiryEnabled,
-                    expiryDate = formattedExpiry,
-                    serialEnabled = editorState.serialEnabled
+                    secondaryUnit = if (isServiceItem) "" else editorState.secondaryUnit.trim(),
+                    conversionFactor = conversionParsed ?: 1.0,
+                    batchEnabled = !isServiceItem && editorState.batchEnabled,
+                    batchNumber = if (!isServiceItem && editorState.batchEnabled) editorState.batchNumber.trim() else "",
+                    expiryEnabled = !isServiceItem && editorState.expiryEnabled,
+                    expiryDate = if (isServiceItem) "" else formattedExpiry,
+                    serialEnabled = !isServiceItem && editorState.serialEnabled,
+                    godownId = if (isServiceItem) "" else editorState.godownId.ifBlank {
+                        godowns.firstOrNull { it.isDefault }?.id.orEmpty()
+                    }
                 ),
                 onSuccess = {
                     isSaving = false
@@ -1453,7 +1512,7 @@ fun ProductEditorScreenContent(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
-                text = if (mode == ProductSheetMode.EDIT) "Edit Product" else "New Product",
+                text = if (mode == ProductSheetMode.EDIT) "Edit $itemLabel" else "New $itemLabel",
                 fontSize = if (isTablet) 25.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
@@ -1469,8 +1528,42 @@ fun ProductEditorScreenContent(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Group 1: Product Information
-            CollapsibleSectionCard(
+            if (isServiceItem) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MavoTextField(
+                        value = editorState.name,
+                        onValueChange = {
+                            applyNameSuggestions(it)
+                            if (it.isNotBlank()) showError = false
+                        },
+                        label = "Service name",
+                        placeholder = "e.g. Consultancy, Installation"
+                    )
+                    MavoTextField(
+                        value = editorState.hsnCode,
+                        onValueChange = {
+                            editorState =
+                                editorState.copy(hsnCode = it.filter { c -> c.isDigit() }
+                                    .take(8))
+                        },
+                        label = "SAC code",
+                        trailingIcon = {
+                            IconButton(onClick = { showHsnDialog = true }) {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = "Search SAC"
+                                )
+                            }
+                        }
+                    )
+                    DecimalField(
+                        value = editorState.saleRate,
+                        onValueChange = { editorState = editorState.copy(saleRate = it) },
+                        label = "Sale price",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else CollapsibleSectionCard(
                 title = "Product Information",
                 subtitle = "Core details, pricing & stock",
                 icon = AppIcons.Business,
@@ -1488,7 +1581,7 @@ fun ProductEditorScreenContent(
                         placeholder = "e.g. Basmati Rice 5kg"
                     )
 
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    if (!isServiceItem) Column(modifier = Modifier.fillMaxWidth()) {
                         MavoTextField(
                             value = editorState.unit,
                             onValueChange = {
@@ -1513,9 +1606,6 @@ fun ProductEditorScreenContent(
                             }
                         )
 
-                        // Unit picker below the field (never above it):
-                        // darker grey card, no shadow, permanent header,
-                        // full unit name left / code right.
                         val filteredUnits = unitOptions.filter { (code, fullName) ->
                             code.contains(editorState.unit, ignoreCase = true) ||
                                     fullName.contains(editorState.unit, ignoreCase = true)
@@ -1571,7 +1661,6 @@ fun ProductEditorScreenContent(
                                                 unitScrollState,
                                                 fadeColor = AppColors.cardBg
                                             )
-                                            .verticalListScrollbar(unitScrollState)
                                             .padding(vertical = 8.dp)
                                     ) {
                                         filteredUnits.forEachIndexed { index, (code, fullName) ->
@@ -1620,71 +1709,137 @@ fun ProductEditorScreenContent(
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        MavoTextField(
-                            value = editorState.hsnCode,
-                            onValueChange = {
-                                editorState =
-                                    editorState.copy(hsnCode = it.filter { c -> c.isDigit() }
-                                        .take(8))
-                            },
-                            label = "HSN code",
-                            modifier = Modifier.weight(1f),
-                            trailingIcon = {
-                                IconButton(onClick = { showHsnDialog = true }) {
-                                    Icon(AppIcons.Search, contentDescription = "Search HSN")
-                                }
-                            }
-                        )
-                        if (showGstField) {
-                        ExposedDropdownMenuBox(
-                            expanded = gstExpanded,
-                            onExpandedChange = { gstExpanded = it },
-                            modifier = Modifier.weight(1f)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val fillMaxWidth = Modifier
-                                .fillMaxWidth()
                             MavoTextField(
-                                value = editorState.gstRate,
+                                value = editorState.hsnCode,
                                 onValueChange = {
-                                    editorState = editorState.copy(gstRate = filterDecimalInput(it))
-                                    gstExpanded = true
+                                    editorState =
+                                        editorState.copy(hsnCode = it.filter { c -> c.isDigit() }
+                                            .take(8))
                                 },
-                                label = "Tax rate (%)",
-                                modifier = fillMaxWidth
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .focusRequester(gstFocusRequester),
+                                label = if (isServiceItem) "SAC code" else "HSN code",
+                                modifier = Modifier.weight(1f),
                                 trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = gstExpanded)
-                                }
-                            )
-                            val filteredGst = gstRates.filter { rate ->
-                                rate.contains(
-                                    editorState.gstRate,
-                                    ignoreCase = true
-                                )
-                            }
-                            if (filteredGst.isNotEmpty()) {
-                                ExposedDropdownMenu(
-                                    expanded = gstExpanded,
-                                    onDismissRequest = { gstExpanded = false }
-                                ) {
-                                    filteredGst.forEach { rate ->
-                                        DropdownMenuItem(
-                                            text = { Text("$rate%") },
-                                            onClick = {
-                                                editorState = editorState.copy(gstRate = rate)
-                                                gstExpanded = false
-                                                gstFocusRequester.requestFocus()
-                                            }
+                                    IconButton(onClick = { showHsnDialog = true }) {
+                                        Icon(
+                                            AppIcons.Search,
+                                            contentDescription = if (isServiceItem) "Search SAC" else "Search HSN"
                                         )
                                     }
                                 }
+                            )
+                            if (!isServiceItem) {
+                                MavoTextField(
+                                    value = editorState.gstRate,
+                                    onValueChange = {
+                                        editorState =
+                                            editorState.copy(gstRate = filterDecimalInput(it))
+                                        gstExpanded = true
+                                    },
+                                    label = "Tax rate (%)",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusRequester(gstFocusRequester)
+                                        .onFocusChanged { if (it.isFocused) gstExpanded = true },
+                                    trailingIcon = {
+                                        Icon(
+                                            AppIcons.ChevronDown,
+                                            contentDescription = "Choose tax rate",
+                                            modifier = Modifier.clickable {
+                                                gstExpanded = !gstExpanded
+                                            }
+                                        )
+                                    }
+                                )
                             }
                         }
+
+                        if (!isServiceItem && gstExpanded) {
+                            val filteredGst = gstRates.filter { rate ->
+                                rate.contains(editorState.gstRate, ignoreCase = true)
+                            }
+                            if (filteredGst.isNotEmpty()) {
+                                val taxScroll = rememberScrollState()
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Surface.sectionHeaderBg),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, AppColors.border)
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(AppColors.border)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Tax Rate",
+                                                color = AppColors.textPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                "%",
+                                                color = AppColors.textPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                        HorizontalDivider(color = AppColors.divider)
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 180.dp)
+                                                .verticalScroll(taxScroll)
+                                                .verticalFadeEdges(taxScroll)
+                                        ) {
+                                            filteredGst.forEachIndexed { index, rate ->
+                                                if (index > 0) HorizontalDivider(color = AppColors.divider)
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            editorState =
+                                                                editorState.copy(gstRate = rate)
+                                                            gstExpanded = false
+                                                            gstFocusRequester.requestFocus()
+                                                        }
+                                                        .padding(
+                                                            horizontal = 16.dp,
+                                                            vertical = 12.dp
+                                                        ),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        "$rate%",
+                                                        color = AppColors.textPrimary,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 13.sp,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    if (editorState.gstRate == rate) {
+                                                        Icon(
+                                                            AppIcons.Check,
+                                                            contentDescription = "Selected",
+                                                            tint = AppColors.primaryText
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -1698,7 +1853,7 @@ fun ProductEditorScreenContent(
                             label = "Sale price",
                             modifier = Modifier.weight(1f)
                         )
-                        DecimalField(
+                        if (!isServiceItem) DecimalField(
                             value = editorState.purchaseRate,
                             onValueChange = { editorState = editorState.copy(purchaseRate = it) },
                             label = "Purchase price",
@@ -1706,21 +1861,111 @@ fun ProductEditorScreenContent(
                         )
                     }
 
-                    DecimalField(
-                        value = editorState.openingStock,
-                        onValueChange = { editorState = editorState.copy(openingStock = it) },
-                        label = "Opening stock",
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (!isServiceItem) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val selectedGodown =
+                                godowns.firstOrNull { it.id == editorState.godownId }
+                                    ?: godowns.firstOrNull { it.isDefault }
+                                    ?: godowns.firstOrNull()
+                            val selectedGodownName = selectedGodown?.let {
+                                if (it.isDefault) "${it.name} · Main / Default" else it.name
+                            } ?: "Main / Default"
+                            MavoTextField(
+                                value = selectedGodownName,
+                                onValueChange = {},
+                                label = "Godown / Warehouse",
+                                readOnly = true,
+                                trailingIcon = {
+                                    Icon(
+                                        AppIcons.ChevronDown,
+                                        contentDescription = "Choose godown",
+                                        modifier = Modifier.clickable {
+                                            godownExpanded = !godownExpanded
+                                        }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { godownExpanded = !godownExpanded }
+                            )
+                            if (godownExpanded) {
+                                val godownScroll = rememberScrollState()
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Surface.sectionHeaderBg),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, AppColors.border)
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 180.dp)
+                                                .verticalScroll(godownScroll)
+                                                .verticalFadeEdges(godownScroll)
+                                        ) {
+                                            godowns.forEachIndexed { index, godown ->
+                                                if (index > 0) HorizontalDivider(color = AppColors.divider)
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            editorState =
+                                                                editorState.copy(godownId = godown.id)
+                                                            godownExpanded = false
+                                                        }
+                                                        .padding(
+                                                            horizontal = 16.dp,
+                                                            vertical = 12.dp
+                                                        ),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        godown.name + if (godown.isDefault) " · Main / Default" else "",
+                                                        color = AppColors.textPrimary,
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    if (godown.id == selectedGodown?.id) {
+                                                        Icon(
+                                                            AppIcons.Check,
+                                                            contentDescription = "Selected",
+                                                            tint = AppColors.primaryText
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        HorizontalDivider(color = AppColors.divider)
+                                        TextButton(
+                                            onClick = {
+                                                newGodownMakeDefault = godowns.isEmpty()
+                                                showAddGodownDialog = true
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Add godown / warehouse") }
+                                    }
+                                }
+                            }
+                        }
+                        DecimalField(
+                            value = editorState.openingStock,
+                            onValueChange = { editorState = editorState.copy(openingStock = it) },
+                            label = "Opening stock",
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                    DecimalField(
-                        value = editorState.currentStock,
-                        onValueChange = { editorState = editorState.copy(currentStock = it) },
-                        label = "Current stock",
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        DecimalField(
+                            value = editorState.currentStock,
+                            onValueChange = { editorState = editorState.copy(currentStock = it) },
+                            label = "Current stock",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                    Row(
+                    if (!isServiceItem) Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1742,7 +1987,7 @@ fun ProductEditorScreenContent(
                         )
                     }
 
-                    if (editorState.enableStockAlert) {
+                    if (!isServiceItem && editorState.enableStockAlert) {
                         Spacer(modifier = Modifier.height(8.dp))
                         DecimalField(
                             value = editorState.lowStockThreshold,
@@ -1756,8 +2001,7 @@ fun ProductEditorScreenContent(
                 }
             }
 
-            // Group 2: Additional Details
-            CollapsibleSectionCard(
+            if (!isServiceItem) CollapsibleSectionCard(
                 title = "Additional Details",
                 subtitle = "Secondary unit, batch, expiry & serial",
                 icon = AppIcons.Settings,
@@ -1823,9 +2067,6 @@ fun ProductEditorScreenContent(
             }
         }
 
-        // No divider/coloured strip here: the scroll bottom fade above must
-        // melt straight into this bar (same screenBg as the scroll area),
-        // not stop at a hard line over a padded band.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1840,11 +2081,12 @@ fun ProductEditorScreenContent(
                 PrimaryButton(
                     label = when {
                         isSaving -> "Saving..."
-                        mode == ProductSheetMode.EDIT -> "Update Product"
-                        else -> "Save Product"
+                        mode == ProductSheetMode.EDIT -> "Update $itemLabel"
+                        else -> "Save $itemLabel"
                     },
                     onClick = onSave,
                     enabled = !isSaving,
+                    isLoading = isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("save_product_button")
@@ -1872,8 +2114,6 @@ private fun CollapsibleSectionCard(
         border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Header band: deeper grey whether collapsed or expanded, so
-            // it reads as its own section above the normal-colour body.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2117,16 +2357,17 @@ fun ProductOptionalFields(
     }
 }
 
-// ponytail: no per-row GST % — HsnLookup has no tax data; upgrade path: add taxRate to HsnResult.
 @Composable
 fun HsnSearchDialog(
     onDismiss: () -> Unit,
     onSelect: (HsnResult) -> Unit,
     initialQuery: String = "",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSac: Boolean = false
 ) {
     var query by remember { mutableStateOf(initialQuery.trim()) }
-    val results = remember(query) { HsnLookup.search(query) }
+    val results =
+        remember(query, isSac) { if (isSac) SacLookup.search(query) else HsnLookup.search(query) }
     var selected by remember(results) { mutableStateOf(results.firstOrNull()) }
     val selectedResult = selected
 
@@ -2145,7 +2386,7 @@ fun HsnSearchDialog(
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
-                        text = "Search HSN / SAC",
+                        text = if (isSac) "Search SAC" else "Search HSN / SAC",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.textPrimary
@@ -2168,7 +2409,7 @@ fun HsnSearchDialog(
                 ZbCard(contentPadding = 0) {
                     if (results.isEmpty()) {
                         Text(
-                            text = if (query.isBlank()) "Type a keyword to search HSN codes." else "No HSN results found.",
+                            text = if (query.isBlank()) "Type a keyword to search ${if (isSac) "SAC" else "HSN"} codes." else "No ${if (isSac) "SAC" else "HSN"} results found.",
                             modifier = Modifier.padding(16.dp),
                             fontSize = 13.sp,
                             color = AppColors.textSecondary
@@ -2247,8 +2488,6 @@ fun LowStockScreen(
     modifier: Modifier = Modifier,
     onReorder: () -> Unit
 ) {
-    // ponytail: "Reorder" / "Create purchase order" both open an empty Purchase voucher — no line-item prefill;
-    // upgrade path: extend VoucherPrefillRequest with productIds.
     val items = remember(products) {
         products
             .filter { it.currentStock <= 0.0 || it.isLowStockAlertTriggered() }
@@ -2305,8 +2544,7 @@ fun LowStockScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     WizardTitle(
-                        text = "Low & Out of Stock",
-                        subtitle = "Reorder before your next dispatch cycle."
+                        text = "Low & Out of Stock"
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = ScreenBorder)
@@ -2378,30 +2616,6 @@ fun LowStockScreen(
                         }
                     }
                 }
-            }
-        }
-
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .background(AppColors.cardBg)) {
-            HorizontalDivider(color = ScreenBorder)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                SecondaryButton(
-                    label = "Dismiss",
-                    onClick = onBack,
-                    modifier = Modifier.weight(1f)
-                )
-                PrimaryButton(
-                    label = "Create purchase order",
-                    onClick = onReorder,
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }

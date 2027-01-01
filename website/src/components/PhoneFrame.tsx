@@ -6,7 +6,7 @@ import {
   type DeviceMode,
   type ScreenId,
   type ThemeMode,
-} from '../data/mavoConfig';
+} from '../data/config';
 
 interface PhoneFrameProps {
   theme: ThemeMode;

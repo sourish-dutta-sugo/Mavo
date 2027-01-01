@@ -16,6 +16,7 @@ import {
   clampMascotPosition,
   computeMascotGaze,
   createInitialLimbPhysics,
+  createScrollSpeedState,
   getMascotResponsiveSize,
   getPhoneDockSpots,
   isAtPhoneDockSpot,
@@ -32,6 +33,7 @@ import {
   resolveSectionDockPosition,
   resolveSmartBubbleLayout,
   stepMascotLimbPhysics,
+  stepScrollSpeedState,
   type MascotBubblePlacement,
   type MascotEmote,
   type MascotGaze,
@@ -41,11 +43,11 @@ import {
   type MascotPosition,
   type MascotSmartBubbleLayout,
   type MascotTheme,
+  type ScrollSpeedEvent,
+  type ScrollSpeedState,
   type ViewportRect,
   type WebsiteSectionId,
 } from './mascot';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import gsap from 'gsap';
 import './mascot.css';
 
 export interface MavoMascotProps {
@@ -71,7 +73,7 @@ export interface MavoMascotProps {
 }
 
 const DEFAULT_OBSTACLE_SELECTOR =
-  '.site-header, .hero-title, .hero-platform-item, .hero-actions .btn, .hero-phone, .hero-tablet, .hero-swatches, .hero-hint-stack, .stage-title, .stage-sub, .stage-meta, .stage-device-wrap > :not(.stage-pedestal), .showcase-hud, .how-header .section-title, .how-header .section-sub, .how-step-card, .thermal-copy .section-title, .thermal-copy .section-sub, .compare-device-pills, .comparison-wrap, .section-header-stack > *, .bento-ledger-tile, .brand-cards-header .section-title, .brand-cards-header .section-sub, .brand-poster-card, .about-header .section-title, .about-header .section-sub, .about-list, .faq-header .section-title, .faq-header .section-sub, .faq-list, .feedback-header .section-title, .feedback-header .section-sub, .feedback-card, .hoarding-board, .site-footer, .bag-drawer:not([hidden]), .about-modal';
+  '.site-header, .nav-download-pill, .nav-download-mobile, .hero-title, .hero-platform-item, .hero-actions .btn, .hero-phone, .hero-tablet, .hero-swatches, .hero-hint-stack, .stage-title, .stage-sub, .stage-device-wrap > :not(.stage-pedestal), .showcase-hud, .how-header .section-title, .how-header .section-sub, .how-pointer-item, .section-header-stack > *, .bento-ledger-tile, .brand-cards-header .section-title, .brand-cards-header .section-sub, .brand-poster-card, .about-header .section-title, .about-header .section-sub, .about-list, .faq-header .section-title, .faq-header .section-sub, .faq-list, .feedback-header .section-title, .feedback-header .section-sub, .feedback-card, .feedback-actions, .hoarding-board, .site-footer, .footer-left, .footer-socials, .footer-copy, .bag-drawer, .about-modal';
 
 const TAP_KICKER_BY_LINE_ID: Record<string, string> = {
   'okay-good': 'Okay',
@@ -124,7 +126,7 @@ export function MavoMascot({
   const [ticketPhase, setTicketPhase] = useState<'idle' | 'ticket-pull' | 'ticket-look' | 'ticket-tuck'>('idle');
   const [activeEmote, setActiveEmote] = useState<MascotEmote>('none');
   const [isTyping, setIsTyping] = useState<boolean>(false);
-  const [typedCount, setTypedCount] = useState<number>(Number.MAX_SAFE_INTEGER);
+  const [typedCount, setTypedCount] = useState<number | null>(null);
   const [bubbleOpen, setBubbleOpen] = useState<boolean>(!draggable);
   const [bubbleKicker, setBubbleKicker] = useState<string | null>(null);
   const [bubbleText, setBubbleText] = useState<string | null>(null);
@@ -170,7 +172,6 @@ export function MavoMascot({
   const leftLegPhysRef = useRef<SVGGElement | null>(null);
   const rightLegPhysRef = useRef<SVGGElement | null>(null);
 
-  const clearGlideRef = useRef<gsap.core.Tween | null>(null);
   const physicsRef = useRef<MascotLimbPhysicsState>(createInitialLimbPhysics());
   const physicsRafRef = useRef<number>(0);
   const fallRafRef = useRef<number>(0);
@@ -194,14 +195,26 @@ export function MavoMascot({
   const seqTimersRef = useRef<number[]>([]);
   const ticketTimersRef = useRef<number[]>([]);
   const typingTimerRef = useRef<number | null>(null);
+  const typeIntervalRef = useRef<number | null>(null);
   const autoHideTimerRef = useRef<number | null>(null);
   const emoteTimerRef = useRef<number | null>(null);
   const landTimerRef = useRef<number | null>(null);
   const phoneSeatTimerRef = useRef<number | null>(null);
+  const lastClampedOffsetYRef = useRef<number | null>(null);
   const userTookOverRef = useRef<boolean>(false);
   const introDoneRef = useRef<boolean>(false);
   const lastSectionRef = useRef<WebsiteSectionId>(activeSection);
+  const lastAnnouncedSectionRef = useRef<WebsiteSectionId>(activeSection);
   const lastDrawerRef = useRef<boolean>(drawerOpen);
+  const isScrollingRef = useRef<boolean>(false);
+  const scrollSettleTimerRef = useRef<number | null>(null);
+  const postStopDelayTimerRef = useRef<number | null>(null);
+  const pendingSectionAnnounceRef = useRef<boolean>(false);
+  const scrollSpeedRef = useRef<ScrollSpeedState>(createScrollSpeedState());
+  const pendingMadEventRef = useRef<ScrollSpeedEvent | null>(null);
+  const pendingArriveCallbackRef = useRef<(() => void) | null>(null);
+  const activeSectionRef = useRef<WebsiteSectionId>(activeSection);
+  const hasCustomPositionRef = useRef<boolean>(false);
   const lastViewportWRef = useRef<number>(
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
@@ -252,6 +265,8 @@ export function MavoMascot({
   const resolvedName = name || MAVO_MASCOT_DEFAULT_NAME;
   const accessibleLabel = label ?? `${resolvedName}, Mavo mascot`;
   const displayedText = bubbleText ?? noteText ?? activeLine.text;
+  const visibleText =
+    typedCount === null ? displayedText : displayedText.slice(0, Math.max(0, typedCount));
   const rawKicker = bubbleKicker ?? noteKicker ?? '';
   // Guard strictly against ever showing duplicate "Sugo · Sugo"
   const displayedKicker =
@@ -274,44 +289,6 @@ export function MavoMascot({
     }
     prevNoteVisibleRef.current = noteVisible;
   }, [draggable, drawerOpen, isDragging, noteVisible]);
-
-  // Real typewriter: after the typing-dots beat, reveal the note text
-  // character-by-character (skipped instantly for reduced motion).
-  useEffect(() => {
-    if (!noteVisible || isTyping) {
-      setTypedCount(Number.MAX_SAFE_INTEGER);
-      return;
-    }
-    const text = displayedText ?? '';
-    if (
-      typeof window === 'undefined' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      setTypedCount(Number.MAX_SAFE_INTEGER);
-      return;
-    }
-    setTypedCount(0);
-    const step = text.length > 90 ? 3 : 2;
-    const id = window.setInterval(() => {
-      setTypedCount((prev) => {
-        if (prev === Number.MAX_SAFE_INTEGER) return prev;
-        const next = prev + step;
-        if (next >= text.length) {
-          window.clearInterval(id);
-          return text.length;
-        }
-        return next;
-      });
-    }, 18);
-    return () => window.clearInterval(id);
-  }, [displayedText, noteVisible, isTyping]);
-
-  const visibleNoteText =
-    typedCount === Number.MAX_SAFE_INTEGER
-      ? (displayedText ?? '')
-      : (displayedText ?? '').slice(0, typedCount);
-  const isTypewriterActive = visibleNoteText.length < (displayedText?.length ?? 0);
-  const reduceMotionLive = useReducedMotion();
 
   const bubblePlacement: MascotBubblePlacement = draggable
     ? smartBubbleLayout?.placement ??
@@ -343,7 +320,7 @@ export function MavoMascot({
 
       let rect = node.getBoundingClientRect();
       if (
-        node.matches('.hero-title, .hero-platform-item, .stage-title, .stage-sub, .stage-meta, .section-title, .section-sub') &&
+        node.matches('.hero-title, .hero-platform-item, .stage-title, .stage-sub, .section-title, .section-sub') &&
         node.firstChild &&
         typeof document.createRange === 'function'
       ) {
@@ -372,10 +349,27 @@ export function MavoMascot({
   // and typing -> text transitions NEVER jump the card left/right/top/bottom.
   useLayoutEffect(() => {
     if (!draggable || !noteVisible || typeof window === 'undefined') {
+      lastClampedOffsetYRef.current = null;
       return;
     }
 
-    let rafId = 0;
+    let scrollDebounceId = 0;
+
+    const lockedRectStillClear = (rect: ViewportRect, vw: number, vh: number): boolean => {
+      const margin = 8;
+      const topLimit = isPhoneViewport(vw) ? 72 : 84;
+      if (rect.left < margin || rect.right > vw - margin) return false;
+      if (rect.top < topLimit || rect.bottom > vh - margin) return false;
+      const obstacles = sampleVisibleObstacles();
+      for (const obs of obstacles) {
+        const ow = Math.min(rect.right, obs.right) - Math.max(rect.left, obs.left);
+        const oh = Math.min(rect.bottom, obs.bottom) - Math.max(rect.top, obs.top);
+        if (ow > 6 && oh > 6) {
+          return false;
+        }
+      }
+      return true;
+    };
 
     const recomputeCard = (forceFresh: boolean) => {
       const vw = window.innerWidth;
@@ -388,8 +382,8 @@ export function MavoMascot({
       if (
         !forceFresh &&
         locked &&
-        Math.abs(locked.anchorX - curX) <= 2 &&
-        Math.abs(locked.anchorY - curY) <= 2
+        Math.abs(locked.anchorX - curX) <= 3 &&
+        Math.abs(locked.anchorY - curY) <= 3
       ) {
         setSmartBubbleLayout((prev) => {
           if (
@@ -408,7 +402,7 @@ export function MavoMascot({
 
       const phoneNow = isPhoneViewport(vw);
       const defaultW = phoneNow ? Math.min(284, vw - 24) : 264;
-      const defaultH = phoneNow ? 132 : 140;
+      const defaultH = phoneNow ? 118 : 122;
       const textLen = Math.max(24, (displayedText || noteText || '').length);
       const obstacles = sampleVisibleObstacles();
 
@@ -435,6 +429,7 @@ export function MavoMascot({
             obstacles,
           });
 
+      lastClampedOffsetYRef.current = null;
       lockedBubbleSlotRef.current = { anchorX: curX, anchorY: curY, layout: next };
       setSmartBubbleLayout((prev) => {
         if (
@@ -450,22 +445,42 @@ export function MavoMascot({
       });
     };
 
-    const scheduleRecompute = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
+    // Debounce scroll checks and only move the card if it becomes occluded or off-screen.
+    // Never teleport the card on every scroll frame!
+    const handleScroll = () => {
+      if (scrollDebounceId) window.clearTimeout(scrollDebounceId);
+      scrollDebounceId = window.setTimeout(() => {
+        scrollDebounceId = 0;
+        const locked = lockedBubbleSlotRef.current;
+        if (
+          locked &&
+          Math.abs(locked.anchorX - Math.round(renderPosRef.current.x)) <= 3 &&
+          Math.abs(locked.anchorY - Math.round(renderPosRef.current.y)) <= 3 &&
+          lockedRectStillClear(locked.layout.rect, window.innerWidth, window.innerHeight)
+        ) {
+          return;
+        }
         lockedBubbleSlotRef.current = null;
         recomputeCard(true);
-      });
+      }, 180);
+    };
+
+    const handleResize = () => {
+      if (scrollDebounceId) {
+        window.clearTimeout(scrollDebounceId);
+        scrollDebounceId = 0;
+      }
+      lockedBubbleSlotRef.current = null;
+      recomputeCard(true);
     };
 
     recomputeCard(false);
-    window.addEventListener('scroll', scheduleRecompute, { passive: true });
-    window.addEventListener('resize', scheduleRecompute);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleResize);
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', scheduleRecompute);
-      window.removeEventListener('resize', scheduleRecompute);
+      if (scrollDebounceId) window.clearTimeout(scrollDebounceId);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -480,7 +495,7 @@ export function MavoMascot({
   ]);
 
   // Safety vertical clamp after actual wrapped text renders so Hide Sugo / card footer
-  // never clips off the bottom of tablet, phone, or desktop screens (keeps side locked!).
+  // never clips off the bottom of tablet, phone, or desktop screens (with loop guard!).
   useLayoutEffect(() => {
     if (!draggable || !noteVisible || !smartBubbleLayout || typeof window === 'undefined') {
       return;
@@ -489,7 +504,7 @@ export function MavoMascot({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const bottomLimit = window.innerHeight - 10;
-    const topLimit = isPhoneViewport(window.innerWidth) ? 72 : 76;
+    const topLimit = isPhoneViewport(window.innerWidth) ? 72 : 84;
     let deltaY = 0;
     if (smartBubbleLayout.placement === 'above') {
       const mascotTop = Math.round(renderPosRef.current.y) - 10;
@@ -504,13 +519,17 @@ export function MavoMascot({
         deltaY = Math.round(topLimit - rect.top);
       }
     }
-    if (deltaY !== 0) {
+    if (Math.abs(deltaY) >= 2) {
+      const candidateOffsetY = smartBubbleLayout.offsetY + deltaY;
+      if (lastClampedOffsetYRef.current === candidateOffsetY) {
+        return;
+      }
+      lastClampedOffsetYRef.current = candidateOffsetY;
       setSmartBubbleLayout((prev) => {
-        if (!prev) return prev;
-        const nextOffsetY = prev.offsetY + deltaY;
+        if (!prev || prev.offsetY === candidateOffsetY) return prev;
         const updated: MascotSmartBubbleLayout = {
           ...prev,
-          offsetY: nextOffsetY,
+          offsetY: candidateOffsetY,
           rect: {
             ...prev.rect,
             top: prev.rect.top + deltaY,
@@ -526,7 +545,8 @@ export function MavoMascot({
         return updated;
       });
     }
-  }, [displayedText, draggable, isTyping, noteVisible, smartBubbleLayout]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayedText, draggable, isTyping, noteVisible, smartBubbleLayout?.placement, position.x, position.y]);
 
   const clearIntroTimers = () => {
     for (const id of seqTimersRef.current) {
@@ -556,6 +576,27 @@ export function MavoMascot({
       phoneSeatTimerRef.current = null;
     }
     setIsPhoneSeating(false);
+  };
+
+  const resolveClearSectionTarget = (
+    targetSection: WebsiteSectionId = activeSectionRef.current,
+    sizeNow: number = effectiveSize
+  ): MascotPosition => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const preferred = resolveSectionDockPosition(targetSection, vw, vh, sizeNow);
+    if (isPhoneViewport(vw)) return preferred;
+    return resolveClearMascotPosition({
+      preferred,
+      current: renderPosRef.current,
+      viewportWidth: vw,
+      viewportHeight: vh,
+      size: sizeNow,
+      obstacles: sampleVisibleObstacles(),
+      includeNote: showNote,
+      noteWidth: 264,
+      noteHeight: 122,
+    });
   };
 
   /**
@@ -624,6 +665,10 @@ export function MavoMascot({
       window.clearTimeout(typingTimerRef.current);
       typingTimerRef.current = null;
     }
+    if (typeIntervalRef.current !== null) {
+      window.clearInterval(typeIntervalRef.current);
+      typeIntervalRef.current = null;
+    }
     if (autoHideTimerRef.current !== null) {
       window.clearTimeout(autoHideTimerRef.current);
       autoHideTimerRef.current = null;
@@ -641,6 +686,7 @@ export function MavoMascot({
       }
       setBubbleOpen(false);
       setIsTyping(false);
+      setTypedCount(null);
       autoHideTimerRef.current = null;
     }, ms);
   };
@@ -661,12 +707,14 @@ export function MavoMascot({
     const {
       kicker,
       text,
-      typingMs = 680,
-      displayMs = 4200,
+      typingMs = 340,
+      displayMs = 4400,
       nextMood = null,
       nextGesture = null,
       emote = 'none',
     } = opts;
+
+    const fullText = text ?? noteText ?? activeLine.text;
 
     setBubbleKicker(kicker);
     setBubbleText(text);
@@ -680,8 +728,9 @@ export function MavoMascot({
       emoteTimerRef.current = null;
     }
 
-    if (reduced) {
+    if (reduced || !fullText) {
       setIsTyping(false);
+      setTypedCount(null);
       if (displayMs) scheduleAutoHide(displayMs);
       if (nextMood || nextGesture || emote !== 'none') {
         emoteTimerRef.current = window.setTimeout(() => {
@@ -694,20 +743,37 @@ export function MavoMascot({
       return;
     }
 
+    // Brief calm dots beat followed by crisp progressive typewriter reveal (zero layout shift!)
+    const dotsDelay = Math.max(240, Math.min(440, Math.round(typingMs * 0.55)));
     setIsTyping(true);
+    setTypedCount(0);
     typingTimerRef.current = window.setTimeout(() => {
-      setIsTyping(false);
       typingTimerRef.current = null;
-      if (displayMs) scheduleAutoHide(displayMs);
-      if (nextMood || nextGesture || emote !== 'none') {
-        emoteTimerRef.current = window.setTimeout(() => {
-          setOverrideMood(null);
-          setOverrideGesture(null);
-          setActiveEmote('none');
-          emoteTimerRef.current = null;
-        }, Math.min(3600, displayMs ?? 3200));
-      }
-    }, typingMs);
+      setIsTyping(false);
+      let cursor = 0;
+      const step = fullText.length > 72 ? 2 : 1;
+      const intervalMs = fullText.length > 72 ? 16 : 20;
+      typeIntervalRef.current = window.setInterval(() => {
+        cursor = Math.min(fullText.length, cursor + step);
+        setTypedCount(cursor);
+        if (cursor >= fullText.length) {
+          if (typeIntervalRef.current !== null) {
+            window.clearInterval(typeIntervalRef.current);
+            typeIntervalRef.current = null;
+          }
+          setTypedCount(null);
+          if (displayMs) scheduleAutoHide(displayMs);
+          if (nextMood || nextGesture || emote !== 'none') {
+            emoteTimerRef.current = window.setTimeout(() => {
+              setOverrideMood(null);
+              setOverrideGesture(null);
+              setActiveEmote('none');
+              emoteTimerRef.current = null;
+            }, Math.min(3600, displayMs ?? 3200));
+          }
+        }
+      }, intervalMs);
+    }, dotsDelay);
   };
 
   // Apply damped pendulum transforms directly to SVG DOM for silky 60fps cursor physics
@@ -861,7 +927,7 @@ export function MavoMascot({
     fallRafRef.current = window.requestAnimationFrame(stepFall);
   };
 
-  // One-shot timed first-visit intro with live local time-of-day Namaste greeting
+  // One-shot timed first-visit intro
   useEffect(() => {
     if (!draggable || isActuallyHidden || userTookOverRef.current) return;
     if (typeof window === 'undefined') return;
@@ -874,8 +940,9 @@ export function MavoMascot({
     clearIntroTimers();
     const introBeats = buildMascotIntroSequence(new Date().getHours());
     let elapsed = 0;
-    for (const beat of introBeats) {
-      elapsed += beat.delayBeforeMs;
+    for (let i = 0; i < introBeats.length; i += 1) {
+      const beat = introBeats[i];
+      elapsed += i === 0 ? 750 : beat.delayBeforeMs;
       const startAt = elapsed;
       const t = window.setTimeout(() => {
         if (userTookOverRef.current || isHeldRef.current || isFallingRef.current) return;
@@ -883,7 +950,7 @@ export function MavoMascot({
           showTypedMessage({
             kicker: beat.kicker,
             text: beat.text,
-            typingMs: beat.typingMs,
+            typingMs: 360,
             displayMs: beat.displayMs,
             nextMood: beat.mood,
             nextGesture: beat.gesture,
@@ -892,7 +959,7 @@ export function MavoMascot({
         });
       }, startAt);
       seqTimersRef.current.push(t);
-      elapsed += beat.typingMs + beat.displayMs;
+      elapsed += beat.text.length * 20 + 400 + beat.displayMs;
     }
 
     const doneTimer = window.setTimeout(() => {
@@ -960,6 +1027,15 @@ export function MavoMascot({
     overrideMood,
   ]);
 
+  // Keep latest activeSection & custom position flag accessible inside scroll listeners without re-binding
+  useEffect(() => {
+    activeSectionRef.current = activeSection;
+  }, [activeSection]);
+
+  useEffect(() => {
+    hasCustomPositionRef.current = hasCustomPosition;
+  }, [hasCustomPosition]);
+
   // React cleanly when user scrolls into a new section or opens Download Mavo drawer
   useEffect(() => {
     const sectionChanged = lastSectionRef.current !== activeSection;
@@ -975,21 +1051,65 @@ export function MavoMascot({
       clearIntroTimers();
     }
 
-    if (showNote && !isActuallyHidden && !isHeldRef.current && !isFallingRef.current) {
+    // Drawer opens from an explicit click -> respond immediately!
+    if (drawerChanged && showNote && !isActuallyHidden && !isHeldRef.current && !isFallingRef.current) {
+      pendingSectionAnnounceRef.current = false;
       runAtPhoneDockThen(() => {
         showTypedMessage({
           kicker: null,
           text: null,
-          typingMs: drawerOpen ? 500 : 480,
-          displayMs: drawerOpen ? 6400 : 4400,
+          typingMs: 320,
+          displayMs: drawerOpen ? 6400 : 4600,
           emote: drawerOpen ? 'spark' : 'none',
         });
       });
+      return;
+    }
+
+    // Section changed during scrolling -> wait until scroll stops before typing!
+    if (sectionChanged) {
+      pendingSectionAnnounceRef.current = true;
+      if (isScrollingRef.current) {
+        clearBubbleTimers();
+        setBubbleOpen(false);
+        setIsTyping(false);
+        setTypedCount(null);
+      } else if (
+        showNote &&
+        !isActuallyHidden &&
+        !isHeldRef.current &&
+        !isFallingRef.current &&
+        !pendingMadEventRef.current
+      ) {
+        if (postStopDelayTimerRef.current !== null) {
+          window.clearTimeout(postStopDelayTimerRef.current);
+        }
+        postStopDelayTimerRef.current = window.setTimeout(() => {
+          postStopDelayTimerRef.current = null;
+          if (isScrollingRef.current || isHeldRef.current || isFallingRef.current) return;
+          if (pendingMadEventRef.current) return;
+          pendingSectionAnnounceRef.current = false;
+          lastAnnouncedSectionRef.current = activeSectionRef.current;
+          if (!drawerOpen && !userPinnedRef.current && !hasCustomPositionRef.current && !isPhoneViewport(window.innerWidth)) {
+            preferredPosRef.current = resolveClearSectionTarget(activeSectionRef.current, effectiveSize);
+            wakeAvoidanceRef.current();
+          }
+          runAtPhoneDockThen(() => {
+            showTypedMessage({
+              kicker: null,
+              text: null,
+              typingMs: 320,
+              displayMs: 4600,
+              emote: 'none',
+            });
+          });
+        }, 260);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, drawerOpen, isActuallyHidden, showNote]);
 
-  // Keep preferred dock opposite the Download Mavo drawer on the right edge
+  // Keep preferred dock strictly at the section's designated anchor spot (or opposite drawer)
   useEffect(() => {
     if (!draggable || typeof window === 'undefined') return;
     if (drawerOpen) {
@@ -1005,17 +1125,19 @@ export function MavoMascot({
       wakeAvoidanceRef.current();
       return;
     }
-    if (hasCustomPosition) return;
-    preferredPosRef.current = resolveSectionDockPosition(
-      activeSection,
-      window.innerWidth,
-      window.innerHeight,
-      effectiveSize
-    );
+    if (hasCustomPosition && !isScrollingRef.current) return;
+    preferredPosRef.current = isScrollingRef.current
+      ? resolveSectionDockPosition(
+          activeSection,
+          window.innerWidth,
+          window.innerHeight,
+          effectiveSize
+        )
+      : resolveClearSectionTarget(activeSection, effectiveSize);
     wakeAvoidanceRef.current();
   }, [activeSection, draggable, drawerOpen, effectiveSize, hasCustomPosition]);
 
-  // Real-time continuous obstacle avoidance synced smoothly to screen scroll
+  // Calm section-anchored travel on scroll + scroll-stop typing + speed-scroll anger easter egg
   useEffect(() => {
     if (!draggable || typeof window === 'undefined' || isActuallyHidden) return;
 
@@ -1028,8 +1150,6 @@ export function MavoMascot({
     let idleTicks = 0;
     let steppingState = false;
 
-    const sampleObstacles = sampleVisibleObstacles;
-
     const step = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.008, (now - lastTime) / 1000));
       lastTime = now;
@@ -1041,21 +1161,9 @@ export function MavoMascot({
         !isActuallyHiddenRef.current &&
         !userPinnedRef.current
       ) {
-        const obstacles = sampleObstacles();
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        // Avoid obstacles using only Sugo's body so toggling/typing inside the glass card
-        // never shoves Sugo left/right or up/down.
-        const target = resolveClearMascotPosition({
-          preferred: preferredPosRef.current,
-          current: renderPosRef.current,
-          viewportWidth: vw,
-          viewportHeight: vh,
-          size: effectiveSize,
-          obstacles,
-          includeNote: false,
-        });
-
+        // Sit calmly at the exact designated anchor spot for the active section
+        // (no frantic wandering around mid-scroll obstacles!).
+        const target = preferredPosRef.current;
         const cur = renderPosRef.current;
         const dx = target.x - cur.x;
         const dy = target.y - cur.y;
@@ -1067,9 +1175,9 @@ export function MavoMascot({
             steppingState = true;
             setIsStepping(true);
           }
-          const factor = prefersReduced ? 1 : 1 - Math.exp(-9.5 * dt);
+          const factor = prefersReduced ? 1 : 1 - Math.exp(-13.5 * dt);
           const nextPos: MascotPosition =
-            dist < 1.1 || factor >= 1
+            dist < 2.0 || factor >= 1
               ? target
               : {
                   x: Math.round((cur.x + dx * factor) * 10) / 10,
@@ -1077,8 +1185,10 @@ export function MavoMascot({
                 };
           renderPosRef.current = nextPos;
           setPosition(nextPos);
-          rafId = window.requestAnimationFrame(step);
-          return;
+          if (nextPos.x !== target.x || nextPos.y !== target.y) {
+            rafId = window.requestAnimationFrame(step);
+            return;
+          }
         }
       }
 
@@ -1087,8 +1197,15 @@ export function MavoMascot({
         setIsStepping(false);
       }
 
+      // Only fire the queued post-scroll answer AFTER Sugo has fully stopped at its spot!
+      if (!isScrollingRef.current && pendingArriveCallbackRef.current) {
+        const cb = pendingArriveCallbackRef.current;
+        pendingArriveCallbackRef.current = null;
+        cb();
+      }
+
       idleTicks += 1;
-      if (idleTicks < 18) {
+      if (idleTicks < 12) {
         rafId = window.requestAnimationFrame(step);
       } else {
         rafId = 0;
@@ -1103,9 +1220,134 @@ export function MavoMascot({
       }
     };
 
-    const onScrollOrWheel = () => {
-      userPinnedRef.current = false;
+    const runWhenArrived = (cb: () => void) => {
+      const target = preferredPosRef.current;
+      const cur = renderPosRef.current;
+      const dist = Math.hypot(target.x - cur.x, target.y - cur.y);
+      if (dist <= 2.5 || prefersReduced) {
+        pendingArriveCallbackRef.current = null;
+        cb();
+        return;
+      }
+      pendingArriveCallbackRef.current = cb;
       wakeLoop();
+    };
+
+    const flushAfterScrollStop = () => {
+      isScrollingRef.current = false;
+      if (isHeldRef.current || isDraggingRef.current || isFallingRef.current) return;
+      if (!showNote || isActuallyHiddenRef.current) return;
+
+      // Speed-scroll top-to-bottom Easter egg takes priority with angry reaction!
+      const mad = pendingMadEventRef.current;
+      if (mad) {
+        pendingMadEventRef.current = null;
+        pendingSectionAnnounceRef.current = false;
+        lastAnnouncedSectionRef.current = activeSectionRef.current;
+        if (!userPinnedRef.current && !hasCustomPositionRef.current && !isPhoneViewport(window.innerWidth)) {
+          preferredPosRef.current = resolveClearSectionTarget(activeSectionRef.current, effectiveSize);
+        }
+        runWhenArrived(() => {
+          runAtPhoneDockThen(() => {
+            showTypedMessage({
+              kicker: mad.kicker,
+              text: mad.text,
+              typingMs: 280,
+              displayMs: 5600,
+              nextMood: mad.mood,
+              nextGesture: mad.gesture,
+              emote: mad.emote,
+            });
+          });
+        });
+        return;
+      }
+
+      // Otherwise only speak if the user actually landed on a different section
+      if (
+        pendingSectionAnnounceRef.current ||
+        lastAnnouncedSectionRef.current !== activeSectionRef.current
+      ) {
+        pendingSectionAnnounceRef.current = false;
+        lastAnnouncedSectionRef.current = activeSectionRef.current;
+        if (postStopDelayTimerRef.current !== null) {
+          window.clearTimeout(postStopDelayTimerRef.current);
+        }
+        postStopDelayTimerRef.current = window.setTimeout(() => {
+          postStopDelayTimerRef.current = null;
+          if (isScrollingRef.current || isHeldRef.current || isFallingRef.current) return;
+          if (!userPinnedRef.current && !hasCustomPositionRef.current && !isPhoneViewport(window.innerWidth)) {
+            preferredPosRef.current = resolveClearSectionTarget(activeSectionRef.current, effectiveSize);
+          }
+          runWhenArrived(() => {
+            runAtPhoneDockThen(() => {
+              showTypedMessage({
+                kicker: null,
+                text: null,
+                typingMs: 320,
+                displayMs: 4600,
+                emote: 'none',
+              });
+            });
+          });
+        }, 140);
+      }
+    };
+
+    const onScrollOrWheel = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+      const { nextState, event } = stepScrollSpeedState(scrollSpeedRef.current, {
+        scrollY: window.scrollY,
+        maxScroll,
+        viewportHeight: vh,
+        nowMs: performance.now(),
+      });
+      scrollSpeedRef.current = nextState;
+      if (event) {
+        pendingMadEventRef.current = event;
+      }
+
+      // Scrolling takes over from custom still-page placement so Sugo always
+      // moves cleanly to the active section's designated anchor spot.
+      userPinnedRef.current = false;
+      if (hasCustomPositionRef.current) {
+        hasCustomPositionRef.current = false;
+        setHasCustomPosition(false);
+      }
+      preferredPosRef.current = resolveSectionDockPosition(
+        activeSectionRef.current,
+        vw,
+        vh,
+        effectiveSize
+      );
+
+      // Immediately pause/hide typing while the page is moving!
+      isScrollingRef.current = true;
+      userTookOverRef.current = true;
+      introDoneRef.current = true;
+      pendingArriveCallbackRef.current = null;
+      clearIntroTimers();
+      clearBubbleTimers();
+      if (postStopDelayTimerRef.current !== null) {
+        window.clearTimeout(postStopDelayTimerRef.current);
+        postStopDelayTimerRef.current = null;
+      }
+      setBubbleOpen(false);
+      setIsTyping(false);
+      setTypedCount(null);
+      lockedBubbleSlotRef.current = null;
+
+      wakeLoop();
+
+      if (scrollSettleTimerRef.current !== null) {
+        window.clearTimeout(scrollSettleTimerRef.current);
+      }
+      scrollSettleTimerRef.current = window.setTimeout(() => {
+        scrollSettleTimerRef.current = null;
+        flushAfterScrollStop();
+      }, 420);
     };
 
     const onResize = () => {
@@ -1121,7 +1363,7 @@ export function MavoMascot({
       setViewportWidth(vw);
       const nextSize = getMascotResponsiveSize(size, vw);
       const nextDock =
-        !nextIsPhone && hasCustomPosition && nextIsPhone === prevIsPhone
+        !nextIsPhone && hasCustomPositionRef.current && nextIsPhone === prevIsPhone
           ? clampMascotPosition(
               preferredPosRef.current.x,
               preferredPosRef.current.y,
@@ -1129,16 +1371,25 @@ export function MavoMascot({
               vh,
               nextSize
             )
-          : resolveSectionDockPosition(activeSection, vw, vh, nextSize);
+          : resolveClearSectionTarget(activeSectionRef.current, nextSize);
 
       preferredPosRef.current = nextDock;
       if (nextIsPhone !== prevIsPhone) {
+        hasCustomPositionRef.current = false;
         setHasCustomPosition(false);
         renderPosRef.current = nextDock;
         setPosition(nextDock);
       }
       wakeLoop();
     };
+
+    // Seed speed-scroll start timestamp if the visitor begins at the top of the page
+    if (window.scrollY <= Math.max(220, window.innerHeight * 0.35)) {
+      scrollSpeedRef.current = {
+        ...scrollSpeedRef.current,
+        topVisitedAt: performance.now(),
+      };
+    }
 
     wakeAvoidanceRef.current = wakeLoop;
     if (!userPinnedRef.current) {
@@ -1151,17 +1402,23 @@ export function MavoMascot({
     return () => {
       wakeAvoidanceRef.current = () => {};
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (scrollSettleTimerRef.current !== null) {
+        window.clearTimeout(scrollSettleTimerRef.current);
+        scrollSettleTimerRef.current = null;
+      }
+      if (postStopDelayTimerRef.current !== null) {
+        window.clearTimeout(postStopDelayTimerRef.current);
+        postStopDelayTimerRef.current = null;
+      }
       window.removeEventListener('scroll', onScrollOrWheel);
       window.removeEventListener('wheel', onScrollOrWheel);
       window.removeEventListener('resize', onResize);
     };
   }, [
-    activeSection,
     draggable,
     effectiveSize,
-    hasCustomPosition,
     isActuallyHidden,
-    obstacleSelector,
+    showNote,
     size,
   ]);
 
@@ -1245,10 +1502,7 @@ export function MavoMascot({
       const state = dragRef.current;
       if (state && e.pointerId !== state.pointerId) return;
       const wasDrag = state?.moved ?? false;
-      // holdStartRef is 0 until the first pointerdown; guard so a stray
-      // release never reads as an infinitely long hold (gravity-fall branch).
-      const holdStart = holdStartRef.current || performance.now();
-      const holdDurationMs = performance.now() - holdStart;
+      const holdDurationMs = performance.now() - holdStartRef.current;
       clearHoldTimer();
       dragRef.current = null;
       isHeldRef.current = false;
@@ -1289,46 +1543,8 @@ export function MavoMascot({
         if (isPhoneViewport(window.innerWidth)) {
           runAtPhoneDockThen(announceDrop);
         } else {
-          // Land on the nearest clear spot instead of covering page content.
-          // GSAP-glide there (deterministic), then pin so the avoidance loop
-          // cannot drift Sugo away from the spot the user picked.
-          const clearPos = resolveClearMascotPosition({
-            preferred: renderPosRef.current,
-            current: renderPosRef.current,
-            viewportWidth: window.innerWidth,
-            viewportHeight: window.innerHeight,
-            size: effectiveSize,
-            obstacles: sampleVisibleObstacles(),
-            includeNote: false,
-          });
-          preferredPosRef.current = clearPos;
+          preferredPosRef.current = { ...renderPosRef.current };
           userPinnedRef.current = true;
-          const from = { ...renderPosRef.current };
-          const dist = Math.hypot(clearPos.x - from.x, clearPos.y - from.y);
-          const reducedGlide = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if (dist > 2 && !reducedGlide) {
-            clearGlideRef.current?.kill();
-            const proxy = { ...from };
-            setIsStepping(true);
-            clearGlideRef.current = gsap.to(proxy, {
-              x: clearPos.x,
-              y: clearPos.y,
-              duration: 0.45,
-              ease: 'power3.out',
-              onUpdate: () => {
-                const p = { x: proxy.x, y: proxy.y };
-                renderPosRef.current = p;
-                setPosition(p);
-              },
-              onComplete: () => {
-                clearGlideRef.current = null;
-                setIsStepping(false);
-              },
-            });
-          } else {
-            renderPosRef.current = clearPos;
-            setPosition(clearPos);
-          }
           announceDrop();
         }
       } else if (draggable) {
@@ -1361,8 +1577,6 @@ export function MavoMascot({
       if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
       if (physicsRafRef.current) window.cancelAnimationFrame(physicsRafRef.current);
       if (fallRafRef.current) window.cancelAnimationFrame(fallRafRef.current);
-      clearGlideRef.current?.kill();
-      clearGlideRef.current = null;
     };
   }, []);
 
@@ -1422,8 +1636,6 @@ export function MavoMascot({
     clearBubbleTimers();
     clearPhoneSeatTimer();
     clearHoldTimer();
-    clearGlideRef.current?.kill();
-    clearGlideRef.current = null;
     setBubbleOpen(false);
     setIsTyping(false);
     setIsPressed(true);
@@ -1481,6 +1693,7 @@ export function MavoMascot({
       ? {
           left: `${smartBubbleLayout.offsetX}px`,
           top: `${smartBubbleLayout.offsetY}px`,
+          width: `${smartBubbleLayout.maxWidth}px`,
           maxWidth: `${smartBubbleLayout.maxWidth}px`,
         }
       : {}),
@@ -2044,20 +2257,29 @@ export function MavoMascot({
         <div className="mavo-mascot-static">{artwork}</div>
       )}
 
-      <AnimatePresence>
       {noteVisible && (
-        <motion.div
+        <div
           ref={noteRef}
           className="mavo-mascot-note"
           data-smart-layout={draggable && smartBubbleLayout ? 'true' : undefined}
           style={noteVars}
           onMouseEnter={() => setIsNoteHovered(true)}
           onMouseLeave={() => setIsNoteHovered(false)}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
         >
+          <div className="mavo-mascot-note-head">
+            <span className="mavo-mascot-note-meta">
+              <span className="mavo-mascot-note-name">{resolvedName}</span>
+              {displayedKicker && (
+                <>
+                  <span className="mavo-mascot-note-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="mavo-mascot-note-kicker">{displayedKicker}</span>
+                </>
+              )}
+            </span>
+          </div>
+
           {draggable && (
             <button
               type="button"
@@ -2079,25 +2301,6 @@ export function MavoMascot({
               </svg>
             </button>
           )}
-          <motion.div
-            className="mavo-mascot-note-inner"
-            initial={reduceMotionLive ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
-            animate={reduceMotionLive ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-          >
-          <div className="mavo-mascot-note-head">
-            <span className="mavo-mascot-note-meta">
-              <span className="mavo-mascot-note-name">{resolvedName}</span>
-              {displayedKicker && (
-                <>
-                  <span className="mavo-mascot-note-sep" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="mavo-mascot-note-kicker">{displayedKicker}</span>
-                </>
-              )}
-            </span>
-          </div>
 
           {isTyping ? (
             <span
@@ -2110,13 +2313,17 @@ export function MavoMascot({
               <i />
             </span>
           ) : (
-            <>
-              <span className="mavo-mascot-note-text" aria-hidden="true">
-                {visibleNoteText}
-                {isTypewriterActive && <span className="mavo-mascot-caret" aria-hidden="true" />}
+            <span className="mavo-mascot-note-text mavo-mascot-type-stack">
+              <span className="mavo-mascot-type-sizer" aria-hidden="true">
+                {displayedText}
               </span>
-              <span className="mavo-mascot-sr-only">{displayedText}</span>
-            </>
+              <span className="mavo-mascot-type-live">
+                {visibleText}
+                {typedCount !== null && typedCount < displayedText.length && (
+                  <span className="mavo-mascot-caret" aria-hidden="true" />
+                )}
+              </span>
+            </span>
           )}
 
           {draggable && (
@@ -2140,10 +2347,8 @@ export function MavoMascot({
               </button>
             </div>
           )}
-          </motion.div>
-        </motion.div>
+        </div>
       )}
-      </AnimatePresence>
     </div>
   );
 }

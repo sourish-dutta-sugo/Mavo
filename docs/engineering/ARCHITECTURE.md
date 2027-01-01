@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Mavo
 
-> Last updated: 2026-11-04
+> Last updated: 2026-12-30
 
 ## Directory & Package Structure
 
@@ -10,13 +10,22 @@ app/src/main/java/com/mavo/app/
 ├── data/
 │   ├── AccountingRepository.kt  # Single central repository (all business logic)
 │   ├── AppPrefs.kt              # Jetpack DataStore wrapper & asset changelog loader
-│   ├── Database.kt              # Room database (version 17, 21 entities) & all DAOs
+│   ├── BusinessKind.kt          # Products-vs-services business kind rules (godown/stock applicability)
+│   ├── Database.kt              # Room database (version 19, 22 entities) & all DAOs
+│   ├── DatabaseSecurity.kt      # SQLCipher passphrase handling & legacy DB file migration
 │   ├── Formatters.kt            # Currency/date/qty formatters, FY utils, file picker
 │   ├── HsnCatalog.kt            # Built-in Indian HSN/SAC code lookup & input filters
 │   ├── Migrations.kt            # Defensive migration & schema validation helpers
-│   └── Models.kt                # Room entities, VoucherSaveExtras, invoice defaults
+│   ├── Models.kt                # Room entities, VoucherSaveExtras, invoice defaults
+│   └── storage/
+│       ├── BackupBundleManager.kt # Encrypted backup bundles (create/restore)
+│       ├── EncryptedFileVault.kt  # Encrypted blob store for logos/signatures/attachments
+│       ├── OpsDatabase.kt         # Ops/audit database (separate from business DB)
+│       └── StagingDatabase.kt     # Staging database for import/restore work
 ├── services/
+│   ├── CrashLogger.kt           # Crash capture to local log file
 │   ├── DataTransfer.kt          # CSV/Excel export & import, XlsxSupport, ExportStorageManager
+│   ├── DraftStore.kt            # Tiny draft persistence helper
 │   ├── InvoicePdf.kt            # HTML -> WebView -> PDF engine & print/share bridge
 │   └── InvoiceTemplates.kt      # DocumentType, registry, HTML helpers & outbound templates
 ├── ui/
@@ -84,8 +93,10 @@ Mavo uses the Jetpack MVVM pattern with a single-activity architecture, declarat
 3. **Repository Layer (`AccountingRepository.kt` / `AppRepository`):** Central source of truth for
    all business operations (posting vouchers, double-entry ledger creation, stock calculations,
    financial year closes, database backups).
-4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 17, 21 entities), DAOs,
+4. **Data Layer (`data/`):** Room database (`Mavo.db`, schema version 19, 22 entities), DAOs,
    DataStore preferences, and registered migrations plus defensive column checks on open.
+   Encrypted single-purpose stores live in `data/storage/` (backup bundles, file vault, ops and
+   staging databases) and are kept separate from the business database.
 
 ---
 
@@ -131,3 +142,27 @@ User completes voucher form in NewVoucherScreen
   │           ├── Creates `bank_cash_transactions` record (if Cash/Bank/UPI/Cheque payment)
   │           └── Creates `bills_receivable` record (if unpaid or partial Sale voucher)
 ```
+
+---
+
+## Godowns & Delete-All Notes (2026-12-30)
+
+- **Godowns/warehouses** (`godowns` table, `GodownDao`): products and voucher items carry a
+  `godownId`; services businesses do not use godowns (`BusinessKind`). Exactly one godown may be
+  the default — `insertGodown` clears the flag on all others when a default is saved. A fresh
+  install is seeded with a single "Main Godown" (`ensureDefaultGodown()` at startup,
+  `AppState.initializeDatabaseAsync`); deleting a godown moves its products to the default.
+- **Delete all app data** (`AppRepository.deleteAllBusinessData`): wipes every business table in
+  every financial year — **including `godowns`** — then re-creates the current FY row, re-seeds
+  system ledgers, checkpoints the WAL and VACUUMs. Business profile, email login and preferences
+  survive. (The startup default-godown seed described above applies on next launch, like the
+  system-ledger seed.)
+- **Reports card analytics** (`Reports.kt`): tablet report cards show a yearly figure plus a
+  monthly series of all 12 months of the current financial year (Apr–Mar), zero-filled; phone
+  report cards show no analytics.
+- **Chart of Accounts** (`ExpensesAndLedgers.kt`): the menu's two entry cards (Ledger accounts /
+  Godowns-Warehouses) form a fixed 2-column report-style card grid; the inner screens are lists
+  (ledgers under a "Ledger accounts" heading, godowns as selectable rows).
+- **Scrollbars** (`Controls.kt`): shared on-top, always-visible, draggable thumb modifiers for
+  lazy lists, lazy grids and `verticalScroll` columns — implemented but **unwired from the UI**
+  as of 2026-12-31, so no scrollbar thumb appears anywhere (see DECISIONS D15).

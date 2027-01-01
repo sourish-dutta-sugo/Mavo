@@ -8,30 +8,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.mavo.app.data.AppDatabase
 import com.mavo.app.data.AppRepository
 import com.mavo.app.data.FinancialYearUtils
-import com.mavo.app.data.MIGRATION_16_17
-import com.mavo.app.data.MIGRATION_1_16
-import com.mavo.app.data.MIGRATION_2_16
-import com.mavo.app.data.MIGRATION_3_16
-import com.mavo.app.data.MIGRATION_4_5
-import com.mavo.app.data.MIGRATION_5_6
-import com.mavo.app.data.MIGRATION_6_7
-import com.mavo.app.data.MIGRATION_7_8
-import com.mavo.app.data.MIGRATION_8_9
-import com.mavo.app.data.MIGRATION_9_10
-import com.mavo.app.data.MIGRATION_10_11
-import com.mavo.app.data.MIGRATION_11_12
-import com.mavo.app.data.MIGRATION_12_13
-import com.mavo.app.data.MIGRATION_13_14
-import com.mavo.app.data.MIGRATION_14_15
-import com.mavo.app.data.MIGRATION_15_16
 import com.mavo.app.data.Party
 import com.mavo.app.data.ReceiptAllocation
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.ui.isSqliteFile
-import com.mavo.app.ui.isZipFile
 import com.mavo.app.ui.validateBackupDatabase
-import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -42,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -132,6 +116,62 @@ class AuditRoomRepositoryTests {
     }
 
     @Test
+    fun importer_summarySplitsDuplicatesAndInvalidRows() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val headers = listOf(
+                "voucherNo", "type", "date", "partyName", "netAmount", "paymentMode", "status"
+            )
+            val rows = listOf(
+                headers,
+                listOf("SAL/1", "SALE", "2026-12-01", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/1", "SALE", "2026-12-01", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/2", "SALE", "not-a-date", "Acme", "118", "CASH", "POSTED"),
+                listOf("SAL/3", "SALE", "2026-12-02", "Acme", "abc", "CASH", "POSTED")
+            )
+            val summary = com.mavo.app.services.CsvTransferManager.Importer(
+                db, fy, { _, _, _ -> }, emptyList(), "CSV file"
+            ).importAll(listOf(com.mavo.app.services.XlsxSupport.SheetData("Vouchers", rows)))
+
+            assertEquals("CSV file", summary.typeLabel)
+            assertEquals(1, db.voucherDao().getAllVouchersForYearSync(fy).size)
+            assertTrue("duplicates=${summary.duplicateCount}", summary.duplicateCount >= 1)
+            assertTrue("invalid=${summary.invalidCount}", summary.invalidCount >= 2)
+            assertTrue(summary.invalidItems.any { it.contains("SAL/2") })
+            assertTrue(summary.invalidItems.any { it.contains("SAL/3") })
+            assertTrue(summary.invalidItems.none { it.contains("SAL/1") })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deleteAllBusinessData_clearsEveryBusinessTable() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val repo = AppRepository(db)
+            repo.insertParty(party(), fy)
+            repo.saveAndPostVoucher(creditSale(), creditSaleItems(), "Ramesh")
+            repo.insertGodown(
+                com.mavo.app.data.Godown(id = "g1", name = "Warehouse 2", isDefault = false)
+            )
+            assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isNotEmpty())
+            assertTrue(db.godownDao().getGodownsSync().isNotEmpty())
+
+            repo.deleteAllBusinessData(fy)
+
+            assertTrue(db.godownDao().getGodownsSync().isEmpty())
+            assertTrue(db.voucherDao().getAllVouchersForYearSync(fy).isEmpty())
+            assertTrue(db.partyDao().getAllPartiesSync().isEmpty())
+            assertTrue(db.ledgerDao().getAllLedgerEntriesForYearSync(fy).isEmpty())
+            assertTrue(db.voucherItemDao().getAllItemsForYearSync(fy).isEmpty())
+            assertTrue(db.billReceivableDao().getAllBillsSync(fy).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun receiptAllocation_survivesEditAndDeleteRestoresOutstanding() = runBlocking {
         val db = createInMemoryDb()
         try {
@@ -194,9 +234,20 @@ class AuditRoomRepositoryTests {
                 0.001
             )
 
-            // Deleting a party with history is refused.
-            assertTrue(runCatching { repo.deleteParty("p1", fy) }.isFailure)
-            assertNotNull(db.partyDao().getPartyById("p1"))
+            // Deleting a party also deletes its vouchers and ledger history.
+            repo.deleteParty("p1", fy)
+            assertEquals(null, db.partyDao().getPartyById("p1"))
+            assertEquals(null, db.voucherDao().getVoucherById("s1"))
+            assertEquals(null, db.voucherDao().getVoucherById("r1"))
+            assertTrue(db.ledgerDao().countByPartyId("p1") == 0)
+            // Restore the scenario below: deleting an already-deleted party is a no-op.
+            repo.insertParty(party(), fy)
+            repo.saveAndPostVoucher(
+                creditSale(), creditSaleItems(), "Ramesh"
+            )
+            repo.saveAndPostVoucher(
+                receipt, emptyList(), "Ramesh", allocations = receiptAllocs(1180.0)
+            )
 
             repo.deleteVoucher("r1")
             assertEquals(
@@ -370,13 +421,7 @@ class AuditRoomRepositoryTests {
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, "migtest.db")
             .allowMainThreadQueries()
-            .addMigrations(
-                MIGRATION_1_16, MIGRATION_2_16, MIGRATION_3_16,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-                MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
-                MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                MIGRATION_16_17
-            )
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
             .build()
         try {
             db.openHelper.writableDatabase
@@ -389,6 +434,24 @@ class AuditRoomRepositoryTests {
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_vouchers_type_fy_no'"
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
             assertEquals(1, indexCount)
+            val newIndexes = listOf(
+                "index_vouchers_financialYearCode_date",
+                "index_vouchers_type_financialYearCode_date",
+                "index_ledger_entries_financialYearCode_date",
+                "index_ledger_entries_accountHead_financialYearCode",
+                "index_bank_cash_transactions_financialYearCode_mode_date",
+                "index_ledger_accounts_partyId",
+                "index_ledger_accounts_name",
+                "index_expenses_fyLabel_date",
+                "index_incomes_fyLabel_date"
+            )
+            newIndexes.forEach { name ->
+                val count = db.openHelper.readableDatabase.query(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?",
+                    arrayOf(name)
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+                assertEquals("Missing index $name", 1, count)
+            }
         } finally {
             db.close()
         }
@@ -406,13 +469,120 @@ class AuditRoomRepositoryTests {
             writeText("this is not a database at all, just text")
         }
         assertFalse(isSqliteFile(text))
-        assertFalse(isZipFile(text))
         assertFalse(validateBackupDatabase(text))
 
-        val zip = File.createTempFile("backup", ".zip").apply {
-            writeBytes(byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4, 1, 2, 3, 4))
+    }
+
+    @Test
+    fun sqlCipherRecovery_restoresPreEncBakWhenLiveDbMissing() {
+        val dir = java.nio.file.Files.createTempDirectory("mavo_rec_").toFile()
+        try {
+            val liveDb = File(dir, "Mavo.db")
+            val bakDb = File(dir, "Mavo.db.pre_enc_bak")
+            val encTmp = File(dir, "Mavo.db.enc_tmp")
+            bakDb.writeText("original-data")
+            encTmp.writeText("partial-enc")
+
+            com.mavo.app.data.SqlCipherSupport.recoverInterruptedEncryptionIfNeeded(
+                context,
+                dir,
+                liveDb
+            )
+
+            assertTrue(liveDb.exists())
+            assertEquals("original-data", liveDb.readText())
+            assertFalse(bakDb.exists())
+            assertFalse(encTmp.exists())
+        } finally {
+            dir.deleteRecursively()
         }
-        assertTrue(isZipFile(zip))
-        assertFalse(isSqliteFile(zip))
+    }
+
+    @Test
+    fun pagedQueriesAndStartupHelpers_returnExpectedSlices() = runBlocking {
+        val db = createInMemoryDb()
+        try {
+            val repo = AppRepository(db)
+            assertEquals(null, db.ledgerAccountDao().hasAnyLedgerAccount())
+            repo.seedLedgersIfEmpty()
+            assertEquals(1, db.ledgerAccountDao().hasAnyLedgerAccount())
+
+            val p1 = party().copy(
+                id = "p1",
+                name = "Alpha",
+                type = "CUSTOMER",
+                openingBalance = 100.0,
+                balanceType = "DR"
+            )
+            val p2 = party().copy(
+                id = "p2",
+                name = "Beta",
+                type = "SUPPLIER",
+                openingBalance = 50.0,
+                balanceType = "CR"
+            )
+            val p3 = party().copy(
+                id = "p3",
+                name = "Gamma",
+                type = "BOTH",
+                openingBalance = 25.0,
+                balanceType = "DR"
+            )
+            repo.insertParty(p1, fy)
+            repo.insertParty(p2, fy)
+            repo.insertParty(p3, fy)
+
+            val cash = db.ledgerAccountDao().getLedgerAccountByName("Cash")!!
+            repo.insertLedgerAccount(cash.copy(openingBalance = 500.0, balanceType = "DR"), fy)
+            val openings = repo.observeCashBankOpeningBalances(fy).first()
+            assertEquals(500.0, openings.first { it.accountHead == "Cash" }.amount, 0.001)
+            assertEquals(0.0, openings.first { it.accountHead == "Bank" }.amount, 0.001)
+
+            assertEquals(
+                listOf("Alpha", "Beta"),
+                repo.observePartiesPage(fy, "ALL", 2).first().map { it.name })
+            assertEquals(
+                listOf("Alpha", "Gamma"),
+                repo.observePartiesPage(fy, "CUSTOMER", 10).first().map { it.name })
+            assertEquals(3, repo.observePartySummaries(fy).first().size)
+
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v1",
+                    voucherNo = "SAL/2026-27/0001",
+                    date = saleDate
+                ), emptyList(), "Alpha"
+            )
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v2",
+                    voucherNo = "SAL/2026-27/0002",
+                    date = saleDate + 1000L,
+                    status = "DRAFT"
+                ), emptyList(), "Alpha"
+            )
+            repo.saveAndPostVoucher(
+                creditSale().copy(
+                    id = "v3",
+                    voucherNo = "PUR/2026-27/0001",
+                    type = "PURCHASE",
+                    date = saleDate + 2000L
+                ), emptyList(), "Beta"
+            )
+
+            assertEquals(
+                listOf("v3", "v2"),
+                repo.observeVouchersPage(fy, "", "", 2).first().map { it.id })
+            assertEquals(
+                listOf("v2"),
+                repo.observeVouchersPage(fy, "DRAFT", "", 10).first().map { it.id })
+            assertEquals(
+                listOf("v3"),
+                repo.observeVouchersPage(fy, "POSTED", "PURCHASE", 10).first().map { it.id })
+        } finally {
+            db.close()
+        }
     }
 }
+
+

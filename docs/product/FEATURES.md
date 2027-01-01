@@ -1,6 +1,6 @@
 # FEATURES.md — Mavo
 
-> Last updated: 2026-10-03
+> Last updated: 2026-12-30
 
 Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
@@ -43,35 +43,43 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 ## Party & Ledger Management
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Party CRUD (Customer / Supplier / Both) | ✅ | |
-| Party detail view with transaction history | ✅ | |
-| Running balance per party | ✅ | DR/CR with FY-wise opening balances |
-| Credit limit and credit days | ✅ | |
-| Loyalty points, birthday, anniversary | ✅ | Fields present, not used in logic |
-| Ledger accounts (chart of accounts) | ✅ | System + user-created |
-| Ledger entries (double-entry) | ✅ | Auto-posted from vouchers |
-| FY-wise party balance carry-forward | ✅ | |
-| FY-wise ledger account balance carry-forward | ✅ | |
-| Receipt allocation against invoices | ✅ | |
-| Outstanding amount tracking | ✅ | |
+| Feature                                      | Status | Notes                                                                                                                                                                                                                                     |
+|----------------------------------------------|--------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Party CRUD (Customer / Supplier / Both)      | ✅     |                                                                                                                                                                                                                                           |
+| Party detail view with transaction history   | ✅     |                                                                                                                                                                                                                                           |
+| Running balance per party                    | ✅     | DR/CR with FY-wise opening balances                                                                                                                                                                                                       |
+| Credit limit and credit days                 | ✅     |                                                                                                                                                                                                                                           |
+| Loyalty points, birthday, anniversary        | ✅     | Fields present, not used in logic                                                                                                                                                                                                         |
+| Ledger accounts (chart of accounts)          | ✅     | System + user-created; the Chart of Accounts menu opens "Ledger accounts" as a grouped list (group headers, tap to view, pencil to edit). The menu cards themselves (Ledger accounts / Godowns) are report-style cards in a 2-column grid |
+| Ledger entries (double-entry)                | ✅     | Auto-posted from vouchers                                                                                                                                                                                                                 |
+| FY-wise party balance carry-forward          | ✅     |                                                                                                                                                                                                                                           |
+| FY-wise ledger account balance carry-forward | ✅     |                                                                                                                                                                                                                                           |
+| Receipt allocation against invoices          | ✅     |                                                                                                                                                                                                                                           |
+| Outstanding amount tracking                  | ✅     |                                                                                                                                                                                                                                           |
 
 ## Inventory / Products
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Product CRUD | ✅ | Zero "New Product" entry form (phones) |
-| HSN code lookup (built-in database) | ✅ | `HsnLookup.kt`; Search HSN/SAC dialog with keyword search + Use-code confirm |
-| Stock tracking (current stock) | ✅ | Updated on voucher post |
-| Low stock alerts | ✅ | Configurable threshold |
-| Low & Out of Stock alert screen | ✅ | From Dashboard alert or Products banner; Reorder / Create purchase order opens a Purchase voucher |
-| Multiple units (PCS, KG, LTR, MTR, BOX, BAG, NOS) | ✅ | |
-| Secondary unit + conversion factor | ✅ | |
-| Barcode value field | ✅ | |
-| Batch number / expiry date fields | ✅ | Fields present |
-| Stock report | ✅ | Stock Summary: SKU / stock value / low-out stats, search toggle, filter chips, status pills |
-| FY-wise product stock carry-forward | ✅ | |
+| Feature                                           | Status | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|---------------------------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Product CRUD                                      | ✅     | Zero "New Product" entry form (phones)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| HSN code lookup (built-in database)               | ✅     | `HsnCatalog.kt` (`HsnLookup` / `SacLookup`); Search HSN/SAC dialog with keyword search + Use-code confirm; typing a product/service name also auto-fills the code                                                                                                                                                                                                                                                                                                                                                      |
+| Godowns / warehouses                              | ✅     | Chart of Accounts → Godowns/Warehouses: add/edit (with "make default" checkbox — first godown is default, exactly one default at a time), tap a card to see its items, long-press for multi-select (Select all, Edit single, Delete via bottom sheet with bulk progress bar; items move to the default godown). Products and voucher items carry a godown; fresh installs seed one "Main Godown". Shown as a list of rows inside its own screen (the 2-column report-card grid is on the Chart of Accounts menu cards) |
+| Stock tracking (current stock)                    | ✅     | Updated on voucher post                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Low stock alerts                                  | ✅     | Configurable threshold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Low & Out of Stock alert screen                   | ✅     | From Dashboard alert or Products banner; Reorder / Create purchase order opens a Purchase voucher                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Multiple units (PCS, KG, LTR, MTR, BOX, BAG, NOS) | ✅     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Secondary unit + conversion factor                | ✅     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Barcode value field                               | ✅     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Batch number / expiry date fields                 | ✅     | Fields present                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Stock report                                      | ✅     | Stock Summary: SKU / stock value / low-out stats, search toggle, filter chips, status pills                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| FY-wise product stock carry-forward               | ✅     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+## Services (service businesses)
+
+| Feature                               | Status | Notes                                                                                                                                                                                                                     |
+|---------------------------------------|--------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Service catalog (instead of products) | ✅     | Businesses selling services get Services instead of Products; no stock, purchase price or godown                                                                                                                          |
+| New Service screen                    | ✅     | Plain on-canvas form — service name, SAC code, sale price only (no extra card/heading blocks); typing a name auto-fills the SAC code from the built-in catalog (`SacLookup`), manual entry and SAC search still available |
 
 ## Bank & Cash
 
@@ -93,14 +101,15 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 ## Reports
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Business reports (sales, purchases, P&L, balance sheet, trial balance) | ✅ | |
-| Stock report | ✅ | Stock Summary (Zero restyle) |
-| Day book | ✅ | |
-| Party-wise reports | ✅ | |
-| GST summary | ✅ | |
-| Aging / overdue reports | ✅ | |
+| Feature                                                                | Status | Notes                                                                                                                                                                                                                                              |
+|------------------------------------------------------------------------|--------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Business reports (sales, purchases, P&L, balance sheet, trial balance) | ✅     |                                                                                                                                                                                                                                                    |
+| Monthly analytics on report cards                                      | ✅     | **Tablet only:** report cards show the yearly figure plus a bar chart of all 12 months of the current financial year (Apr–Mar), zero-filled so every month is present. Phone report cards show no analytics (title, description, View Report only) |
+| Stock report                                                           | ✅     | Stock Summary (Zero restyle)                                                                                                                                                                                                                       |
+| Day book                                                               | ✅     |                                                                                                                                                                                                                                                    |
+| Party-wise reports                                                     | ✅     |                                                                                                                                                                                                                                                    |
+| GST summary                                                            | ✅     |                                                                                                                                                                                                                                                    |
+| Aging / overdue reports                                                | ✅     |                                                                                                                                                                                                                                                    |
 
 ## Camera / Scanning
 
@@ -151,14 +160,17 @@ Status key: ✅ Done · 🟡 Partial · 📋 Planned
 
 ## Data Management
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Setup screen (first-run onboarding) | ✅ | 3 steps: Basic details, Where you are, Tax & bank |
-| First-run wizard | ✅ | Onboarding ×2 → Terms page → permission → 3 setup steps (`FirstRunFlow.kt`), Zero restyle |
-| Terms & privacy consent | ✅ | Terms page: document rows + agreement checkbox gates the wizard until accepted |
-| Location permission step | ✅ | Optional GST state code auto-detect; skippable |
-| Business type & selling type | ✅ | Manufacturer/Wholesaler/Retailer · Products/Services |
-| Settings screen | ✅ | Zero-style grouped menu: Profile & master data, Appearance, Financial, Data sections |
-| Data management screen | ✅ | Settings → Data Management: DB size/records, backup (.db/Excel/CSV), restore, CSV/Excel export/import with progress + summary (imports update ledger, receivables, stock and KPIs), hold-to-delete danger zone (4s red fill; keeps profile/settings), audit log viewer |
-| In-app changelog (What's New) | ✅ | Reads from `changelog.json` |
-| Version display | ✅ | From `BuildConfig.VERSION_NAME` |
+| Feature                             | Status                 | Notes                                                                                                                                                                                                                                                                                                                          |
+|-------------------------------------|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Setup screen (first-run onboarding) | ✅                     | 3 steps: Basic details, Where you are, Tax & bank                                                                                                                                                                                                                                                                              |
+| First-run wizard                    | ✅                     | Onboarding ×2 → Terms page → permission → 3 setup steps (`FirstRunFlow.kt`), Zero restyle                                                                                                                                                                                                                                      |
+| Terms & privacy consent             | ✅                     | Terms page: document rows + agreement checkbox gates the wizard until accepted                                                                                                                                                                                                                                                 |
+| Location permission step            | ✅                     | Optional GST state code auto-detect; skippable                                                                                                                                                                                                                                                                                 |
+| Business type & selling type        | ✅                     | Manufacturer/Wholesaler/Retailer · Products/Services                                                                                                                                                                                                                                                                           |
+| Settings screen                     | ✅                     | Zero-style grouped menu: Profile & master data, Appearance, Financial, Data sections                                                                                                                                                                                                                                           |
+| Data management screen              | ✅                     | Settings → Data Management: DB size/records, backup (.db/Excel/CSV), restore, CSV/Excel export/import with progress + summary (imports update ledger, receivables, stock and KPIs), hold-to-delete danger zone (4s red fill; deletes all business data including godowns/warehouses; keeps profile/settings), audit log viewer |
+| Search clear button                 | ✅                     | Every search field in the app shows a ✕ button whenever text is entered, clearing the search in one tap; bottom search bars (Products, Godowns, ledgers) stay above the keyboard while typing                                                                                                                                 |
+| Voucher list chrome                 | ✅                     | Mobile voucher header, segmented tabs and Filter/Sort row stay pinned at the top; only the voucher list scrolls                                                                                                                                                                                                                |
+| Scrollbars                          | 🚫 Hidden (2026-12-31) | No scrollbar thumb is shown anywhere in the UI. The shared modifiers (`lazyListScrollbar` / `lazyGridScrollbar` / `verticalListScrollbar` in `Controls.kt`, on-top + draggable implementations) remain in code but are unwired from every screen                                                                               |
+| In-app changelog (What's New)       | ✅                     | Reads from `changelog.json`                                                                                                                                                                                                                                                                                                    |
+| Version display                     | ✅                     | From `BuildConfig.VERSION_NAME`                                                                                                                                                                                                                                                                                                |

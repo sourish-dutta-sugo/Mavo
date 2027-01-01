@@ -1,6 +1,6 @@
 # TESTING.md — Mavo
 
-> Last updated: 2026-11-04
+> Last updated: 2026-12-30
 
 ## Testing Infrastructure & Tooling
 
@@ -14,23 +14,27 @@
 ## Build Environment & Execution Commands
 
 ```bash
-# Run all JVM unit tests (Robolectric + JUnit)
+# Run all JVM unit tests (Robolectric + JUnit) — Windows: .\gradlew.bat
 ./gradlew testDebugUnitTest
 
-# Run specific UI data cache, adaptive layout, selection & theme tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.UiDataCacheTest"
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AdaptiveLayoutTest"
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AppThemeTest"
+# Unit test files (app/src/test/java/com/mavo/app/):
+#   AccountingCoreTests.kt        — posting, balances, FY close
+#   AuditFixesPureTests.kt        — pure-logic regression tests for past audit fixes
+#   AuditRoomRepositoryTests.kt   — Room-backed repository tests (incl. deleteAllBusinessData incl. godowns)
+#   BillingAndChartTests.kt       — counter billing, GST split, KPI chart bucketing
+#   BusinessKindTest.kt           — products-vs-services business-kind rules
+#   DataAndTransferTests.kt       — CSV/Excel import/export, XlsxSupport
+#   DraftStoreTest.kt             — voucher draft persistence
+#   MultiStoreStorageTests.kt     — encrypted vault / backup bundle / multi-store storage
+#   ReportAndConversionTests.kt   — reports, quote-to-sale & type conversions
+#   UiStateAndThemeTests.kt       — UiDataCache, selection controller, adaptive layout, theme tokens
 
-# Run billing, chart & setup validation tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.BillingTaxTest"
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AnalyticsChartTest"
-
-# Run migration & CSV/XLSX transfer tests
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.LegacyDbMigrationTest"
-./gradlew :app:testDebugUnitTest --tests "com.mavo.app.TransferFormatTest"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.UiStateAndThemeTests"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.AuditRoomRepositoryTests"
+./gradlew :app:testDebugUnitTest --tests "com.mavo.app.DataAndTransferTests"
 
 # Run connected Android instrumentation tests (requires connected device/emulator)
+#   app/src/androidTest/java/com/mavo/app/EndToEndFlowTest.kt (UIAutomator, drives the real app)
 ./gradlew connectedDebugAndroidTest
 
 # Assemble debug APK
@@ -51,7 +55,9 @@ Before completing any development task or marking documentation in sync:
 - [ ] App launches cleanly on device/emulator without runtime crashes.
 - [ ] Key user flows (Voucher posting, Stock update, Party creation, PDF preview) function properly.
 - [ ] UI states (Loading, Content, Empty, Error) are verified.
-- [ ] All updated documentation in `docs/design/` and `docs/engineering/` matches the codebase.
+- [ ] All updated documentation (`docs/engineering/`, `docs/product/`, `CHANGELOG.md`) matches the
+  codebase. (Excluded by owner instruction: `README.md`, `LICENSE.md`, `SECURITY.md`, `DESIGN.md`,
+  `docs/design/*`, `brand/*`.)
 
 ---
 
@@ -64,3 +70,11 @@ Before completing any development task or marking documentation in sync:
 5. **Database Migration & Safety:** Verify `migrateLegacyDbFiles()` safely moves `ZeroBook.db` to `Mavo.db` without data loss.
 6. **First-Run Setup Wizard:** Fresh install → step through onboarding, terms, location check, and setup steps 1–3 → verify Dashboard transition.
 7. **Adaptive Layout Verification:** Verify bottom bar navigation on compact screens and rail navigation with split-pane billing on expanded screens.
+8. **Delete All App Data:** Settings → Data Management danger zone → 4s hold → verify every business
+   table is emptied, **including `godowns`**, while the business profile and settings survive
+   (`AuditRoomRepositoryTests.deleteAllBusinessData_clearsEveryBusinessTable` covers this at repo
+   level).
+9. **Reports Monthly Analytics:** Open Reports on a tablet → cards show the yearly figure plus a
+   12-bar monthly chart (Apr–Mar of the current FY, zero-filled months included). On phone → cards
+   show no analytics. Scrollbar thumbs are unwired from the UI (2026-12-31) — confirm no scrollbar
+   appears on Vouchers/Reports/Home while normal touch scrolling still works.

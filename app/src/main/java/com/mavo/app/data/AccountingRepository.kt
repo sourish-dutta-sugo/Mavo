@@ -1,18 +1,15 @@
 package com.mavo.app.data
 
-import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
-import androidx.sqlite.db.SimpleSQLiteQuery
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AppRepository(private val db: AppDatabase) {
     data class FinancialYearCloseResult(
@@ -68,8 +65,85 @@ class AppRepository(private val db: AppDatabase) {
     fun observeVouchers(financialYearCode: String): Flow<List<Voucher>> =
         db.voucherDao().getAllVouchersForYear(financialYearCode)
 
+    fun observeGodowns(): Flow<List<Godown>> = db.godownDao().getGodowns()
+
+    suspend fun ensureDefaultGodown() {
+        if (db.godownDao().getGodownsSync().isEmpty()) {
+            db.godownDao().insertGodown(
+                Godown(id = "default-godown", name = "Main Godown", isDefault = true)
+            )
+        }
+    }
+
+    suspend fun insertGodown(godown: Godown) {
+        if (godown.isDefault) {
+            db.godownDao().getGodownsSync().filter { it.isDefault && it.id != godown.id }
+                .forEach { db.godownDao().insertGodown(it.copy(isDefault = false)) }
+        }
+        db.godownDao().insertGodown(godown)
+    }
+
+    suspend fun deleteGodown(id: String) = db.godownDao().deleteGodown(id)
+
+    fun observeVouchersPage(
+        financialYearCode: String,
+        statusFilter: String = "",
+        typeFilter: String = "",
+        limit: Int
+    ): Flow<List<Voucher>> =
+        db.voucherDao().getVouchersPageForYear(financialYearCode, statusFilter, typeFilter, limit)
+
+    fun observePartySummaries(financialYearCode: String): Flow<List<PartySummary>> =
+        db.partyDao().getPartySummaries(financialYearCode)
+
+    fun observePartiesPage(
+        financialYearCode: String,
+        typeFilter: String = "ALL",
+        limit: Int
+    ): Flow<List<PartySummary>> =
+        db.partyDao().getPartiesPage(financialYearCode, typeFilter, limit)
+
+    fun observeCashBankOpeningBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>> =
+        db.ledgerAccountDao().getCashBankOpeningBalances(financialYearCode)
+
+    fun observeRecentVouchers(financialYearCode: String): Flow<List<Voucher>> =
+        db.voucherDao().getRecentVouchersForYear(financialYearCode)
+
+    fun observeDashboardVoucherMetrics(
+        financialYearCode: String,
+        fromDate: Long,
+        toDate: Long
+    ): Flow<DashboardVoucherMetrics> =
+        db.voucherDao().getDashboardVoucherMetrics(financialYearCode, fromDate, toDate)
+
+    fun observeDashboardBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>> =
+        db.ledgerDao().getDashboardBalances(financialYearCode)
+
+    fun observeDashboardLowStockProducts(): Flow<List<DashboardLowStockProduct>> =
+        db.productDao().getDashboardLowStockProducts()
+
+    fun observeDashboardInventoryValue(financialYearCode: String): Flow<Double> =
+        db.productDao().getDashboardInventoryValue(financialYearCode)
+
     fun observeLedgerEntries(financialYearCode: String): Flow<List<LedgerEntry>> =
         db.ledgerDao().getAllLedgerEntriesForYear(financialYearCode)
+
+    fun observeVoucherItems(financialYearCode: String): Flow<List<VoucherItem>> =
+        db.voucherItemDao().getAllItemsForYear(financialYearCode)
+
+    /** One party's statement rows only - never the full-year ledger. */
+    fun observeEntriesForParty(partyId: String, legacyHead: String): Flow<List<LedgerEntry>> =
+        db.ledgerDao().getEntriesForParty(partyId, legacyHead)
+
+    suspend fun countLedgerEntriesForVouchers(voucherIds: List<String>): Int =
+        if (voucherIds.isEmpty()) 0 else db.ledgerDao().countByVoucherIds(voucherIds)
+
+    suspend fun countLedgerEntriesForParties(
+        partyIds: List<String>,
+        legacyHeads: List<String>
+    ): Int =
+        if (partyIds.isEmpty() && legacyHeads.isEmpty()) 0
+        else db.ledgerDao().countByParties(partyIds, legacyHeads)
 
     fun observeTransactions(financialYearCode: String): Flow<List<BankCashTransaction>> =
         db.bankCashDao().getAllTransactionsForYear(financialYearCode)
@@ -137,8 +211,8 @@ class AppRepository(private val db: AppDatabase) {
         db.financialYearDao().getFinancialYearByCode(financialYearCode)
 
     suspend fun hasFinancialYearData(financialYearCode: String): Boolean =
-        db.voucherDao().getAllVouchersForYearSync(financialYearCode).isNotEmpty() ||
-                db.ledgerDao().getAllLedgerEntriesForYearSync(financialYearCode).isNotEmpty()
+        db.voucherDao().countVouchersForYear(financialYearCode) > 0 ||
+                db.ledgerDao().countLedgerEntriesForYear(financialYearCode) > 0
 
     private suspend fun requireFinancialYearNotLocked(financialYearCode: String) {
         val yearState = db.financialYearDao().getFinancialYearByCode(financialYearCode)
@@ -338,9 +412,10 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     suspend fun seedLedgersIfEmpty() {
+        // Avoid opening a write transaction and loading all party accounts on every launch.
+        if (db.ledgerAccountDao().hasAnyLedgerAccount() != null) return
         db.withTransaction {
-            val existing = db.ledgerAccountDao().getAllLedgerAccountsSync()
-            if (existing.isEmpty()) {
+            if (db.ledgerAccountDao().hasAnyLedgerAccount() == null) {
                 val systemLedgers = listOf(
                     LedgerAccount(
                         UUID.randomUUID().toString(),
@@ -610,13 +685,15 @@ class AppRepository(private val db: AppDatabase) {
         db.withTransaction {
             if (financialYearCode != null) requireFinancialYearNotLocked(financialYearCode)
             requireNoLockedFinancialYear("party deletion")
-            val voucherCount = db.voucherDao().countByPartyId(id)
-            val entryCount = db.ledgerDao().countByPartyId(id)
-            val billCount = db.billReceivableDao().countByPartyId(id)
-            require(voucherCount == 0 && entryCount == 0 && billCount == 0) {
-                "This party has voucher/ledger history and cannot be deleted. " +
-                        "Keep the party, or open its ledger to review the history first."
+            // Deleting a party also deletes its own vouchers and reverses their
+            // postings (same cleanup as deleteVoucher), plus any orphan ledger
+            // entries / bills left for this party (e.g. imported directly).
+            db.voucherDao().getIdsByPartyId(id).forEach { deleteVoucherWithinTransaction(it) }
+            db.ledgerDao().deleteEntriesByPartyId(id)
+            db.partyDao().getPartyById(id)?.let { party ->
+                db.ledgerDao().deleteLegacyEntriesByHead("Party: ${party.name}")
             }
+            db.billReceivableDao().deleteBillsByPartyId(id)
             val account = db.ledgerAccountDao().getLedgerAccountByPartyId(id)
             db.partyDao().deleteParty(id)
             db.partyFinancialYearBalanceDao().deleteBalancesForParty(id)
@@ -781,6 +858,7 @@ class AppRepository(private val db: AppDatabase) {
             "QUOTATION" -> "QUO"
             "DELIVERY_CHALLAN" -> "DC"
             "JOURNAL" -> "JNL"
+            "CONTRA" -> "CTR"
             "INQUIRY" -> "RFQ"
             "SALES_ORDER" -> "SOR"
             "PURCHASE_ORDER" -> "POR"
@@ -993,6 +1071,8 @@ class AppRepository(private val db: AppDatabase) {
                 "PROFORMA"
             )
 
+            val isCompositionScheme =
+                db.businessProfileDao().getProfileSync()?.compositionScheme == true
             if (shouldPostAccounts) when (resolvedVoucher.type) {
                 "EXPENSE" -> {
                     val category = resolvedVoucher.referenceNo
@@ -1152,17 +1232,21 @@ class AppRepository(private val db: AppDatabase) {
                             accountHead = "Purchase Account",
                             voucherId = resolvedVoucher.id,
                             date = resolvedVoucher.date,
-                            debit = resolvedVoucher.taxableAmount,
+                            debit = resolvedVoucher.taxableAmount + if (isCompositionScheme) {
+                                resolvedVoucher.cgst + resolvedVoucher.sgst + resolvedVoucher.igst
+                            } else 0.0,
                             credit = 0.0,
                             narration = "Purchase debit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        resolvedVoucher,
-                        "Receivable",
-                        isDebit = true
-                    ) { "$it receivable" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            resolvedVoucher,
+                            "Receivable",
+                            isDebit = true
+                        ) { "$it receivable" }
+                    }
                     // DR/CR: Round off
                     if (resolvedVoucher.roundOff != 0.0) {
                         ledgerList.add(
@@ -1355,16 +1439,20 @@ class AppRepository(private val db: AppDatabase) {
                             voucherId = resolvedVoucher.id,
                             date = resolvedVoucher.date,
                             debit = 0.0,
-                            credit = resolvedVoucher.taxableAmount,
+                            credit = resolvedVoucher.taxableAmount + if (isCompositionScheme) {
+                                resolvedVoucher.cgst + resolvedVoucher.sgst + resolvedVoucher.igst
+                            } else 0.0,
                             narration = "Purchase Return credit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        voucher,
-                        "Receivable",
-                        isDebit = false
-                    ) { "$it Receivable reversal" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            voucher,
+                            "Receivable",
+                            isDebit = false
+                        ) { "$it Receivable reversal" }
+                    }
                     // CR: Additional charges reversal
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(
                         ledgerList::add
@@ -1439,16 +1527,20 @@ class AppRepository(private val db: AppDatabase) {
                             voucherId = voucher.id,
                             date = voucher.date,
                             debit = 0.0,
-                            credit = voucher.taxableAmount,
+                            credit = voucher.taxableAmount + if (isCompositionScheme) {
+                                voucher.cgst + voucher.sgst + voucher.igst
+                            } else 0.0,
                             narration = "Debit Note credit",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    ledgerList.addGstEntries(
-                        voucher,
-                        "Receivable",
-                        isDebit = false
-                    ) { "$it Receivable reversal" }
+                    if (!isCompositionScheme) {
+                        ledgerList.addGstEntries(
+                            voucher,
+                            "Receivable",
+                            isDebit = false
+                        ) { "$it Receivable reversal" }
+                    }
                     // CR: Additional charges
                     additionalChargesEntry(voucher, "Additional Charges", isCredit = true)?.let(
                         ledgerList::add
@@ -1609,6 +1701,38 @@ class AppRepository(private val db: AppDatabase) {
                     }
                 }
 
+                "CONTRA" -> {
+                    // paymentMode carries the source head, bankNameDetail the destination head.
+                    val fromHead = resolvedVoucher.paymentMode.ifBlank { "Cash" }
+                    val toHead = resolvedVoucher.bankNameDetail?.ifBlank {
+                        if (fromHead.equals("Cash", true)) "Bank" else "Cash"
+                    } ?: if (fromHead.equals("Cash", true)) "Bank" else "Cash"
+                    ledgerList.add(
+                        LedgerEntry(
+                            id = UUID.randomUUID().toString(),
+                            accountHead = toHead,
+                            voucherId = resolvedVoucher.id,
+                            date = resolvedVoucher.date,
+                            debit = resolvedVoucher.netAmount,
+                            credit = 0.0,
+                            narration = resolvedVoucher.narration.ifBlank { "Contra transfer in" },
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    ledgerList.add(
+                        LedgerEntry(
+                            id = UUID.randomUUID().toString(),
+                            accountHead = fromHead,
+                            voucherId = resolvedVoucher.id,
+                            date = resolvedVoucher.date,
+                            debit = 0.0,
+                            credit = resolvedVoucher.netAmount,
+                            narration = resolvedVoucher.narration.ifBlank { "Contra transfer out" },
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+
                 "PETTY_CASH" -> {
                     ledgerList.add(
                         LedgerEntry(
@@ -1712,6 +1836,34 @@ class AppRepository(private val db: AppDatabase) {
                         )
                     )
                 }
+            }
+
+            if (shouldPostAccounts && resolvedVoucher.type == "CONTRA") {
+                val fromAccount = resolvedVoucher.paymentMode.ifBlank { "Cash" }
+                val toAccount = resolvedVoucher.bankNameDetail ?: "Bank"
+                suspend fun insertContraLeg(account: String, isReceiptLeg: Boolean) {
+                    val isCash = account.equals("Cash", ignoreCase = true) ||
+                            account.contains("cash-in-hand", ignoreCase = true)
+                    db.bankCashDao().insertTransaction(
+                        BankCashTransaction(
+                            id = UUID.randomUUID().toString(),
+                            type = if (isReceiptLeg) "RECEIPT" else "PAYMENT",
+                            mode = if (isCash) "CASH" else "BANK",
+                            amount = resolvedVoucher.netAmount,
+                            date = resolvedVoucher.date,
+                            partyId = null,
+                            partyName = account,
+                            sourceVoucherId = resolvedVoucher.id,
+                            narration = "Contra ${if (isReceiptLeg) "in" else "out"}: ${resolvedVoucher.voucherNo}",
+                            chequeNo = null,
+                            chequeDate = null,
+                            bankName = account.takeUnless { isCash },
+                            financialYearCode = resolvedFinancialYearCode
+                        )
+                    )
+                }
+                insertContraLeg(fromAccount, isReceiptLeg = false)
+                insertContraLeg(toAccount, isReceiptLeg = true)
             }
 
             // 5. Auto-register Credit Sale under BillReceivable
@@ -1891,8 +2043,11 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     suspend fun deleteVoucher(id: String) {
-        db.withTransaction {
-            val voucher = db.voucherDao().getVoucherById(id) ?: return@withTransaction
+        db.withTransaction { deleteVoucherWithinTransaction(id) }
+    }
+
+    private suspend fun deleteVoucherWithinTransaction(id: String) {
+        val voucher = db.voucherDao().getVoucherById(id) ?: return
             val yearState = db.financialYearDao().getFinancialYearByCode(voucher.financialYearCode)
             require(yearState?.isLocked != true) { "Financial year ${voucher.financialYearCode} is locked." }
             val deletedProductIds =
@@ -1912,7 +2067,6 @@ class AppRepository(private val db: AppDatabase) {
             db.billReceivableDao().deleteBillByVoucherId(id)
             allocatedInvoiceIds.forEach { recalculateOutstandingForVoucher(it) }
             recalculateProductStocks(voucher.financialYearCode, deletedProductIds)
-        }
     }
 
     suspend fun saveJournalVoucher(
@@ -2067,7 +2221,7 @@ class AppRepository(private val db: AppDatabase) {
                 "receipt_allocations", "bills_receivable", "bank_cash_transactions",
                 "journal_draft_lines", "voucher_items", "ledger_entries", "vouchers",
                 "party_financial_year_balances", "product_financial_year_balances",
-                "ledger_account_financial_year_balances", "parties", "products",
+                "ledger_account_financial_year_balances", "parties", "products", "godowns",
                 "ledger_accounts", "financial_year_audit_logs", "expenses", "incomes",
                 "email_automation_rules", "email_history", "reminder_schedules", "financial_years"
             ).forEach { sql.execSQL("DELETE FROM $it") }
@@ -2075,6 +2229,27 @@ class AppRepository(private val db: AppDatabase) {
         // The profile (and its FY label) survives, so the app stays set up.
         ensureFinancialYearExists(currentFinancialYearCode)
         seedLedgersIfEmpty()
+        // Reclaim the freed pages now (outside any transaction): without
+        // VACUUM the file keeps its old size and looks like data remains.
+        // The checkpoint must actually truncate (busy = 0) before VACUUM:
+        // active readers can make it a no-op, and surviving pre-delete WAL
+        // frames would replay over the vacuumed file on the next checkpoint,
+        // resurrecting the deleted rows. Retry briefly for readers to drain.
+        val sqlDb = db.openHelper.writableDatabase
+        suspend fun checkpointTruncate() {
+            repeat(20) {
+                val busy = sqlDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                    if (it.moveToFirst()) it.getInt(0) else 0
+                }
+                if (busy == 0) return
+                kotlinx.coroutines.delay(100)
+            }
+        }
+        checkpointTruncate()
+        sqlDb.query("VACUUM").use { it.moveToFirst() }
+        // VACUUM writes its rebuilt image through the WAL: fold it back and
+        // truncate so the side files shrink to zero as well.
+        checkpointTruncate()
     }
 
     private fun saveVoucherExtras(

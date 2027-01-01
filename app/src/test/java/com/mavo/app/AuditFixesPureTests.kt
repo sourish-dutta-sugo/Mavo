@@ -7,14 +7,10 @@ import com.mavo.app.data.Party
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.services.InvoiceGenerator
-import com.mavo.app.ui.decryptBackupStream
-import com.mavo.app.ui.encryptBackupStream
 import com.mavo.app.ui.screens.computeDashboardBalanceSnapshot
 import com.mavo.app.ui.screens.computeFinancialReportSnapshot
 import com.mavo.app.ui.screens.computeLedgerAccountBalances
 import com.mavo.app.ui.screens.parseBillItemsFromText
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -225,28 +221,6 @@ class AuditFixesPureTests {
     }
 
     @Test
-    fun backupCrypto_roundTripAndWrongPasswordFails() {
-        val plain = "backup-contents-\u20B9".toByteArray(Charsets.UTF_8)
-        val encrypted = ByteArrayOutputStream()
-        encryptBackupStream(ByteArrayInputStream(plain), encrypted, "correct horse")
-
-        val decrypted = ByteArrayOutputStream()
-        assertTrue(
-            decryptBackupStream(
-                ByteArrayInputStream(encrypted.toByteArray()), decrypted, "correct horse"
-            )
-        )
-        assertTrue(plain.contentEquals(decrypted.toByteArray()))
-
-        val wrongOut = ByteArrayOutputStream()
-        assertFalse(
-            decryptBackupStream(
-                ByteArrayInputStream(encrypted.toByteArray()), wrongOut, "wrong password"
-            )
-        )
-    }
-
-    @Test
     fun pinHash_pbkdf2RoundTripAndLegacyVerify() {
         val stored = AppPreferences.newPinHash("1234")
         assertTrue(stored.startsWith("pbkdf2$"))
@@ -257,3 +231,5 @@ class AuditFixesPureTests {
         assertFalse(AppPreferences.verifyPin("1234", "pbkdf2\$garbage"))
     }
 }
+
+

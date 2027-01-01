@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -107,6 +108,7 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.filterDecimalInput
 import com.mavo.app.data.filterHsnInput
+import com.mavo.app.data.isValidCodeDigits
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.InterFontFamily
@@ -127,7 +129,6 @@ import com.mavo.app.ui.darkDropdownItemColors
 import com.mavo.app.ui.mavoInputColors
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -288,7 +289,9 @@ internal fun TransportDetailsSection(
     transportGstin: String,
     onTransportGstinChange: (String) -> Unit,
     transportDestination: String,
-    onTransportDestinationChange: (String) -> Unit
+    onTransportDestinationChange: (String) -> Unit,
+    ewayBillNo: String = "",
+    onEwayBillNoChange: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -424,6 +427,13 @@ internal fun TransportDetailsSection(
                 )
             )
         }
+        TransportDetailField(
+            value = ewayBillNo,
+            onValueChange = onEwayBillNoChange,
+            label = "E-Way Bill No. (optional)",
+            placeholder = "12-digit e-way bill number",
+            imeAction = ImeAction.Done
+        )
     }
 }
 
@@ -538,9 +548,6 @@ class TicketShape(
                 (height - 50f).coerceAtLeast(50f)
             ) else height * 0.75f
 
-        // Perforation teeth along an edge: short concave dips (bullet
-        // notches) separated by flat peaks, like the ticket in the
-        // reference image. Quadratic dip depth = control offset / 2.
         fun Path.teethTo(endX: Float, fromX: Float, y: Float, dipSign: Float) {
             var x = fromX
             val step = toothWidthPx * 1.6f
@@ -558,12 +565,10 @@ class TicketShape(
         }
 
         val path = Path().apply {
-            // 1. Top-left corner, then top edge with perforation teeth
             moveTo(0f, cornerR)
             quadraticBezierTo(0f, 0f, cornerR, 0f)
             teethTo(width - cornerR, cornerR, 0f, dipSign = 1f)
 
-            // 2. Top-right corner + right edge & right side cutout
             quadraticBezierTo(width, 0f, width, cornerR)
             val rightCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
             val rightCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
@@ -581,7 +586,6 @@ class TicketShape(
             )
             lineTo(width, height - cornerR)
 
-            // 3. Bottom-right corner + bottom edge teeth (right to left)
             quadraticBezierTo(width, height, width - cornerR, height)
             var bx = width - cornerR
             val toothStep = toothWidthPx * 1.6f
@@ -597,7 +601,6 @@ class TicketShape(
             }
             lineTo(cornerR, height)
 
-            // 4. Bottom-left corner + left edge & left side cutout
             quadraticBezierTo(0f, height, 0f, height - cornerR)
             val leftCutoutBottom = (targetCutoutY + sideR).coerceAtMost(height - cornerR)
             val leftCutoutTop = (targetCutoutY - sideR).coerceAtLeast(cornerR)
@@ -638,9 +641,6 @@ fun VoucherTicketPreview(
     netAmount: Double,
     selectedType: String,
     narration: String,
-    // Detail-screen only: extra label/value rows (status, GSTINs,
-    // address, payment mode, transport) rendered in their own box
-    // inside the ticket, below the tear line. Empty in create Review.
     extraDetails: List<Pair<String, String>> = emptyList()
 ) {
     val voucherTitle = when {
@@ -662,13 +662,12 @@ fun VoucherTicketPreview(
 
     val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
     val dateStr = dateFormat.format(java.util.Date(voucherDate))
-    // Ticket inverts in dark mode: inverseSurface flips the black header strip
-    // to light, surface/onSurface turn the white paper + black ink dark.
     val ticketScheme = MaterialTheme.colorScheme
     val ticketIsDark = LocalAppTheme.current.isDark
     val ticketBg = ticketScheme.surface
     val ticketText = if (ticketIsDark) ticketScheme.onSurface else Color.Black
-    val ticketMuted = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color(0xFF666666)
+    val ticketMuted =
+        if (ticketIsDark) ticketScheme.onSurfaceVariant else com.mavo.app.ui.OverlayTokens.ticketMutedLight
     val ticketBorder = if (ticketIsDark) ticketScheme.onSurfaceVariant else Color.Black
     val ticketDivider = ticketText.copy(alpha = 0.3f)
 
@@ -705,7 +704,6 @@ fun VoucherTicketPreview(
                 val offsetPx = with(density) { 2.dp.toPx() }
                 sideCutoutY = localOffset.y + offsetPx
             } catch (e: Exception) {
-                // ignore if unattached
             }
         }
     }
@@ -742,7 +740,6 @@ fun VoucherTicketPreview(
                 .padding(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Black Ticket Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -788,7 +785,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 2. Customer and Date Grid (Strict alignment)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = ticketBg),
@@ -857,7 +853,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 3. Single Dynamic Product Table
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -965,7 +960,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 4. Financial Breakdown & Net Total
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1302,7 +1296,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // Cutout Gap & Dotted Tear Line Spacer (positioned between Net Total and Description)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1327,8 +1320,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 6. Extra details box (detail screen only, still inside the
-            // ticket just below the tear line). Values stay on one line.
             if (extraDetails.isNotEmpty()) {
                 Column(
                     modifier = Modifier
@@ -1370,8 +1361,6 @@ fun VoucherTicketPreview(
                 }
             }
 
-            // 7. Description Section (always last, below the tear line;
-            // falls back to the thank-you line when no narration given)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = ticketBg),
@@ -1405,15 +1394,23 @@ fun VoucherTicketPreview(
 private suspend fun recognizeTextFromBitmap(bitmap: Bitmap): String =
     suspendCancellableCoroutine { continuation ->
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
-                continuation.resume(result.text)
-                recognizer.close()
-            }
-            .addOnFailureListener {
-                continuation.resume("")
-                recognizer.close()
-            }
+        try {
+            recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { result ->
+                    if (continuation.isActive) continuation.resume(result.text)
+                }
+                .addOnFailureListener {
+                    if (continuation.isActive) continuation.resume("")
+                }
+                .addOnCompleteListener {
+                    recognizer.close()
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+        } catch (e: Exception) {
+            recognizer.close()
+            if (!bitmap.isRecycled) bitmap.recycle()
+            if (continuation.isActive) continuation.resume("")
+        }
     }
 
 internal suspend fun extractBillText(file: File): String {
@@ -1434,15 +1431,17 @@ internal suspend fun extractBillText(file: File): String {
                                 page.height * scale,
                                 Bitmap.Config.ARGB_8888
                             )
+                            var handedOff = false
                             try {
                                 page.render(
                                     bitmap, null, null,
                                     PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
                                 )
+                                handedOff = true
                                 append(recognizeTextFromBitmap(bitmap))
                                 append('\n')
                             } finally {
-                                bitmap.recycle()
+                                if (!handedOff && !bitmap.isRecycled) bitmap.recycle()
                             }
                         }
                     }
@@ -1454,7 +1453,17 @@ internal suspend fun extractBillText(file: File): String {
             pfd.close()
         }
     } else {
-        val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val maxDim = 1600
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+            sampleSize *= 2
+        }
+        val bitmap = BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        ) ?: return ""
         recognizeTextFromBitmap(bitmap)
     }
 }
@@ -1473,8 +1482,6 @@ internal fun parseBillItemsFromText(text: String): List<ParsedBillItemDraft> {
             val lowercase = normalized.lowercase(Locale.ENGLISH)
             if (ignored.any { lowercase.contains(it) }) return@mapNotNull null
 
-            // Find a qty x rate = total triple among consecutive numbers
-            // (pack sizes etc. before it are not quantity).
             val numbers = numberMatches.mapNotNull { it.toDoubleOrNull() }
             var qty: String? = null
             var rate: String? = null
@@ -1670,12 +1677,12 @@ fun StickyBottomBar(
     onSaveDraft: (() -> Unit)? = null,
     isSaving: Boolean = false
 ) {
-    // screenBg + no divider: voucher scroll bottom fade melts into the bar.
     Surface(
         color = AppColors.screenBg,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            .imePadding()
     ) {
         Column {
             if (onSaveDraft != null) {
@@ -1699,6 +1706,7 @@ fun StickyBottomBar(
                         label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(2f)
                             .testTag("save_and_exit_button")
@@ -1707,6 +1715,7 @@ fun StickyBottomBar(
                         label = "Print",
                         onClick = { onSaveClick(true) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("save_and_print_button")
@@ -1716,6 +1725,7 @@ fun StickyBottomBar(
                         label = if (isSaving) "Saving..." else saveButtonLabel,
                         onClick = { onSaveClick(false) },
                         enabled = !isSaving,
+                        isLoading = isSaving,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("save_voucher_button")
@@ -1782,7 +1792,10 @@ internal fun VoucherPrintPreviewSkeleton() {
     }
 }
 
-private val GST_OPTIONS = listOf(0.0, 5.0, 12.0, 18.0, 28.0)
+private val GST_OPTIONS = listOf(0.0, 1.5, 3.0, 5.0, 18.0, 40.0)
+
+private fun gstRateLabel(rate: Double): String =
+    if (rate % 1.0 == 0.0) "${rate.toInt()}%" else "${rate}%"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1795,6 +1808,10 @@ fun VoucherItemEntrySheet(
     globalGstRate: Double,
     isInterstate: Boolean,
     preselectedProduct: Product? = null,
+    godowns: List<com.mavo.app.data.Godown> = emptyList(),
+    isService: Boolean = false,
+    previousFyAggregateTurnover: Double = 0.0,
+    maxSourceQty: Double? = null,
     onDismiss: () -> Unit,
     onSave: (VoucherItem) -> Unit,
     onCreateProduct: (String) -> Unit,
@@ -1808,6 +1825,15 @@ fun VoucherItemEntrySheet(
     }
     val productName = productNameValue.text
     var productId by remember { mutableStateOf(existingItem?.productId ?: "") }
+    var godownId by remember {
+        mutableStateOf(
+            existingItem?.godownId?.takeIf { it.isNotBlank() }
+                ?: godowns.firstOrNull { it.isDefault }?.id.orEmpty()
+        )
+    }
+    var batchNumber by remember { mutableStateOf(existingItem?.batchNumber ?: "") }
+    var expiryDate by remember { mutableStateOf(existingItem?.expiryDate ?: "") }
+    var serialNumber by remember { mutableStateOf(existingItem?.serialNumber ?: "") }
     var hsnCode by remember { mutableStateOf(existingItem?.hsnCode ?: "") }
     var qtyText by remember {
         mutableStateOf(existingItem?.let { if (it.qty == 0.0) "" else it.qty.toString() } ?: "")
@@ -1827,15 +1853,16 @@ fun VoucherItemEntrySheet(
                 !hasGst -> 0.0
                 globalGstEnabled -> globalGstRate
                 existingItem != null -> existingItem.gstRate
-                else -> 18.0
+                else -> 0.0
             }
         )
+    }
+    var gstRateSelected by remember {
+        mutableStateOf(!hasGst || globalGstEnabled || existingItem != null)
     }
 
     var showProductDropdown by remember { mutableStateOf(false) }
     val productDropdownScrollState = rememberScrollState()
-    // Claim scroll the dropdown list itself cannot use, so dragging there
-    // never drags the sheet or the outer sheet column behind it.
     val dropdownScrollBlocker = rememberBoundedListScrollBlocker(productDropdownScrollState)
     val dropdownScrollable by remember {
         derivedStateOf { productDropdownScrollState.maxValue > 0 }
@@ -1846,6 +1873,8 @@ fun VoucherItemEntrySheet(
     var nameError by remember { mutableStateOf(false) }
     var qtyError by remember { mutableStateOf(false) }
     var rateError by remember { mutableStateOf(false) }
+    var codeError by remember { mutableStateOf(false) }
+    var sourceQtyError by remember { mutableStateOf(false) }
 
     val filteredProducts = remember(productName, products) {
         if (productName.isBlank()) products.take(8)
@@ -1867,19 +1896,23 @@ fun VoucherItemEntrySheet(
     fun applyProductSelection(prod: Product) {
         Snapshot.withMutableSnapshot {
             productId = prod.id
-            // Cursor lands after the selected name, not wherever it was.
             productNameValue = TextFieldValue(
                 text = prod.name,
                 selection = TextRange(prod.name.length)
             )
             focusQty = true
             hsnCode = prod.hsnCode
+            godownId = prod.godownId.takeIf { it.isNotBlank() }
+                ?: godowns.firstOrNull { it.isDefault }?.id.orEmpty()
+            batchNumber = prod.batchNumber
+            expiryDate = prod.expiryDate
             unit = prod.unit
             rateText = (if (isPurchase) prod.purchaseRate else prod.saleRate).let {
                 if (it == 0.0) "" else it.toString()
             }
             if (hasGst && !globalGstEnabled) {
                 gstRate = prod.gstRate
+                gstRateSelected = true
             }
             showProductDropdown = false
             nameError = false
@@ -1900,8 +1933,6 @@ fun VoucherItemEntrySheet(
         }
     }
 
-    // One tap on Add Item: sheet opens with the name field focused and
-    // the keyboard (and product dropdown) already up.
     LaunchedEffect(Unit) {
         if (!isEditing) nameFocusRequester.requestFocus()
     }
@@ -1913,25 +1944,16 @@ fun VoucherItemEntrySheet(
     val isTablet = com.mavo.app.ui.LocalUseTabletScreens.current
     ModalBottomSheet(
         sheetState = sheetState,
-        // Default 640dp cap leaves large side gaps on portrait tablets.
         sheetMaxWidth = if (isTablet) 800.dp else BottomSheetDefaults.SheetMaxWidth,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        // The Add button sits outside the scrolling fields: while the
-        // keyboard is up the sheet takes most of the window and the button
-        // sticks above the keyboard; with it down the sheet wraps content
-        // and the button stays where it always was.
         val imeVisible = WindowInsets.isImeVisible
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (imeVisible) Modifier.fillMaxHeight() else Modifier)
-                // No own imePadding(): ModalBottomSheet already lifts the
-                // sheet above the keyboard; adding it again here left a
-                // keyboard-sized gap under the pinned button.
                 .padding(start = 16.dp, end = 16.dp),
-            // Wider spacing on tablets also lifts the sheet top a little.
             verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 16.dp)
         ) {
             Column(
@@ -1948,7 +1970,6 @@ fun VoucherItemEntrySheet(
                 color = TextDark
             )
 
-            // FIELD 1 — Product name header with "Create new" button on the right side
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1978,8 +1999,6 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-                // Dropdown list below the name field when expanded (the chevron
-                // points down), with a permanent Item Name / Rate header.
             Column(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = productNameValue,
@@ -2053,9 +2072,6 @@ fun VoucherItemEntrySheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    // Bounded to three rows; scrolls inside
-                                    // the card (under the permanent header)
-                                    // when there are more products.
                                     .heightIn(max = 188.dp)
                                     .nestedScroll(dropdownScrollBlocker)
                                     .verticalScroll(productDropdownScrollState)
@@ -2063,7 +2079,6 @@ fun VoucherItemEntrySheet(
                                         productDropdownScrollState,
                                         fadeColor = AppColors.cardBg
                                     )
-                                    .verticalListScrollbar(productDropdownScrollState)
                                     .padding(vertical = 8.dp)
                             ) {
                                 filteredProducts.forEachIndexed { index, prod ->
@@ -2082,7 +2097,6 @@ fun VoucherItemEntrySheet(
                                             }
                                             .padding(
                                                 start = 16.dp,
-                                                // Shift clear of the scrollbar thumb while it shows.
                                                 end = 16.dp + if (dropdownScrollable) 16.dp else 0.dp,
                                                 top = 8.dp,
                                                 bottom = 8.dp
@@ -2125,13 +2139,10 @@ fun VoucherItemEntrySheet(
                 fontSize = 10.sp
             )
 
-                // While the product list is open every other field is disabled
-                // (only the name field stays editable) until a product is picked.
                 val fieldsDimmed = if (showProductDropdown) 0.45f else 1f
 
-            // FIELD 2 — HSN
                 Text(
-                    "HSN/SAC Code",
+                    text = if (isService) "SAC Code" else "HSN Code",
                     color = TextDark,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -2149,13 +2160,36 @@ fun VoucherItemEntrySheet(
                 shape = ShapeTokens.input,
                 singleLine = true
             )
+                if (hasGst && !gstRateSelected) {
+                    Text(
+                        "Select applicable GST rate from current notification.",
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
+                if (sourceQtyError) {
+                    Text(
+                        "Quantity exceeds remaining source quantity (${maxSourceQty ?: 0.0}).",
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
+                if (codeError) {
+                    Text(
+                        when {
+                            isService -> "Enter a valid 6-digit SAC code."
+                            previousFyAggregateTurnover > 50_000_000.0 -> "Enter a 6 or 8-digit HSN code."
+                            else -> "Enter a 4, 6 or 8-digit HSN code."
+                        },
+                        color = AppColors.error,
+                        fontSize = 10.sp
+                    )
+                }
 
-            // 2x2 Format for Quantity, Unit, Rate, Discount
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Quantity
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2185,7 +2219,6 @@ fun VoucherItemEntrySheet(
                     )
                 }
 
-                // Unit (blank initially, updates automatically when product selected, no dropdown)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2222,7 +2255,6 @@ fun VoucherItemEntrySheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Rate
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2252,37 +2284,17 @@ fun VoucherItemEntrySheet(
                     )
                 }
 
-                // Discount (% or ₹)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .alpha(fieldsDimmed),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
-                            color = TextDark,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (discountType == "AMOUNT") "Switch to %" else "Switch to ₹",
-                            color = AppColors.primaryText,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp, vertical = 16.dp)
-                                .clickable(enabled = !showProductDropdown) {
-                                    discountType =
-                                        if (discountType == "AMOUNT") "PERCENT" else "AMOUNT"
-                                }
-                        )
-                    }
+                    Text(
+                        if (discountType == "AMOUNT") "Discount (₹)" else "Discount (%)",
+                        color = TextDark,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.alpha(fieldsDimmed)
+                    )
                     DecimalInputField(
                         value = discountText,
                         enabled = !showProductDropdown,
@@ -2307,7 +2319,6 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-            // GST Rate
             if (hasGst) {
                 Text(
                     "GST Rate",
@@ -2334,7 +2345,7 @@ fun VoucherItemEntrySheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
-                            value = "${gstRate.toInt()}%",
+                            value = gstRateLabel(gstRate),
                             enabled = !showProductDropdown,
                             onValueChange = {},
                             readOnly = true,
@@ -2353,8 +2364,10 @@ fun VoucherItemEntrySheet(
                         ) {
                             GST_OPTIONS.forEach { rate ->
                                 DropdownMenuItem(
-                                    text = { Text("${rate.toInt()}%", color = TextDark) },
-                                    onClick = { gstRate = rate; gstExpanded = false },
+                                    text = { Text(gstRateLabel(rate), color = TextDark) },
+                                    onClick = {
+                                        gstRate = rate; gstRateSelected = true; gstExpanded = false
+                                    },
                                     colors = darkDropdownItemColors()
                                 )
                             }
@@ -2363,7 +2376,44 @@ fun VoucherItemEntrySheet(
                 }
             }
 
-            // Live calculation card (Net Item total in bold)
+                if (godowns.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        run {
+                            var godownExpanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = godowns.firstOrNull { it.id == godownId }?.name
+                                        ?: "Default godown",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Godown / Warehouse") },
+                                    trailingIcon = {
+                                        Icon(
+                                            AppIcons.ChevronDown,
+                                            contentDescription = "Choose godown",
+                                            modifier = Modifier.clickable { godownExpanded = true }
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = fieldColors,
+                                    shape = ShapeTokens.input
+                                )
+                                DropdownMenu(
+                                    expanded = godownExpanded,
+                                    onDismissRequest = { godownExpanded = false }
+                                ) {
+                                    godowns.forEach { g ->
+                                        DropdownMenuItem(
+                                            text = { Text(g.name) },
+                                            onClick = { godownId = g.id; godownExpanded = false }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
@@ -2378,13 +2428,18 @@ fun VoucherItemEntrySheet(
 
             }
 
-            // Bottom Add button only — pinned, never under the keyboard.
             Button(
                 onClick = {
                     nameError = productName.isBlank()
                     qtyError = qty <= 0.0
                     rateError = rate <= 0.0
-                    if (nameError || qtyError || rateError) return@Button
+                    codeError = hasGst && !isValidCodeDigits(
+                        hsnCode,
+                        isService,
+                        previousFyAggregateTurnover
+                    )
+                    sourceQtyError = maxSourceQty != null && qty > maxSourceQty + 0.0005
+                    if (nameError || qtyError || rateError || codeError || sourceQtyError || hasGst && !gstRateSelected) return@Button
 
                     val halfGst = if (isInterstate || !hasGst) 0.0 else gstAmount / 2.0
                     val item = VoucherItem(
@@ -2392,7 +2447,7 @@ fun VoucherItemEntrySheet(
                         voucherId = existingItem?.voucherId ?: "",
                         productId = productId.ifBlank { "CUSTOM" },
                         productName = productName,
-                        hsnCode = hsnCode.ifBlank { "9900" },
+                        hsnCode = hsnCode.trim(),
                         qty = qty,
                         unit = unit,
                         rate = rate,
@@ -2403,15 +2458,18 @@ fun VoucherItemEntrySheet(
                         cgstAmount = halfGst,
                         sgstAmount = halfGst,
                         igstAmount = if (isInterstate && hasGst) gstAmount else 0.0,
-                        totalAmount = itemTotal
+                        totalAmount = itemTotal,
+                        godownId = godownId.ifBlank { godowns.firstOrNull { it.isDefault }?.id.orEmpty() },
+                        sourceItemId = existingItem?.sourceItemId.orEmpty(),
+                        batchNumber = batchNumber.trim(),
+                        expiryDate = expiryDate.trim(),
+                        serialNumber = serialNumber.trim()
                     )
                     onSave(item)
                     onDismiss()
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Stick close to the keyboard while it is up; the old
-                    // 32dp bottom padding only applies with it down.
                     .padding(bottom = if (imeVisible) 16.dp else 32.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
@@ -2463,8 +2521,6 @@ fun DecimalInputField(
     var lastEmitted by remember { mutableStateOf(value) }
 
     LaunchedEffect(value) {
-        // External changes (e.g. picking a product) update the field even
-        // while focused; our own edits echo back unchanged and are ignored.
         if (value != lastEmitted) {
             lastEmitted = value
             displayValue = value

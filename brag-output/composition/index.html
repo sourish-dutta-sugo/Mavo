@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mavo Launch Film</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div id="root" data-composition-id="main" data-width="1080" data-height="1920" data-duration="32" data-fps="30" data-layout-allow-overflow="true">
+  <div class="grain"></div>
+
+  <!-- Scene 1: Hook (0-3s) -->
+  <div id="scene-hook" class="scene scene-lime clip" data-start="0" data-duration="3" data-track-index="0">
+    <h1 id="hook-title-1" class="headline hook-a">Stop scrolling.</h1>
+    <h1 id="hook-title-2" class="headline hook-b">Your old workflow is dead.</h1>
+  </div>
+
+  <!-- Scene 2: Tension / Jump Cuts (3-8s) -->
+  <div id="scene-tension" class="scene scene-dark clip" data-start="3" data-duration="5" data-track-index="1">
+    <div id="filler-1" class="filler-word filler-1">Blah.</div>
+    <div id="strike-1" class="strike strike-1"></div>
+    <div id="filler-2" class="filler-word filler-2" style="opacity:0">Blah.</div>
+    <div id="strike-2" class="strike strike-2" style="transform:none"></div>
+    <div id="filler-3" class="filler-word filler-3" style="opacity:0">Slow.</div>
+    <div id="strike-3" class="strike strike-3" style="transform:none"></div>
+    <div id="filler-4" class="filler-word filler-4" style="opacity:0">Clunky.</div>
+    <div id="strike-4" class="strike strike-4" style="transform:none"></div>
+    <div id="slash-1" class="slash slash-a" data-layout-allow-overflow="true"></div>
+  </div>
+
+  <!-- Scene 3: Product Proof (8-22s) -->
+  <div id="scene-proof" class="scene scene-lime clip" data-start="8" data-duration="14" data-track-index="2">
+    <!-- 3a: Home Dashboard -->
+    <div id="proof-home" class="clip" data-start="8" data-duration="4.6" data-track-index="2">
+      <h2 id="home-title" class="proof-word">Know your numbers.</h2>
+      <div id="home-frame" class="proof-frame">
+        <img id="home-img" class="proof-screen" src="assets/preview/captures/dashboard.png" alt="Dashboard">
+      </div>
+      <div id="home-callout" class="proof-callout">Sales. Stock. Due.</div>
+      <div id="home-ripple" class="tap-ripple"></div>
+      <div id="home-dot" class="tap-dot"></div>
+    </div>
+
+    <!-- 3b: Create Sale -> Form -> Review Ticket -->
+    <div id="proof-flow" class="clip" data-start="12.6" data-duration="4.7" data-track-index="3">
+      <h2 id="flow-title" class="proof-word">Bill in seconds.</h2>
+      <div id="flow-frame" class="flow-frame">
+        <img id="flow-create-img" class="flow-shot flow-create" src="assets/preview/captures/new_voucher.png" alt="Create">
+        <img id="flow-form-img" class="flow-shot flow-form" src="assets/preview/captures/voucher_form.png" alt="Form">
+        <img id="flow-review-img" class="flow-shot flow-review" src="assets/preview/captures/voucher_preview.png" alt="Review">
+      </div>
+      <div id="flow-callout" class="flow-callout">Item → bill → shared.</div>
+      <div id="flow-ripple" class="flow-ripple"></div>
+    </div>
+
+    <!-- 3c: Parties & Balances -->
+    <div id="proof-party" class="clip" data-start="17.3" data-duration="4.7" data-track-index="4">
+      <h2 id="party-title" class="party-word proof-word">Who owes what.</h2>
+      <div id="party-frame" class="proof-frame party-frame">
+        <img id="party-img" class="proof-screen party-screen" src="assets/preview/captures/parties.png" alt="Parties">
+      </div>
+      <div id="party-callout" class="proof-callout party-callout">Parties. Balances.</div>
+      <div id="party-ripple" class="tap-ripple tap-party" style="left:50%;top:65%"></div>
+    </div>
+  </div>
+
+  <!-- Scene 4: Speed & Escalation (22-28s) -->
+  <div id="scene-escalation" class="scene scene-lime clip" data-start="22" data-duration="6" data-track-index="5">
+    <div id="esc-1" class="clip" data-start="22" data-duration="2" data-track-index="5">
+      <h2 id="esc-title-1" class="feature-word">Stock updates itself.</h2>
+      <div id="esc-phone-1" class="feature-phone">
+        <img id="esc-img-1" class="feature-img feature-products" src="assets/preview/captures/products.png" alt="Products">
+      </div>
+      <div id="esc-label-1" class="feature-label label-products">Live inventory.</div>
+    </div>
+    <div id="esc-2" class="clip" data-start="24" data-duration="2" data-track-index="6">
+      <h2 id="esc-title-2" class="feature-word">GST-ready billing.</h2>
+      <div id="esc-phone-2" class="feature-phone">
+        <img id="esc-img-2" class="feature-img feature-bill" src="assets/preview/captures/invoice.png" alt="Invoice">
+      </div>
+      <div id="esc-label-2" class="feature-label label-bill">Zero accounting jargon.</div>
+      <div id="esc-ripple-2" class="tap-ripple tap-feature" style="left:50%;top:70%"></div>
+    </div>
+    <div id="esc-3" class="clip" data-start="26" data-duration="2" data-track-index="7">
+      <h2 id="esc-title-3" class="feature-word">Works offline.</h2>
+      <div id="esc-phone-3" class="feature-phone">
+        <img id="esc-img-3" class="feature-img feature-offline" src="assets/preview/captures/home-light.png" alt="Offline">
+      </div>
+      <div id="esc-label-3" class="feature-label label-offline">Fast local-first DB.</div>
+      <div id="slash-2" class="slash slash-b" data-layout-allow-overflow="true"></div>
+    </div>
+  </div>
+
+  <!-- Scene 5: Finale (28-32s) -->
+  <div id="scene-finale" class="scene scene-lime clip" data-start="28" data-duration="4" data-track-index="8">
+    <div id="logo-halo" class="logo-halo"></div>
+    <img id="final-lockup" class="final-lockup lockup-art" src="assets/logos/mavo-lockup-horizontal.svg" alt="Mavo">
+    <div id="final-tagline" class="final-tagline tagline-text">Record. Transact. Grow.</div>
+    <div id="final-cta" class="final-cta cta-inner">
+      <span>Launching now</span>
+      <div class="cta-dot"></div>
+    </div>
+  </div>
+
+  <!-- Audio: Custom Chords Bed + SFX Accents -->
+  <audio id="audio-music" data-start="0" data-duration="32" data-track-index="20" data-volume="0.65" src="assets/music/custom-chords.wav"></audio>
+  <audio id="audio-sfx-1" data-start="3" data-duration="1" data-track-index="21" data-volume="0.8" src="assets/sfx/impact/impactPunch_heavy_001.ogg"></audio>
+  <audio id="audio-sfx-2" data-start="4.18" data-duration="1" data-track-index="22" data-volume="0.8" src="assets/sfx/impact/impactPunch_heavy_001.ogg"></audio>
+  <audio id="audio-sfx-3" data-start="5.24" data-duration="1" data-track-index="23" data-volume="0.8" src="assets/sfx/impact/impactPunch_heavy_001.ogg"></audio>
+  <audio id="audio-sfx-4" data-start="6.30" data-duration="1" data-track-index="24" data-volume="0.8" src="assets/sfx/impact/impactPunch_heavy_001.ogg"></audio>
+  <audio id="audio-sfx-5" data-start="7.72" data-duration="1" data-track-index="25" data-volume="0.9" src="assets/sfx/impact/impactSoft_medium_001.ogg"></audio>
+  <audio id="audio-sfx-6" data-start="10.36" data-duration="1" data-track-index="26" data-volume="0.75" src="assets/sfx/interface/click_003.ogg"></audio>
+  <audio id="audio-sfx-7" data-start="16.02" data-duration="1" data-track-index="27" data-volume="0.75" src="assets/sfx/interface/click_003.ogg"></audio>
+  <audio id="audio-sfx-8" data-start="19.74" data-duration="1" data-track-index="28" data-volume="0.75" src="assets/sfx/interface/click_003.ogg"></audio>
+  <audio id="audio-sfx-9" data-start="24.72" data-duration="1" data-track-index="29" data-volume="0.75" src="assets/sfx/interface/click_003.ogg"></audio>
+  <audio id="audio-sfx-10" data-start="28.05" data-duration="2" data-track-index="30" data-volume="0.9" src="assets/sfx/impact/impactBell_heavy_003.ogg"></audio>
+
+  <script src="assets/gsap.min.js"></script>
+  <script src="assets/timeline.js"></script>
+</div>
+</body>
+</html>

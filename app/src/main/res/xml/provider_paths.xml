@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="external_files" path="." />
-    <external-files-path name="external_files" path="." />
-    <files-path name="internal_files" path="." />
-    <cache-path name="cache_files" path="." />
+<paths>
+    <external-path
+        name="external_exports"
+        path="Download/Mavo/" />
+    <files-path
+        name="crash_logs"
+        path="crash_logs/" />
+    <cache-path
+        name="invoice_renders"
+        path="mavo-invoice-render/" />
 </paths>

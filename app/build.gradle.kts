@@ -122,7 +122,12 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite)
+    implementation(libs.androidx.sqlite.ktx)
+    // Cross-platform encrypted SQLite engine (Android now; same AES-256 SQLCipher format for future iOS/Desktop/macOS/Linux targets).
+    implementation(libs.sqlcipher.android)
   implementation(libs.coil.compose)
+    implementation("com.github.zainkhalid91.compose-loaders:loaders:0.3.0")
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.play.services.mlkit.text.recognition)
   implementation(libs.play.services.location)

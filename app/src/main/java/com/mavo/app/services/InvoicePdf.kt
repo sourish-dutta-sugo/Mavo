@@ -27,11 +27,11 @@ import com.mavo.app.data.DEFAULT_TERMS_AND_CONDITIONS
 import com.mavo.app.data.Party
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.DocumentHtmlComponents.escapeHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -40,19 +40,16 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.text.DecimalFormat
-import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 object InvoiceGenerator {
     data class VoucherRenderExtras(
@@ -143,8 +140,7 @@ object InvoiceGenerator {
 
     private val invoiceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // DateTimeFormatter is immutable and thread-safe; SimpleDateFormat is not.
-    private val invoiceDateFormat = DateTimeFormatter.ofPattern("dd-MMM-yy", Locale.ENGLISH)
+    private val invoiceDateFormat = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)
     private val pdfResolution = PrintAttributes.Resolution("mavo", "mavo", 300, 300)
     private val ones = arrayOf(
         "", "One", "Two", "Three", "Four", "Five",
@@ -214,10 +210,12 @@ object InvoiceGenerator {
             val balType = fyBalance?.balanceType ?: party.balanceType
             val signedOpening =
                 if (balType.equals("CR", ignoreCase = true)) -openingBal else openingBal
-            val partyEntries = db.ledgerDao()
-                .getAllLedgerEntriesForYearSync(voucher.financialYearCode)
-                .filter { it.partyId == party.id && it.voucherId != voucher.id && it.date <= voucher.date }
-            val netBefore = signedOpening + partyEntries.sumOf { it.debit - it.credit }
+            val netBefore = signedOpening + db.ledgerDao().sumPartyBalanceUpTo(
+                partyId = party.id,
+                excludeVoucherId = voucher.id,
+                date = voucher.date,
+                financialYearCode = voucher.financialYearCode
+            )
             netBefore.coerceAtLeast(0.0)
         } else {
             0.0
@@ -233,47 +231,38 @@ object InvoiceGenerator {
         )
     }
 
-    /**
-     * Build a render bundle using the new DocumentGenerator architecture.
-     * This method routes to the correct document-specific generator based on voucher type.
-     *
-     * @param context Android context
-     * @param voucherId The voucher ID to generate document for
-     * @return InvoiceRenderBundle with document-type-aware HTML, or null if data loading fails
-     */
     suspend fun buildRenderBundleWithTypeAware(
         context: Context,
         voucherId: String
     ): InvoiceRenderBundle? {
         val documentData = loadInvoiceDocumentData(context, voucherId) ?: return null
-        val document = buildInvoiceDocument(documentData)
+        val renderProfile = materializeProfileImagesForRender(context, documentData.profile)
+        val effectiveData = documentData.copy(profile = renderProfile)
+        val document = buildInvoiceDocument(effectiveData)
         validateInvoiceDocument(document)
 
-        // Get the document type from voucher type
-        val documentType = DocumentType.fromVoucherType(documentData.voucher.type)
+        val documentType = DocumentType.fromVoucherType(effectiveData.voucher.type)
 
-        // Check if we have a registered generator for this document type
         if (DocumentGeneratorRegistry.hasGenerator(documentType)) {
-            // Use the document-specific generator
             val generator = DocumentGeneratorRegistry.getGenerator(documentType)
             val html = generator.generateHtml(
-                voucher = documentData.voucher,
-                items = documentData.items,
-                business = documentData.profile,
-                party = documentData.party,
-                extras = documentData.extras
+                voucher = effectiveData.voucher,
+                items = effectiveData.items,
+                business = effectiveData.profile,
+                party = effectiveData.party,
+                extras = effectiveData.extras
             )
             val fileName = generator.getExportFileName(
-                documentData.voucher,
-                documentData.voucher.financialYearCode
+                effectiveData.voucher,
+                effectiveData.voucher.financialYearCode
             )
             val cacheKey = sha256("${document.voucherId}|${document.invoiceNumber}|$html")
 
             return InvoiceRenderBundle(
                 document = document.copy(
                     displayTitle = generator.getDocumentTitle(
-                        documentData.voucher,
-                        documentData.profile
+                        effectiveData.voucher,
+                        effectiveData.profile
                     )
                 ),
                 html = html,
@@ -281,7 +270,6 @@ object InvoiceGenerator {
                 cacheKey = cacheKey
             )
         } else {
-            // Fall back to legacy invoice generator for unimplemented document types
             val html = buildInvoiceHtml(document)
             val fileName = "${buildInvoiceFileStem(document)}.pdf"
             val cacheKey = sha256("${document.voucherId}|${document.invoiceNumber}|$html")
@@ -372,6 +360,39 @@ object InvoiceGenerator {
         return buildInvoiceHtml(document)
     }
 
+    internal fun materializeProfileImagesForRender(
+        context: Context,
+        profile: BusinessProfile
+    ): BusinessProfile {
+        val logo = profile.logoPath?.let { path ->
+            com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                context = context,
+                pathOrToken = path,
+                cacheSubDir = "mavo-invoice-render",
+                fileNameHint = "render_logo"
+            )?.absolutePath ?: path
+        }
+        val sig = profile.signaturePath?.let { path ->
+            com.mavo.app.data.storage.EncryptedFileVault.materializeToCacheFile(
+                context = context,
+                pathOrToken = path,
+                cacheSubDir = "mavo-invoice-render",
+                fileNameHint = "render_signature"
+            )?.absolutePath ?: path
+        }
+        return profile.copy(logoPath = logo, signaturePath = sig)
+    }
+
+    internal fun cleanupDecryptedRenderImages(context: Context) {
+        val cacheDir = File(context.cacheDir, "mavo-invoice-render")
+        if (!cacheDir.exists()) return
+        cacheDir.listFiles { f ->
+            f.isFile && (f.name.startsWith("render_logo") || f.name.startsWith("render_signature") || f.name.startsWith(
+                "blob_"
+            ))
+        }?.forEach { it.delete() }
+    }
+
     suspend fun renderBundleToPdf(
         context: Context,
         bundle: InvoiceRenderBundle
@@ -395,8 +416,9 @@ object InvoiceGenerator {
         } catch (e: Exception) {
             tmpFile.delete()
             throw e
+        } finally {
+            cleanupDecryptedRenderImages(context)
         }
-        // Keep cache bounded to the 20 most recent PDFs.
         cacheDir.listFiles { f -> f.isFile && f.extension == "pdf" }
             ?.sortedByDescending { it.lastModified() }
             ?.drop(20)
@@ -474,9 +496,10 @@ object InvoiceGenerator {
             source.voucher.type == "RECEIPT" -> "RECEIPT"
             source.voucher.type == "PAYMENT" -> "PAYMENT"
             source.voucher.type == "JOURNAL" -> "JOURNAL"
+            source.voucher.type == "CONTRA" -> "CONTRA"
             source.voucher.type == "INCOME" -> "INCOME"
             source.voucher.type == "EXPENSE" -> "EXPENSE"
-            else -> if (source.profile.gstin.isNotBlank()) "TAX INVOICE" else "INVOICE"
+            else -> source.profile.saleInvoiceTitle().uppercase(Locale.ENGLISH)
         }
         return InvoiceDocument(
             voucherId = source.voucher.id,
@@ -502,10 +525,6 @@ object InvoiceGenerator {
         )
     }
 
-    /**
-     * Vouchers imported from a register often carry only header totals (no line
-     * items). Render a single summary line so the PDF still generates.
-     */
     private fun summaryItemFor(voucher: Voucher): VoucherItem? {
         val itemlessTypes =
             setOf("RECEIPT", "PAYMENT", "JOURNAL", "INCOME", "EXPENSE", "PETTY_CASH", "INQUIRY")
@@ -552,34 +571,43 @@ object InvoiceGenerator {
             "INCOME",
             "EXPENSE",
             "JOURNAL",
-            "PETTY_CASH"
+            "PETTY_CASH",
+            "CONTRA"
         )
         val showSignature =
-            business.showSignature && !business.signaturePath.isNullOrBlank() && File(business.signaturePath!!).exists()
+            !business.signaturePath.isNullOrBlank() && File(business.signaturePath).exists()
         val isIntrastate = !voucher.isIgst
         val showLogo =
-            business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath!!).exists()
+            business.showLogo && !business.logoPath.isNullOrBlank() && File(business.logoPath).exists()
         val dueDateValue = document.dueDateLabel.ifBlank { "-" }
         val referenceValue = document.referenceNo.ifBlank { "-" }
         val otherReferencesValue = document.otherReferences.ifBlank { "-" }
         val heading = document.displayTitle
+        val copyMarking = when (voucher.type) {
+            "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE" -> "CONSIGNEE / RECEIVER COPY"
+            else -> ""
+        }
         val signatureHtml = if (showSignature) {
-            "<img src='${toFileUrl(business.signaturePath!!)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
+            "<img src='${toFileUrl(business.signaturePath)}' style='max-height:62px;max-width:180px;object-fit:contain;display:block;margin-left:auto;'/>"
         } else {
             "<div style='height:62px;'></div>"
         }
         val sellerDetailsHtml = buildSellerBlock(business, showLogo)
         val buyerDetailsHtml = buildBuyerBlock(buyer, business)
-        val transportDetailsHtml =
+        val transportDetailsHtml = if (business.showTransportDetails) {
             buildTransportDeliveryPaymentHtml(voucher, document, business, isDraftDocument)
+        } else ""
         val modeTermsSubDetailsHtml = buildModeTermsSubDetailsHtml(document)
+        val showHsn = business.showHsnColumn
+        fun hsnCell(item: VoucherItem) =
+            if (showHsn) "<td class='center num'>${escapeHtml(item.hsnCode)}</td>" else ""
         val itemRows = if (isItemless) "" else document.items.mapIndexed { index, item ->
             if (isChallan) {
                 """
                 <tr>
                   <td class='center num'>${index + 1}</td>
                   <td>${escapeHtml(item.productName)}</td>
-                  <td class='center num'>${escapeHtml(item.hsnCode)}</td>
+                  ${hsnCell(item)}
                   <td class='center num'>${formatQty(item.qty)}</td>
                   <td class='center'>${escapeHtml(item.unit)}</td>
                 </tr>
@@ -589,7 +617,7 @@ object InvoiceGenerator {
                 <tr>
                   <td class='center num'>${index + 1}</td>
                   <td>${escapeHtml(item.productName)}</td>
-                  <td class='center num'>${escapeHtml(item.hsnCode)}</td>
+                  ${hsnCell(item)}
                   <td class='center num'>${formatQty(item.qty)}</td>
                   <td class='center'>${escapeHtml(item.unit)}</td>
                   <td class='right num'>${formatMoney(item.rate)}</td>
@@ -614,7 +642,10 @@ object InvoiceGenerator {
             }
         }
         val gstRows =
-            if (isDraftDocument || isItemless) "" else buildItemGstRows(document, isIntrastate)
+            if (isDraftDocument || isItemless || !business.showGstBreakup) "" else buildItemGstRows(
+                document,
+                isIntrastate
+            )
         val declarationHtml =
             if (isItemless) "" else DocumentHtmlComponents.buildTermsLines(business.termsAndConditions.ifBlank { DEFAULT_TERMS_AND_CONDITIONS })
         val itemHeaderHtml = if (isItemless) {
@@ -624,7 +655,7 @@ object InvoiceGenerator {
               <tr class='items-header'>
                 <th style='width:6%;'>Sl No.</th>
                 <th style='width:46%; text-align:left;'>Description of Goods</th>
-                <th style='width:14%;'>HSN/SAC</th>
+                ${if (showHsn) "<th style='width:14%;'>HSN/SAC</th>" else ""}
                 <th style='width:18%;'>Quantity</th>
                 <th style='width:16%;'>Unit</th>
               </tr>
@@ -634,7 +665,7 @@ object InvoiceGenerator {
               <tr class='items-header'>
                 <th style='width:6%;'>Sl No.</th>
                 <th style='width:34%; text-align:left;'>Description of Goods</th>
-                <th style='width:10%;'>HSN/SAC</th>
+                ${if (showHsn) "<th style='width:10%;'>HSN/SAC</th>" else ""}
                 <th style='width:11%;'>Quantity</th>
                 <th style='width:8%;'>Unit</th>
                 <th style='width:11%;'>Rate</th>
@@ -644,13 +675,36 @@ object InvoiceGenerator {
         }
         val summarySectionHtml = if (isDraftDocument) {
             ""
+        } else if (isItemless) {
+            // Receipt/payment/journal-style vouchers: amount + narration only, no invoice/tax tables.
+            """
+            <table style='width:100%;border-collapse:collapse;margin-top:8px;'>
+              <tr>
+                <td style='width:50%;border:1px solid #000000;padding:5px 6px;vertical-align:top;' class='amount-words'>
+                  <div class='small-label'>Amount (in words)</div>
+                  <span class='value'>${if (business.showAmountInWords) escapeHtml(document.amountInWords) else ""}</span>
+                </td>
+                <td style='width:50%;border:1px solid #000000;padding:5px 6px;vertical-align:top;'>
+                  <div class='small-label'>Amount</div>
+                  <div style='text-align:right;font-weight:bold;'>${formatMoney(voucher.netAmount)}</div>
+                  ${
+                if (voucher.narration.isNotBlank()) "<div style='margin-top:6px;'>${
+                    escapeHtml(
+                        voucher.narration
+                    )
+                }</div>" else ""
+            }
+                </td>
+              </tr>
+            </table>
+            """.trimIndent()
         } else {
             """
             <table style='width:100%;border-collapse:collapse;margin-top:0;'>
               <tr>
                 <td style='width:50%;border:1px solid #000000;padding:5px 6px;vertical-align:top;' class='amount-words'>
                   <div class='small-label'>Amount Chargeable (in words)</div>
-                  <span class='value'>${escapeHtml(document.amountInWords)}</span>
+                  <span class='value'>${if (business.showAmountInWords) escapeHtml(document.amountInWords) else ""}</span>
                 </td>
                 <td style='width:50%;border:1px solid #000000;padding:0;vertical-align:top;' class='summary-wrap'>${
                 buildChargeSummaryHtml(
@@ -663,7 +717,7 @@ object InvoiceGenerator {
             ${
                 buildGstBreakupHtml(
                     document,
-                    business.gstin.isNotBlank(),
+                    business.gstin.isNotBlank() && business.showGstBreakup,
                     isIntrastate,
                     isDraftDocument
                 )
@@ -672,7 +726,7 @@ object InvoiceGenerator {
               <tr>
                 <td style='width:50%;border:1px solid #000000;padding:5px 6px;vertical-align:top;' class='amount-words'>
                   <div class='small-label'>Tax Amount (in words)</div>
-                  <span class='value'>${escapeHtml(document.taxAmountInWords)}</span>
+                  <span class='value'>${if (business.showTaxAmountInWords) escapeHtml(document.taxAmountInWords) else ""}</span>
                 </td>
                 <td style='width:50%;border:1px solid #000000;padding:0;vertical-align:top;' class='summary-wrap'>${
                 buildBalanceSnapshotHtml(
@@ -720,6 +774,13 @@ object InvoiceGenerator {
         <body>
           <div class='page'>
             <div class='title'>$heading</div>
+            ${
+            if (copyMarking.isNotBlank()) "<div style='text-align:right;font-size:9px;font-weight:bold;margin:-8px 0 8px;'>${
+                escapeHtml(
+                    copyMarking
+                )
+            }</div>" else ""
+        }
             <table>
               <tr>
                 <td style='width:58%;'><div class='section-body'>$sellerDetailsHtml</div></td>
@@ -844,7 +905,7 @@ object InvoiceGenerator {
         append("<div class='buyer-name'>${escapeHtml(buyer?.name ?: "Cash / Walk-in Customer")}</div>")
         if (!buyer?.address.isNullOrBlank()) append(
             "<div>${
-                escapeHtml(buyer!!.address).replace(
+                escapeHtml(buyer.address).replace(
                     "\n",
                     "<br/>"
                 )
@@ -852,17 +913,17 @@ object InvoiceGenerator {
         )
         if (!buyer?.city.isNullOrBlank() || !buyer?.pin.isNullOrBlank()) {
             append(
-                "<div>${escapeHtml(buyer?.city.orEmpty())}${
-                    if (!buyer?.pin.isNullOrBlank()) " - ${
+                "<div>${escapeHtml(buyer.city.orEmpty())}${
+                    if (!buyer.pin.isNullOrBlank()) " - ${
                         escapeHtml(
-                            buyer!!.pin
+                            buyer.pin
                         )
                     }" else ""
                 }</div>"
             )
         }
-        if (!buyer?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(buyer!!.phone)}</div>")
-        if (!buyer?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(buyer!!.gstin!!)}</div>")
+        if (!buyer?.phone.isNullOrBlank()) append("<div>Phone: ${escapeHtml(buyer.phone)}</div>")
+        if (!buyer?.gstin.isNullOrBlank()) append("<div>GSTIN/UIN: ${escapeHtml(buyer.gstin)}</div>")
         append("<div>Place of Supply: ${escapeHtml(buyer?.state?.ifBlank { business.state } ?: business.state)}</div>")
         append("<div>State Code: ${escapeHtml(buyer?.stateCode?.ifBlank { business.stateCode } ?: business.stateCode)}</div>")
     }
@@ -904,6 +965,11 @@ object InvoiceGenerator {
             if (voucher.vehicleNo.isNotBlank()) add("Vehicle No.: ${escapeHtml(voucher.vehicleNo)}")
             if (voucher.lrNo.isNotBlank()) add("LR / GR No.: ${escapeHtml(voucher.lrNo)}")
             if (voucher.destination.isNotBlank()) add("Destination: ${escapeHtml(voucher.destination)}")
+            if (voucher.ewayBillNo.isNotBlank()) add("E-Way Bill No.: ${escapeHtml(voucher.ewayBillNo)}")
+            if (voucher.type == "CONTRA") {
+                add("Transfer from: ${escapeHtml(voucher.paymentMode)}")
+                add("Transfer to: ${escapeHtml(voucher.bankNameDetail.orEmpty())}")
+            }
         }
         val paymentLine = if (isDraftDocument) {
             ""
@@ -924,6 +990,7 @@ object InvoiceGenerator {
             }
         }
         val bankLines = buildList {
+            if (!business.showBankDetails) return@buildList
             if (business.bankName.isNotBlank()) add("Seller's bank details")
             if (business.bankName.isNotBlank()) add("Bank: ${escapeHtml(business.bankName)}")
             if (business.accountNo.isNotBlank()) add("A/C No: ${escapeHtml(business.accountNo)}")
@@ -1248,7 +1315,7 @@ object InvoiceGenerator {
     private suspend fun loadHtmlIntoWebView(webView: WebView, html: String) {
         suspendCancellableCoroutine<Unit> { continuation ->
             continuation.invokeOnCancellation { runCatching { webView.stopLoading() } }
-            webView.webViewClient = object : WebViewClient() {
+            webView.webViewClient = object : RestrictedInvoiceWebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     val target = view ?: return
                     target.postVisualStateCallback(
@@ -1504,7 +1571,6 @@ object InvoiceGenerator {
 
     fun amountInWords(amount: Double): String {
         val isNegative = amount < -0.005
-        // Round to paise first so 10.999 carries into Eleven, not 99 paise.
         val totalPaise = kotlin.math.round(abs(amount) * 100).toLong()
         val rupees = totalPaise / 100
         val paise = (totalPaise % 100).toInt()
@@ -1567,9 +1633,9 @@ object InvoiceGenerator {
 fun configureInvoiceWebView(webView: WebView) {
     webView.settings.apply {
         allowFileAccess = true
-        allowContentAccess = true
+        allowContentAccess = false
         @Suppress("DEPRECATION")
-        allowFileAccessFromFileURLs = true
+        allowFileAccessFromFileURLs = false
         @Suppress("DEPRECATION")
         allowUniversalAccessFromFileURLs = false
         javaScriptEnabled = false
@@ -1579,6 +1645,16 @@ fun configureInvoiceWebView(webView: WebView) {
         loadWithOverviewMode = true
         useWideViewPort = true
     }
+}
+
+open class RestrictedInvoiceWebViewClient : WebViewClient() {
+    override fun shouldOverrideUrlLoading(
+        view: WebView?,
+        request: android.webkit.WebResourceRequest?
+    ): Boolean = true
+
+    @Deprecated("Deprecated in Java")
+    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = true
 }
 
 fun printInvoice(
@@ -1597,13 +1673,6 @@ fun printInvoice(
     )
 }
 
-/**
- * Prints an already-rendered PDF file. The previous implementation printed
- * from a detached WebView that was destroyed immediately after
- * [PrintManager.print], which made the system spooler fail the job
- * ("Sorry, that didn't work"). Streaming the generated file (the same file
- * Save As writes) avoids WebView layout/lifecycle entirely.
- */
 private class PdfFilePrintAdapter(
     private val context: Context,
     private val pdfFile: File,

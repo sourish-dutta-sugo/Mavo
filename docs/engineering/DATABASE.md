@@ -1,21 +1,21 @@
 # DATABASE.md — Mavo
 
-> Last updated: 2026-11-04  
+> Last updated: 2026-12-30  
 > DB file: `Mavo.db` (SQLite via Room)  
-> Current schema version: **17** (in `AppDatabase.kt`)
+> Current schema version: **19** (in `AppDatabase.kt`, `Database.kt`)
 
 ## Version Tracking & Migration Helper
 
 | Concept           | Where Defined                               | Current Value |
 |-------------------|---------------------------------------------|---------------|
 | App version       | `app/build.gradle.kts` → `versionName`      | `0.0.01`      |
-| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `17`          |
+| DB schema version | `AppDatabase.kt` → `@Database(version = N)` | `19`          |
 
 **Legacy DB File Migration:** `migrateLegacyDbFiles()` checks `context.databasesDir` on launch. If `ZeroBook.db` (pre-rebrand file) exists and `Mavo.db` does not, it safely copies `ZeroBook.db` (and `-shm`, `-wal` files) to `Mavo.db` before Room opens the database.
 
 ---
 
-## Database Entities (21 Tables)
+## Database Entities (22 Tables)
 
 All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Database` in
 `Database.kt` (`AppDatabase`).
@@ -31,7 +31,9 @@ All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Da
   `gstin`, `pan`, `stateCode`, `bankName`, `accountNo`, `ifsc`, `bank_branch`, `upiId`, `upiPhone`,
   `logoPath` (nullable), `signaturePath` (nullable), `invoiceTitleDefault` ("TAX INVOICE"),
   `invoiceFooterText`, `show*` (8 boolean display toggles), `fyLabel`, `termsAndConditions`,
-  `smtp_email`, `smtp_host`, `smtp_port`, `createdAt` (`smtp_password` was dropped in schema 17)
+  `smtp_email`, `smtp_host`, `smtp_port`, `compositionScheme`, `previousFyAggregateTurnover`,
+  `createdAt` (`smtp_password` was dropped in schema 17; composition scheme and previous-FY
+  turnover columns are still stored but are no longer shown in the Bank & Tax UI as of 2026-12-30)
 
 ### 3. `parties` (`Party`)
 - **PK:** `id` (TEXT UUID)
@@ -43,7 +45,11 @@ All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Da
 
 ### 5. `products` (`Product`)
 - **PK:** `id` (TEXT UUID)
-- **Columns:** `name`, `hsnCode`, `unit` (PCS/KG/LTR/MTR/BOX/BAG/NOS), `saleRate`, `purchaseRate`, `gstRate`, `openingStock`, `current_stock`, `enable_stock_alert`, `low_stock_threshold` (default 5.0), `stock_unit`, `barcode_value`, `secondary_unit`, `conversion_factor`, `batchEnabled`, `batchNumber`, `expiryEnabled`, `expiryDate`, `serialEnabled`, `createdAt`
+- **Columns:** `name`, `hsnCode`, `unit` (PCS/KG/LTR/MTR/BOX/BAG/NOS), `saleRate`, `purchaseRate`,
+  `gstRate`, `godown_id` (FK to `godowns`, blank = default godown), `openingStock`, `current_stock`,
+  `enable_stock_alert`, `low_stock_threshold` (default 5.0), `stock_unit`, `barcode_value`,
+  `secondary_unit`, `conversion_factor`, `batchEnabled`, `batchNumber`, `expiryEnabled`,
+  `expiryDate`, `serialEnabled`, `createdAt`
 
 ### 6. `product_financial_year_balances` (`ProductFinancialYearBalance`)
 - **PK:** `(productId, financialYearCode)`
@@ -55,7 +61,10 @@ All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Da
 
 ### 8. `voucher_items` (`VoucherItem`)
 - **PK:** `id` (TEXT UUID)
-- **Columns:** `voucherId` (FK), `productId`, `productName`, `hsnCode`, `qty`, `rate`, `discount`, `discountType` (PERCENT/AMOUNT), `taxableAmount`, `gstRate`, `cgstAmount`, `sgstAmount`, `igstAmount`, `totalAmount`, `financialYearCode`
+- **Columns:** `voucherId` (FK), `productId`, `productName`, `hsnCode`, `qty`, `unit`, `rate`,
+  `discount`, `discountType` (PERCENT/AMOUNT), `taxableAmount`, `gstRate`, `cgstAmount`,
+  `sgstAmount`, `igstAmount`, `totalAmount`, `godown_id`, `source_item_id`, `batch_number`,
+  `expiry_date`, `serial_number`, `financialYearCode`
 
 ### 9. `journal_draft_lines` (`JournalDraftLine`)
 - **PK:** `(voucherId, position)`
@@ -108,6 +117,16 @@ All entities are defined in `com.mavo.app.data.Models.kt` and registered in `@Da
 ### 21. `email_history` (`EmailHistory`)
 - **PK:** `id` (TEXT)
 - **Columns:** `recipient`, `subject`, `timestamp`, `status`, `attachment`, `details`
+
+### 22. `godowns` (`Godown`)
+
+- **PK:** `id` (TEXT UUID; seeded default row id is `default-godown`)
+- **Columns:** `name`, `address`, `is_default` (INTEGER boolean; at most one row true — enforced in
+  `AppRepository.insertGodown`), `createdAt`
+- **Notes:** Products and voucher items reference a godown via `godown_id`. A fresh install gets one
+  seeded "Main Godown" (`ensureDefaultGodown()`). Deleting a godown moves its products to the
+  default godown. "Delete all app data" (`deleteAllBusinessData`) deletes every row in this table
+  along with all other business tables.
 
 ---
 

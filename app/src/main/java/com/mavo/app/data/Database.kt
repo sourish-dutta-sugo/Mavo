@@ -9,8 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-import java.io.File
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 // ponytail: "ZeroBook.db" is the pre-rebrand on-disk name — the string must stay to FIND old installs' data; the files are retired after a successful copy. Upgrade path: delete once min supported install predates the rebrand.
 internal fun migrateLegacyDbFiles(databasesDir: File) {
@@ -63,9 +63,10 @@ internal fun migrateLegacyDbFiles(databasesDir: File) {
         Income::class,
         EmailAccount::class,
         EmailAutomationRule::class,
-        EmailHistory::class
+        EmailHistory::class,
+        Godown::class
     ],
-    version = 17,
+    version = 19,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,12 +88,40 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun financialYearAuditLogDao(): FinancialYearAuditLogDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun incomeDao(): IncomeDao
+    abstract fun godownDao(): GodownDao
     // Email entities stay in the schema for database compatibility, but no
     // DAO exposes them: there is no email sender in the app.
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        /**
+         * Single source of truth for all Room schema migrations.
+         * When bumping @Database(version = N) to N+1 (e.g., 18 -> 19), append
+         * MIGRATION_18_19 here so both production upgrades and automated tests
+         * apply the exact same migration chain without losing user data.
+         */
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_16,
+            MIGRATION_2_16,
+            MIGRATION_3_16,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
+            MIGRATION_17_18,
+            MIGRATION_18_19
+        )
 
         fun closeAndReset() {
             synchronized(this) {
@@ -101,33 +130,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Fold the WAL back into the main DB file without blocking readers
+         * (PASSIVE). Called when the app leaves the foreground so a later
+         * process kill leaves a small, fully-checkpointed file behind.
+         * No-op when the DB was never opened — never opens it just to checkpoint.
+         */
+        fun checkpointWalIfOpen() {
+            val db = INSTANCE ?: return
+            Thread {
+                runCatching {
+                    db.openHelper.writableDatabase
+                        .query("PRAGMA wal_checkpoint(PASSIVE)").use { it.moveToFirst() }
+                }
+            }.start()
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                context.getDatabasePath("Mavo.db").parentFile?.let { migrateLegacyDbFiles(it) }
+                val dbFile = context.getDatabasePath("Mavo.db")
+                dbFile.parentFile?.let { migrateLegacyDbFiles(it) }
+                // Upgrade existing unencrypted Mavo.db (or migrated ZeroBook.db) to SQLCipher
+                // transparently in place using the hardware-backed Keystore key.
+                SqlCipherSupport.encryptPlaintextDatabaseIfNeeded(context, dbFile)
+                val factory = SqlCipherSupport.createOpenHelperFactory(context, dbFile)
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "Mavo.db"
                 )
-                    .addMigrations(
-                        MIGRATION_1_16,
-                        MIGRATION_2_16,
-                        MIGRATION_3_16,
-                        MIGRATION_4_5,
-                        MIGRATION_5_6,
-                        MIGRATION_6_7,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9,
-                        MIGRATION_9_10,
-                        MIGRATION_10_11,
-                        MIGRATION_11_12,
-                        MIGRATION_12_13,
-                        MIGRATION_13_14,
-                        MIGRATION_14_15,
-                        MIGRATION_15_16,
-                        MIGRATION_16_17
-                    )
-                    .addCallback(object : RoomDatabase.Callback() {
+                    .openHelperFactory(factory)
+                    // AUTOMATIC = WAL on every supported API (minSdk 24): committed
+                    // transactions live in the -wal file and survive a process
+                    // kill/crash (replayed on next open); a rollback journal can
+                    // never leave a half-written main file.
+                    .setJournalMode(JournalMode.AUTOMATIC)
+                    .addMigrations(*ALL_MIGRATIONS)
+                    .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
                             ensureVoucherNoUniqueIndex(db)
@@ -190,10 +229,73 @@ interface FinancialYearDao {
     )
 }
 
+data class DashboardVoucherMetrics(
+    val sales: Double,
+    val purchases: Double,
+    val taxableSales: Double,
+    val taxablePurchases: Double,
+    val gst: Double
+)
+
+data class DashboardLedgerAmount(
+    val accountHead: String,
+    val partyId: String?,
+    val amount: Double
+)
+
+data class DashboardLowStockProduct(
+    val id: String,
+    val name: String,
+    val unit: String,
+    val currentStock: Double,
+    val lowStockThreshold: Double
+)
+
+data class PartySummary(
+    val id: String,
+    val name: String,
+    val type: String,
+    val phone: String,
+    val openingBalance: Double,
+    val balanceType: String
+)
+
 @Dao
 interface PartyDao {
     @Query("SELECT * FROM parties ORDER BY name ASC")
     fun getAllParties(): Flow<List<Party>>
+
+    @Query(
+        """
+        SELECT p.id, p.name, p.type, p.phone,
+               COALESCE(b.openingBalance, p.openingBalance) AS openingBalance,
+               COALESCE(b.balanceType, p.balanceType) AS balanceType
+        FROM parties AS p
+        LEFT JOIN party_financial_year_balances AS b
+          ON b.partyId = p.id AND b.financialYearCode = :financialYearCode
+        ORDER BY p.name ASC
+    """
+    )
+    fun getPartySummaries(financialYearCode: String): Flow<List<PartySummary>>
+
+    @Query(
+        """
+        SELECT p.id, p.name, p.type, p.phone,
+               COALESCE(b.openingBalance, p.openingBalance) AS openingBalance,
+               COALESCE(b.balanceType, p.balanceType) AS balanceType
+        FROM parties AS p
+        LEFT JOIN party_financial_year_balances AS b
+          ON b.partyId = p.id AND b.financialYearCode = :financialYearCode
+        WHERE (:typeFilter = 'ALL' OR p.type = :typeFilter OR p.type = 'BOTH')
+        ORDER BY p.name ASC
+        LIMIT :limit
+    """
+    )
+    fun getPartiesPage(
+        financialYearCode: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<PartySummary>>
 
     @Query("SELECT * FROM parties ORDER BY name ASC")
     suspend fun getAllPartiesSync(): List<Party>
@@ -236,6 +338,30 @@ interface PartyFinancialYearBalanceDao {
 interface ProductDao {
     @Query("SELECT * FROM products ORDER BY name ASC")
     fun getAllProducts(): Flow<List<Product>>
+
+    @Query(
+        """
+        SELECT id, name, unit, current_stock AS currentStock, low_stock_threshold AS lowStockThreshold
+        FROM products
+        WHERE current_stock <= 0
+           OR (enable_stock_alert = 1 AND current_stock <= low_stock_threshold)
+        ORDER BY name ASC
+    """
+    )
+    fun getDashboardLowStockProducts(): Flow<List<DashboardLowStockProduct>>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(p.current_stock * CASE
+            WHEN b.openingStock > 0 THEN b.openingStockValue / b.openingStock
+            ELSE p.purchaseRate
+        END), 0)
+        FROM products AS p
+        LEFT JOIN product_financial_year_balances AS b
+          ON b.productId = p.id AND b.financialYearCode = :financialYearCode
+    """
+    )
+    fun getDashboardInventoryValue(financialYearCode: String): Flow<Double>
 
     @Query("SELECT * FROM products ORDER BY name ASC")
     suspend fun getAllProductsSync(): List<Product>
@@ -288,6 +414,54 @@ interface VoucherDao {
     @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     fun getAllVouchersForYear(financialYearCode: String): Flow<List<Voucher>>
 
+    @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC LIMIT 25")
+    fun getRecentVouchersForYear(financialYearCode: String): Flow<List<Voucher>>
+
+    @Query(
+        """
+        SELECT * FROM vouchers
+        WHERE financialYearCode = :financialYearCode
+          AND (:statusFilter = '' OR status = :statusFilter)
+          AND (:typeFilter = '' OR type = :typeFilter)
+        ORDER BY date DESC, createdAt DESC
+        LIMIT :limit
+    """
+    )
+    fun getVouchersPageForYear(
+        financialYearCode: String,
+        statusFilter: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<Voucher>>
+
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN type = 'SALE' THEN netAmount WHEN type = 'SALE_RETURN' THEN -netAmount ELSE 0 END), 0) AS sales,
+            COALESCE(SUM(CASE WHEN type = 'PURCHASE' THEN netAmount WHEN type = 'PURCHASE_RETURN' THEN -netAmount ELSE 0 END), 0) AS purchases,
+            COALESCE(SUM(CASE WHEN type = 'SALE' THEN taxableAmount WHEN type = 'SALE_RETURN' THEN -taxableAmount ELSE 0 END), 0) AS taxableSales,
+            COALESCE(SUM(CASE WHEN type = 'PURCHASE' THEN taxableAmount WHEN type = 'PURCHASE_RETURN' THEN -taxableAmount ELSE 0 END), 0) AS taxablePurchases,
+            COALESCE(SUM(CASE
+                WHEN type IN ('SALE', 'PURCHASE_RETURN') THEN cgst + sgst + igst
+                WHEN type IN ('SALE_RETURN', 'PURCHASE') THEN -(cgst + sgst + igst)
+                ELSE 0
+            END), 0) AS gst
+        FROM vouchers
+        WHERE financialYearCode = :financialYearCode
+          AND status = 'POSTED'
+          AND date >= :fromDate
+          AND date < :toDate
+    """
+    )
+    fun getDashboardVoucherMetrics(
+        financialYearCode: String,
+        fromDate: Long,
+        toDate: Long
+    ): Flow<DashboardVoucherMetrics>
+
+    @Query("SELECT COUNT(*) FROM vouchers WHERE financialYearCode = :financialYearCode")
+    suspend fun countVouchersForYear(financialYearCode: String): Int
+
     @Query("SELECT * FROM vouchers WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getAllVouchersForYearSync(financialYearCode: String): List<Voucher>
 
@@ -317,6 +491,9 @@ interface VoucherDao {
     @Query("SELECT COUNT(*) FROM vouchers WHERE partyId = :partyId")
     suspend fun countByPartyId(partyId: String): Int
 
+    @Query("SELECT id FROM vouchers WHERE partyId = :partyId")
+    suspend fun getIdsByPartyId(partyId: String): List<String>
+
     @Query("SELECT * FROM vouchers WHERE id IN (:ids)")
     suspend fun getVouchersByIdsSync(ids: List<String>): List<Voucher>
 
@@ -344,6 +521,9 @@ interface VoucherItemDao {
     @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode")
     suspend fun getAllItemsForYearSync(financialYearCode: String): List<VoucherItem>
 
+    @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode")
+    fun getAllItemsForYear(financialYearCode: String): Flow<List<VoucherItem>>
+
     @Query("SELECT * FROM voucher_items WHERE financialYearCode = :financialYearCode AND productId IN (:productIds)")
     suspend fun getItemsForProductsForYearSync(
         financialYearCode: String,
@@ -362,6 +542,32 @@ interface LedgerDao {
     @Query("SELECT * FROM ledger_entries WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     fun getAllLedgerEntriesForYear(financialYearCode: String): Flow<List<LedgerEntry>>
 
+    @Query(
+        """
+        SELECT accountHead, partyId, SUM(debit - credit) AS amount
+        FROM ledger_entries
+        WHERE financialYearCode = :financialYearCode
+        GROUP BY accountHead, partyId
+    """
+    )
+    fun getDashboardBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>>
+
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE financialYearCode = :financialYearCode")
+    suspend fun countLedgerEntriesForYear(financialYearCode: String): Int
+
+    /** Net (debit - credit) for one party up to [date], excluding one voucher — in SQL, not by loading the year's ledger into RAM. */
+    @Query(
+        """SELECT COALESCE(SUM(debit - credit), 0) FROM ledger_entries
+           WHERE partyId = :partyId AND voucherId != :excludeVoucherId
+             AND date <= :date AND financialYearCode = :financialYearCode"""
+    )
+    suspend fun sumPartyBalanceUpTo(
+        partyId: String,
+        excludeVoucherId: String,
+        date: Long,
+        financialYearCode: String
+    ): Double
+
     @Query("SELECT * FROM ledger_entries WHERE financialYearCode = :financialYearCode ORDER BY date DESC, createdAt DESC")
     suspend fun getAllLedgerEntriesForYearSync(financialYearCode: String): List<LedgerEntry>
 
@@ -373,6 +579,21 @@ interface LedgerDao {
 
     @Query("SELECT * FROM ledger_entries WHERE voucherId = :voucherId")
     suspend fun getLedgerEntriesByVoucherId(voucherId: String): List<LedgerEntry>
+
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE voucherId IN (:voucherIds)")
+    suspend fun countByVoucherIds(voucherIds: List<String>): Int
+
+    @Query("SELECT COUNT(*) FROM ledger_entries WHERE partyId IN (:partyIds) OR accountHead IN (:legacyHeads)")
+    suspend fun countByParties(partyIds: List<String>, legacyHeads: List<String>): Int
+
+    @Query(
+        """
+        SELECT * FROM ledger_entries
+        WHERE partyId = :partyId OR (partyId IS NULL AND accountHead = :legacyHead)
+        ORDER BY date ASC, createdAt DESC
+        """
+    )
+    fun getEntriesForParty(partyId: String, legacyHead: String): Flow<List<LedgerEntry>>
 
     @Query("SELECT COUNT(*) FROM ledger_entries WHERE partyId = :partyId")
     suspend fun countByPartyId(partyId: String): Int
@@ -391,6 +612,12 @@ interface LedgerDao {
 
     @Query("DELETE FROM ledger_entries WHERE voucherId = :voucherId")
     suspend fun deleteLedgerEntriesForVoucher(voucherId: String)
+
+    @Query("DELETE FROM ledger_entries WHERE partyId = :partyId")
+    suspend fun deleteEntriesByPartyId(partyId: String)
+
+    @Query("DELETE FROM ledger_entries WHERE partyId IS NULL AND accountHead = :legacyHead")
+    suspend fun deleteLegacyEntriesByHead(legacyHead: String)
 }
 
 @Dao
@@ -464,6 +691,24 @@ interface LedgerAccountDao {
     @Query("SELECT * FROM ledger_accounts ORDER BY name ASC")
     suspend fun getAllLedgerAccountsSync(): List<LedgerAccount>
 
+    @Query("SELECT 1 FROM ledger_accounts LIMIT 1")
+    suspend fun hasAnyLedgerAccount(): Int?
+
+    @Query(
+        """
+        SELECT a.name AS accountHead, NULL AS partyId,
+               CASE WHEN COALESCE(b.balanceType, a.balanceType) = 'DR'
+                    THEN COALESCE(b.openingBalance, a.openingBalance)
+                    ELSE -COALESCE(b.openingBalance, a.openingBalance)
+               END AS amount
+        FROM ledger_accounts AS a
+        LEFT JOIN ledger_account_financial_year_balances AS b
+          ON b.accountId = a.id AND b.financialYearCode = :financialYearCode
+        WHERE a.name IN ('Cash', 'Bank')
+    """
+    )
+    fun getCashBankOpeningBalances(financialYearCode: String): Flow<List<DashboardLedgerAmount>>
+
     @Query("SELECT * FROM ledger_accounts WHERE id = :id LIMIT 1")
     suspend fun getLedgerAccountById(id: String): LedgerAccount?
 
@@ -532,6 +777,9 @@ interface BillReceivableDao {
 
     @Query("DELETE FROM bills_receivable WHERE voucherId = :voucherId")
     suspend fun deleteBillByVoucherId(voucherId: String)
+
+    @Query("DELETE FROM bills_receivable WHERE partyId = :partyId")
+    suspend fun deleteBillsByPartyId(partyId: String)
 }
 
 @Dao
@@ -584,4 +832,22 @@ interface IncomeDao {
 
     @Query("DELETE FROM incomes WHERE id = :id")
     suspend fun deleteIncome(id: String)
+}
+
+@Dao
+interface GodownDao {
+    @Query("SELECT * FROM godowns ORDER BY is_default DESC, name ASC")
+    fun getGodowns(): Flow<List<Godown>>
+
+    @Query("SELECT * FROM godowns ORDER BY is_default DESC, name ASC")
+    suspend fun getGodownsSync(): List<Godown>
+
+    @Query("SELECT * FROM godowns WHERE id = :id LIMIT 1")
+    suspend fun getGodownById(id: String): Godown?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGodown(godown: Godown)
+
+    @Query("DELETE FROM godowns WHERE id = :id")
+    suspend fun deleteGodown(id: String)
 }

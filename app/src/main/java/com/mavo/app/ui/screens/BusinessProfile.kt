@@ -1,7 +1,6 @@
 package com.mavo.app.ui.screens
 
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -94,13 +92,15 @@ import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
 import com.mavo.app.data.copyUriToInternalStorage
+import com.mavo.app.data.isBusinessKindPairIncomplete
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppProgressBar
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
-import com.mavo.app.ui.Lime
 import com.mavo.app.ui.MavoTextField
 import com.mavo.app.ui.PinAutoFillEffect
 import com.mavo.app.ui.ShapeTokens
@@ -132,21 +132,27 @@ private fun ChoiceRow(
             options.forEachIndexed { index, option ->
                 SegmentedButton(
                     selected = selected == option,
-                    onClick = { if (enabled) onSelect(option) },
+                    onClick = { if (enabled) onSelect(if (selected == option) "" else option) },
                     enabled = enabled,
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     border = BorderStroke(1.dp, Surface.borderLight),
                     colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = Lime.lime100,
-                        activeContentColor = Lime.lime900,
+                        activeContainerColor = ThemeColors.chipSelectedBg,
+                        activeContentColor = ThemeColors.chipSelectedContent,
                         inactiveContainerColor = Surface.card,
                         inactiveContentColor = AppColors.textSecondary,
-                        disabledActiveContainerColor = Lime.lime100,
-                        disabledActiveContentColor = Lime.lime900,
+                        disabledActiveContainerColor = ThemeColors.chipSelectedBg,
+                        disabledActiveContentColor = ThemeColors.chipSelectedContent,
                         disabledInactiveContainerColor = Surface.card,
                         disabledInactiveContentColor = AppColors.textSecondary
                     ),
-                    label = { Text(option, fontSize = 13.sp) }
+                    label = {
+                        Text(
+                            option,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected == option) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
                 )
             }
         }
@@ -155,11 +161,19 @@ private fun ChoiceRow(
 
 @Composable
 private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun BankTaxCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(0.dp),
-        shape = ShapeTokens.card,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
         border = BorderStroke(1.dp, Surface.cardBorder)
     ) {
         Column(
@@ -256,6 +270,8 @@ fun BusinessProfileSettingsSection(
             trimmedAltPhone.isNotBlank() && !Utils.isValidPhone(trimmedAltPhone) -> "Enter a valid Alternate Phone Number"
             trimmedEmail.isNotBlank() && !Utils.isValidEmail(trimmedEmail) -> "Enter a valid Email Address"
             resolvedState == null -> "Select a valid Indian State"
+            isBusinessKindPairIncomplete(businessType, sellingType) ->
+                "Pick Type of Business and What do you sell — or leave both blank"
             else -> null
         }
         if (errMsg != null) {
@@ -553,7 +569,6 @@ fun BusinessProfileSettingsSection(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Section 1: Basic Details Card with Heading Outside
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Basic Details",
@@ -596,6 +611,8 @@ fun BusinessProfileSettingsSection(
                                 )
                             )
 
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             if (showAltPhone || altPhone.isNotBlank()) {
                                 MavoTextField(
                                     value = altPhone,
@@ -629,7 +646,6 @@ fun BusinessProfileSettingsSection(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        // Only the Edit button enters edit mode; tapping "+" here does not.
                                         .clickable(enabled = isEditing) { showAltPhone = true }
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -699,7 +715,8 @@ fun BusinessProfileSettingsSection(
                                 }
                             }
 
-                            HorizontalDivider(color = AppColors.divider)
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             ChoiceRow(
                                 label = "Type of Business",
                                 options = BUSINESS_TYPES,
@@ -717,7 +734,7 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Section 2: Location & State Card with Heading Outside
+                    Spacer(modifier = Modifier.height(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Location & State",
@@ -874,7 +891,6 @@ fun BusinessProfileSettingsSection(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    // Section 3: Merged Card for Business Logo & Authorised Signature
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Business Logo & Signature",
@@ -884,7 +900,6 @@ fun BusinessProfileSettingsSection(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         SetupCard {
-                            // Business Logo
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -932,8 +947,17 @@ fun BusinessProfileSettingsSection(
                                     }
                                 }
 
-                                val logoFile = logoPath?.let { java.io.File(it) }
-                                if (logoFile != null && logoFile.exists()) {
+                                val logoExists = !logoPath.isNullOrBlank() &&
+                                        com.mavo.app.data.storage.EncryptedFileVault.exists(
+                                            context,
+                                            logoPath
+                                        )
+                                val logoName =
+                                    com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                                        logoPath
+                                    )
+                                val logoExt = logoName.substringAfterLast('.', "")
+                                if (logoExists) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -943,7 +967,7 @@ fun BusinessProfileSettingsSection(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
-                                        if (logoFile.extension.equals("pdf", ignoreCase = true)) {
+                                        if (logoExt.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(8.dp),
@@ -960,7 +984,7 @@ fun BusinessProfileSettingsSection(
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = logoFile.name,
+                                                    text = logoName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -974,8 +998,26 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
+                                            var logoModel by remember(logoPath) {
+                                                mutableStateOf<Any?>(null)
+                                            }
+                                            LaunchedEffect(logoPath) {
+                                                logoModel = withContext(Dispatchers.IO) {
+                                                    if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                            logoPath
+                                                        )
+                                                    ) {
+                                                        com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                            context,
+                                                            logoPath
+                                                        )
+                                                    } else {
+                                                        logoPath?.let { java.io.File(it) }
+                                                    }
+                                                }
+                                            }
                                             AsyncImage(
-                                                model = logoFile,
+                                                model = logoModel,
                                                 contentDescription = "Logo Preview",
                                                 modifier = Modifier
                                                     .size(56.dp)
@@ -985,7 +1027,7 @@ fun BusinessProfileSettingsSection(
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = logoFile.name,
+                                                    text = logoName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -1018,12 +1060,6 @@ fun BusinessProfileSettingsSection(
                                 }
                             }
 
-                            HorizontalDivider(
-                                color = AppColors.divider,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-
-                            // Authorised Signature
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1071,8 +1107,17 @@ fun BusinessProfileSettingsSection(
                                     }
                                 }
 
-                                val sigFile = uploadedSignaturePath?.let { java.io.File(it) }
-                                if (sigFile != null && sigFile.exists()) {
+                                val sigExists = !uploadedSignaturePath.isNullOrBlank() &&
+                                        com.mavo.app.data.storage.EncryptedFileVault.exists(
+                                            context,
+                                            uploadedSignaturePath
+                                        )
+                                val sigName =
+                                    com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                                        uploadedSignaturePath
+                                    )
+                                val sigExt = sigName.substringAfterLast('.', "")
+                                if (sigExists) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1082,7 +1127,7 @@ fun BusinessProfileSettingsSection(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
-                                        if (sigFile.extension.equals("pdf", ignoreCase = true)) {
+                                        if (sigExt.equals("pdf", ignoreCase = true)) {
                                             Surface(
                                                 color = AppColors.textPrimary.copy(alpha = 0.1f),
                                                 shape = RoundedCornerShape(8.dp),
@@ -1099,7 +1144,7 @@ fun BusinessProfileSettingsSection(
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = sigFile.name,
+                                                    text = sigName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -1113,8 +1158,26 @@ fun BusinessProfileSettingsSection(
                                                 )
                                             }
                                         } else {
+                                            var sigModel by remember(uploadedSignaturePath) {
+                                                mutableStateOf<Any?>(null)
+                                            }
+                                            LaunchedEffect(uploadedSignaturePath) {
+                                                sigModel = withContext(Dispatchers.IO) {
+                                                    if (com.mavo.app.data.storage.EncryptedFileVault.isVaultToken(
+                                                            uploadedSignaturePath
+                                                        )
+                                                    ) {
+                                                        com.mavo.app.data.storage.EncryptedFileVault.readBytes(
+                                                            context,
+                                                            uploadedSignaturePath
+                                                        )
+                                                    } else {
+                                                        uploadedSignaturePath?.let { java.io.File(it) }
+                                                    }
+                                                }
+                                            }
                                             AsyncImage(
-                                                model = sigFile,
+                                                model = sigModel,
                                                 contentDescription = "Signature Preview",
                                                 modifier = Modifier
                                                     .height(56.dp)
@@ -1125,7 +1188,7 @@ fun BusinessProfileSettingsSection(
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = sigFile.name,
+                                                    text = sigName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = AppColors.textPrimary,
@@ -1160,7 +1223,6 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Section 4: Merged Card for Terms & Conditions
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Terms & Conditions",
@@ -1182,21 +1244,14 @@ fun BusinessProfileSettingsSection(
                         }
                     }
 
-                    // Single Sales Invoice Preview Background Card
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(0.dp),
-                        shape = ShapeTokens.card,
-                        border = BorderStroke(1.dp, Surface.cardBorder)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Sales Invoice Preview",
@@ -1221,14 +1276,12 @@ fun BusinessProfileSettingsSection(
                             ) {
                                 Text("Preview", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 
-            // Save Card Button
             if (isEditing) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
@@ -1368,7 +1421,6 @@ private fun ImageCropDialog(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1389,7 +1441,6 @@ private fun ImageCropDialog(
                     }
                 }
 
-                // Center Workspace
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1398,7 +1449,7 @@ private fun ImageCropDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isProcessing) {
-                        CircularProgressIndicator(color = AppColors.textPrimary)
+                        AppProgressBar(progress = null, label = "Processing logo", size = 72.dp)
                     } else if (bitmap != null) {
                         val bmp = bitmap!!
                         val isCircular = selectedShape == CropShape.CIRCLE
@@ -1453,7 +1504,6 @@ private fun ImageCropDialog(
                     }
                 }
 
-                // Bottom Controls: Shape Selection & Actions
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1503,21 +1553,41 @@ private fun ImageCropDialog(
                                                 scale = scale,
                                                 offset = offset,
                                                 containerW = containerSize.width,
-                                                containerH = containerSize.height
+                                                containerH = containerSize.height,
+                                                outWidth = if (isLogo) 768 else 512
                                             )
                                             val prefix =
                                                 if (isLogo) "business_logo_" else "business_signature_"
+                                            val isApiR =
+                                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                                            val (format, quality, ext) = if (isLogo) {
+                                                val webpFormat = if (isApiR) {
+                                                    android.graphics.Bitmap.CompressFormat.WEBP_LOSSY
+                                                } else {
+                                                    @Suppress("DEPRECATION")
+                                                    android.graphics.Bitmap.CompressFormat.WEBP
+                                                }
+                                                Triple(webpFormat, 85, "webp")
+                                            } else if (isApiR) {
+                                                Triple(
+                                                    android.graphics.Bitmap.CompressFormat.WEBP_LOSSLESS,
+                                                    100,
+                                                    "webp"
+                                                )
+                                            } else {
+                                                Triple(
+                                                    android.graphics.Bitmap.CompressFormat.PNG,
+                                                    100,
+                                                    "png"
+                                                )
+                                            }
                                             val fileName =
-                                                "${prefix}${System.currentTimeMillis()}.png"
+                                                "${prefix}${System.currentTimeMillis()}.$ext"
                                             val dir = java.io.File(context.filesDir, "Mavo")
                                             dir.mkdirs()
                                             val destFile = java.io.File(dir, fileName)
                                             java.io.FileOutputStream(destFile).use { out ->
-                                                cropped.compress(
-                                                    android.graphics.Bitmap.CompressFormat.PNG,
-                                                    100,
-                                                    out
-                                                )
+                                                cropped.compress(format, quality, out)
                                             }
                                             destFile.absolutePath
                                         }
@@ -1548,11 +1618,11 @@ private fun cropBitmapWithShape(
     scale: Float,
     offset: Offset,
     containerW: Float,
-    containerH: Float
+    containerH: Float,
+    outWidth: Int = 768
 ): android.graphics.Bitmap {
     val targetRatio = shape.aspectRatio
-    val outWidth = 1024
-    val outHeight = (1024 / targetRatio).toInt()
+    val outHeight = (outWidth / targetRatio).toInt()
 
     val output = android.graphics.Bitmap.createBitmap(
         outWidth,
@@ -1778,17 +1848,24 @@ private fun InvoicePreviewScreen(
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 configureInvoiceWebView(this)
-                                webViewClient = WebViewClient()
+                                webViewClient = RestrictedInvoiceWebViewClient()
                             }
                         },
                         update = { webView ->
-                            webView.loadDataWithBaseURL(
-                                "file:///",
-                                html,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
+                            if (webView.tag != html) {
+                                webView.tag = html
+                                webView.loadDataWithBaseURL(
+                                    "file:///",
+                                    html,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.stopLoading()
+                            webView.destroy()
                         }
                     )
                 }
@@ -1840,15 +1917,21 @@ fun BankAndTaxSettingsSection(
     var upiId by remember(bankKey, resolvedProfile.upiId) { mutableStateOf(resolvedProfile.upiId) }
     var gstin by remember(bankKey, resolvedProfile.gstin) { mutableStateOf(resolvedProfile.gstin) }
     var pan by remember(bankKey, resolvedProfile.pan) { mutableStateOf(resolvedProfile.pan) }
+    var compositionScheme by remember(bankKey, resolvedProfile.compositionScheme) {
+        mutableStateOf(resolvedProfile.compositionScheme)
+    }
+    var previousFyTurnoverText by remember(bankKey, resolvedProfile.previousFyAggregateTurnover) {
+        mutableStateOf(
+            resolvedProfile.previousFyAggregateTurnover.takeIf { it > 0.0 }?.toString().orEmpty()
+        )
+    }
     var isEditing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var showUnsavedBankDialog by remember { mutableStateOf(false) }
-    // Bank card starts open, Tax card closed unless GSTIN/PAN already saved.
     var bankExpanded by remember(bankKey) { mutableStateOf(true) }
     var taxExpanded by remember(bankKey, resolvedProfile.gstin, resolvedProfile.pan) {
         mutableStateOf(resolvedProfile.gstin.isNotBlank() || resolvedProfile.pan.isNotBlank())
     }
-    // Branch/UPI only shown as fields when saved (e.g. onboarding) or added while editing.
     var showBranch by remember(bankKey, resolvedProfile.branchName) {
         mutableStateOf(resolvedProfile.branchName.isNotBlank())
     }
@@ -1863,7 +1946,10 @@ fun BankAndTaxSettingsSection(
                     branchName != resolvedProfile.branchName ||
                     upiId != resolvedProfile.upiId ||
                     gstin != resolvedProfile.gstin ||
-                    pan != resolvedProfile.pan
+                    pan != resolvedProfile.pan ||
+                    compositionScheme != resolvedProfile.compositionScheme ||
+                    (previousFyTurnoverText.toDoubleOrNull()
+                        ?: 0.0) != resolvedProfile.previousFyAggregateTurnover
             )
 
     fun saveBankTax(navigateBackOnSuccess: Boolean) {
@@ -1871,7 +1957,10 @@ fun BankAndTaxSettingsSection(
         val cleanIfsc = ifsc.trim().uppercase()
         val cleanGstin = gstin.trim().uppercase()
         val cleanPan = pan.trim().uppercase()
+        val turnover =
+            if (previousFyTurnoverText.isBlank()) 0.0 else previousFyTurnoverText.toDoubleOrNull()
         val errMsg = when {
+            turnover == null || turnover < 0.0 -> "Enter a valid non-negative previous-year turnover"
             cleanIfsc.isNotBlank() && !Utils.isValidIfsc(cleanIfsc) -> "Enter a valid 11-character IFSC code"
             cleanGstin.isNotBlank() && !Utils.isValidGstin(cleanGstin) -> "Enter a valid 15-character GSTIN"
             cleanPan.isNotBlank() && !Utils.isValidPan(cleanPan) -> "Enter a valid 10-character PAN"
@@ -1889,7 +1978,9 @@ fun BankAndTaxSettingsSection(
             branchName = branchName.trim(),
             upiId = upiId.trim(),
             gstin = cleanGstin,
-            pan = cleanPan
+            pan = cleanPan,
+            compositionScheme = compositionScheme && cleanGstin.isNotBlank(),
+            previousFyAggregateTurnover = turnover ?: 0.0
         )
         viewModel.updateProfile(
             profile = updated,
@@ -2003,15 +2094,17 @@ fun BankAndTaxSettingsSection(
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SetupCard {
+            BankTaxCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "Bank Details",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -2042,6 +2135,7 @@ fun BankAndTaxSettingsSection(
                         label = "IFSC Code",
                         readOnly = !isEditing
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
                     if (showBranch || branchName.isNotBlank()) {
                         MavoTextField(
                             value = branchName,
@@ -2053,7 +2147,6 @@ fun BankAndTaxSettingsSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                // Only the Edit button enters edit mode; tapping "+" here does not.
                                 .clickable(enabled = isEditing) { showBranch = true }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2106,15 +2199,17 @@ fun BankAndTaxSettingsSection(
                 }
             }
 
-            SetupCard {
+            BankTaxCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "Tax Details",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = AppColors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )

@@ -3,6 +3,7 @@ package com.mavo.app.ui.screens
 import android.app.DatePickerDialog
 import android.view.ContextThemeWrapper
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -16,19 +17,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +49,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,15 +61,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +80,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -78,8 +92,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.R
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.Expense
+import com.mavo.app.data.Godown
 import com.mavo.app.data.Income
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.Utils
@@ -90,26 +107,33 @@ import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.BrandColors
 import com.mavo.app.ui.CircleIconButton
+import com.mavo.app.ui.GodownDeleteSheet
 import com.mavo.app.ui.HeaderCreateButton
 import com.mavo.app.ui.LocalAppWindowSizeClass
 import com.mavo.app.ui.LocalUseTabletScreens
 import com.mavo.app.ui.MavoTextField
+import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
+import com.mavo.app.ui.ThemeColors
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
+import com.mavo.app.ui.UniversalSelectionController
+import com.mavo.app.ui.UniversalSelectionIndicator
+import com.mavo.app.ui.UniversalSelectionTopAppBar
 import com.mavo.app.ui.blocksContent
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
 import com.mavo.app.ui.premiumClickable
+import com.mavo.app.ui.premiumCombinedClickable
 import com.mavo.app.ui.premiumFabEntrance
 import com.mavo.app.ui.pressScale
 import com.mavo.app.ui.rememberBoundedListScrollBlocker
 import com.mavo.app.ui.rememberTableExporter
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
-import com.mavo.app.ui.verticalListScrollbar
-import java.io.File
+import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.UUID
 
@@ -225,9 +249,9 @@ private val ExpenseKind = LedgerKind(
     delete = { viewModel, id -> viewModel.deleteExpense(id) }
 )
 
-private fun deleteAttachmentFile(path: String) {
+private fun deleteAttachmentFile(context: android.content.Context, path: String) {
     if (path.isNotBlank()) {
-        runCatching { File(path).delete() }
+        runCatching { com.mavo.app.data.storage.EncryptedFileVault.delete(context, path) }
     }
 }
 
@@ -248,7 +272,7 @@ fun ExpensesScreenContent(
     modifier: Modifier = Modifier,
     isTablet: Boolean = false
 ) {
-    val expenseReadState by viewModel.expensesUiState.collectAsState()
+    val expenseReadState by viewModel.expensesUiState.collectAsStateWithLifecycle()
     val expenses = expenseReadState.valueOrEmpty()
     ExpenseIncomeListScreen(
         ExpenseKind,
@@ -282,7 +306,7 @@ fun IncomesScreenContent(
     modifier: Modifier = Modifier,
     isTablet: Boolean = false
 ) {
-    val incomeReadState by viewModel.incomesUiState.collectAsState()
+    val incomeReadState by viewModel.incomesUiState.collectAsStateWithLifecycle()
     val incomes = incomeReadState.valueOrEmpty()
     ExpenseIncomeListScreen(
         IncomeKind,
@@ -318,6 +342,10 @@ private fun ExpenseIncomeListScreen(
     }
 
     if (showForm || editingRow != null) {
+        BackHandler {
+            showForm = false
+            editingRow = null
+        }
         LedgerEntryScreen(
             kind = kind,
             viewModel = viewModel,
@@ -381,6 +409,7 @@ private fun ExpenseIncomeListScreen(
     }
 
     deleteTargetRow?.let { row ->
+        val deleteContext = LocalContext.current
         AlertDialog(
             onDismissRequest = { deleteTargetRow = null },
             containerColor = AppColors.cardBg,
@@ -391,7 +420,7 @@ private fun ExpenseIncomeListScreen(
             confirmButton = {
                 TextButton(onClick = {
                     kind.delete(viewModel, row.id)
-                    deleteAttachmentFile(row.attachmentPath)
+                    deleteAttachmentFile(deleteContext, row.attachmentPath)
                     deleteTargetRow = null
                 }) { Text("Delete", color = AppColors.error, fontWeight = FontWeight.Bold) }
             },
@@ -587,7 +616,6 @@ private fun ExpenseIncomeListScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .animateItem()
                                     .then(
                                         if (isTablet) Modifier.border(
                                             1.dp,
@@ -596,7 +624,7 @@ private fun ExpenseIncomeListScreen(
                                         )
                                         else Modifier
                                     )
-                                    .premiumClickable { selectedRow = row },
+                                    .premiumClickable(animatePress = false) { selectedRow = row },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
                                 elevation = CardDefaults.cardElevation(if (isTablet) 1.dp else 0.dp)
@@ -953,7 +981,11 @@ private fun LedgerEntryScreen(
                 )
             ) {
                 Icon(AppIcons.Paperclip, contentDescription = null, tint = AppColors.textPrimary)
-                Text(if (attachmentPath.isBlank()) "Upload Receipt" else File(attachmentPath).name)
+                Text(
+                    if (attachmentPath.isBlank()) "Upload Receipt" else com.mavo.app.data.storage.EncryptedFileVault.displayName(
+                        attachmentPath
+                    )
+                )
             }
             Button(
                 enabled = !isSaving,
@@ -1009,7 +1041,7 @@ private fun LedgerEntryScreen(
                                 if (replacedAttachment.isNotBlank() &&
                                     replacedAttachment != attachmentPath
                                 ) {
-                                    deleteAttachmentFile(replacedAttachment)
+                                    deleteAttachmentFile(context, replacedAttachment)
                                 }
                                 onDismiss()
                             },
@@ -1029,8 +1061,16 @@ private fun LedgerEntryScreen(
                     .height(48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
             ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = AppColors.textOnPrimary,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
-                    kind.saveButtonLabel,
+                    if (isSaving) "Saving..." else kind.saveButtonLabel,
                     color = AppColors.textOnPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -1039,12 +1079,6 @@ private fun LedgerEntryScreen(
     }
 }
 
-/**
- * Signed balance per ledger account id: FY opening plus ledger movements.
- * Party accounts match entries by partyId (their entries are headed
- * "Party: <name>"); legacy entries with no partyId fall back to the name
- * only when that party name is unambiguous.
- */
 internal fun computeLedgerAccountBalances(
     accounts: List<LedgerAccount>,
     entries: List<com.mavo.app.data.LedgerEntry>
@@ -1079,6 +1113,40 @@ internal fun computeLedgerAccountBalances(
     return balances
 }
 
+internal fun computeLedgerAccountBalancesFromTotals(
+    accounts: List<LedgerAccount>,
+    totals: List<DashboardLedgerAmount>
+): Map<String, Double> {
+    val balances = mutableMapOf<String, Double>()
+    accounts.forEach { account ->
+        val opening =
+            if (account.balanceType == "DR") account.openingBalance else -account.openingBalance
+        balances[account.id] = (balances[account.id] ?: 0.0) + opening
+    }
+    val partyAccountIdByPartyId = accounts.mapNotNull { account ->
+        account.partyId?.let { it to account.id }
+    }.toMap()
+    val nonPartyAccountByName = accounts
+        .filter { it.partyId == null }
+        .associateBy { it.name }
+    val unambiguousLegacyPartyAccountIdByName = accounts
+        .filter { it.partyId != null }
+        .groupBy { it.name }
+        .filterValues { it.size == 1 }
+        .mapValues { (_, list) -> list.first().id }
+    totals.forEach { total ->
+        val accountId = when {
+            total.partyId != null -> partyAccountIdByPartyId[total.partyId]
+            total.accountHead.startsWith("Party: ") ->
+                unambiguousLegacyPartyAccountIdByName[total.accountHead.removePrefix("Party: ")]
+
+            else -> nonPartyAccountByName[total.accountHead]?.id
+        } ?: return@forEach
+        balances[accountId] = (balances[accountId] ?: 0.0) + total.amount
+    }
+    return balances
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerListScreen(
@@ -1087,19 +1155,18 @@ fun LedgerListScreen(
     modifier: Modifier = Modifier
 ) {
     val windowSizeClass = LocalAppWindowSizeClass.current
-    // Tablet scale-up (phone sizes unchanged): bigger title/rows on tablets.
     val isTabletScale = LocalUseTabletScreens.current
-    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
+    val ledgerAccountsReadState by viewModel.ledgerAccountsUiState.collectAsStateWithLifecycle()
+    val ledgerTotalsReadState by viewModel.dashboardBalancesUiState.collectAsStateWithLifecycle()
     val ledgerAccounts = ledgerAccountsReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val contentBlocked =
-        ledgerAccountsReadState.blocksContent() || ledgerEntriesReadState.blocksContent()
+    val ledgerTotals = ledgerTotalsReadState.valueOrEmpty()
+    val contentBlocked = ledgerAccountsReadState.blocksContent()
     var viewingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var editingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
     var deletingLedger by remember { mutableStateOf<LedgerAccount?>(null) }
-    val partiesForLedgerEdit by viewModel.parties.collectAsState(initial = emptyList())
-    val openCreateLedger by viewModel.openCreateLedger.collectAsState()
+    var ledgerSearch by remember { mutableStateOf("") }
+    val ledgerScope = rememberCoroutineScope()
+    val openCreateLedger by viewModel.openCreateLedger.collectAsStateWithLifecycle()
     LaunchedEffect(openCreateLedger) {
         if (openCreateLedger) {
             editingLedger = LedgerAccount(
@@ -1115,12 +1182,16 @@ fun LedgerListScreen(
         }
     }
 
-    val balanceMap = remember(ledgerAccounts, ledgerEntries) {
-        computeLedgerAccountBalances(ledgerAccounts, ledgerEntries)
+    val balanceMap = remember(ledgerAccounts, ledgerTotals) {
+        computeLedgerAccountBalancesFromTotals(ledgerAccounts, ledgerTotals)
     }
 
-    val groupedAccounts = remember(ledgerAccounts) {
-        ledgerAccounts.groupBy { it.groupName }.toSortedMap()
+    val groupedAccounts = remember(ledgerAccounts, ledgerSearch) {
+        val query = ledgerSearch.trim()
+        ledgerAccounts.filter { account ->
+            query.isEmpty() || account.name.contains(query, ignoreCase = true) ||
+                    account.groupName.contains(query, ignoreCase = true)
+        }.groupBy { it.groupName }.toSortedMap()
     }
     val showEmptyState = remember(ledgerAccounts) { ledgerAccounts.isEmpty() }
     val isLandscapeWindow =
@@ -1156,7 +1227,7 @@ fun LedgerListScreen(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = "Chart of Accounts",
+                    text = "Ledger accounts",
                     fontSize = if (isTabletScale) 25.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.textPrimary
@@ -1188,7 +1259,7 @@ fun LedgerListScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 UiLoadStateNotice(ledgerAccountsReadState, viewModel::retryFailedReads)
-                UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                UiLoadStateNotice(ledgerTotalsReadState, viewModel::retryFailedReads)
 
                 if (contentBlocked) {
                     Spacer(modifier = Modifier.weight(1f))
@@ -1201,12 +1272,21 @@ fun LedgerListScreen(
                     LazyColumn(
                         state = ledgerListState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .imePadding()
+                            .weight(1f)
+                            .fillMaxWidth()
                             .verticalFadeEdges(ledgerListState, bottomFadeHeight = 80.dp),
-                        contentPadding = PaddingValues(start = 0.dp, end = 0.dp, bottom = 80.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (groupedAccounts.isEmpty()) {
+                            item(key = "ledger_search_empty") {
+                                Text(
+                                    "No ledger accounts match \"${ledgerSearch.trim()}\".",
+                                    color = AppColors.textSecondary,
+                                    modifier = Modifier.padding(vertical = 16.dp)
+                                )
+                            }
+                        }
                         groupedAccounts.forEach { (groupName, accounts) ->
                             item(key = "header_$groupName") {
                                 Row(
@@ -1241,10 +1321,16 @@ fun LedgerListScreen(
                             }
                         }
                     }
+                    if (!contentBlocked && !showEmptyState) {
+                        SearchField(
+                            value = ledgerSearch,
+                            onValueChange = { ledgerSearch = it },
+                            placeholder = "Search ledger accounts",
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                    }
                 }
             }
-            // Same lime squircle create button and BottomEnd offsets as the
-            // shell FAB on Vouchers/Parties; landscape uses the header button.
             if (!isLandscapeWindow) {
                 val ledgerFabInteractionSource =
                     remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1253,7 +1339,7 @@ fun LedgerListScreen(
                         .align(Alignment.BottomEnd)
                         .padding(
                             end = if (isTabletScale) 24.dp else 16.dp,
-                            bottom = if (isTabletScale) 32.dp else 32.dp
+                            bottom = if (isTabletScale) 88.dp else 88.dp
                         )
                 ) {
                     Box(
@@ -1278,7 +1364,7 @@ fun LedgerListScreen(
                         Icon(
                             AppIcons.Add,
                             contentDescription = "Add Ledger Account",
-                            tint = BrandColors.aubergineInk,
+                            tint = Color.Black,
                             modifier = Modifier.size(if (isTabletScale) 36.dp else 26.dp)
                         )
                     }
@@ -1358,26 +1444,29 @@ fun LedgerListScreen(
             onDismiss = { editingLedger = null },
             onSave = { updated ->
                 val partyId = updated.partyId
-                val party =
-                    partyId?.let { pid -> partiesForLedgerEdit.firstOrNull { it.id == pid } }
-                if (party != null) {
-                    // Party ledgers are owned by the Party row: edit that, and
-                    // the ledger account syncs from it.
-                    viewModel.saveParty(
-                        party.copy(
-                            name = updated.name,
-                            phone = updated.phone,
-                            email = updated.email,
-                            address = updated.address,
-                            gstin = updated.gstin.ifBlank { null },
-                            openingBalance = updated.openingBalance,
-                            balanceType = updated.balanceType
-                        )
-                    )
+                editingLedger = null
+                if (partyId != null) {
+                    ledgerScope.launch {
+                        val party = viewModel.getPartyByIdSync(partyId)
+                        if (party != null) {
+                            viewModel.saveParty(
+                                party.copy(
+                                    name = updated.name,
+                                    phone = updated.phone,
+                                    email = updated.email,
+                                    address = updated.address,
+                                    gstin = updated.gstin.ifBlank { null },
+                                    openingBalance = updated.openingBalance,
+                                    balanceType = updated.balanceType
+                                )
+                            )
+                        } else {
+                            viewModel.insertLedgerAccount(updated)
+                        }
+                    }
                 } else {
                     viewModel.insertLedgerAccount(updated)
                 }
-                editingLedger = null
             }
         )
     }
@@ -1490,13 +1579,12 @@ private fun EditableLedgerAccountRow(
                 Icon(
                     AppIcons.Edit,
                     contentDescription = "Edit ledger",
-                    tint = AppColors.textPrimary
+                    tint = Color.Black
                 )
             }
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditLedgerSheet(
@@ -1509,7 +1597,6 @@ private fun EditLedgerSheet(
     var ledgerName by remember(ledger.id) { mutableStateOf(ledger.name) }
     var groupName by remember(ledger.id) { mutableStateOf(ledger.groupName) }
     var groupDropdownExpanded by remember(ledger.id) { mutableStateOf(false) }
-    // Standard accounting groups, matching the ones used across the books.
     val ledgerGroups = listOf(
         "Capital Account",
         "Current Assets",
@@ -1572,9 +1659,6 @@ private fun EditLedgerSheet(
                 singleLine = true,
             )
 
-            // Inline group list (not a popup): keyboard stays visible, light-grey
-            // surface like the item/party pickers, max 5 rows then it scrolls itself
-            // (with scrollbar) without moving the sheet behind it.
             Column(modifier = Modifier.fillMaxWidth()) {
                 MavoTextField(
                     value = groupName,
@@ -1606,16 +1690,12 @@ private fun EditLedgerSheet(
                 }
                 if (groupDropdownExpanded && filteredGroups.isNotEmpty()) {
                     val groupListScroll = rememberScrollState()
-                    // Same blocker as the Product unit picker: claim scroll the
-                    // group list itself cannot use (incl. overscroll at either
-                    // end) so the sheet/chart behind never moves while the
-                    // user scrolls inside this list.
                     val groupScrollBlocker = rememberBoundedListScrollBlocker(groupListScroll)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 240.dp) // 5 rows x 48dp; scrolls beyond that
+                            .heightIn(max = 240.dp)
                             .clip(ShapeTokens.input)
                             .background(AppColors.inputBg)
                             .border(1.dp, AppColors.border, ShapeTokens.input)
@@ -1624,7 +1704,6 @@ private fun EditLedgerSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .nestedScroll(groupScrollBlocker)
-                                .verticalListScrollbar(groupListScroll)
                                 .verticalScroll(groupListScroll)
                                 .verticalFadeEdges(groupListScroll, fadeColor = AppColors.inputBg)
                         ) {
@@ -1775,5 +1854,720 @@ private fun EditLedgerSheet(
                 Text("Save", color = AppColors.textOnPrimary)
             }
         }
+    }
+}
+
+@Composable
+fun ChartOfAccountsScreen(
+    viewModel: AppViewModel,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var section by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = section != null) { section = null }
+    when (section) {
+        "ledgers" -> LedgerListScreen(
+            viewModel = viewModel,
+            onNavigateBack = { section = null },
+            modifier = modifier
+        )
+
+        "godowns" -> GodownManagementScreen(
+            viewModel = viewModel,
+            onNavigateBack = { section = null },
+            modifier = modifier
+        )
+
+        else -> {
+            val isTablet = LocalUseTabletScreens.current
+            Scaffold(
+                modifier = modifier.fillMaxSize(),
+                containerColor = AppColors.screenBg,
+                topBar = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircleIconButton(
+                            icon = AppIcons.Back,
+                            contentDescription = "Back",
+                            onClick = onNavigateBack,
+                            size = if (isTablet) 56 else 48
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            "Chart of Accounts",
+                            fontSize = if (isTablet) 25.sp else 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 900.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        item(key = "ledgers_card") {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
+                                    .heightIn(min = 180.dp)
+                                    .premiumClickable { section = "ledgers" },
+                                shape = ShapeTokens.card,
+                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                                border = BorderStroke(1.dp, Surface.cardBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Icon(
+                                        AppIcons.Bank,
+                                        contentDescription = null,
+                                        tint = AppColors.textPrimary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Ledger accounts",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        )
+                                        Text(
+                                            text = "Cash, bank, capital and other ledgers",
+                                            fontSize = 13.sp,
+                                            color = AppColors.textTertiary,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            lineHeight = 17.sp,
+                                            modifier = Modifier.heightIn(min = 34.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            thickness = 1.dp,
+                                            color = AppColors.border.copy(alpha = 0.5f)
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Open",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = AppColors.textPrimary
+                                            )
+                                            Icon(
+                                                imageVector = AppIcons.ChevronRight,
+                                                contentDescription = null,
+                                                tint = AppColors.textSecondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item(key = "godowns_card") {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
+                                    .heightIn(min = 180.dp)
+                                    .premiumClickable { section = "godowns" },
+                                shape = ShapeTokens.card,
+                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                                border = BorderStroke(1.dp, Surface.cardBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Icon(
+                                        AppIcons.Store,
+                                        contentDescription = null,
+                                        tint = AppColors.textPrimary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Godowns / Warehouses",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        )
+                                        Text(
+                                            text = "Manage locations and the main default godown",
+                                            fontSize = 13.sp,
+                                            color = AppColors.textTertiary,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            lineHeight = 17.sp,
+                                            modifier = Modifier.heightIn(min = 34.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            thickness = 1.dp,
+                                            color = AppColors.border.copy(alpha = 0.5f)
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Open",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = AppColors.textPrimary
+                                            )
+                                            Icon(
+                                                imageVector = AppIcons.ChevronRight,
+                                                contentDescription = null,
+                                                tint = AppColors.textSecondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GodownManagementScreen(
+    viewModel: AppViewModel,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isTablet = LocalUseTabletScreens.current
+    val godowns by viewModel.godowns.collectAsStateWithLifecycle()
+    val products by viewModel.products.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<Godown?>(null) }
+    var name by remember { mutableStateOf("") }
+    var showEditor by remember { mutableStateOf(false) }
+    var godownSearch by remember { mutableStateOf("") }
+    var viewingGodown by remember { mutableStateOf<Godown?>(null) }
+    var makeDefault by remember { mutableStateOf(false) }
+    val selectionController = remember { UniversalSelectionController() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    var deleteConfirmGodownIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val filteredGodowns = remember(godowns, godownSearch) {
+        val query = godownSearch.trim()
+        if (query.isEmpty()) godowns else godowns.filter {
+            it.name.contains(
+                query,
+                ignoreCase = true
+            )
+        }
+    }
+
+    fun productsIn(godown: Godown) = products.filter { product ->
+        product.godownId == godown.id || (godown.isDefault && product.godownId.isBlank())
+    }
+
+    fun openEditor(godown: Godown?) {
+        editing = godown
+        name = godown?.name.orEmpty()
+        makeDefault = godown?.isDefault ?: godowns.isEmpty()
+        showEditor = true
+    }
+
+    BackHandler(enabled = selectionController.isSelectionActive) {
+        selectionController.exitSelection()
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = AppColors.screenBg,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            if (selectionController.isSelectionActive) {
+                UniversalSelectionTopAppBar(
+                    controller = selectionController,
+                    visibleItemCount = filteredGodowns.size,
+                    onClose = { selectionController.exitSelection() },
+                    onSelectAll = { selectionController.toggleSelectAll(filteredGodowns.map { it.id }) },
+                    onEdit = {
+                        selectionController.selectedIdsSnapshot().singleOrNull()
+                            ?.let { id -> filteredGodowns.firstOrNull { it.id == id } }
+                            ?.let { selected ->
+                                selectionController.exitSelection()
+                                openEditor(selected)
+                            }
+                    },
+                    onDelete = {
+                        deleteConfirmGodownIds = selectionController.selectedIdsSnapshot().toList()
+                    }
+                )
+            } else Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircleIconButton(
+                    icon = AppIcons.Back,
+                    contentDescription = "Back",
+                    onClick = onNavigateBack,
+                    size = if (isTablet) 56 else 48
+                )
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    "Godowns / Warehouses",
+                    modifier = Modifier.weight(1f),
+                    fontSize = if (isTablet) 22.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+            }
+        },
+        bottomBar = {
+            if (godowns.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AppColors.screenBg)
+                        .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                ) {
+                    SearchField(
+                        value = godownSearch,
+                        onValueChange = { godownSearch = it },
+                        placeholder = "Search godowns / warehouses",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+            ) {
+                if (godowns.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No godowns yet.", color = AppColors.textSecondary)
+                    }
+                } else if (filteredGodowns.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "No godowns match \"${godownSearch.trim()}\".",
+                            color = AppColors.textSecondary
+                        )
+                    }
+                } else {
+                    val godownListState = rememberLazyListState()
+                    LazyColumn(
+                        state = godownListState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalFadeEdges(godownListState),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (selectionController.isSelectionActive) {
+                            item(key = "godown_select_all") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectionController.toggleSelectAll(
+                                                filteredGodowns.map { it.id })
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    UniversalSelectionIndicator(
+                                        isSelected = selectionController.isAllSelected(
+                                            filteredGodowns.map { it.id })
+                                    )
+                                    Text(
+                                        text = if (selectionController.isAllSelected(filteredGodowns.map { it.id })) "Deselect all" else "Select all",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppColors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                        items(filteredGodowns, key = { it.id }) { godown ->
+                            val godownProducts = productsIn(godown)
+                            val isSelected = selectionController.isSelected(godown.id)
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .premiumCombinedClickable(
+                                        onClick = {
+                                            if (selectionController.isSelectionActive) {
+                                                selectionController.toggleSelection(godown.id)
+                                            } else {
+                                                viewingGodown = godown
+                                            }
+                                        },
+                                        onLongClick = { selectionController.enterSelection(godown.id) },
+                                        shape = RoundedCornerShape(20.dp),
+                                        animatePress = false
+                                    ),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                                border = BorderStroke(
+                                    if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) AppColors.primary else Surface.cardBorder
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (selectionController.isSelectionActive) {
+                                        UniversalSelectionIndicator(isSelected = isSelected)
+                                        Spacer(Modifier.width(12.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            godown.name,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.textPrimary
+                                        )
+                                        Text(
+                                            buildString {
+                                                if (godown.isDefault) append("Main / Default · ")
+                                                append("${godownProducts.size} item(s)")
+                                            },
+                                            fontSize = 12.sp,
+                                            color = AppColors.textTertiary
+                                        )
+                                    }
+                                    if (!selectionController.isSelectionActive) {
+                                        IconButton(onClick = { openEditor(godown) }) {
+                                            Icon(
+                                                AppIcons.Edit,
+                                                contentDescription = "Edit ${godown.name}",
+                                                tint = AppColors.textTertiary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val godownFabInteractionSource =
+                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = if (isTablet) 24.dp else 16.dp,
+                        bottom = if (isTablet) 24.dp else 16.dp
+                    )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (isTablet) 76.dp else 56.dp)
+                        .premiumFabEntrance()
+                        .pressScale(interactionSource = godownFabInteractionSource)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(BrandColors.mangoPunch)
+                        .border(
+                            1.dp,
+                            BrandColors.aubergineInk.copy(alpha = 0.12f),
+                            RoundedCornerShape(24.dp)
+                        )
+                        .clickable(
+                            interactionSource = godownFabInteractionSource,
+                            indication = null
+                        ) {
+                            openEditor(null)
+                        }
+                        .testTag("add_godown_fab"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        AppIcons.Add,
+                        contentDescription = "Add godown",
+                        tint = Color.Black,
+                        modifier = Modifier.size(if (isTablet) 36.dp else 26.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (deleteConfirmGodownIds.isNotEmpty()) {
+        val selectedGodowns = godowns.filter { it.id in deleteConfirmGodownIds }
+        val deletableGodowns = selectedGodowns.filter { !it.isDefault }
+        GodownDeleteSheet(
+            visible = true,
+            count = deleteConfirmGodownIds.size,
+            itemCount = deletableGodowns.sumOf { productsIn(it).size },
+            includesDefault = selectedGodowns.any { it.isDefault },
+            onConfirm = {
+                val idsToDelete = deletableGodowns.map { it.id }
+                val deleteCount = idsToDelete.size
+                selectionController.exitSelection()
+                deleteConfirmGodownIds = emptyList()
+                coroutineScope.launch {
+                    var failures = 0
+                    var firstError: String? = null
+                    if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+                    var doneCount = 0
+                    deletableGodowns.forEach { godown ->
+                        val fallbackId = godowns.firstOrNull {
+                            it.isDefault && it.id !in idsToDelete
+                        }?.id.orEmpty()
+                        productsIn(godown).forEach { product ->
+                            viewModel.saveProduct(product.copy(godownId = fallbackId))
+                        }
+                        viewModel.deleteGodownAndAwait(godown.id).onFailure { error ->
+                            failures++
+                            if (firstError == null) firstError = error.message
+                        }
+                        doneCount++
+                        if (deleteCount > 1) bulkDeleteProgress = doneCount to deleteCount
+                    }
+                    bulkDeleteProgress = null
+                    snackbarHostState.showSnackbar(
+                        when {
+                            deleteCount == 0 -> "The Main / Default godown cannot be deleted."
+                            failures == 0 && deleteCount == 1 -> "Godown deleted."
+                            failures == 0 -> "$deleteCount godowns deleted."
+                            else -> "Could not delete $failures godown(s)" +
+                                    (firstError?.let { ": $it" } ?: "")
+                        },
+                        duration = if (failures > 0 || deleteCount == 0) SnackbarDuration.Long else SnackbarDuration.Short
+                    )
+                }
+            },
+            onDismiss = { deleteConfirmGodownIds = emptyList() }
+        )
+    }
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting godowns…",
+                processed = done,
+                total = total,
+                title = "Deleting godowns"
+            )
+        }
+    }
+
+    viewingGodown?.let { godown ->
+        val godownProducts = productsIn(godown)
+        ModalBottomSheet(
+            onDismissRequest = { viewingGodown = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = AppColors.cardBg
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    godown.name,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary
+                )
+                Text(
+                    buildString {
+                        if (godown.isDefault) append("Main / Default · ")
+                        append("${godownProducts.size} item(s) in this godown")
+                    },
+                    fontSize = 13.sp,
+                    color = AppColors.textSecondary
+                )
+                if (godownProducts.isEmpty()) {
+                    Text("No goods are stored in this godown yet.", color = AppColors.textSecondary)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(godownProducts.sortedBy { it.name }, key = { it.id }) { product ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = AppColors.cardBg),
+                                border = BorderStroke(1.dp, Surface.cardBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            product.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = AppColors.textPrimary
+                                        )
+                                        Text(
+                                            "Qty ${Utils.formatIndianNumber(product.currentStock)} ${product.unit}".trim(),
+                                            fontSize = 13.sp,
+                                            color = AppColors.textSecondary
+                                        )
+                                    }
+                                    Text(
+                                        Utils.formatIndianCurrency(product.currentStock * product.purchaseRate),
+                                        fontSize = 13.sp,
+                                        color = AppColors.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            containerColor = AppColors.cardBg,
+            title = {
+                Text(
+                    if (editing == null) "Add godown / warehouse" else "Edit godown / warehouse",
+                    color = AppColors.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MavoTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = "Godown name",
+                        placeholder = if (godowns.isEmpty()) "Main Godown" else "e.g. Warehouse 2"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { makeDefault = !makeDefault }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = makeDefault,
+                            onCheckedChange = { makeDefault = it }
+                        )
+                        Text(
+                            "Make this the default godown / warehouse",
+                            fontSize = 13.sp,
+                            color = AppColors.textPrimary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanedName = name.trim().ifBlank { "Main Godown" }
+                        val current = editing
+                        val resolvedDefault = makeDefault || godowns.isEmpty() ||
+                                (current?.isDefault == true)
+                        viewModel.saveGodown(
+                            current?.copy(name = cleanedName, isDefault = resolvedDefault)
+                                ?: Godown(
+                                    id = UUID.randomUUID().toString(),
+                                    name = cleanedName,
+                                    isDefault = resolvedDefault
+                                )
+                        )
+                        showEditor = false
+                    },
+                    shape = ShapeTokens.pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ThemeColors.utilityBg,
+                        contentColor = ThemeColors.utilityContent
+                    )
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditor = false }) {
+                    Text("Cancel", color = AppColors.textPrimary)
+                }
+            }
+        )
     }
 }

@@ -11,6 +11,7 @@ import {
   computeMascotGaze,
   computeRectOverlapArea,
   createInitialLimbPhysics,
+  createScrollSpeedState,
   getMascotResponsiveSize,
   getNextMascotGesture,
   getNextMascotLine,
@@ -31,6 +32,7 @@ import {
   resolveSectionDockPosition,
   resolveSmartBubbleLayout,
   stepMascotLimbPhysics,
+  stepScrollSpeedState,
 } from './mascot';
 
 test('computeMascotGaze returns zeroed gaze for tiny or invalid deltas', () => {
@@ -186,10 +188,6 @@ test('resolveMascotSectionGuide names mascot Sugo and describes each section cle
 
   const galleryLast = resolveMascotSectionGuide('showcase', { galleryStageIndex: 3 });
   assert.match(galleryLast.summary, /4 of 4/i);
-
-  const compareGuide = resolveMascotSectionGuide('compare');
-  assert.equal(compareGuide.kicker, 'Themes');
-  assert.match(compareGuide.summary, /slider/i);
 
   const craftGuide = resolveMascotSectionGuide('craft', { ledgerTabLabel: 'GST' });
   assert.equal(craftGuide.kicker, 'System Ledger');
@@ -374,7 +372,36 @@ test('tablet smart bubble accounts for wrapped height so footer never clips belo
     obstacles: [{ left: 450, top: 240, right: 740, bottom: 840 }],
   });
   assert.ok(layout.rect.bottom <= 1170, `expected bottom <= 1170, got ${layout.rect.bottom}`);
-  assert.ok(layout.rect.top >= 78);
+  assert.ok(layout.rect.top >= 84);
+});
+
+test('tablet clear dock moves Sugo out of overlapping feedback card and away from header', () => {
+  const obstacles = [
+    { left: 160, top: 14, right: 680, bottom: 68 }, // site-header + nav-download-pill
+    { left: 32, top: 200, right: 788, bottom: 780 }, // faq-list
+    { left: 32, top: 980, right: 788, bottom: 1180 }, // feedback-card
+  ];
+  const cleared = resolveClearMascotPosition({
+    preferred: { x: 18, y: 1066 },
+    current: { x: 18, y: 1066 },
+    viewportWidth: 820,
+    viewportHeight: 1180,
+    size: 96,
+    obstacles,
+    includeNote: true,
+    noteWidth: 264,
+    noteHeight: 122,
+  });
+  const mascotBox = {
+    left: cleared.x,
+    top: cleared.y,
+    right: cleared.x + 96,
+    bottom: cleared.y + 96,
+  };
+  for (const obs of obstacles) {
+    assert.equal(computeRectOverlapArea(mascotBox, obs), 0, 'cleared mascot box should not overlap any obstacle');
+  }
+  assert.ok(cleared.y >= 86, 'cleared mascot y should sit below floating navbar');
 });
 
 test('resolveMascotSectionGuide covers how-it-works and faq sections', () => {
@@ -388,6 +415,71 @@ test('resolveMascotSectionGuide covers how-it-works and faq sections', () => {
   assert.equal(faqGuide.kicker, 'FAQs');
   assert.ok(faqGuide.summary.toLowerCase().includes('question'));
 
+  const feedbackGuide = resolveMascotSectionGuide('feedback');
+  assert.equal(feedbackGuide.section, 'feedback');
+  assert.equal(feedbackGuide.kicker, 'Feedback');
+  assert.match(feedbackGuide.summary, /bug|idea/i);
+
   const faqDock = resolveSectionDockPosition('faq', 1440, 900, 116);
   assert.equal(faqDock.x, 24);
+  assert.equal(faqDock.y, 900 - 116 - 24);
 });
+
+test('resolveSectionDockPosition matches exact per-section clear corner positions', () => {
+  const vw = 1440;
+  const vh = 900;
+  const size = 116;
+  const rightX = vw - size - 24;
+  const bottomY = vh - size - 24;
+
+  // Hero, FAQs & Feedback: left bottom (cleanly clear of right FAQ cards & centered Feedback Submit button)
+  for (const s of ['hero', 'faq', 'feedback'] as const) {
+    assert.deepEqual(resolveSectionDockPosition(s, vw, vh, size), { x: 24, y: bottomY }, `${s} should be left-bottom`);
+  }
+  // Gallery, How It Works, Brand, About & Hoarding: right top
+  for (const s of ['showcase', 'how-it-works', 'brand-cards', 'about', 'hoarding'] as const) {
+    assert.deepEqual(resolveSectionDockPosition(s, vw, vh, size), { x: rightX, y: 90 }, `${s} should be right-top`);
+  }
+  // Number (System Ledger): left top
+  assert.deepEqual(resolveSectionDockPosition('craft', vw, vh, size), { x: 24, y: 90 }, 'craft should be left-top');
+});
+
+test('stepScrollSpeedState triggers angry dizzy reaction only on fast top-to-bottom scroll', () => {
+  let st = createScrollSpeedState();
+
+  // Visiting top records timestamp
+  const atTop = stepScrollSpeedState(st, { scrollY: 0, maxScroll: 5000, viewportHeight: 900, nowMs: 1000 });
+  st = atTop.nextState;
+  assert.equal(atTop.event, null);
+  assert.equal(st.topVisitedAt, 1000);
+
+  // Slow scroll (> 6.5s) does NOT trigger anger
+  const slow = stepScrollSpeedState(st, { scrollY: 4950, maxScroll: 5000, viewportHeight: 900, nowMs: 9500 });
+  assert.equal(slow.event, null);
+
+  // Fast sprint from top to bottom in 2.4s DOES trigger angry dizzy reaction
+  const restart = stepScrollSpeedState(slow.nextState, { scrollY: 10, maxScroll: 5000, viewportHeight: 900, nowMs: 10000 });
+  const sprint = stepScrollSpeedState(restart.nextState, { scrollY: 4980, maxScroll: 5000, viewportHeight: 900, nowMs: 12400 });
+  assert.ok(sprint.event?.triggered);
+  assert.equal(sprint.event?.mood, 'angry');
+  assert.equal(sprint.event?.emote, 'angry');
+  assert.equal(sprint.event?.elapsedSeconds, 2.4);
+  assert.match(sprint.event?.text ?? '', /2\.4s/);
+
+  // Bouncing at the bottom immediately does NOT re-trigger
+  const bounce = stepScrollSpeedState(sprint.nextState, { scrollY: 4920, maxScroll: 5000, viewportHeight: 900, nowMs: 13000 });
+  assert.equal(bounce.event, null);
+});
+
+test('all mascot lines, reactions, and section guides omit em dashes', () => {
+  for (const item of [...MAVO_MASCOT_LINES, ...MAVO_MASCOT_DROP_REACTIONS, ...MAVO_MASCOT_OUCH_REACTIONS]) {
+    assert.ok(!item.text.includes('—'), `Unexpected em dash in mascot line: ${item.text}`);
+  }
+  const sections = ['hero', 'showcase', 'how-it-works', 'craft', 'brand-cards', 'about', 'faq', 'feedback', 'hoarding'] as const;
+  for (const sec of sections) {
+    const guide = resolveMascotSectionGuide(sec, { galleryStageIndex: 3, ledgerTabLabel: 'GST' });
+    assert.ok(!guide.summary.includes('—'), `Unexpected em dash in ${sec} summary: ${guide.summary}`);
+    assert.ok(!guide.extraTip.includes('—'), `Unexpected em dash in ${sec} extraTip: ${guide.extraTip}`);
+  }
+});
+

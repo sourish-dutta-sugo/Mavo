@@ -80,6 +80,10 @@ Suggested branch names:
 - Prefer existing helpers/patterns over new abstractions.
 - Do not add unnecessary dependencies.
 - Follow Kotlin/Compose conventions used in the codebase.
+- Keep documentation in sync with behaviour changes: update `CHANGELOG.md` (Unreleased) and the
+  relevant files under `docs/engineering/` / `docs/product/` in the same PR. Do not edit
+  `README.md`, `LICENSE.md`, `SECURITY.md`, `DESIGN.md`, `docs/design/*` or `brand/*` unless the
+  owner asks — those are owner-maintained.
 - Do not weaken license, copyright, or security notices.
 - Do not commit generated/build output unless explicitly requested.
 - Avoid committing local secrets, credentials, keystores, or private business data.
@@ -91,6 +95,18 @@ Before opening a PR:
 - test the affected flow on a device/emulator,
 - verify no data-loss or migration regression,
 - include screenshots for visible UI changes when useful.
+
+```bash
+# Windows: .\gradlew.bat ...
+
+./gradlew testDebugUnitTest   # JVM unit tests (Robolectric + JUnit 4)
+./gradlew assembleDebug       # debug APK
+./gradlew lintDebug           # lint
+./gradlew connectedDebugAndroidTest   # instrumented EndToEndFlowTest (device/emulator required)
+```
+
+Run the narrowest relevant test class while iterating (see `docs/engineering/TESTING.md` for the
+test-file map), then the full `testDebugUnitTest` suite before opening the PR.
 
 ## 7. Review & Decision
 

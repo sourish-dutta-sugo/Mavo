@@ -1,6 +1,6 @@
 # CHANGELOG.md — Mavo
 
-> Last updated: 2026-10-05  
+> Last updated: 2026-12-31<br>
 > Version source of truth: `app/build.gradle.kts` → `versionName`  
 > In-app source: `app/src/main/assets/changelog.json`
 
@@ -9,6 +9,60 @@
 ## [Unreleased]
 
 ### Added
+
+- Godowns / Warehouses overhaul (Chart of Accounts → Godowns/Warehouses, phone + tablet) plus the
+  same add-godown dialog inside the product editor: long-press a godown to enter selection mode —
+  selection top bar with count, close, Select all, Edit (single selection) and Delete, tick
+  indicators and highlighted borders on selected cards, tapping toggles, back exits selection.
+  Delete now opens the same sliding-up confirmation sheet as parties/vouchers/products (godown
+  count + items-to-move stats, default-godown protection) and multi-delete shows the determinate
+  progress dialog. Add/Edit dialog renamed "Add godown / warehouse" with a "Make this the default
+  godown / warehouse" checkbox (exactly one default; first godown defaults automatically), Cancel in
+  primary text and a pill Save button (white text on the dark utility colour). Godown cards now use
+  the 2-column report-card grid (see below).
+- Chart of Accounts menu cards (phone + tablet): the two entry cards ("Ledger accounts", "Godowns /
+  Warehouses") are now report-style cards (`MinimalReportCard` look — icon, bold title, tertiary
+  description, divider, "Open ›" row) in a fixed 2-column grid. Inside, screens stay lists: "Ledger
+  accounts" is its own screen (heading renamed from Chart of Accounts, grouped ledger rows with
+  balances/edit-pencil/tap-to-view) and godowns keep their selectable rows. (Correction 2026-12-31:
+  an earlier same-day change that gridded the ledger/godown items themselves was reverted — the grid
+  belongs on the menu cards.)
+- Business Profile grouping (no cards, canvas only): Basic Details split into spaced groups —
+  business name + signatory name + phone · alternate phone + email · type of business + what you
+  sell — followed by Location & State + address as one spaced group, then Business Logo & Signature,
+  Terms & Conditions and Sales Invoice Preview as their own groups. Bank & Tax Details now sit on
+  proper background cards per section: bank name + account number + IFSC as one group, branch + UPI
+  ID as the other; GSTIN + PAN as the tax group. Previous-FY aggregate turnover and the composition
+  scheme switch are removed from the Bank & Tax UI (values still stored in the profile for later).
+- New Service form (service businesses): the editor is now a plain on-canvas form with only service
+  name, SAC code and sale price — no surrounding card, headings or subheadings. Typing a service
+  name auto-fills the SAC code from the built-in catalog (`SacLookup`), with manual editing and the
+  SAC search dialog still available.
+- App-wide search clear button: every `SearchField` (ledgers, godowns, parties, products, vouchers,
+  reports, HSN/SAC search, voucher type picker, …) shows a ✕ trailing button whenever text is
+  entered. The godown search bar moved into a Scaffold bottom bar with IME + navigation-bar insets
+  (like Products), so it stays above the keyboard instead of being hidden behind it.
+- Reports monthly analytics for the full financial year: tablet report cards' monthly series now
+  covers all 12 months of the current FY (Apr–Mar), zero-filled, instead of the last 6 months. Phone
+  report cards show no analytics (title, description, View Report only) — verified on-device
+  2026-12-31.
+- Scrollbar fix, then hidden (all screens): list/grid/form scrollbars were reworked to draw on top
+  of the content instead of behind it (the voucher scrollbar was painting under the list), stay
+  visible while scrollable, and be draggable (thumb drag scrolls, track tap pages) via the shared
+  `lazyListScrollbar` / `lazyGridScrollbar` / `verticalListScrollbar` modifiers — verified on a
+  Galaxy A34 with screenshots and simulated thumb drags. Later the same day (2026-12-31) the
+  scrollbar was unwired from the UI entirely by owner instruction: the modifiers remain in code
+  (`Controls.kt`) but no screen applies them, so no scrollbar thumb shows anywhere.
+- Chart of Accounts icons dark: the Ledger accounts / Godowns menu-card icons (above their headings)
+  now render in the dark ink colour instead of green.
+
+### Changed
+
+- The in-app changelog now covers current business-profile, godown, search, report, and
+  data-transfer updates; the website Change Log reads from the same app asset.
+- Mobile voucher list chrome is permanent: on phones the header, segmented tabs (All/Posted/Drafts)
+  and the Filter/Sort row stay pinned at the top while only the voucher list scrolls (tablet already
+  behaved this way). DB migration: no for all of the above.
 - Import / export upgrade (Settings → Data Management, phone + tablet): export now includes voucher line items, richer voucher columns, ledger rows linked to their voucher numbers, and report sheets for day-wise sales, day-wise purchases, receivables, payables and stock summary (CSV = one file per table, Excel = one workbook). Import reads CSV and Excel only (picker filtered, content re-checked: PDF/RTF/binary and old .xls are rejected with a clear message), handles UTF-8/UTF-16 BOM and semicolon/tab CSV exports, and now saves vouchers through the same posting path as manual entry — so imported sales/purchases update ledger balances, receivables/payables, cash & bank rows, bills and stock, and show up in the dashboard KPIs and charts instead of landing as isolated rows. Voucher items attach to their voucher; ledger rows already posted by an imported voucher are skipped so nothing is counted twice. Existing data is never deleted: duplicates merge or skip, and `Report …` sheets are export-only (ignored on import). DB migration: no.
 - Interactive analytics charts in the dashboard KPI popup (phone + tablet, portrait + landscape): one shared chart with real date/hour labels on the time axis (Today hourly, Week daily, Month every day, Quarter weekly, Year monthly), a money axis spanning negatives below a marked zero line to positives above (e.g. a losing Profit month), pinch to zoom, two-finger drag to pan, one-finger drag to inspect any day with its exact ₹ value, and double-tap/Reset to restore. Bar charts grow from the zero line in both directions with pill-shaped ends; there is no Pie option — only Line and Bar; date labels on the time axis are vertical so zoomed views label every day, the phone plot hugs its card border (~8dp text spacing), and a one-finger drag pans a zoomed chart (full-fit drag still inspects points); the popup headline is now the selected period's total.
 - Rebuilt About Mavo (Settings → About Mavo, phone + tablet): heading is now just "About Mavo" and the screen is one Data-Management-style card — Terms & Conditions, Privacy Policy and Change Log rows (icon + chevron, divider lines) over an app footer row (Mavo logo, name, "Record. Transact. Grow." tagline, version) — followed below the card by a bold centred "Built for Indian retailers" line and side-by-side GitHub / LinkedIn pill buttons that open the owner's profiles app-first (GitHub/LinkedIn app when installed, otherwise the browser). Terms and Privacy open in the same AlertDialog system as Change Log — height wraps the content up to an ~85% boundary (then the text scrolls inside, Close pinned at the bottom) with proper side/bottom spacing, larger headings and device-scaled body text (15sp phone / 18sp tablet); on tablet two-pane Settings (landscape and portrait) all three popups now open only over the right detail pane instead of covering the whole window; their wording now lives in one shared source (`LegalTexts`) used by both the onboarding agreement and About, so edits apply in both places.
@@ -17,7 +71,15 @@
 - Dark mode (Settings → Dark Mode toggle, light remains default) built from the dark-mode design-system spec: Deep Obsidian canvas, elevated dark surfaces, crisp off-white typography/icons, lime focus borders and luminous accent text. Semantic status colours (red/green/yellow, debit/credit, badges) are unchanged between modes.
 
 - Data transfer in CSV and Excel (Settings → Data Management, phone + tablet): Export and Backup now ask for a format first — CSV files or one Excel workbook (.xlsx, sheets for Vouchers, Parties, Products, Ledger, Ledger Accounts) — Backup also keeps the full database (.db) option for exact restore. Import accepts only CSV/Excel files in the picker and reads every sheet/row with a progress dialog; headers are matched by meaning, so accountant-style files work too (Invoice No, Customer, Mobile No, Account Name, Debit/Credit, and a header row below a title row). Importing consolidates with what's already in the app instead of duplicating it: parties match by GSTIN/phone/name and only fill blank fields, products and ledger accounts match by name, vouchers and ledger entries already present are skipped, and parties/products named only inside a voucher file are created. The same CSV/Excel choice now appears on voucher selection export, the Income/Expenses registers, and the Stock report. Excel files use a dependency-free reader/writer (no new library); old binary .xls files are rejected with a "save as .xlsx" message. DB migration: no.
-- Delete all app data (Settings → Data Management → Danger zone, phone + tablet): a full-red button opens a warning that asks you to back up or export first (with an "Export my data first" shortcut), then requires a 4-second press-and-hold. While holding, red fills the button left to right and a countdown shows the remaining seconds; releasing early cancels it. On completion all vouchers, items, parties, products, ledger entries/accounts, bills, cash/bank rows, expenses, incomes and FY balances for every financial year are deleted, while business profile, email login and app settings stay. A success popup scales up from the button afterwards. DB migration: no.
+- Delete all app data (Settings → Data Management → Danger zone, phone + tablet): a full-red button
+  opens a warning that asks you to back up or export first (with an "Export my data first"
+  shortcut), then requires a 4-second press-and-hold. While holding, red fills the button left to
+  right and a countdown shows the remaining seconds; releasing early cancels it. On completion all
+  vouchers, items, parties, products, godowns/warehouses, ledger entries/accounts, bills, cash/bank
+  rows, expenses, incomes and FY balances for every financial year are deleted, while business
+  profile, email login and app settings stay. (2026-12-30: godowns are now included in the wipe —
+  previously user godowns survived it; a fresh "Main Godown" is seeded on next launch, like the
+  system ledgers.) A success popup scales up from the button afterwards. DB migration: no.
 ### Changed
 - Consolidated and renamed the Android source tree from 104 files (44,248 lines, 2,965 imports) down to 37 files (42,347 lines, 2,207 imports) across flattened packages (`data`, `services`, `ui`, `ui.screens`) and 4 consolidated test files, merging thin routers/helpers/document templates and replacing generated file names with clean domain names while preserving all behavior and Room schema v16.
 - Consolidated separate `ui/screens/mobile/` and `ui/screens/tablet/` screen pairs (Dashboard, Parties, Products, Reports, Settings, Vouchers) into unified files under `ui/screens/androidscreens/` parameterized by `isTablet`, keeping phone and tablet layouts intact while removing duplicate files.
@@ -26,6 +88,17 @@
 - Removed unused `BarcodeScannerDialog.kt` and its unused imports from the product screens.
 ### Fixed
 
+- Import completion, progress and phone KPI tap (2026-12-29): tapping a KPI card on phone now opens
+  the analytics popup immediately (voucher/product/ledger lists are collected from dashboard load,
+  and the intermediate "Loading analytics..." dialog is gone — no flicker between tap and popup).
+  The transfer progress dialog now shows a stable determinate bar with record count and percent
+  instead of the stage label changing every few rows. The import-complete dialog is restructured:
+  title names the source ("Import complete — from Excel file" / "from CSV file"), then Imported
+  count, merged count when present, and a single Skipped heading split into Duplicates and Invalid
+  counts; duplicates show no list, invalid rows show a numbered scrollable list (row, voucher
+  reference, reason) with a "+N more" line past the cap. Onboarding import shows the same progress
+  and completion dialogs, and setup finishes only after the completion dialog is dismissed (Done or
+  tap-outside). DB migration: no.
 - Review fixes (2026-12-20): search overlay no longer leaks taps to the screen beneath; selected
   checkboxes, dark-mode tertiary/semantic text and transport fields now meet contrast rules;
   selection bar gained a working Select-all; Parties and Vouchers gained working search fields;

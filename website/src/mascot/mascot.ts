@@ -50,7 +50,6 @@ export type WebsiteSectionId =
   | 'hero'
   | 'showcase'
   | 'how-it-works'
-  | 'compare'
   | 'craft'
   | 'brand-cards'
   | 'about'
@@ -266,7 +265,7 @@ export const MAVO_MASCOT_DROP_REACTIONS: readonly MascotDropReaction[] = [
   {
     id: 'legs-catching-up',
     kicker: 'Phew',
-    text: 'Good catch — feeling comfy.',
+    text: 'Good catch, feeling comfy.',
     mood: 'wink',
     gesture: 'shrug',
     emote: 'wink',
@@ -328,7 +327,7 @@ export const MAVO_MASCOT_LINES: readonly MascotLine[] = [
   {
     id: 'no-long-hold',
     kicker: 'Heads up',
-    text: 'Short drags are fun — long holds make me dizzy!',
+    text: 'Short drags are fun, long holds make me dizzy!',
     mood: 'worried',
     gesture: 'shrug',
     emote: 'sweat',
@@ -786,7 +785,7 @@ export function resolveSmartBubbleLayout(params: {
     textLength = 68,
     gap = 12,
     margin = 10,
-    topSafeOffset = 78,
+    topSafeOffset = 84,
   } = params;
 
   const minWrapWidth = Math.min(168, Math.max(132, viewportWidth - margin * 2));
@@ -947,7 +946,7 @@ export function resolveSmartBubbleLayout(params: {
     const overflowRight = Math.max(0, rect.right - (viewportWidth - margin));
     const overflowTop = Math.max(0, topSafeOffset - rect.top);
     const overflowBottom = Math.max(0, rect.bottom - (viewportHeight - margin));
-    const overflowPenalty = (overflowLeft + overflowRight + overflowTop + overflowBottom) * 4000;
+    const overflowPenalty = (overflowLeft + overflowRight + overflowTop + overflowBottom) * 40000;
 
     let overlapArea = 0;
     let breathingArea = 0;
@@ -1363,14 +1362,17 @@ export function resolveClearMascotPosition(params: {
     });
   }
 
-  const margin = 24;
+  const isTablet = viewportWidth <= 1024;
+  const margin = isTablet ? 18 : 24;
+  const topSafeOffset = isTablet ? 86 : 90;
   const clampedPref = clampMascotPosition(
     preferred.x,
     preferred.y,
     viewportWidth,
     viewportHeight,
     size,
-    margin
+    margin,
+    topSafeOffset
   );
 
   if (!obstacles.length) {
@@ -1380,15 +1382,6 @@ export function resolveClearMascotPosition(params: {
   const noteEdgePad = includeNote ? Math.max(0, (noteHeight - size) / 2) + 6 : 0;
 
   const scoreCandidate = (pos: MascotPosition) => {
-    const assembly = buildAssemblyRect(
-      pos.x,
-      pos.y,
-      size,
-      viewportWidth,
-      includeNote,
-      noteWidth,
-      noteHeight
-    );
     const avatarOnly = buildAssemblyRect(
       pos.x,
       pos.y,
@@ -1398,24 +1391,48 @@ export function resolveClearMascotPosition(params: {
       0,
       0
     );
+    const bubbleRect = includeNote
+      ? resolveSmartBubbleLayout({
+          x: pos.x,
+          y: pos.y,
+          size,
+          viewportWidth,
+          viewportHeight,
+          noteWidth,
+          noteHeight,
+          obstacles,
+          topSafeOffset: 84,
+        }).rect
+      : avatarOnly;
+    const assembly: ViewportRect = includeNote
+      ? {
+          left: Math.min(avatarOnly.left, bubbleRect.left),
+          top: Math.min(avatarOnly.top, bubbleRect.top),
+          right: Math.max(avatarOnly.right, bubbleRect.right),
+          bottom: Math.max(avatarOnly.bottom, bubbleRect.bottom),
+        }
+      : avatarOnly;
 
     let overlapScore = 0;
     for (const obs of obstacles) {
       overlapScore += computeRectOverlapArea(avatarOnly, obs) * 4;
       if (includeNote) {
-        overlapScore += computeRectOverlapArea(assembly, obs);
+        overlapScore += computeRectOverlapArea(bubbleRect, obs);
       }
     }
 
     // Penalize any candidate whose open glass note overflows outside screen edges
-    if (assembly.left < 6) {
-      overlapScore += (6 - assembly.left) * 80;
+    if (assembly.left < 8) {
+      overlapScore += (8 - assembly.left) * 80;
     }
-    if (assembly.right > viewportWidth - 6) {
-      overlapScore += (assembly.right - (viewportWidth - 6)) * 80;
+    if (assembly.right > viewportWidth - 8) {
+      overlapScore += (assembly.right - (viewportWidth - 8)) * 80;
     }
-    if (assembly.top < 6) {
-      overlapScore += (6 - assembly.top) * 80;
+    if (assembly.top < 84) {
+      overlapScore += (84 - assembly.top) * 80;
+    }
+    if (assembly.bottom > viewportHeight - 8) {
+      overlapScore += (assembly.bottom - (viewportHeight - 8)) * 80;
     }
 
     const distToPreferred = Math.hypot(
@@ -1442,7 +1459,8 @@ export function resolveClearMascotPosition(params: {
       viewportWidth,
       viewportHeight,
       size,
-      margin
+      margin,
+      topSafeOffset
     );
     const key = `${c.x},${c.y}`;
     if (!seen.has(key)) {
@@ -1459,7 +1477,7 @@ export function resolveClearMascotPosition(params: {
     viewportWidth - size - margin,
   ];
   const sweepYs = [
-    84,
+    topSafeOffset,
     144,
     210,
     Math.round(viewportHeight * 0.36 - size / 2),
@@ -1560,10 +1578,39 @@ export function resolveSectionDockPosition(
 
   const isTablet = viewportWidth <= 1024;
   const margin = isTablet ? 18 : 24;
-  const preferLeft =
-    section === 'hero' || section === 'compare' || section === 'faq';
-  const targetX = preferLeft ? margin : viewportWidth - size - margin;
-  const targetY = viewportHeight - size - margin;
+  const topY = isTablet ? 86 : 90;
+  const bottomY = Math.max(topY, viewportHeight - size - margin);
+  const leftX = margin;
+  const rightX = viewportWidth - size - margin;
+  const centerX = Math.round((viewportWidth - size) / 2);
+
+  let targetX: number;
+  let targetY: number;
+
+  switch (section) {
+    case 'hero':
+    case 'faq':
+    case 'feedback':
+      targetX = leftX;
+      targetY = bottomY;
+      break;
+    case 'craft':
+      targetX = leftX;
+      targetY = topY;
+      break;
+    case 'showcase':
+    case 'how-it-works':
+    case 'brand-cards':
+    case 'about':
+    case 'hoarding':
+      targetX = rightX;
+      targetY = topY;
+      break;
+    default:
+      targetX = leftX;
+      targetY = bottomY;
+      break;
+  }
 
   return clampMascotPosition(
     targetX,
@@ -1571,7 +1618,8 @@ export function resolveSectionDockPosition(
     viewportWidth,
     viewportHeight,
     size,
-    margin
+    margin,
+    topY
   );
 }
 
@@ -1620,9 +1668,9 @@ export function resolveMascotSectionGuide(
         kicker: `Gallery · ${stageIdx + 1}/4`,
         summary:
           remainingScrolls > 0
-            ? `Gallery has 4 scrolls. Scroll ${remainingScrolls} more ${remainingScrolls === 1 ? 'time' : 'times'} to reach Themes.`
-            : 'Screen 4 of 4 — one more scroll moves down to Themes.',
-        extraTip: 'You can also swipe left or right, or tap 01–04 below.',
+            ? `Gallery has 4 scrolls. Scroll ${remainingScrolls} more ${remainingScrolls === 1 ? 'time' : 'times'} to reach How it works.`
+            : 'Screen 4 of 4. One more scroll moves down to How it works.',
+        extraTip: 'You can also swipe left or right, or tap 01–04.',
         mood: 'focused',
         gesture: remainingScrolls > 0 ? 'point-right' : 'point-down',
       };
@@ -1632,26 +1680,16 @@ export function resolveMascotSectionGuide(
         section,
         kicker: 'How It Works',
         summary: 'Four steps: install, bill simply, track offline, and export anytime.',
-        extraTip: 'Scroll next to compare Day Paper and night Obsidian themes.',
+        extraTip: 'Scroll down to explore real-shop benchmarks.',
         mood: 'happy',
         gesture: 'point-down',
-      };
-
-    case 'compare':
-      return {
-        section,
-        kicker: 'Themes',
-        summary: 'Glide the center slider left and right to compare Paper and Obsidian.',
-        extraTip: 'Switch Phone or Tablet to compare both screen layouts side by side.',
-        mood: 'happy',
-        gesture: 'arms-open',
       };
 
     case 'craft':
       return {
         section,
         kicker: 'System Ledger',
-        summary: `Viewing ${ledgerLabel} — switch Sale, Purchase, Expense, and GST tabs.`,
+        summary: `Viewing ${ledgerLabel}. Switch Sale, Purchase, Expense, and GST tabs.`,
         extraTip: 'Every rupee column stays aligned with exact GST totals.',
         mood: 'focused',
         gesture: 'point-up',
@@ -1684,7 +1722,7 @@ export function resolveMascotSectionGuide(
         section,
         kicker: 'FAQs',
         summary: 'Tap any question for quick answers on pricing, offline data, and devices.',
-        extraTip: 'Scroll down a bit more to send feedback, then the closing board.',
+        extraTip: 'Scroll down right below to send us a bug report or idea.',
         mood: 'focused',
         gesture: 'point-down',
       };
@@ -1693,10 +1731,10 @@ export function resolveMascotSectionGuide(
       return {
         section,
         kicker: 'Feedback',
-        summary: 'Spotted a bug, a visual glitch, or have an idea? Send it in the form.',
-        extraTip: 'Pick a type, describe it briefly, and tap Submit Report.',
-        mood: 'focused',
-        gesture: 'point-down',
+        summary: 'Found a bug, glitch, or have an idea? Share it here and hit Submit Report.',
+        extraTip: 'Adding your email or mobile is optional for follow-ups.',
+        mood: 'happy',
+        gesture: 'point-up',
       };
 
     case 'hoarding':
@@ -1704,7 +1742,7 @@ export function resolveMascotSectionGuide(
         section,
         kicker: 'Mavo Books',
         summary:
-          'That covers the whole tour — Change Log, Terms, Privacy, and billing built free at the core.',
+          'That covers the whole tour: Change Log, Terms, Privacy, and billing built free at the core.',
         extraTip: 'Scroll back up or drag me anywhere while you explore.',
         mood: 'okay',
         gesture: 'idle',
@@ -1780,3 +1818,116 @@ export function resolveMascotPalette(theme: MascotTheme): MascotPalette {
     bubbleMeta: '#325B06',
   };
 }
+
+export interface ScrollSpeedState {
+  topVisitedAt: number | null;
+  triggeredForRun: boolean;
+  cooldownUntil: number;
+}
+
+export interface ScrollSpeedEvent {
+  triggered: boolean;
+  elapsedSeconds: number;
+  kicker: string;
+  text: string;
+  mood: MascotMood;
+  gesture: MascotGesture;
+  emote: MascotEmote;
+}
+
+export function createScrollSpeedState(): ScrollSpeedState {
+  return {
+    topVisitedAt: null,
+    triggeredForRun: false,
+    cooldownUntil: 0,
+  };
+}
+
+/**
+ * Detects when a visitor blasts from near the top of the page to near the
+ * bottom within a few seconds so Sugo can get playfully dizzy & mad on arrival.
+ */
+export function stepScrollSpeedState(
+  state: ScrollSpeedState,
+  params: {
+    scrollY: number;
+    maxScroll: number;
+    viewportHeight: number;
+    nowMs: number;
+    maxSprintMs?: number;
+    cooldownMs?: number;
+    minDistancePx?: number;
+  }
+): { nextState: ScrollSpeedState; event: ScrollSpeedEvent | null } {
+  const {
+    scrollY,
+    maxScroll,
+    viewportHeight,
+    nowMs,
+    maxSprintMs = 6500,
+    cooldownMs = 8000,
+    minDistancePx = 1200,
+  } = params;
+
+  const topThreshold = Math.max(220, viewportHeight * 0.35);
+  const bottomThreshold = Math.max(0, maxScroll - Math.max(220, viewportHeight * 0.3));
+
+  if (maxScroll < minDistancePx) {
+    return { nextState: state, event: null };
+  }
+
+  // Visiting the top starts (or resets) a fresh sprint timer.
+  if (scrollY <= topThreshold) {
+    return {
+      nextState: {
+        topVisitedAt: nowMs,
+        triggeredForRun: false,
+        cooldownUntil: state.cooldownUntil,
+      },
+      event: null,
+    };
+  }
+
+  if (state.topVisitedAt === null) {
+    return { nextState: state, event: null };
+  }
+
+  const elapsedMs = nowMs - state.topVisitedAt;
+  if (elapsedMs > maxSprintMs) {
+    return {
+      nextState: {
+        ...state,
+        topVisitedAt: null,
+      },
+      event: null,
+    };
+  }
+
+  if (
+    !state.triggeredForRun &&
+    nowMs >= state.cooldownUntil &&
+    scrollY >= bottomThreshold &&
+    elapsedMs >= 150
+  ) {
+    const elapsedSeconds = Math.max(1, Math.round(elapsedMs / 100) / 10);
+    return {
+      nextState: {
+        topVisitedAt: null,
+        triggeredForRun: true,
+        cooldownUntil: nowMs + cooldownMs,
+      },
+      event: {
+        triggered: true,
+        elapsedSeconds,
+        kicker: 'Whoa!',
+        text: `Hey! You scrolled the whole website in ${elapsedSeconds}s?! Slow down, I just got dizzy!`,
+        mood: 'angry',
+        gesture: 'shrug',
+        emote: 'angry',
+      },
+    };
+  }
+
+  return { nextState: state, event: null };
+}
+

@@ -58,6 +58,10 @@ data class BusinessProfile(
     val showHsnColumn: Boolean = true,
     val showAmountInWords: Boolean = true,
     val showTaxAmountInWords: Boolean = true,
+    @ColumnInfo(name = "composition_scheme")
+    val compositionScheme: Boolean = false,
+    @ColumnInfo(name = "previous_fy_aggregate_turnover")
+    val previousFyAggregateTurnover: Double = 0.0,
     val fyLabel: String = FinancialYearUtils.currentFinancialYearCode(),
     val termsAndConditions: String = DEFAULT_TERMS_AND_CONDITIONS,
     @ColumnInfo(name = "smtp_email")
@@ -113,7 +117,9 @@ data class Product(
     val unit: String, // "PCS", "KG", "LTR", "MTR", "BOX", "BAG", "NOS"
     val saleRate: Double,
     val purchaseRate: Double,
-    val gstRate: Double, // 0.0, 5.0, 12.0, 18.0, 28.0
+    val gstRate: Double, // GST 2.0 slabs: 0, 5, 18, 40 (1.5/3 for precious metals)
+    @ColumnInfo(name = "godown_id")
+    val godownId: String = "",
     val openingStock: Double,
     @ColumnInfo(name = "current_stock")
     val currentStock: Double = 0.0,
@@ -141,6 +147,8 @@ data class Product(
     tableName = "vouchers",
     indices = [
         Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "date"]),
+        Index(value = ["type", "financialYearCode", "date"]),
         Index(value = ["partyId"]),
         Index(
             name = "index_vouchers_type_fy_no",
@@ -185,6 +193,10 @@ data class Voucher(
     val termsOfDelivery: String = "",
     val buyerOrderNo: String = "",
     val buyerOrderDate: Long = 0,
+    @ColumnInfo(name = "eway_bill_no")
+    val ewayBillNo: String = "",
+    @ColumnInfo(name = "source_voucher_id")
+    val sourceVoucherId: String = "",
     val referenceNo: String = "",
     val status: String, // "DRAFT", "POSTED"
     val receiptImagePath: String? = null,
@@ -244,6 +256,16 @@ data class VoucherItem(
     val sgstAmount: Double,
     val igstAmount: Double,
     val totalAmount: Double,
+    @ColumnInfo(name = "godown_id")
+    val godownId: String = "",
+    @ColumnInfo(name = "source_item_id")
+    val sourceItemId: String = "",
+    @ColumnInfo(name = "batch_number")
+    val batchNumber: String = "",
+    @ColumnInfo(name = "expiry_date")
+    val expiryDate: String = "",
+    @ColumnInfo(name = "serial_number")
+    val serialNumber: String = "",
     val financialYearCode: String = FinancialYearUtils.currentFinancialYearCode()
 )
 
@@ -279,7 +301,9 @@ data class JournalDraftLine(
     indices = [
         Index(value = ["voucherId"]),
         Index(value = ["partyId"]),
-        Index(value = ["financialYearCode"])
+        Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "date"]),
+        Index(value = ["accountHead", "financialYearCode"])
     ]
 )
 data class LedgerEntry(
@@ -322,7 +346,8 @@ data class LedgerEntry(
     tableName = "bank_cash_transactions",
     indices = [
         Index(value = ["sourceVoucherId"]),
-        Index(value = ["financialYearCode"])
+        Index(value = ["financialYearCode"]),
+        Index(value = ["financialYearCode", "mode", "date"])
     ]
 )
 data class BankCashTransaction(
@@ -360,7 +385,13 @@ data class ReceiptAllocation(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "ledger_accounts")
+@Entity(
+    tableName = "ledger_accounts",
+    indices = [
+        Index(value = ["partyId"]),
+        Index(value = ["name"])
+    ]
+)
 data class LedgerAccount(
     @PrimaryKey val id: String, // UUID
     val name: String,
@@ -455,7 +486,23 @@ data class FinancialYearAuditLog(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "expenses")
+@Entity(
+    tableName = "godowns",
+    indices = [Index(value = ["name"])]
+)
+data class Godown(
+    @PrimaryKey val id: String, // UUID
+    val name: String,
+    val address: String = "",
+    @ColumnInfo(name = "is_default")
+    val isDefault: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "expenses",
+    indices = [Index(value = ["fyLabel", "date"])]
+)
 data class Expense(
     @PrimaryKey val id: String,
     val date: Long,
@@ -470,7 +517,10 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "incomes")
+@Entity(
+    tableName = "incomes",
+    indices = [Index(value = ["fyLabel", "date"])]
+)
 data class Income(
     @PrimaryKey val id: String,
     val date: Long,

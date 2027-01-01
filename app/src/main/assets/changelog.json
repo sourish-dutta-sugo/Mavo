@@ -2,10 +2,35 @@
   "show_once": true,
   "history": [
     {
-      "version": "0.0.01",
+      "version": "Unreleased",
+      "tag": "In development",
+      "title": "Business operations, made smoother",
+      "summary": "Recent improvements across stock setup, business profiles, search, reports, and data transfer.",
       "changes": [
-        "ADDED: Initial release of Mavo.",
-        "ADDED: Core accounting, ledger, voucher, and inventory management features."
+        "ADDED: Godown and warehouse management now supports multi-select, bulk delete, default selection, and adding a godown from the product editor.",
+        "CHANGED: Business Profile is grouped into clearer sections; service forms stay focused and suggest SAC codes as you type.",
+        "CHANGED: Search fields can be cleared, product search stays above the keyboard, and voucher filters stay pinned while scrolling.",
+        "CHANGED: Tablet report cards now show all 12 months of the financial year; phone report cards stay compact.",
+        "CHANGED: Import and export now handle voucher items, ledger links, report sheets, CSV, and Excel with safer row validation.",
+        "FIXED: Tapping a KPI card on phone now opens analytics instantly — no loading flash between tap and popup.",
+        "CHANGED: Import progress is stable, and the completion dialog separates duplicate and invalid rows with clear reasons.",
+        "CHANGED: Onboarding import now shows the same progress and completion details; setup finishes after the dialog closes."
+      ]
+    },
+    {
+      "version": "0.0.01",
+      "tag": "In production",
+      "title": "Android preview build & live app suite",
+      "summary": "Offline-first shop accounting across Home, Vouchers, Parties, Products, and Reports.",
+      "changes": [
+        "Home dashboard with KPI cards, quick actions, and recent transactions.",
+        "Sales, purchase, returns, quotations, delivery challans, and other voucher workflows.",
+        "Party ledgers track customer and supplier balances.",
+        "Product and service catalog with stock tracking.",
+        "Financial, stock, and GST reports for everyday business decisions.",
+        "Light and dark themes with layouts for phones and tablets.",
+        "Offline-first local storage protected with database encryption.",
+        "CSV and Excel import and export, plus encrypted backups."
       ]
     }
   ]

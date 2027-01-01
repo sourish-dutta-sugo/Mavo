@@ -1,7 +1,7 @@
 package com.mavo.app.ui.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,23 +34,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,13 +69,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
+import com.mavo.app.data.allowedVoucherTypes
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.InvoiceGenerator
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppSnackbarHost
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.CircleIconButton
 import com.mavo.app.ui.EmptyState
@@ -89,6 +90,7 @@ import com.mavo.app.ui.ScreenBorder
 import com.mavo.app.ui.SearchField
 import com.mavo.app.ui.SegmentedTabs
 import com.mavo.app.ui.Surface
+import com.mavo.app.ui.TransferProgressDialog
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.UiLoadStateNotice
 import com.mavo.app.ui.UniversalSelectionController
@@ -109,13 +111,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
-import androidx.compose.material3.Surface as MaterialSurface
 
-/**
- * Dispatcher router for VouchersScreen.
- * Delegates to [VouchersScreenContent] in `screens/androidscreens/VouchersScreen.kt`.
- * Voucher creation lives in VoucherCreationScreen.kt; preview/print helpers in VoucherPreviewHelpers.kt.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VouchersScreen(
@@ -138,10 +134,6 @@ fun VouchersScreen(
     )
 }
 
-/**
- * Scroll-direction decision for the shell chrome on this screen:
- * Scroll chrome collapsing disabled; bottom navigation and FAB stay at the bottom.
- */
 internal fun nextVoucherChromeCollapsed(
     previousPosition: Int,
     newPosition: Int,
@@ -150,10 +142,6 @@ internal fun nextVoucherChromeCollapsed(
     currentlyCollapsed: Boolean
 ): Boolean = false
 
-/**
- * Unified Android screen view for Vouchers (phone and tablet).
- * Adapts layout, type scale, and landscape two-pane detail/picker based on [isTablet].
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VouchersScreenContent(
@@ -164,17 +152,12 @@ fun VouchersScreenContent(
     onNavigateBack: () -> Unit = {},
     isTablet: Boolean = false
 ) {
-    val vouchersReadState by viewModel.vouchersUiState.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
-    val ledgerEntriesReadState by viewModel.ledgerEntriesUiState.collectAsState()
-    val vouchers = vouchersReadState.valueOrEmpty()
-    val parties = partiesReadState.valueOrEmpty()
-    val ledgerEntries = ledgerEntriesReadState.valueOrEmpty()
-    val cachedVoucherError = (vouchersReadState as? UiLoadState.Error<*>)?.hasCachedValue == true
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val saleTitle = profile.saleInvoiceTitle()
+    val partySummariesReadState by viewModel.dashboardPartySummariesUiState.collectAsStateWithLifecycle()
+    val partyNameById by viewModel.partyNameMap.collectAsStateWithLifecycle()
+    var ledgerDeleteCount by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val partyNameById by remember(parties) {
-        derivedStateOf { parties.associate { it.id to it.name } }
-    }
 
     var showTypePicker by rememberSaveable { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
@@ -185,9 +168,18 @@ fun VouchersScreenContent(
     var appliedFilterOption by remember { mutableStateOf("ALL") }
     var pendingFilterOption by remember { mutableStateOf("ALL") }
 
+    val tabActive = com.mavo.app.ui.LocalTabActive.current
     val selectionController = remember { UniversalSelectionController() }
-    LaunchedEffect(selectionController.isSelectionActive) {
-        viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+    LaunchedEffect(tabActive, selectionController.isSelectionActive) {
+        if (tabActive) {
+            viewModel.shellSelectionActive.value = selectionController.isSelectionActive
+        }
+    }
+    BackHandler(enabled = tabActive && selectionController.isSelectionActive) {
+        selectionController.exitSelection()
+    }
+    BackHandler(enabled = tabActive && showTypePicker) {
+        showTypePicker = false
     }
     DisposableEffect(Unit) {
         onDispose { viewModel.shellSelectionActive.value = false }
@@ -197,11 +189,76 @@ fun VouchersScreenContent(
     val exportSelectedVouchers =
         rememberTableExporter(context) { selectionController.exitSelection() }
     var deleteConfirmVoucherIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bulkDeleteProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    LaunchedEffect(deleteConfirmVoucherIds) {
+        ledgerDeleteCount = if (deleteConfirmVoucherIds.isEmpty()) 0
+        else viewModel.countLedgerEntriesForVouchers(deleteConfirmVoucherIds)
+    }
     var statusTab by remember { mutableStateOf(0) }
 
-    val filteredVouchers by remember(vouchers, appliedFilterOption) {
+    // Filter/sort are per-visit only: reset them when the user leaves this tab
+    // (tabs stay composed in the shell, so plain remember would keep them).
+    LaunchedEffect(tabActive) {
+        if (!tabActive) {
+            appliedFilterOption = "ALL"
+            pendingFilterOption = "ALL"
+            appliedSortOption = "DEFAULT"
+            pendingSortOption = "DEFAULT"
+            statusTab = 0
+            showFilterSheet = false
+            showSortSheet = false
+        }
+    }
+
+    val statusFilter = when (statusTab) {
+        1 -> "POSTED"
+        2 -> "DRAFT"
+        else -> ""
+    }
+    val typeFilter = if (appliedFilterOption == "ALL") "" else appliedFilterOption
+    val usePagedVouchers = !selectionController.isSelectionActive &&
+            (appliedSortOption == "DEFAULT" || appliedSortOption == "NEWEST_FIRST")
+    var voucherLimit by remember(statusFilter, typeFilter) {
+        mutableIntStateOf(AppViewModel.LIST_PAGE_SIZE)
+    }
+    val firstPageReadState by viewModel.vouchersFirstPageUiState.collectAsStateWithLifecycle()
+    val isDefaultFirstPage = usePagedVouchers && statusFilter.isEmpty() &&
+            typeFilter.isEmpty() && voucherLimit == AppViewModel.LIST_PAGE_SIZE
+    val pagedVouchersFlow =
+        remember(usePagedVouchers, isDefaultFirstPage, statusFilter, typeFilter, voucherLimit) {
+            if (usePagedVouchers && !isDefaultFirstPage) {
+                viewModel.observeVouchersPage(statusFilter, typeFilter, voucherLimit)
+            } else {
+                null
+            }
+        }
+    val pagedVouchers by (pagedVouchersFlow?.collectAsStateWithLifecycle(initialValue = null)
+        ?: remember { mutableStateOf<List<Voucher>?>(null) })
+    val fullVouchersReadState by (if (!usePagedVouchers) viewModel.vouchersUiState.collectAsStateWithLifecycle()
+    else remember { mutableStateOf<UiLoadState<List<Voucher>>>(UiLoadState.Empty(emptyList())) })
+    var lastStableVouchers by remember { mutableStateOf<List<Voucher>?>(null) }
+    val vouchersReadState: UiLoadState<List<Voucher>> = when {
+        isDefaultFirstPage -> firstPageReadState
+        usePagedVouchers -> pagedVouchers?.let {
+            if (it.isEmpty()) UiLoadState.Empty(it) else UiLoadState.Content(it)
+        } ?: lastStableVouchers?.let {
+            if (it.isEmpty()) UiLoadState.Empty(it) else UiLoadState.Content(it)
+        } ?: firstPageReadState
+
+        else -> fullVouchersReadState
+    }
+    val vouchers = vouchersReadState.valueOrEmpty()
+    LaunchedEffect(vouchersReadState) {
+        if (vouchersReadState is UiLoadState.Content || vouchersReadState is UiLoadState.Empty) {
+            lastStableVouchers = vouchersReadState.valueOrEmpty()
+        }
+    }
+    val cachedVoucherError = (vouchersReadState as? UiLoadState.Error<*>)?.hasCachedValue == true
+    val hasMoreVouchers = usePagedVouchers && vouchers.size >= voucherLimit
+
+    val filteredVouchers by remember(vouchers, appliedFilterOption, usePagedVouchers) {
         derivedStateOf {
-            if (appliedFilterOption == "ALL") {
+            if (usePagedVouchers || appliedFilterOption == "ALL") {
                 vouchers
             } else {
                 vouchers.filter { it.type == appliedFilterOption }
@@ -213,53 +270,68 @@ fun VouchersScreenContent(
         filteredVouchers,
         appliedSortOption,
         partyNameById,
-        statusTab
+        statusTab,
+        usePagedVouchers
     ) {
         derivedStateOf {
-            val byStatus = when (statusTab) {
-                1 -> filteredVouchers.filter { it.status == "POSTED" }
-                2 -> filteredVouchers.filter { it.status == "DRAFT" }
-                else -> filteredVouchers
+            if (usePagedVouchers) {
+                filteredVouchers
+            } else {
+                val byStatus = when (statusTab) {
+                    1 -> filteredVouchers.filter { it.status == "POSTED" }
+                    2 -> filteredVouchers.filter { it.status == "DRAFT" }
+                    else -> filteredVouchers
+                }
+                applyVoucherSorting(byStatus, appliedSortOption, partyNameById)
             }
-            applyVoucherSorting(byStatus, appliedSortOption, partyNameById)
         }
     }
 
     val groupedVouchers by remember(displayedVouchers) {
         derivedStateOf {
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val yesterday = today.minusDays(1)
             displayedVouchers.groupBy { voucher ->
-                formatChronologicalHeader(voucher.date)
+                formatChronologicalHeader(voucher.date, zone, today, yesterday)
             }
         }
     }
 
     var selectedVoucherId by remember { mutableStateOf<String?>(null) }
     val voucherListState = rememberLazyListState()
+    val shouldLoadMoreVouchers by remember(hasMoreVouchers) {
+        derivedStateOf {
+            if (!hasMoreVouchers) return@derivedStateOf false
+            val layoutInfo = voucherListState.layoutInfo
+            val lastVisible =
+                layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+            lastVisible >= (layoutInfo.totalItemsCount - 10).coerceAtLeast(0)
+        }
+    }
+    LaunchedEffect(shouldLoadMoreVouchers) {
+        if (shouldLoadMoreVouchers) {
+            voucherLimit += AppViewModel.LIST_PAGE_SIZE
+        }
+    }
 
     val vouchersConfig = LocalConfiguration.current
     val isLandscapeWindow = vouchersConfig.screenWidthDp > vouchersConfig.screenHeightDp
     val isTwoPane = isTablet && isLandscapeWindow
 
     LaunchedEffect(displayedVouchers, selectedVoucherId, isTablet) {
-        if (isTablet) {
-            // Landscape detail pane stays empty until the user taps a voucher;
-            // only clear a selection that was filtered out.
-            if (selectedVoucherId != null && displayedVouchers.none { it.id == selectedVoucherId }) {
-                selectedVoucherId = null
-            }
-        } else {
-            val selectedStillVisible =
-                selectedVoucherId != null && displayedVouchers.any { it.id == selectedVoucherId }
-            if (!selectedStillVisible) {
-                selectedVoucherId = displayedVouchers.firstOrNull()?.id
-            }
+        if (!isTablet) return@LaunchedEffect
+        if (selectedVoucherId != null && displayedVouchers.none { it.id == selectedVoucherId }) {
+            selectedVoucherId = null
         }
     }
 
     if (showFilterSheet) {
         VoucherOptionDialog(
             title = "Filter vouchers",
-            options = voucherFilterOptions.map { it.value to it.label },
+            options = voucherFilterOptions.map {
+                it.value to if (it.value == "SALE") saleTitle else it.label
+            },
             selectedValue = pendingFilterOption,
             onSelect = { pendingFilterOption = it },
             onDismiss = { showFilterSheet = false },
@@ -292,7 +364,18 @@ fun VouchersScreenContent(
     val voucherListPane: @Composable () -> Unit = {
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                // Sit above the shell create FAB (bottom-end, portrait modes).
+                val fabClearance = when {
+                    isTwoPane || isLandscapeWindow -> 16.dp
+                    isTablet -> 128.dp
+                    else -> 104.dp
+                }
+                AppSnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = fabClearance)
+                )
+            },
             topBar = {
                 if (selectionController.isSelectionActive) {
                     UniversalSelectionTopAppBar(
@@ -379,6 +462,7 @@ fun VouchersScreenContent(
                     VoucherFilterSortRow(
                         appliedFilterOption = appliedFilterOption,
                         appliedSortOption = appliedSortOption,
+                        saleTitle = saleTitle,
                         isTablet = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -404,8 +488,9 @@ fun VouchersScreenContent(
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = ScreenBorder)
                     Spacer(modifier = Modifier.height(16.dp))
-                    UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                    UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
+                    if (partySummariesReadState is UiLoadState.Error) {
+                        UiLoadStateNotice(partySummariesReadState, viewModel::retryFailedReads)
+                    }
                     if (cachedVoucherError) {
                         UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
                     }
@@ -438,9 +523,7 @@ fun VouchersScreenContent(
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            VoucherEmptySearchCard(
-                                withBorder = true
-                            )
+                            VoucherEmptySearchCard()
                         }
                     } else {
                         LazyColumn(
@@ -454,11 +537,11 @@ fun VouchersScreenContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .verticalFadeEdges(voucherListState)
                         ) {
                             voucherGroupedListItems(
                                 groupedVouchers = groupedVouchers,
                                 partyNameById = partyNameById,
+                                saleTitle = saleTitle,
                                 selectionController = selectionController,
                                 isTablet = true,
                                 isTwoPane = isTwoPane,
@@ -483,112 +566,103 @@ fun VouchersScreenContent(
                     }
                 }
             } else {
-                LazyColumn(
-                    state = voucherListState,
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = 120.dp
-                    ),
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Transparent)
                         .padding(innerPadding)
-                        .verticalFadeEdges(voucherListState)
+                        .padding(horizontal = 16.dp)
                 ) {
-                    item(key = "segmented_tabs") {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        SegmentedTabs(
-                            options = listOf("All", "Posted", "Drafts"),
-                            selectedIndex = statusTab,
-                            onSelect = { statusTab = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            fontSize = 13.sp
-                        )
-                    }
-
-                    item(key = "filter_sort_row") {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        VoucherFilterSortRow(
-                            appliedFilterOption = appliedFilterOption,
-                            appliedSortOption = appliedSortOption,
-                            isTablet = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            onOpenFilter = {
-                                pendingFilterOption = appliedFilterOption
-                                showFilterSheet = true
-                            },
-                            onOpenSort = {
-                                pendingSortOption = appliedSortOption
-                                showSortSheet = true
-                            }
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SegmentedTabs(
+                        options = listOf("All", "Posted", "Drafts"),
+                        selectedIndex = statusTab,
+                        onSelect = { statusTab = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    VoucherFilterSortRow(
+                        appliedFilterOption = appliedFilterOption,
+                        appliedSortOption = appliedSortOption,
+                        saleTitle = saleTitle,
+                        isTablet = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        onOpenFilter = {
+                            pendingFilterOption = appliedFilterOption
+                            showFilterSheet = true
+                        },
+                        onOpenSort = {
+                            pendingSortOption = appliedSortOption
+                            showSortSheet = true
+                        }
+                    )
 
                     if (selectionController.isSelectionActive) {
-                        item(key = "selection_toggle_row") {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            val visibleVoucherIds = displayedVouchers.map { it.id }
-                            VoucherSelectionToggleRow(
-                                isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
-                                onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        val visibleVoucherIds = displayedVouchers.map { it.id }
+                        VoucherSelectionToggleRow(
+                            isAllSelected = selectionController.isAllSelected(visibleVoucherIds),
+                            onToggle = { selectionController.toggleSelectAll(visibleVoucherIds) },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
                     }
 
-                    item(key = "divider_and_notices") {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        HorizontalDivider(color = ScreenBorder)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        UiLoadStateNotice(partiesReadState, viewModel::retryFailedReads)
-                        UiLoadStateNotice(ledgerEntriesReadState, viewModel::retryFailedReads)
-                        if (cachedVoucherError) {
-                            UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
-                        }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = ScreenBorder)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    if (partySummariesReadState is UiLoadState.Error) {
+                        UiLoadStateNotice(partySummariesReadState, viewModel::retryFailedReads)
+                    }
+                    if (cachedVoucherError) {
+                        UiLoadStateNotice(vouchersReadState, viewModel::retryFailedReads)
                     }
 
                     if (vouchersReadState.blocksContent()) {
-                        item(key = "voucher_blocks_notice") {
-                            UiLoadStateNotice(
-                                state = vouchersReadState,
-                                onRetry = viewModel::retryFailedReads,
-                                modifier = Modifier.fillMaxWidth()
+                        UiLoadStateNotice(
+                            state = vouchersReadState,
+                            onRetry = viewModel::retryFailedReads,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    } else if (vouchers.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyState(
+                                icon = AppIcons.ReceiptLong,
+                                title = "No vouchers yet",
+                                message = "Tap + to create your first voucher"
                             )
                         }
-                    } else if (vouchers.isEmpty()) {
-                        item(key = "empty_vouchers") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                EmptyState(
-                                    icon = AppIcons.ReceiptLong,
-                                    title = "No vouchers yet",
-                                    message = "Tap + to create your first voucher"
-                                )
-                            }
-                        }
                     } else if (displayedVouchers.isEmpty()) {
-                        item(key = "empty_filtered_vouchers") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                VoucherEmptySearchCard(
-                                    withBorder = false
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            VoucherEmptySearchCard()
                         }
                     } else {
+                        LazyColumn(
+                            state = voucherListState,
+                            contentPadding = PaddingValues(
+                                top = 8.dp,
+                                bottom = 120.dp
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
                         voucherGroupedListItems(
                             groupedVouchers = groupedVouchers,
                             partyNameById = partyNameById,
+                            saleTitle = saleTitle,
                             selectionController = selectionController,
                             isTablet = false,
                             isTwoPane = false,
@@ -602,6 +676,7 @@ fun VouchersScreenContent(
                             },
                             onRowLongClick = { voucher -> selectionController.enterSelection(voucher.id) }
                         )
+                        }
                     }
                 }
             }
@@ -649,13 +724,14 @@ fun VouchersScreenContent(
             ) {
                 val selectedId = selectedVoucherId
                 if (showTypePicker) {
+                    val paneProfile by viewModel.profile.collectAsStateWithLifecycle()
                     VoucherTypePickerPane(
                         onTypeSelected = { code ->
-                            // Keep showTypePicker=true (saveable): back from
-                            // the create flow restores the picker pane.
                             navigateToNewVoucherType(code)
                         },
-                        onBack = { showTypePicker = false }
+                        onBack = { showTypePicker = false },
+                        allowedTypes = paneProfile.allowedVoucherTypes(),
+                        saleTitle = saleTitle
                     )
                 } else if (selectedId != null) {
                     VoucherDetailScreen(
@@ -696,12 +772,14 @@ fun VouchersScreenContent(
         visible = deleteConfirmVoucherIds.isNotEmpty(),
         count = deleteConfirmVoucherIds.size,
         totalValue = vouchers.filter { it.id in deleteConfirmVoucherIds }.sumOf { it.netAmount },
-        ledgerEntryCount = ledgerEntries.count { it.voucherId in deleteConfirmVoucherIds },
+        ledgerEntryCount = ledgerDeleteCount,
         onConfirm = {
             val ids = deleteConfirmVoucherIds
             val deleteCount = ids.size
             deleteConfirmVoucherIds = emptyList()
-            viewModel.deleteVouchersBatch(ids) { deletedCountDone, failures ->
+            if (deleteCount > 1) bulkDeleteProgress = 0 to deleteCount
+            viewModel.deleteVouchersBatch(ids, onDone = { deletedCountDone, failures ->
+                bulkDeleteProgress = null
                 selectionController.exitSelection()
                 coroutineScope.launch {
                     val message = when {
@@ -712,10 +790,23 @@ fun VouchersScreenContent(
                     }
                     snackbarHostState.showSnackbar(message)
                 }
-            }
+            }, onProgress = { done, total ->
+                bulkDeleteProgress = done to total
+            })
         },
         onDismiss = { deleteConfirmVoucherIds = emptyList() }
     )
+
+    bulkDeleteProgress?.let { (done, total) ->
+        if (total > 1) {
+            TransferProgressDialog(
+                label = "Deleting vouchers…",
+                processed = done,
+                total = total,
+                title = "Deleting vouchers"
+            )
+        }
+    }
 }
 
 @Composable
@@ -774,6 +865,7 @@ private fun VoucherOptionDialog(
 private fun VoucherFilterSortRow(
     appliedFilterOption: String,
     appliedSortOption: String,
+    saleTitle: String,
     isTablet: Boolean,
     modifier: Modifier = Modifier,
     onOpenFilter: () -> Unit,
@@ -803,7 +895,7 @@ private fun VoucherFilterSortRow(
                 text = if (appliedFilterOption == "ALL") {
                     "Filter \u00B7 All"
                 } else {
-                    "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption)}"
+                    "Filter \u00B7 ${voucherFilterLabel(appliedFilterOption, saleTitle)}"
                 },
                 fontSize = textSize,
                 fontWeight = FontWeight.Medium,
@@ -862,45 +954,41 @@ private fun VoucherSelectionToggleRow(
 }
 
 @Composable
-private fun VoucherEmptySearchCard(
-    withBorder: Boolean
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        border = if (withBorder) BorderStroke(1.dp, AppColors.border) else null,
-        colors = CardDefaults.cardColors(containerColor = AppColors.cardBg)
+private fun VoucherEmptySearchCard() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(24.dp)
-        ) {
-            Icon(
-                imageVector = AppIcons.Search,
-                contentDescription = null,
-                tint = AppColors.textTertiary,
-                modifier = Modifier.size(44.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "No vouchers found.",
-                color = AppColors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Try adjusting your filters.",
-                color = AppColors.textSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
-            )
-        }
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = null,
+            tint = AppColors.textTertiary,
+            modifier = Modifier.size(44.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "No vouchers found.",
+            color = AppColors.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "Try adjusting your filters.",
+            color = AppColors.textSecondary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
 private fun LazyListScope.voucherGroupedListItems(
     groupedVouchers: Map<String, List<Voucher>>,
     partyNameById: Map<String, String>,
+    saleTitle: String,
     selectionController: UniversalSelectionController,
     isTablet: Boolean,
     isTwoPane: Boolean,
@@ -908,6 +996,11 @@ private fun LazyListScope.voucherGroupedListItems(
     onRowClick: (Voucher) -> Unit,
     onRowLongClick: (Voucher) -> Unit
 ) {
+    val cardRadius = 24.dp
+    val fullShape = RoundedCornerShape(cardRadius)
+    val topShape = RoundedCornerShape(topStart = cardRadius, topEnd = cardRadius)
+    val bottomShape = RoundedCornerShape(bottomStart = cardRadius, bottomEnd = cardRadius)
+    val midShape = RoundedCornerShape(0.dp)
     groupedVouchers.forEach { (headerTitle, vouchersInGroup) ->
         item(key = "header_$headerTitle") {
             Text(
@@ -916,7 +1009,6 @@ private fun LazyListScope.voucherGroupedListItems(
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textSecondary,
                 modifier = Modifier
-                    .animateItem()
                     .padding(
                         start = 8.dp,
                         top = if (isTablet) 16.dp else 8.dp,
@@ -925,61 +1017,59 @@ private fun LazyListScope.voucherGroupedListItems(
             )
         }
 
-        item(key = "group_$headerTitle") {
-            MaterialSurface(
+        items(
+            count = vouchersInGroup.size,
+            key = { index -> vouchersInGroup[index].id }
+        ) { index ->
+            val voucher = vouchersInGroup[index]
+            val rowShape = when {
+                vouchersInGroup.size == 1 -> fullShape
+                index == 0 -> topShape
+                index == vouchersInGroup.lastIndex -> bottomShape
+                else -> midShape
+            }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateItem(),
-                shape = RoundedCornerShape(if (isTablet) 24.dp else 24.dp),
-                color = AppColors.cardBg,
-                border = BorderStroke(
-                    1.dp,
-                    if (isTablet) AppColors.border.copy(alpha = 0.5f) else AppColors.border
-                )
+                    .background(AppColors.cardBg, rowShape)
+                    .clip(rowShape)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    vouchersInGroup.forEachIndexed { index, voucher ->
-                        VoucherListRow(
-                            voucher = voucher,
-                            partyName = voucher.partyId?.let { partyNameById[it] }
-                                ?: "Cash / Bank Account",
-                            selected = if (isTwoPane && !selectionController.isSelectionActive) {
-                                selectedVoucherId == voucher.id
-                            } else {
-                                selectionController.isSelected(voucher.id)
-                            },
-                            selectionActive = selectionController.isSelectionActive,
-                            isTablet = isTablet,
-                            onClick = { onRowClick(voucher) },
-                            onLongClick = { onRowLongClick(voucher) }
-                        )
-                        if (index < vouchersInGroup.lastIndex) {
-                            HorizontalDivider(
-                                color = if (isTablet) AppColors.border.copy(alpha = 0.4f) else AppColors.divider,
-                                thickness = if (isTablet) 0.8.dp else 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
+                VoucherListRow(
+                    voucher = voucher,
+                    partyName = voucher.partyId?.let { partyNameById[it] } ?: "Cash / Bank Account",
+                    saleTitle = saleTitle,
+                    selected = if (isTwoPane && !selectionController.isSelectionActive) {
+                        selectedVoucherId == voucher.id
+                    } else {
+                        selectionController.isSelected(voucher.id)
+                    },
+                    selectionActive = selectionController.isSelectionActive,
+                    isTablet = isTablet,
+                    onClick = { onRowClick(voucher) },
+                    onLongClick = { onRowLongClick(voucher) }
+                )
+                if (index < vouchersInGroup.lastIndex) {
+                    HorizontalDivider(
+                        color = if (isTablet) AppColors.border.copy(alpha = 0.4f) else AppColors.divider,
+                        thickness = if (isTablet) 0.8.dp else 1.dp,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
         }
     }
 }
 
-/**
- * Type picker shown in the right pane when the Vouchers header + is tapped
- * in landscape two-pane. Picking a type opens the full-screen create flow
- * (60/40) with that type preselected; from Dashboard it stays full-screen.
- */
 @Composable
 private fun VoucherTypePickerPane(
     onTypeSelected: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    allowedTypes: Set<String> = com.mavo.app.data.ALL_VOUCHER_TYPES.toSet(),
+    saleTitle: String = "Sales Invoice"
 ) {
     var query by remember { mutableStateOf("") }
-    val tiles = remember(query) {
-        val all = orderedVoucherTypeTiles()
+    val tiles = remember(query, allowedTypes) {
+        val all = orderedVoucherTypeTiles(allowedTypes, saleTitle)
         if (query.isBlank()) all else {
             val q = query.lowercase().trim()
             all.filter {
@@ -1089,25 +1179,33 @@ private fun VoucherTypePickerPane(
     }
 }
 
-private fun formatChronologicalHeader(timestamp: Long): String {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+private val headerDayFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMMM", Locale.ENGLISH)
+}
+private val headerFullFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH)
+}
+private val voucherTimeFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("h:mm a", Locale.ENGLISH)
+}
+
+private fun formatChronologicalHeader(
+    timestamp: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
+    yesterday: LocalDate = today.minusDays(1)
+): String {
     val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
     return when {
         date == today -> "Today"
-        date == today.minusDays(1) -> "Yesterday"
-        date.year == today.year -> SimpleDateFormat(
-            "d MMMM",
-            Locale.ENGLISH
-        ).format(Date(timestamp))
-
-        else -> SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(timestamp))
+        date == yesterday -> "Yesterday"
+        date.year == today.year -> headerDayFormatter.get()!!.format(Date(timestamp))
+        else -> headerFullFormatter.get()!!.format(Date(timestamp))
     }
 }
 
 private fun voucherTime(timestamp: Long): String =
-    SimpleDateFormat("h:mm a", Locale.ENGLISH)
-        .format(Date(timestamp)).lowercase()
+    voucherTimeFormatter.get()!!.format(Date(timestamp)).lowercase()
 
 private fun voucherTypeIcon(type: String): ImageVector = when (type) {
     "QUOTATION", "INQUIRY" -> AppIcons.RequestQuote
@@ -1120,6 +1218,7 @@ private fun voucherTypeIcon(type: String): ImageVector = when (type) {
     "PAYMENT" -> AppIcons.Card
     "EXPENSE" -> AppIcons.Items
     "JOURNAL" -> AppIcons.Edit
+    "CONTRA" -> AppIcons.ArrowsLeftRight
     else -> AppIcons.ReceiptLong
 }
 
@@ -1127,19 +1226,28 @@ private fun voucherTypeIcon(type: String): ImageVector = when (type) {
 private fun VoucherListRow(
     voucher: Voucher,
     partyName: String,
+    saleTitle: String,
     selected: Boolean,
     selectionActive: Boolean = false,
     isTablet: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val typeIcon = voucherTypeIcon(voucher.type)
-
+    val typeIcon = remember(voucher.type) { voucherTypeIcon(voucher.type) }
+    val subtitle = remember(voucher.type, voucher.voucherNo, saleTitle) {
+        "${voucherTypeLabel(voucher.type, saleTitle)} \u00B7 ${voucher.voucherNo}"
+    }
+    val amountText = remember(voucher.netAmount) { Utils.formatIndianCurrency(voucher.netAmount) }
+    val timeText = remember(voucher.date) { voucherTime(voucher.date) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) AppColors.primary.copy(alpha = 0.08f) else Color.Transparent)
-            .premiumCombinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .premiumCombinedClickable(
+                animatePress = false,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .padding(
                 horizontal = if (isTablet) 24.dp else 16.dp,
                 vertical = if (isTablet) 24.dp else 16.dp
@@ -1186,7 +1294,7 @@ private fun VoucherListRow(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "${voucherTypeLabel(voucher.type)} \u00B7 ${voucher.voucherNo}",
+                text = subtitle,
                 fontSize = if (isTablet) 13.sp else 13.sp,
                 color = AppColors.textSecondary,
                 maxLines = 1,
@@ -1198,14 +1306,14 @@ private fun VoucherListRow(
 
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = Utils.formatIndianCurrency(voucher.netAmount),
+                text = amountText,
                 fontSize = if (isTablet) 20.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.textPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = voucherTime(voucher.date),
+                text = timeText,
                 fontSize = if (isTablet) 13.sp else 10.sp,
                 color = AppColors.textTertiary
             )
@@ -1237,8 +1345,6 @@ private fun DashedBadge(text: String) {
     }
 }
 
-// Share and Print render the PDF and act on it directly; PDF opens the
-// invoice preview (Save As / zoom / convert actions live there).
 @Composable
 fun VoucherDetailScreen(
     viewModel: AppViewModel,
@@ -1247,13 +1353,29 @@ fun VoucherDetailScreen(
     onEdit: () -> Unit,
     onOpenInvoice: () -> Unit
 ) {
-    val vouchers by viewModel.vouchers.collectAsState()
-    val parties by viewModel.parties.collectAsState()
-    val profile by viewModel.profile.collectAsState()
-    val ledgerEntries by viewModel.ledgerEntries.collectAsState()
+    val voucherState by androidx.compose.runtime.produceState<Pair<Boolean, Voucher?>>(
+        initialValue = false to null,
+        key1 = voucherId
+    ) {
+        value = true to viewModel.getVoucherByIdSync(voucherId)
+    }
+    val voucherLoaded = voucherState.first
+    val voucher = voucherState.second
+    val party by androidx.compose.runtime.produceState<com.mavo.app.data.Party?>(
+        initialValue = null,
+        key1 = voucher?.partyId
+    ) {
+        value = voucher?.partyId?.let { viewModel.getPartyByIdSync(it) }
+    }
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val itemsFlow = remember(voucherId) { viewModel.getItemsForVoucher(voucherId) }
-    val items by itemsFlow.collectAsState(initial = emptyList())
+    val items by itemsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var showDeleteSheet by remember { mutableStateOf(false) }
+    var ledgerDeleteCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showDeleteSheet, voucherId) {
+        ledgerDeleteCount = if (showDeleteSheet)
+            viewModel.countLedgerEntriesForVouchers(listOf(voucherId)) else 0
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -1274,7 +1396,10 @@ fun VoucherDetailScreen(
         }
     }
 
-    val voucher = vouchers.firstOrNull { it.id == voucherId }
+    if (!voucherLoaded) {
+        Box(modifier = Modifier.fillMaxSize())
+        return
+    }
 
     if (voucher == null) {
         Column(
@@ -1293,14 +1418,12 @@ fun VoucherDetailScreen(
         return
     }
 
-    val party = voucher.partyId?.let { pid -> parties.firstOrNull { it.id == pid } }
-
     Scaffold(
         modifier = Modifier,
         containerColor = Color.Transparent,
         topBar = {
             DetailHeader(
-                title = voucherTypeLabel(voucher.type),
+                title = voucherTypeLabel(voucher.type, profile.saleInvoiceTitle()),
                 onBack = onBack
             )
         },
@@ -1373,8 +1496,6 @@ fun VoucherDetailScreen(
                 .verticalFadeEdges(detailScroll)
                 .padding(horizontal = 16.dp)
         ) {
-            // Ticket preview (same as the create-flow Review ticket) with
-            // the extra details carried inside it, below the tear line.
             Spacer(modifier = Modifier.height(16.dp))
             val extraDetails = buildList {
                 add("Status" to if (voucher.status == "DRAFT") "Draft" else "Posted")
@@ -1420,7 +1541,7 @@ fun VoucherDetailScreen(
         visible = showDeleteSheet,
         count = 1,
         totalValue = voucher.netAmount,
-        ledgerEntryCount = ledgerEntries.count { it.voucherId == voucher.id },
+        ledgerEntryCount = ledgerDeleteCount,
         onConfirm = {
             showDeleteSheet = false
             scope.launch {
@@ -1445,9 +1566,6 @@ private fun DetailHeader(
     title: String,
     onBack: () -> Unit
 ) {
-    // Same chrome as the Vouchers/Parties headers: no strip background
-    // (only the back button carries its own circle background), and a
-    // heading-sized title optically centered in the row.
     val isTablet = LocalUseTabletScreens.current
     Box(
         modifier = Modifier
@@ -1533,12 +1651,6 @@ data class VoucherTypeCardData(
     val accent: Color
 )
 
-data class VoucherTabGroup(
-    val name: String,
-    val icon: ImageVector,
-    val types: List<VoucherTypeCardData>
-)
-
 data class VoucherSortOption(val value: String, val label: String)
 
 internal val voucherSortOptions = listOf(
@@ -1555,12 +1667,13 @@ internal val voucherSortOptions = listOf(
 internal fun voucherSortLabel(sortOption: String): String =
     voucherSortOptions.firstOrNull { it.value == sortOption }?.label ?: "Default order"
 
-fun voucherTypeLabel(type: String): String = when (type) {
-    "SALE" -> "Tax Invoice"
+fun voucherTypeLabel(type: String, saleTitle: String = "Sales Invoice"): String = when (type) {
+    "SALE" -> saleTitle
     "PURCHASE" -> "Purchase Invoice"
     "RECEIPT" -> "Receipt"
     "PAYMENT" -> "Payment"
     "JOURNAL" -> "Journal"
+    "CONTRA" -> "Contra"
     "SALE_RETURN" -> "Sales Return"
     "PURCHASE_RETURN" -> "Purchase Return"
     "BILLS_RECEIVABLE" -> "Bills Receivable"
@@ -1590,7 +1703,7 @@ fun voucherBadgeColor(type: String): Color = when (type) {
     "SALE_RETURN", "PURCHASE_RETURN", "CREDIT_NOTE", "DEBIT_NOTE", "REJECTION_NOTE", "JOURNAL" -> AppColors.primaryText
 
     "DELIVERY_CHALLAN", "GOODS_RECEIPT_NOTE", "MATERIAL_NOTE" -> AppColors.badgePaymentText
-    "PETTY_CASH" -> AppColors.primaryText
+    "PETTY_CASH", "CONTRA" -> AppColors.primaryText
     else -> AppColors.primaryText
 }
 
@@ -1621,7 +1734,7 @@ data class VoucherFilterOption(val value: String, val label: String)
 
 val voucherFilterOptions = listOf(
     VoucherFilterOption("ALL", "All types"),
-    VoucherFilterOption("SALE", "Tax Invoice"),
+    VoucherFilterOption("SALE", "Sales Invoice"),
     VoucherFilterOption("PURCHASE", "Purchase Invoice"),
     VoucherFilterOption("RECEIPT", "Receipt"),
     VoucherFilterOption("PAYMENT", "Payment"),
@@ -1629,8 +1742,11 @@ val voucherFilterOptions = listOf(
     VoucherFilterOption("SALES_ORDER", "Sales Order"),
     VoucherFilterOption("PURCHASE_ORDER", "Purchase Order"),
     VoucherFilterOption("EXPENSE", "Expense"),
-    VoucherFilterOption("JOURNAL", "Journal")
+    VoucherFilterOption("JOURNAL", "Journal"),
+    VoucherFilterOption("CONTRA", "Contra")
 )
 
-fun voucherFilterLabel(filterOption: String): String =
-    voucherFilterOptions.firstOrNull { it.value == filterOption }?.label ?: "All types"
+fun voucherFilterLabel(filterOption: String, saleTitle: String = "Sales Invoice"): String =
+    if (filterOption == "SALE") saleTitle
+    else voucherFilterOptions.firstOrNull { it.value == filterOption }?.label ?: "All types"
+

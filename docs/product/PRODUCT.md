@@ -1,6 +1,6 @@
 # PRODUCT.md — Mavo Product Definition
 
-> Last updated: 2026-10-03  
+> Last updated: 2026-12-30  
 > Single source of truth for Mavo product identity, vision, user personas, and design philosophy.
 
 ---
@@ -53,7 +53,9 @@ Mavo is built to adapt dynamically to four core MSME business archetypes:
 - **Zero Commerce College Needed:** Use plain, unmistakable language. "Sales" (money/stock out), "Purchase" (money/stock in), "Stock" (items on hand), "Parties" (who you deal with).
 - **Zero Friction Onboarding:** First launch asks: *Are you a Retailer, Wholesaler, Manufacturer, or Service provider?* The UI automatically exposes relevant voucher types and conceals unnecessary ones.
 - **Speed First:** High-frequency actions must execute in under 3 taps.
-- **Offline-First Resilience:** Zero network latency during checkout. Complete Room SQLite data persistence with background cloud synchronization.
+- **Offline-First Resilience:** Zero network latency during checkout. Complete Room SQLite data
+  persistence, stored locally on the device — the current Android app has no cloud sync or backend
+  dependency.
 - **100% Indian GST Compliance:** Automated intrastate (CGST + SGST) and interstate (IGST) split, HSN/SAC directory, e-way bill ready fields, and audit-safe financial year locking.
 
 ---
@@ -63,7 +65,9 @@ Mavo is built to adapt dynamically to four core MSME business archetypes:
 ### In Scope
 - Complete 16+ voucher suite (Tax Invoices, Purchases, Orders, Challans, Returns, Debit/Credit Notes, GRN, Day Book).
 - Multi-business sector workflows (Retail, Wholesale, Manufacturing, Services).
-- Indian vernacular voice billing for mobile.
+- Godown/warehouse stock locations with a single default godown, and a services mode (SAC-coded
+  services, auto-filled from the name) for service businesses.
+- Indian vernacular voice billing for mobile (planned — not in the current Android app).
 - Quotation-to-Sale flexible conversion.
 - Cross-platform parity (Android reference -> KMP Desktop & Mobile).
 - Unified multi-counter and multi-department cloud sync.

@@ -3,7 +3,6 @@ package com.mavo.app.ui.screens
 import android.content.Intent
 import android.content.res.Configuration
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,11 +24,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -57,13 +54,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.mavo.app.data.saleInvoiceTitle
 import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.services.RestrictedInvoiceWebViewClient
 import com.mavo.app.services.configureInvoiceWebView
 import com.mavo.app.services.printInvoice
 import com.mavo.app.services.shareInvoicePdf
 import com.mavo.app.ui.AppColors
 import com.mavo.app.ui.AppIcons
+import com.mavo.app.ui.AppProgressBar
 import com.mavo.app.ui.AppViewModel
 import com.mavo.app.ui.LocalUseTabletScreens
 import kotlinx.coroutines.launch
@@ -244,7 +244,7 @@ fun InvoiceScreenContent(
                 contentAlignment = Alignment.Center
             ) {
                 if (isWorking) {
-                    CircularProgressIndicator(color = AppColors.primaryText)
+                    AppProgressBar(progress = null, label = "Loading invoice")
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -283,7 +283,7 @@ fun InvoiceScreenContent(
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 configureInvoiceWebView(this)
-                                webViewClient = WebViewClient()
+                                webViewClient = RestrictedInvoiceWebViewClient()
                                 webViewRef = this
                             }
                         },
@@ -309,10 +309,14 @@ fun InvoiceScreenContent(
                 }
 
                 if (isWorking) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = AppColors.primaryText
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppProgressBar(progress = null, label = "Loading invoice")
+                    }
                 }
 
                 Surface(
@@ -404,7 +408,7 @@ fun InvoiceScreenContent(
                             "QUOTATION" -> "Convert to Invoice"
                             "DELIVERY_CHALLAN" -> "Convert Challan to Invoice"
                             "SALES_ORDER" -> "Convert to Invoice"
-                            "PROFORMA" -> "Convert to Tax Invoice"
+                            "PROFORMA" -> "Convert to ${bundle.document.business.saleInvoiceTitle()}"
                             "PURCHASE_ORDER" -> "Convert to Purchase"
                             "GOODS_RECEIPT_NOTE" -> "Convert to Purchase"
                             else -> "Convert"

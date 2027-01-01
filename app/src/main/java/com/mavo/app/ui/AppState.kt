@@ -11,15 +11,18 @@ import com.mavo.app.data.AppRepository
 import com.mavo.app.data.BankCashTransaction
 import com.mavo.app.data.BillReceivable
 import com.mavo.app.data.BusinessProfile
+import com.mavo.app.data.DashboardLedgerAmount
+import com.mavo.app.data.DashboardLowStockProduct
+import com.mavo.app.data.DashboardVoucherMetrics
 import com.mavo.app.data.Expense
 import com.mavo.app.data.FinancialYear
-import com.mavo.app.data.FinancialYearAuditLog
 import com.mavo.app.data.FinancialYearUtils
 import com.mavo.app.data.Income
 import com.mavo.app.data.JournalLine
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.LedgerEntry
 import com.mavo.app.data.Party
+import com.mavo.app.data.PartySummary
 import com.mavo.app.data.Product
 import com.mavo.app.data.ReceiptAllocation
 import com.mavo.app.data.Voucher
@@ -29,6 +32,7 @@ import com.mavo.app.services.ExportStorageManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.InvoiceGenerator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,9 +41,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -47,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.time.LocalDate
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -68,18 +73,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val dbInitState = MutableStateFlow<DbInitState>(DbInitState.Loading)
 
-    /** True while a list screen is in multi-select mode; the shell hides its
-     *  bottom navigation, search button and add FAB so they cannot be used
-     *  mid-selection. Owned here because selection state lives in screens. */
     val shellSelectionActive = MutableStateFlow(false)
 
-    /** True while the vouchers list is scrolling down (away from the top):
-     *  the shell shrinks the bottom navigation pill away and moves the
-     *  create FAB to the header; scrolling back up restores both. Written
-     *  only by the vouchers screen, reset on dispose. */
     val vouchersChromeCollapsed = MutableStateFlow(false)
 
-    private var repository: AppRepository
+    private lateinit var repository: AppRepository
 
     val profile: StateFlow<BusinessProfile?>
     val profileUiState: StateFlow<UiLoadState<BusinessProfile?>>
@@ -90,10 +88,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val partiesUiState: StateFlow<UiLoadState<List<Party>>>
     val products: StateFlow<List<Product>>
     val productsUiState: StateFlow<UiLoadState<List<Product>>>
+    val godowns: StateFlow<List<com.mavo.app.data.Godown>>
     val vouchers: StateFlow<List<Voucher>>
     val vouchersUiState: StateFlow<UiLoadState<List<Voucher>>>
     val ledgerEntries: StateFlow<List<LedgerEntry>>
     val ledgerEntriesUiState: StateFlow<UiLoadState<List<LedgerEntry>>>
+    val voucherItemsUiState: StateFlow<UiLoadState<List<VoucherItem>>>
     val transactions: StateFlow<List<BankCashTransaction>>
     val transactionsUiState: StateFlow<UiLoadState<List<BankCashTransaction>>>
     val receiptAllocations: StateFlow<List<ReceiptAllocation>>
@@ -106,6 +106,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val expensesUiState: StateFlow<UiLoadState<List<Expense>>>
     val incomes: StateFlow<List<Income>>
     val incomesUiState: StateFlow<UiLoadState<List<Income>>>
+    val dashboardRecentVouchersUiState: StateFlow<UiLoadState<List<Voucher>>>
+    val dashboardVoucherMetricsUiState: StateFlow<UiLoadState<DashboardVoucherMetrics>>
+    val dashboardBalancesUiState: StateFlow<UiLoadState<List<DashboardLedgerAmount>>>
+    val dashboardCashBankOpeningsUiState: StateFlow<UiLoadState<List<DashboardLedgerAmount>>>
+    val dashboardPartySummariesUiState: StateFlow<UiLoadState<List<PartySummary>>>
+    val partyNameMap: StateFlow<Map<String, String>>
+    val vouchersFirstPageUiState: StateFlow<UiLoadState<List<Voucher>>>
+    val dashboardLowStockUiState: StateFlow<UiLoadState<List<DashboardLowStockProduct>>>
+    val dashboardInventoryValueUiState: StateFlow<UiLoadState<Double>>
 
     private val retryGeneration = MutableStateFlow(0)
     private val profileCache = UiDataCache<BusinessProfile?>()
@@ -115,48 +124,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val productsCache = UiDataCache<List<Product>>()
     private val vouchersCache = UiDataCache<List<Voucher>>()
     private val ledgerEntriesCache = UiDataCache<List<LedgerEntry>>()
+    private val voucherItemsCache = UiDataCache<List<VoucherItem>>()
     private val transactionsCache = UiDataCache<List<BankCashTransaction>>()
     private val receiptAllocationsCache = UiDataCache<List<ReceiptAllocation>>()
     private val ledgerAccountsCache = UiDataCache<List<LedgerAccount>>()
     private val billsReceivableCache = UiDataCache<List<BillReceivable>>()
     private val expensesCache = UiDataCache<List<Expense>>()
     private val incomesCache = UiDataCache<List<Income>>()
+    private val dashboardRecentVouchersCache = UiDataCache<List<Voucher>>()
+    private val dashboardVoucherMetricsCache = UiDataCache<DashboardVoucherMetrics>()
+    private val dashboardBalancesCache = UiDataCache<List<DashboardLedgerAmount>>()
+    private val dashboardCashBankOpeningsCache = UiDataCache<List<DashboardLedgerAmount>>()
+    private val dashboardPartySummariesCache = UiDataCache<List<PartySummary>>()
+    private val vouchersFirstPageCache = UiDataCache<List<Voucher>>()
+    private val dashboardLowStockCache = UiDataCache<List<DashboardLowStockProduct>>()
+    private val dashboardInventoryValueCache = UiDataCache<Double>()
 
     val isSetupCompleted = MutableStateFlow(false)
     val setupStatusResolved = MutableStateFlow(false)
+    val dashboardDataReady = MutableStateFlow(false)
     val financialYear = MutableStateFlow(FinancialYearUtils.currentFinancialYearCode())
 
-    /** True when an online lookup (PIN/IFSC/GSTIN) is waiting for consent. */
-    val onlineLookupConsentRequested = MutableStateFlow(false)
-    private var pendingOnlineLookupRetry: (() -> Unit)? = null
-    private var pendingOnlineLookupDenied: (() -> Unit)? = null
-
-    fun requestOnlineLookupConsent(retry: () -> Unit, onDenied: () -> Unit) {
-        pendingOnlineLookupRetry = retry
-        pendingOnlineLookupDenied = onDenied
-        onlineLookupConsentRequested.value = true
-    }
-
-    fun grantOnlineLookupConsent() {
-        val retry = pendingOnlineLookupRetry
-        pendingOnlineLookupRetry = null
-        pendingOnlineLookupDenied = null
-        onlineLookupConsentRequested.value = false
-        viewModelScope.launch(Dispatchers.IO) {
-            AppPreferences.setOnlineLookupConsent(getApplication(), true)
-        }
-        retry?.invoke()
-    }
-
-    fun denyOnlineLookupConsent() {
-        val denied = pendingOnlineLookupDenied
-        pendingOnlineLookupRetry = null
-        pendingOnlineLookupDenied = null
-        onlineLookupConsentRequested.value = false
-        denied?.invoke()
-    }
-
-    /** Set when the stored FY has ended; the UI asks before closing/carrying. */
     val pendingFinancialYearAdvance = MutableStateFlow<String?>(null)
 
     fun dismissPendingFinancialYearAdvance() {
@@ -181,8 +169,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
-        repository = AppRepository(AppDatabase.getDatabase(application))
-        initializeDatabaseAsync()
+        val monthStartCalendar = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val monthStart = monthStartCalendar.timeInMillis
+        val monthEnd = java.util.Calendar.getInstance().apply {
+            timeInMillis = monthStart
+            add(java.util.Calendar.MONTH, 1)
+        }.timeInMillis
 
         profileUiState = cachedReadState(
             dataset = "profile",
@@ -221,6 +219,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             { repository.observeProducts(checkNotNull(it)) }, productsCache
         ) { it.isEmpty() }
         products = productsUiState.asCompatibilityState(emptyList())
+        godowns = flow {
+            dbInitState.first { it is DbInitState.Success }
+            emitAll(repository.observeGodowns())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
         vouchersUiState = cachedReadState(
             "vouchers", financialYear.asCacheKeyFlow(),
             { repository.observeVouchers(checkNotNull(it)) }, vouchersCache
@@ -231,6 +233,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             { repository.observeLedgerEntries(checkNotNull(it)) }, ledgerEntriesCache
         ) { it.isEmpty() }
         ledgerEntries = ledgerEntriesUiState.asCompatibilityState(emptyList())
+        voucherItemsUiState = cachedReadState(
+            "voucher-items", financialYear.asCacheKeyFlow(),
+            { repository.observeVoucherItems(checkNotNull(it)) }, voucherItemsCache
+        ) { it.isEmpty() }
         transactionsUiState = cachedReadState(
             "transactions", financialYear.asCacheKeyFlow(),
             { repository.observeTransactions(checkNotNull(it)) }, transactionsCache
@@ -261,29 +267,89 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             { repository.observeIncomes(checkNotNull(it)) }, incomesCache
         ) { it.isEmpty() }
         incomes = incomesUiState.asCompatibilityState(emptyList())
-
-        viewModelScope.launch {
-            profileUiState.collect { state ->
-                if (dbInitState.value !is DbInitState.Success) return@collect
-                if (state == UiLoadState.Loading ||
-                    state is UiLoadState.Error && !state.hasCachedValue
-                ) {
-                    return@collect
-                }
-                val prof = when (state) {
+        dashboardRecentVouchersUiState = cachedReadState(
+            "dashboard-recent-vouchers", financialYear.asCacheKeyFlow(),
+            { repository.observeRecentVouchers(checkNotNull(it)) }, dashboardRecentVouchersCache
+        ) { it.isEmpty() }
+        dashboardVoucherMetricsUiState = cachedReadState(
+            "dashboard-voucher-metrics-$monthStart", financialYear.asCacheKeyFlow(),
+            { repository.observeDashboardVoucherMetrics(checkNotNull(it), monthStart, monthEnd) },
+            dashboardVoucherMetricsCache
+        ) { false }
+        dashboardBalancesUiState = cachedReadState(
+            "dashboard-balances", financialYear.asCacheKeyFlow(),
+            { repository.observeDashboardBalances(checkNotNull(it)) }, dashboardBalancesCache
+        ) { it.isEmpty() }
+        dashboardCashBankOpeningsUiState = cachedReadState(
+            "dashboard-cash-bank-openings", financialYear.asCacheKeyFlow(),
+            { repository.observeCashBankOpeningBalances(checkNotNull(it)) },
+            dashboardCashBankOpeningsCache
+        ) { it.isEmpty() }
+        dashboardPartySummariesUiState = cachedReadState(
+            "dashboard-party-summaries", financialYear.asCacheKeyFlow(),
+            { repository.observePartySummaries(checkNotNull(it)) },
+            dashboardPartySummariesCache
+        ) { it.isEmpty() }
+        partyNameMap = dashboardPartySummariesUiState
+            .map { state ->
+                val list = when (state) {
                     is UiLoadState.Content -> state.value
                     is UiLoadState.Empty -> state.value
-                    is UiLoadState.Error -> state.cachedValue
-                    UiLoadState.Loading -> null
+                    is UiLoadState.Error -> state.cachedValue.orEmpty()
+                    UiLoadState.Loading -> emptyList()
                 }
-                setupStatusResolved.value = true
-                isSetupCompleted.value = prof != null
-                val resolvedFy = prof?.fyLabel?.takeIf { it.isNotBlank() }
-                    ?: FinancialYearUtils.currentFinancialYearCode()
-                financialYear.value = resolvedFy
-                repository.ensureFinancialYearExists(resolvedFy)
+                list.associate { it.id to it.name }
             }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyMap()
+            )
+        vouchersFirstPageUiState = cachedReadState(
+            "vouchers-page-$LIST_PAGE_SIZE", financialYear.asCacheKeyFlow(),
+            { repository.observeVouchersPage(checkNotNull(it), limit = LIST_PAGE_SIZE) },
+            vouchersFirstPageCache
+        ) { it.isEmpty() }
+        dashboardLowStockUiState = cachedReadState(
+            "dashboard-low-stock", flowOf(null),
+            { repository.observeDashboardLowStockProducts() }, dashboardLowStockCache
+        ) { it.isEmpty() }
+        dashboardInventoryValueUiState = cachedReadState(
+            "dashboard-inventory-value",
+            financialYear.asCacheKeyFlow(),
+            { repository.observeDashboardInventoryValue(checkNotNull(it)) },
+            dashboardInventoryValueCache
+        ) { false }
+
+        viewModelScope.launch {
+            dbInitState.first { it is DbInitState.Success }
+            combine(profileUiState, dbInitState) { state, initState -> state to initState }
+                .collect { (state, initState) ->
+                    if (initState !is DbInitState.Success) return@collect
+                    if (state == UiLoadState.Loading ||
+                        state is UiLoadState.Error && !state.hasCachedValue
+                    ) {
+                        return@collect
+                    }
+                    val prof = when (state) {
+                        is UiLoadState.Content -> state.value
+                        is UiLoadState.Empty -> state.value
+                        is UiLoadState.Error -> state.cachedValue
+                        UiLoadState.Loading -> null
+                    }
+                    setupStatusResolved.value = true
+                    isSetupCompleted.value = prof != null
+                    val resolvedFy = prof?.fyLabel?.takeIf { it.isNotBlank() }
+                        ?: FinancialYearUtils.currentFinancialYearCode()
+                    val previousFy = financialYear.value
+                    financialYear.value = resolvedFy
+                    if (previousFy != resolvedFy) {
+                        repository.ensureFinancialYearExists(resolvedFy)
+                    }
+                }
         }
+        initializeDatabaseAsync()
     }
 
     private fun recoverOrphanedRestoreBackupIfNeeded(context: Context) {
@@ -291,8 +357,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val dbFile = File(dbDir, "Mavo.db")
         val bakFile = File(dbDir, "Mavo.db.bak")
         if (!bakFile.exists()) return
-        val dbValid = dbFile.exists() && validateBackupDatabase(dbFile)
-        val bakValid = validateBackupDatabase(bakFile)
+        val dbValid = dbFile.exists() && isDatabaseReadable(context, dbFile)
+        val bakValid = isDatabaseReadable(context, bakFile)
         if (bakValid && !dbValid) {
             listOf("Mavo.db", "Mavo.db-wal", "Mavo.db-shm").forEach { name ->
                 val bak = File(dbDir, "$name.bak")
@@ -307,12 +373,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 File(dbDir, "$name.bak").delete()
             }
         }
-        // If neither validates, leave both files alone: Room reports the error
-        // instead of us silently discarding either copy.
+        val vaultBlobsDir = com.mavo.app.data.storage.EncryptedFileVault.blobsDir(context)
+        val vaultBlobsBak = File(context.filesDir, "vault/blobs.bak")
+        if (vaultBlobsBak.exists()) {
+            val hasBlobs = vaultBlobsDir.exists() &&
+                    vaultBlobsDir.listFiles()?.isNotEmpty() == true
+            if (!hasBlobs) {
+                vaultBlobsDir.deleteRecursively()
+                vaultBlobsBak.renameTo(vaultBlobsDir)
+            } else {
+                vaultBlobsBak.deleteRecursively()
+            }
+        }
     }
+
+    private fun isDatabaseReadable(context: Context, file: File): Boolean =
+        if (com.mavo.app.data.SqlCipherSupport.isPlaintextSqlite(file)) {
+            validateBackupDatabase(file)
+        } else {
+            com.mavo.app.data.SqlCipherSupport.verifyEncryptedDatabaseReadable(context, file)
+        }
 
     private fun initializeDatabaseAsync() {
         dbInitState.value = DbInitState.Loading
+        setupStatusResolved.value = false
+        dashboardDataReady.value = false
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val app = getApplication<Application>()
@@ -320,11 +405,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val db = AppDatabase.getDatabase(app)
                 db.openHelper.writableDatabase
                 repository = AppRepository(db)
+                repository.ensureDefaultGodown()
                 repository.seedLedgersIfEmpty()
-                repository.backfillLedgerEntryPartyIds()
-                repository.ensureFinancialYearExists(financialYear.value)
+                val initialProfile = repository.getProfileSync()
+                profileCache.update(UiDataKey("profile", null), initialProfile) { it == null }
+                val initialFy = initialProfile?.fyLabel?.takeIf { it.isNotBlank() }
+                    ?: FinancialYearUtils.currentFinancialYearCode()
+                financialYear.value = initialFy
+                repository.ensureFinancialYearExists(initialFy)
+                isSetupCompleted.value = initialProfile != null
+                setupStatusResolved.value = true
+
+                if (initialProfile == null) {
+                    dashboardDataReady.value = true
+                } else {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            coroutineScope {
+                                launch { dashboardRecentVouchersUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardVoucherMetricsUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardBalancesUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardCashBankOpeningsUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardPartySummariesUiState.first { it !is UiLoadState.Loading } }
+                                launch { dashboardInventoryValueUiState.first { it !is UiLoadState.Loading } }
+                            }
+                            dashboardDataReady.value = true
+                            coroutineScope {
+                                launch { vouchersFirstPageUiState.first { it !is UiLoadState.Loading } }
+                                launch { ledgerAccountsUiState.first { it !is UiLoadState.Loading } }
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        } finally {
+                            dashboardDataReady.value = true
+                        }
+                    }
+                }
+
                 dbInitState.value = DbInitState.Success
-                retryGeneration.value += 1
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching { repository.backfillLedgerEntryPartyIds() }
+                        .onFailure { it.printStackTrace() }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
                 dbInitState.value =
@@ -335,6 +457,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retryDbInit() {
         AppDatabase.closeAndReset()
+        retryGeneration.value += 1
         initializeDatabaseAsync()
     }
 
@@ -352,6 +475,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     .map { value -> cache.update(key, value, isEmpty) }
                     .onStart { emit(cache.currentState(key, isEmpty)) }
                     .catch { cause -> emit(cache.error(key, cause)) }
+                    .flowOn(Dispatchers.IO)
             }
             .stateIn(
                 scope = viewModelScope,
@@ -461,9 +585,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         currentRecord?.isClosed != true &&
                         repository.hasFinancialYearData(currentFinancialYearCode)
                     ) {
-                        // Carry balances into the new year instead of silently
-                        // starting it at zero. Not locked here so the user can
-                        // still switch back to view the old year.
                         repository.closeFinancialYear(
                             sourceFinancialYearCode = currentFinancialYearCode,
                             targetFinancialYearCode = financialYearCode,
@@ -506,6 +627,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getPartyById(partyId: String): Party? = parties.value.find { it.id == partyId }
 
+    suspend fun getPartyByIdSync(partyId: String): Party? = repository.getPartyById(partyId)
+
+    fun observeVouchersPage(
+        statusFilter: String,
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<Voucher>> =
+        financialYear.flatMapLatest { fy ->
+            repository.observeVouchersPage(fy, statusFilter, typeFilter, limit)
+        }.flowOn(Dispatchers.IO)
+
+    fun observePartiesPage(
+        typeFilter: String,
+        limit: Int
+    ): Flow<List<PartySummary>> =
+        financialYear.flatMapLatest { fy ->
+            repository.observePartiesPage(fy, typeFilter, limit)
+        }.flowOn(Dispatchers.IO)
+
+    companion object {
+        const val LIST_PAGE_SIZE = 60
+    }
+
     fun deleteParty(partyId: String) {
         viewModelScope.launch {
             runCatching { repository.deleteParty(partyId, financialYear.value) }
@@ -527,6 +671,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess { onSuccess() }.onFailure(onError)
         }
     }
+
+    fun saveGodown(godown: com.mavo.app.data.Godown) {
+        viewModelScope.launch {
+            runCatching { repository.insertGodown(godown) }.onFailure(::showDefaultError)
+        }
+    }
+
+    fun deleteGodown(id: String) {
+        viewModelScope.launch {
+            runCatching { repository.deleteGodown(id) }.onFailure(::showDefaultError)
+        }
+    }
+
+    suspend fun deleteGodownAndAwait(id: String): Result<Unit> =
+        runCatching { repository.deleteGodown(id) }
 
     fun deleteProduct(productId: String) {
         viewModelScope.launch {
@@ -584,6 +743,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun getJournalLinesForVoucher(voucherId: String) =
         repository.getJournalLinesForVoucher(voucherId)
+
+    suspend fun countLedgerEntriesForVouchers(voucherIds: List<String>): Int =
+        repository.countLedgerEntriesForVouchers(voucherIds)
+
+    suspend fun countLedgerEntriesForParties(
+        partyIds: List<String>,
+        legacyHeads: List<String>
+    ): Int = repository.countLedgerEntriesForParties(partyIds, legacyHeads)
+
+    fun ledgerEntriesForParty(partyId: String, legacyHead: String) =
+        repository.observeEntriesForParty(partyId, legacyHead)
 
     fun saveVoucher(
         voucher: Voucher,
@@ -655,13 +825,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun deleteVoucherAndAwait(voucherId: String): Result<Unit> =
         runCatching { repository.deleteVoucher(voucherId) }
 
-    /** Batch delete in the ViewModel scope so leaving the screen cannot cancel it halfway. */
     fun deleteVouchersBatch(
         voucherIds: List<String>,
-        onDone: (deletedCount: Int, failures: List<String>) -> Unit
+        onDone: (deletedCount: Int, failures: List<String>) -> Unit,
+        onProgress: (doneCount: Int, total: Int) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
             var deletedCount = 0
+            var doneCount = 0
             val failures = mutableListOf<String>()
             voucherIds.forEach { id ->
                 try {
@@ -672,6 +843,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: Exception) {
                     failures += (e.message ?: "Delete failed")
                 }
+                doneCount++
+                onProgress(doneCount, voucherIds.size)
             }
             onDone(deletedCount, failures)
         }
@@ -769,6 +942,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun deleteAllBusinessData() = withContext(Dispatchers.IO) {
         repository.deleteAllBusinessData(financialYear.value)
+        retryFailedReads()
     }
 
     suspend fun hasBusinessData(): Boolean = withContext(Dispatchers.IO) {
@@ -779,12 +953,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         context: Context,
         password: String? = null
     ): ExportStorageManager.ExportResult? {
-        val snapshotFile = File(context.cacheDir, "mavo_backup_snapshot.db")
-        val zipFile = File(context.cacheDir, "mavo_backup_${System.currentTimeMillis()}.zip")
+        val ts = System.currentTimeMillis()
+        val isEncrypted = !password.isNullOrBlank()
+        val ext = if (isEncrypted) "zip.enc" else "zip"
+        val displayName = "Mavo_Backup_$ts.$ext"
+        val bundleFile = File(context.cacheDir, "mavo_backup_$ts.$ext")
         return try {
-            // Flush the write-ahead log into the main file so the copy includes recent writes.
-            // Busy (first result column = 1) means the WAL was not fully checkpointed:
-            // copying only Mavo.db would silently drop the newest writes, so fail.
             val checkpointed = AppDatabase.getDatabase(context).openHelper.writableDatabase
                 .query("PRAGMA wal_checkpoint(TRUNCATE)")
                 .use { it.moveToFirst() && it.getInt(0) == 0 }
@@ -792,227 +966,94 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val dbFile = context.getDatabasePath("Mavo.db")
                 .let { if (it.exists()) it else context.getDatabasePath("ZeroBook.db") }
             if (!dbFile.exists()) return null
-            // Consistent snapshot: VACUUM INTO produces a standalone database
-            // file without reading a live WAL copy mid-write.
-            snapshotFile.delete()
-            val escapedPath = snapshotFile.absolutePath.replace("'", "''")
-            AppDatabase.getDatabase(context).openHelper.writableDatabase
-                .execSQL("VACUUM INTO '$escapedPath'")
-            if (!isSqliteFile(snapshotFile)) return null
-            // One archive: the database plus user assets (logos, signatures,
-            // receipt images, attachments) under filesDir/Mavo.
-            val assetsDir = File(context.filesDir, "Mavo")
-            java.util.zip.ZipOutputStream(FileOutputStream(zipFile)).use { zip ->
-                zip.putNextEntry(java.util.zip.ZipEntry("Mavo.db"))
-                FileInputStream(snapshotFile).use { input -> input.copyTo(zip) }
-                zip.closeEntry()
-                if (assetsDir.exists()) {
-                    assetsDir.walkTopDown().filter { it.isFile }.forEach { asset ->
-                        val relative = asset.absolutePath
-                            .removePrefix(assetsDir.absolutePath.trimEnd(File.separatorChar) + File.separatorChar)
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(java.util.zip.ZipEntry("Mavo/$relative"))
-                        FileInputStream(asset).use { input -> input.copyTo(zip) }
-                        zip.closeEntry()
-                    }
+
+            val bundleResult = com.mavo.app.data.storage.BackupBundleManager.exportBundle(
+                context = context,
+                outputFile = bundleFile,
+                password = password
+            )
+            val exported = ExportStorageManager.exportFile(
+                context = context,
+                sourceFile = bundleResult.file,
+                displayName = displayName,
+                mimeType = if (isEncrypted) "application/octet-stream" else "application/zip",
+                target = ExportTarget.Backups
+            )
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.mavo.app.data.storage.OpsDatabase.getDatabase(context)
+                        .backupHistoryDao()
+                        .insert(
+                            com.mavo.app.data.storage.BackupHistoryEntity(
+                                direction = com.mavo.app.data.storage.BackupDirection.EXPORT,
+                                provider = com.mavo.app.data.storage.BackupProvider.LOCAL_SAF,
+                                bundleName = displayName,
+                                remoteFileId = exported.uri.toString(),
+                                bundleSha256 = bundleResult.sha256,
+                                sizeBytes = bundleResult.sizeBytes,
+                                dbSchemaVersion = bundleResult.schemaVersion,
+                                status = "SUCCESS"
+                            )
+                        )
                 }
             }
-            if (password.isNullOrBlank()) {
-                ExportStorageManager.exportFile(
-                    context = context,
-                    sourceFile = zipFile,
-                    displayName = "Mavo_Backup_${System.currentTimeMillis()}.zip",
-                    mimeType = "application/zip",
-                    target = ExportTarget.Backups
-                )
-            } else {
-                val encryptedFile =
-                    File(context.cacheDir, "mavo_backup_${System.currentTimeMillis()}.zip.enc")
-                try {
-                    FileInputStream(zipFile).use { input ->
-                        FileOutputStream(encryptedFile).use { output ->
-                            encryptBackupStream(input, output, password)
-                        }
-                    }
-                    ExportStorageManager.exportFile(
-                        context = context,
-                        sourceFile = encryptedFile,
-                        displayName = "Mavo_Backup_${System.currentTimeMillis()}.zip.enc",
-                        mimeType = "application/octet-stream",
-                        target = ExportTarget.Backups
-                    )
-                } finally {
-                    encryptedFile.delete()
-                }
-            }
+            exported
+        } catch (e: IllegalStateException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             null
         } finally {
-            snapshotFile.delete()
-            zipFile.delete()
+            bundleFile.delete()
         }
     }
 
     fun restoreDatabase(context: Context, backupFile: File, password: String? = null): Boolean {
-        val dbDir = context.getDatabasePath("Mavo.db").parentFile ?: return false
-        val workDir = File(dbDir, "restore_work")
         return try {
-            workDir.deleteRecursively()
-            workDir.mkdirs()
-            var effectiveBackupFile = backupFile
-            if (isEncryptedBackupFile(backupFile)) {
-                if (password.isNullOrBlank()) return false
-                val decryptedZip = File(workDir, "restored.zip")
-                val decryptedOk = FileInputStream(backupFile).use { input ->
-                    FileOutputStream(decryptedZip).use { output ->
-                        decryptBackupStream(input, output, password)
-                    }
-                }
-                if (!decryptedOk) return false
-                effectiveBackupFile = decryptedZip
-            }
-            val isZip = isZipFile(effectiveBackupFile)
-            if (!isZip && !isSqliteFile(effectiveBackupFile)) return false
-            var assetStagingDir: File? = null
-            val sourceDb: File
-            if (isZip) {
-                val assetsDir = File(workDir, "assets")
-                var entryCount = 0
-                java.util.zip.ZipInputStream(FileInputStream(effectiveBackupFile)).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        entryCount++
-                        require(entryCount <= 1000) { "Backup archive has too many entries." }
-                        val entryName = entry.name.replace('\\', '/')
-                        if (!entry.isDirectory) {
-                            val outFile = when {
-                                entryName == "Mavo.db" -> File(workDir, "Mavo.db")
-                                entryName.startsWith("Mavo/") && !entryName.contains("..") -> {
-                                    val dest = File(assetsDir, entryName.removePrefix("Mavo/"))
-                                    dest.parentFile?.mkdirs()
-                                    dest
-                                }
-
-                                else -> null
-                            }
-                            if (outFile != null) {
-                                outFile.parentFile?.mkdirs()
-                                FileOutputStream(outFile).use { output -> zip.copyTo(output) }
-                            }
-                        }
-                        entry = zip.nextEntry
-                    }
-                }
-                sourceDb = File(workDir, "Mavo.db")
-                if (!sourceDb.exists()) return false
-                assetStagingDir =
-                    assetsDir.takeIf { it.exists() && it.listFiles()?.isNotEmpty() == true }
-            } else {
-                sourceDb = effectiveBackupFile
-            }
-            // Full standalone validation before touching the live database.
-            if (!validateBackupDatabase(sourceDb)) return false
-
-            val dbFile = File(dbDir, "Mavo.db")
-            val tempFile = File(dbDir, "Mavo_restore_tmp.db")
-            FileInputStream(sourceDb).use { input ->
-                FileOutputStream(tempFile).use { output ->
-                    input.copyTo(output)
+            val result = com.mavo.app.data.storage.BackupBundleManager.restoreBundle(
+                context = context,
+                backupFile = backupFile,
+                password = password
+            )
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.mavo.app.data.storage.OpsDatabase.getDatabase(context)
+                        .backupHistoryDao()
+                        .insert(
+                            com.mavo.app.data.storage.BackupHistoryEntity(
+                                direction = com.mavo.app.data.storage.BackupDirection.RESTORE,
+                                provider = com.mavo.app.data.storage.BackupProvider.LOCAL_SAF,
+                                bundleName = backupFile.name,
+                                sizeBytes = backupFile.length(),
+                                dbSchemaVersion = result.schemaVersion,
+                                status = if (result.success) "SUCCESS" else "FAILED",
+                                errorMessage = result.errorMessage
+                            )
+                        )
                 }
             }
-
-            AppDatabase.closeAndReset()
-            // Keep the current database as .bak until the restored file is
-            // verified; abort (and roll back) if any file cannot be moved aside.
-            val currentNames = listOf("Mavo.db", "Mavo.db-wal", "Mavo.db-shm")
-            val backedUp = mutableListOf<File>()
-            var moveFailed = false
-            currentNames.forEach { name ->
-                val file = File(dbDir, name)
-                if (file.exists()) {
-                    val bak = File(dbDir, "$name.bak")
-                    bak.delete()
-                    if (file.renameTo(bak)) backedUp += bak else moveFailed = true
-                }
-            }
-            if (moveFailed) {
-                backedUp.forEach { bak ->
-                    val target = File(dbDir, bak.name.removeSuffix(".bak"))
-                    if (!target.exists()) bak.renameTo(target)
-                }
-                tempFile.delete()
-                return false
-            }
-            try {
-                if (!tempFile.renameTo(dbFile)) {
-                    FileInputStream(tempFile).use { input ->
-                        FileOutputStream(dbFile).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    tempFile.delete()
-                }
-                AppDatabase.getDatabase(context).openHelper.writableDatabase
-                    .query("PRAGMA integrity_check").use { cursor ->
-                        require(cursor.moveToFirst() && cursor.getString(0) == "ok") { "Restored database failed integrity check." }
-                    }
-            } catch (restoreFailure: Exception) {
-                AppDatabase.closeAndReset()
-                currentNames.forEach { File(dbDir, it).delete() }
-                backedUp.forEach { bak ->
-                    val target = File(dbDir, bak.name.removeSuffix(".bak"))
-                    if (!target.exists()) bak.renameTo(target)
-                }
-                if (tempFile.exists()) tempFile.delete()
-                throw restoreFailure
-            }
-            // Database is verified: swap in any archived user assets.
-            if (assetStagingDir != null) {
-                val assetsTarget = File(context.filesDir, "Mavo")
-                assetsTarget.deleteRecursively()
-                assetStagingDir.copyRecursively(assetsTarget, overwrite = true)
-            }
-            backedUp.forEach { it.delete() }
-            listOf(
-                "ZeroBook.db", "ZeroBook.db-wal", "ZeroBook.db-shm"
-            ).forEach { File(dbDir, it).delete() }
-            if (backupFile.parentFile == File(
-                    context.filesDir,
-                    "Mavo"
-                ) || backupFile.name.startsWith("restore_backup")
+            if (result.success && (
+                        backupFile.parentFile == File(context.filesDir, "Mavo") ||
+                                backupFile.name.startsWith("restore_backup")
+                        )
             ) {
                 backupFile.delete()
             }
-            true
+            result.success
         } catch (e: Exception) {
             e.printStackTrace()
             false
-        } finally {
-            workDir.deleteRecursively()
         }
     }
 
-    fun auditLogsForYear(financialYearCode: String): Flow<List<FinancialYearAuditLog>> =
-        AppDatabase.getDatabase(getApplication()).financialYearAuditLogDao()
-            .getLogsForYear(financialYearCode)
-
     fun fetchIfscDetails(ifsc: String, onResult: (bankName: String?, branchName: String?) -> Unit) {
-        // No consent popup: online lookups are already disclosed in the
-        // privacy policy accepted during onboarding.
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val url = java.net.URL("https://ifsc.razorpay.com/$ifsc")
-                val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                }
-                val responseText = try {
-                    connection.inputStream.bufferedReader().use { it.readText() }
-                } finally {
-                    connection.disconnect()
-                }
+                val responseText = httpGetWithRetry("https://ifsc.razorpay.com/$ifsc")
+                    ?: run {
+                        withContext(Dispatchers.Main) { onResult(null, null) }
+                        return@launch
+                    }
                 val bankRegex = """"BANK"\s*:\s*"([^"]+)"""".toRegex()
                 val branchRegex = """"BRANCH"\s*:\s*"([^"]+)"""".toRegex()
                 val bank = bankRegex.find(responseText)?.groupValues?.get(1)
@@ -1036,17 +1077,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val url = java.net.URL("https://api.copreco.com/gstin/$gstin")
-                val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                }
-                val responseText = try {
-                    connection.inputStream.bufferedReader().use { it.readText() }
-                } finally {
-                    connection.disconnect()
-                }
+                val responseText = httpGetWithRetry("https://api.copreco.com/gstin/$gstin")
+                    ?: run {
+                        withContext(Dispatchers.Main) { onResult(null, null) }
+                        return@launch
+                    }
                 val tradeNameRegex = """"tradeNam"\s*:\s*"([^"]+)"""".toRegex()
                 val legalNameRegex = """"lgnm"\s*:\s*"([^"]+)"""".toRegex()
                 val legalNameAltRegex = """"legalName"\s*:\s*"([^"]+)"""".toRegex()
@@ -1080,8 +1115,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val updatedLabel = if (today.isAfter(fyEndDate)) {
             val newFyCode = FinancialYearUtils.financialYearCodeFor(today)
             if (newFyCode != currentFyCode) {
-                // Do not switch silently: the old FY must be closed and its
-                // balances carried first. The UI prompts the user to close.
                 pendingFinancialYearAdvance.value = newFyCode
                 newFyCode
             } else {
@@ -1112,25 +1145,6 @@ enum class SearchContext {
 }
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
-    // Lazy: must not open the database before AppViewModel has initialized it.
-    private val repository by lazy { AppRepository(AppDatabase.getDatabase(application)) }
-
-
-    val headerState: StateFlow<DashboardHeaderState> = repository.profile
-        .map { profile ->
-            DashboardHeaderState(
-                fyLabel = profile?.fyLabel?.takeIf { it.isNotBlank() }
-                    ?: FinancialYearUtils.currentFinancialYearCode(),
-                businessName = profile?.businessName.orEmpty(),
-                gstin = profile?.gstin.orEmpty()
-            )
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = DashboardHeaderState()
-        )
-
     private val _isSearchActive = MutableStateFlow(false)
     val isSearchActive: StateFlow<Boolean> = _isSearchActive.asStateFlow()
 
@@ -1170,81 +1184,15 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 }
 
-private val backupCryptoMagic = "MAVOENC1".toByteArray(Charsets.US_ASCII)
+internal fun isEncryptedBackupFile(file: File): Boolean =
+    com.mavo.app.data.storage.BundleCrypto.isEncryptedFile(file)
 
-/** True when [file] starts with the encrypted-backup magic header. */
-internal fun isEncryptedBackupFile(file: File): Boolean = try {
-    FileInputStream(file).use { input ->
-        val header = ByteArray(backupCryptoMagic.size)
-        input.read(header) == header.size && header.contentEquals(backupCryptoMagic)
-    }
-} catch (e: Exception) {
-    false
-}
-
-private fun backupKey(password: String, salt: ByteArray): javax.crypto.SecretKey {
-    val spec = javax.crypto.spec.PBEKeySpec(
-        password.toCharArray(), salt, 100_000, 256
-    )
-    val keyBytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(spec).encoded
-    return javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
-}
-
-/** Encrypts [input] to [output]: magic + salt + IV header, then AES-GCM ciphertext. */
-internal fun encryptBackupStream(
-    input: java.io.InputStream,
-    output: java.io.OutputStream,
-    password: String
-) {
-    val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
-    val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
-    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(
-        javax.crypto.Cipher.ENCRYPT_MODE, backupKey(password, salt),
-        javax.crypto.spec.GCMParameterSpec(128, iv)
-    )
-    output.write(backupCryptoMagic)
-    output.write(salt)
-    output.write(iv)
-    javax.crypto.CipherOutputStream(output, cipher).use { encrypted ->
-        input.copyTo(encrypted)
-    }
-}
-
-/** Decrypts a stream written by [encryptBackupStream]; null on wrong password/corruption. */
-internal fun decryptBackupStream(
-    input: java.io.InputStream,
-    output: java.io.OutputStream,
-    password: String
-): Boolean {
-    return try {
-        val magic = ByteArray(backupCryptoMagic.size)
-        if (input.read(magic) != magic.size || !magic.contentEquals(backupCryptoMagic)) return false
-        val salt = ByteArray(16)
-        val iv = ByteArray(12)
-        if (input.read(salt) != salt.size || input.read(iv) != iv.size) return false
-        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            javax.crypto.Cipher.DECRYPT_MODE, backupKey(password, salt),
-            javax.crypto.spec.GCMParameterSpec(128, iv)
-        )
-        javax.crypto.CipherInputStream(input, cipher).use { decrypted ->
-            decrypted.copyTo(output)
-        }
-        true
-    } catch (e: Exception) {
-        false
-    }
-}
-
-/** Standalone backup validation: integrity, expected tables, schema version. */
 internal fun validateBackupDatabase(file: File): Boolean {
     return !(!file.exists() || !isSqliteFile(file)) && try {
         android.database.sqlite.SQLiteDatabase.openDatabase(
             file.absolutePath,
             null,
-            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY
         ).use { sqlite ->
             val integrityOk = sqlite.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                 cursor.count == 1 && cursor.moveToFirst() &&
@@ -1266,7 +1214,7 @@ internal fun validateBackupDatabase(file: File): Boolean {
             }
             val currentVersion =
                 AppDatabase::class.java.getAnnotation(androidx.room.Database::class.java)?.version
-                    ?: 17
+                    ?: 18
             version in 1..currentVersion
         }
     } catch (e: Exception) {
@@ -1274,22 +1222,10 @@ internal fun validateBackupDatabase(file: File): Boolean {
     }
 }
 
-/** Pure header checks (unit-testable without Android). */
 internal fun isSqliteFile(file: File): Boolean = try {
     FileInputStream(file).use { input ->
         val header = ByteArray(16)
         input.read(header) == 16 && header.decodeToString().startsWith("SQLite format 3")
-    }
-} catch (e: Exception) {
-    false
-}
-
-internal fun isZipFile(file: File): Boolean = try {
-    FileInputStream(file).use { input ->
-        val header = ByteArray(4)
-        input.read(header) == 4 &&
-                header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() &&
-                header[2] == 3.toByte() && header[3] == 4.toByte()
     }
 } catch (e: Exception) {
     false
@@ -1311,7 +1247,7 @@ sealed interface UiLoadState<out T> {
     ) : UiLoadState<T>
 }
 
-class UiDataCache<T>(private val maxEntries: Int = 3) {
+class UiDataCache<T>(private val maxEntries: Int = 1) {
     private data class Snapshot<T>(val value: T)
 
     private val lock = Any()
@@ -1347,3 +1283,4 @@ class UiDataCache<T>(private val maxEntries: Int = 3) {
         )
     }
 }
+

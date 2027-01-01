@@ -2,8 +2,7 @@ package com.mavo.app.data
 
 import android.content.Context
 import android.net.Uri
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.ParsePosition
@@ -83,7 +82,6 @@ object Utils {
         "delhi" to "07"
     )
 
-    /** Resolves a state name, alias, or 2-digit GST state code to (canonicalName, stateCode). */
     fun resolveIndianStateInfo(stateOrCode: String): Pair<String, String>? {
         val raw = stateOrCode.trim()
         if (raw.isEmpty()) return null
@@ -105,23 +103,19 @@ object Utils {
         return null
     }
 
-    /** Formats a non-negative integer string using Indian 3-2-2 grouping (1,00,000). */
     private fun formatIndianIntegerPart(intPart: String): String {
-        if (intPart.length <= 3) return intPart
-        val lastThree = intPart.takeLast(3)
-        val prefix = intPart.dropLast(3)
-        val sb = StringBuilder()
-        var i = prefix.length
-        val chunks = mutableListOf<String>()
-        while (i > 0) {
-            val start = maxOf(0, i - 2)
-            chunks += prefix.substring(start, i)
-            i = start
+        val len = intPart.length
+        if (len <= 3) return intPart
+        val prefixLen = len - 3
+        val sb = StringBuilder(len + (prefixLen + 1) / 2)
+        val firstGroup = if (prefixLen % 2 == 0) 2 else 1
+        sb.append(intPart, 0, firstGroup)
+        var i = firstGroup
+        while (i < prefixLen) {
+            sb.append(',').append(intPart, i, i + 2)
+            i += 2
         }
-        for (idx in chunks.indices.reversed()) {
-            sb.append(chunks[idx]).append(',')
-        }
-        sb.append(lastThree)
+        sb.append(',').append(intPart, prefixLen, len)
         return sb.toString()
     }
 
@@ -146,8 +140,12 @@ object Utils {
         if (value % 1.0 == 0.0) value.toLong().toString()
         else String.format(Locale.ENGLISH, "%.3f", value).trimEnd('0').trimEnd('.')
 
+    private val dateFormatter = ThreadLocal.withInitial {
+        SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH)
+    }
+
     fun formatDate(timestamp: Long): String {
-        return SimpleDateFormat("dd/MM/yyyy", Locale.ENGLISH).format(Date(timestamp))
+        return dateFormatter.get()!!.format(Date(timestamp))
     }
 
     fun parseShorthandDate(input: String): Long? {
@@ -313,24 +311,35 @@ object FinancialYearUtils {
     }
 }
 
+private val copyStorageScope =
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
 fun copyUriToInternalStorage(
     context: Context,
     uri: Uri,
     fileName: String
 ): String? {
-    val dir = File(context.filesDir, "Mavo")
-    dir.mkdirs()
-    val destFile = File(dir, fileName)
     return try {
         val input = context.contentResolver.openInputStream(uri) ?: return null
-        input.use { src ->
-            FileOutputStream(destFile).use { output ->
-                src.copyTo(output)
-            }
+        val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        val ref = input.use { src ->
+            com.mavo.app.data.storage.EncryptedFileVault.store(
+                context = context,
+                logicalPath = fileName,
+                input = src,
+                originalName = fileName,
+                mimeType = mimeType
+            )
         }
-        destFile.absolutePath
+        copyStorageScope.launch {
+            com.mavo.app.data.storage.EncryptedFileVault.indexIntoOpsDatabase(
+                context = context.applicationContext,
+                ref = ref,
+                legacyPlaintext = false
+            )
+        }
+        ref.token
     } catch (e: Exception) {
-        destFile.delete()
         e.printStackTrace()
         null
     }

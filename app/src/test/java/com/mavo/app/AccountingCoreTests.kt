@@ -1,5 +1,6 @@
 package com.mavo.app
 
+import com.mavo.app.data.DashboardLedgerAmount
 import com.mavo.app.data.FinancialYearUtils
 import com.mavo.app.data.LedgerAccount
 import com.mavo.app.data.LedgerEntry
@@ -8,22 +9,26 @@ import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.services.InvoiceGenerator
+import com.mavo.app.ui.parseGstinInput
 import com.mavo.app.ui.screens.AnalyticsFilter
 import com.mavo.app.ui.screens.computeAnalyticsPoints
 import com.mavo.app.ui.screens.computeDashboardBalanceSnapshot
 import com.mavo.app.ui.screens.computeDashboardVoucherSummary
 import com.mavo.app.ui.screens.computeFinancialReportSnapshot
+import com.mavo.app.ui.screens.computeFinancialReportSnapshotFromTotals
+import com.mavo.app.ui.screens.computeLedgerAccountBalances
+import com.mavo.app.ui.screens.computeLedgerAccountBalancesFromTotals
+import com.mavo.app.ui.screens.computePartyBalancesFromTotals
 import com.mavo.app.ui.screens.formatShortMoney
 import com.mavo.app.ui.screens.isLowStockAlertTriggered
-import com.mavo.app.ui.parseGstinInput
-import java.time.LocalDate
-import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.util.Calendar
 
 class FormattingAndValidationTest {
 
@@ -259,12 +264,17 @@ class ReportAndDashboardAggregationTest {
             chequeDate = null, bankName = null, isIgst = false, status = "POSTED",
             outstandingAmount = 400.0
         )
+        // Receivables is a cumulative party balance from ledger entries,
+        // not the voucher's current outstandingAmount snapshot.
         val pts = computeAnalyticsPoints(
             title = "Receivables",
             filter = AnalyticsFilter.THIS_MONTH,
             vouchers = listOf(sale),
             products = emptyList(),
-            ledgerEntries = emptyList(),
+            ledgerEntries = listOf(
+                entry("Party: Ramesh", debit = 1000.0, partyId = "p1", date = now),
+                entry("Party: Ramesh", credit = 600.0, partyId = "p1", date = now)
+            ),
             nowMillis = now
         )
         assertEquals(400.0, pts.last().value, 0.001)
@@ -297,5 +307,65 @@ class ReportAndDashboardAggregationTest {
         )
         assertEquals(1000.0, report.indirectExpenses, 0.001)
         assertEquals(-1000.0, report.netProfit, 0.001)
+    }
+
+    @Test
+    fun groupedTotals_matchFullLedgerComputations() {
+        val p1 = party("p1", "Asha", opening = 100.0, balType = "DR")
+        val p2 = party("p2", "Bina", opening = 50.0, balType = "CR")
+        val parties = listOf(p1, p2)
+        val accounts = listOf(
+            LedgerAccount(
+                id = "cash", name = "Cash", groupName = "Cash-in-Hand",
+                openingBalance = 0.0, balanceType = "DR", isSystem = 1, isParty = 0
+            ),
+            LedgerAccount(
+                id = "asha-ac", name = "Asha", groupName = "Party Accounts",
+                openingBalance = 0.0, balanceType = "DR", isSystem = 0, isParty = 1,
+                partyId = "p1"
+            ),
+            LedgerAccount(
+                id = "rent", name = "Rent", groupName = "Indirect Expenses",
+                openingBalance = 0.0, balanceType = "DR", isSystem = 0, isParty = 0
+            )
+        )
+        val entries = listOf(
+            entry("Party: Asha", debit = 200.0, partyId = "p1"),
+            entry("Party: Bina", credit = 80.0),
+            entry("Party: Ghost", debit = 9_999.0, partyId = "deleted-id"),
+            entry("Cash", credit = 120.0),
+            entry("Rent", debit = 70.0),
+            entry("Rent", debit = 50.0)
+        )
+        // Mirrors the SQL: GROUP BY accountHead, partyId with SUM(debit-credit).
+        val totals = entries.groupBy { it.accountHead to it.partyId }
+            .map { (headAndParty, rows) ->
+                DashboardLedgerAmount(
+                    headAndParty.first,
+                    headAndParty.second,
+                    rows.sumOf { it.debit - it.credit }
+                )
+            }
+
+        val partyBalances = computePartyBalancesFromTotals(parties, totals)
+        assertEquals(300.0, partyBalances["p1"]!!, 0.001)
+        assertEquals(-130.0, partyBalances["p2"]!!, 0.001)
+        assertEquals(2, partyBalances.size)
+
+        assertEquals(
+            computeLedgerAccountBalances(accounts, entries),
+            computeLedgerAccountBalancesFromTotals(accounts, totals)
+        )
+
+        val fromRows = computeFinancialReportSnapshot(parties, entries, emptyList(), accounts)
+        val fromTotals =
+            computeFinancialReportSnapshotFromTotals(parties, totals, emptyList(), accounts)
+        assertEquals(fromRows.ledgerBalances, fromTotals.ledgerBalances)
+        assertEquals(fromRows.netProfit, fromTotals.netProfit, 0.001)
+        assertEquals(fromRows.totalDebtors, fromTotals.totalDebtors, 0.001)
+        assertEquals(fromRows.totalCreditors, fromTotals.totalCreditors, 0.001)
+        assertEquals(fromRows.cashVal, fromTotals.cashVal, 0.001)
+        assertEquals(fromRows.debtorsList, fromTotals.debtorsList)
+        assertEquals(fromRows.creditorsList, fromTotals.creditorsList)
     }
 }

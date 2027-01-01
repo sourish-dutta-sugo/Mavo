@@ -27,3 +27,4 @@ gradle-build*.log
 /runs/
 *_private.pem
 test_account.md
+/workspace/

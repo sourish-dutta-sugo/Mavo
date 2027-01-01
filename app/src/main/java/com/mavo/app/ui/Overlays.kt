@@ -50,9 +50,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +88,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -102,20 +107,18 @@ import com.mavo.app.services.CsvTransferManager
 import com.mavo.app.services.ExportTarget
 import com.mavo.app.services.TransferFormat
 import com.mavo.app.ui.screens.getVoucherDisplayName
+import io.github.zainkhalid91.loaders.LoaderConfig
+import io.github.zainkhalid91.loaders.SlidingBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Standalone floating search icon button that sits beside the navigation bar.
- */
 @Composable
 fun FloatingSearchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 24.dp,
-    // Phone landscape rail: squarish button matching the squircle pill.
     squircle: Boolean = false
 ) {
     val shape = if (squircle) RoundedCornerShape(24.dp) else CircleShape
@@ -124,11 +127,7 @@ fun FloatingSearchButton(
     Box(
         modifier = modifier
             .size(52.dp)
-            // Layer 1: remember where this button sits so the search overlay
-            // can grow out of its exact rect (container transform).
             .captureMorphOrigin { MorphOrigins.searchButton = it }
-            // Tactile press feedback only in immersive mode; settle mode
-            // keeps the button inert until the tap lands, as before.
             .pressScale(
                 enabled = searchPrefs.immersive,
                 interactionSource = searchInteractionSource
@@ -152,12 +151,6 @@ fun FloatingSearchButton(
     }
 }
 
-/**
- * Universal Morphing Search Overlay.
- * Animated full-screen edge-to-edge blur backdrop, dedicated outer X close button,
- * bottom-anchored search input field, auto-focus keyboard management,
- * and results area.
- */
 @Composable
 fun UniversalSearchOverlay(
     active: Boolean,
@@ -167,13 +160,8 @@ fun UniversalSearchOverlay(
     placeholder: String = "Search vouchers, items, contacts...",
     modifier: Modifier = Modifier,
     resultsContent: @Composable () -> Unit = {},
-    // Tablet portrait: bigger close (X) target.
     large: Boolean = false
 ) {
-    // Animations toggle gates the whole search choreography: settle mode
-    // is a plain crossfade (what the rest of the app does with it off);
-    // immersive mode keeps the spring rise, with travel damped when the
-    // system asks for reduced motion.
     val motionPrefs = rememberPremiumMotionPrefs()
     val immersiveSearch = motionPrefs.immersive && motionPrefs.animationsEnabled
     AnimatedVisibility(
@@ -213,16 +201,10 @@ fun UniversalSearchOverlay(
 
         val animatedScale by animateFloatAsState(
             targetValue = if (active) 1f else 0.92f,
-            // Shared press spring: snaps in settle mode, stiffer (no
-            // overshoot travel) under reduced motion.
             animationSpec = premiumSpringSpec(motionPrefs),
             label = "search_overlay_scale"
         )
 
-        // Layer 1 container transform: the backdrop grows out of the exact
-        // rect of the tapped search button and shrinks back into it on close.
-        // Clip-path only (render-thread), so it tracks the display refresh
-        // rate (60–144Hz) with no layout work per frame.
         val morphOrigin = MorphOrigins.searchButton
         val useMorph = immersiveSearch && morphOrigin != null && !motionPrefs.reducedMotion
         var overlayWindowPos by remember { mutableStateOf(Offset.Zero) }
@@ -263,26 +245,19 @@ fun UniversalSearchOverlay(
                 .fillMaxSize()
                 .onGloballyPositioned { overlayWindowPos = it.positionInWindow() }
                 .pointerInput(Unit) {
-                    // Absorb clicks so underlying UI is non-interactive.
-                    // A tap anywhere keeps search open: refocus the field
-                    // (even when the query is empty) instead of letting it
-                    // collapse — only the top X (or Back) closes search.
                     detectTapGestures {
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     }
                 }
         ) {
-            // Full-screen edge-to-edge backdrop follows the active theme:
-            // dark scrim in dark mode, canvas scrim in light mode — never a
-            // mode-flashing opposite-colour sheet over the incoming screen.
             val overlayDark = LocalAppTheme.current.isDark
             val backdropBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
                 colors = if (overlayDark) {
                     listOf(
-                        Color(0xFF0A0A0E).copy(alpha = 0.88f),
-                        Color(0xFF14141A).copy(alpha = 0.85f),
-                        Color(0xFF0A0A0E).copy(alpha = 0.90f)
+                        OverlayTokens.darkScrimTop.copy(alpha = 0.88f),
+                        OverlayTokens.darkScrimMid.copy(alpha = 0.85f),
+                        OverlayTokens.darkScrimTop.copy(alpha = 0.90f)
                     )
                 } else {
                     listOf(
@@ -341,11 +316,9 @@ fun UniversalSearchOverlay(
                     .graphicsLayer {
                         scaleX = animatedScale
                         scaleY = animatedScale
-                        // Content settles in as the container morph expands.
                         alpha = if (useMorph) 0.35f + 0.65f * morphProgress.value else 1f
                     }
             ) {
-                // Top Header with Outer Close (X) Button
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -389,7 +362,6 @@ fun UniversalSearchOverlay(
                     }
                 }
 
-                // Results Area (positioned ABOVE bottom search field)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -401,7 +373,6 @@ fun UniversalSearchOverlay(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Bottom-Anchored Search Field
                 AnimatedVisibility(
                     visible = active,
                     enter = if (!immersiveSearch) {
@@ -429,8 +400,6 @@ fun UniversalSearchOverlay(
                             .fillMaxWidth()
                             .height(56.dp)
                             .clip(CircleShape)
-                            // Grayish input surface: white card blended into
-                            // the light background; gray reads as a field.
                             .background(Surface.input)
                             .border(DimensionTokens.borderThin, Surface.cardBorder, CircleShape)
                             .padding(horizontal = 16.dp),
@@ -478,7 +447,6 @@ fun UniversalSearchOverlay(
                                 )
                             }
 
-                            // Inner Clear (X) Button inside search field
                             if (query.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Box(
@@ -575,10 +543,6 @@ val defaultSettingsSearchItems = listOf(
     )
 )
 
-/**
- * Universal Context-Aware Search Results Content component.
- * Handles DASHBOARD (everything), VOUCHERS (vouchers only), PARTIES (parties only), and SETTINGS (settings only).
- */
 @Composable
 fun UniversalSearchResultsContent(
     searchContext: SearchContext,
@@ -935,9 +899,11 @@ fun ExportFormatDialog(
     subtitle: String = "",
     onDismiss: () -> Unit,
     onChoose: (TransferFormat) -> Unit,
-    inPane: Boolean = false
+    inPane: Boolean = false,
+    onChooseFormats: ((List<TransferFormat>) -> Unit)? = null
 ) {
     var selected by remember { mutableStateOf(TransferFormat.EXCEL) }
+    var selectedFormats by remember { mutableStateOf(setOf(TransferFormat.EXCEL)) }
     val body: @Composable () -> Unit = {
         Column {
             if (subtitle.isNotBlank()) {
@@ -945,28 +911,72 @@ fun ExportFormatDialog(
                 Spacer(Modifier.height(8.dp))
             }
             TransferFormat.values().forEach { format ->
+                val checked =
+                    if (onChooseFormats != null) format in selectedFormats else selected == format
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp)
+                        .background(if (checked) Color.Black else Color.Transparent)
+                        .clickable {
+                            if (onChooseFormats != null) {
+                                selectedFormats =
+                                    if (checked) selectedFormats - format else selectedFormats + format
+                            } else selected = format
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    RadioButton(selected = selected == format, onClick = { selected = format })
+                    if (onChooseFormats != null) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { checkedNow ->
+                                selectedFormats =
+                                    if (checkedNow) selectedFormats + format else selectedFormats - format
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = if (checked) Color.White else Color.Black,
+                                checkmarkColor = Color.Black
+                            )
+                        )
+                    } else {
+                        RadioButton(
+                            selected = checked,
+                            onClick = { selected = format },
+                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                                selectedColor = Color.White
+                            )
+                        )
+                    }
                     Text(
-                        when (format) {
+                        text = when (format) {
                             TransferFormat.CSV -> "CSV (.csv)"
                             TransferFormat.EXCEL -> "Excel (.xlsx)"
-                        }
+                        },
+                        color = if (checked) Color.White else AppColors.textPrimary
                     )
                 }
             }
         }
     }
     val confirm: @Composable () -> Unit = {
-        Button(onClick = { onChoose(selected) }) { Text("Continue") }
+        Button(
+            enabled = onChooseFormats == null || selectedFormats.isNotEmpty(),
+            onClick = {
+                if (onChooseFormats != null) onChooseFormats(selectedFormats.toList()) else onChoose(
+                    selected
+                )
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White
+            )
+        ) { Text("Continue", color = Color.White) }
     }
     val dismiss: @Composable () -> Unit = {
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(
+            onClick = onDismiss,
+            colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
+        ) { Text("Cancel", color = Color.Black) }
     }
     if (inPane) {
         PaneDialog(title, onDismiss, body, confirm, dismiss)
@@ -981,30 +991,112 @@ fun ExportFormatDialog(
     }
 }
 
+/**
+ * App-wide operation progress: repo SlidingBar in app primary color.
+ * Determinate [progress] 0f..1f draws a filled track matching the percent;
+ * null runs the SlidingBar indeterminate segment.
+ */
 @Composable
-fun TransferProgressDialog(label: String, processed: Int, total: Int, inPane: Boolean = false) {
-    val body: @Composable () -> Unit = {
-        Column {
-            if (total > 0) {
-                LinearProgressIndicator(
-                    progress = { (processed.toFloat() / total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("$label\n$processed of $total records")
+fun AppProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    label: String = "Loading",
+    size: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified
+) {
+    val barColor = AppColors.primaryText
+    if (progress != null) {
+        val fraction = progress.coerceIn(0f, 1f)
+        BoxWithConstraints(
+            modifier = (if (size == androidx.compose.ui.unit.Dp.Unspecified) {
+                modifier.fillMaxWidth()
             } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text(label)
+                modifier.size(size, 8.dp)
+            })
+                .height(8.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(barColor.copy(alpha = 0.22f))
+                .semantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                }
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .size(maxWidth * fraction, 8.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(barColor)
+                )
+            }
+        }
+    } else {
+        SlidingBar(
+            modifier = modifier,
+            color = barColor,
+            width = if (size == androidx.compose.ui.unit.Dp.Unspecified) 160.dp else size,
+            height = 8.dp,
+            progress = null,
+            config = LoaderConfig(label = label)
+        )
+    }
+}
+
+private fun transferDialogTitle(label: String, explicitTitle: String?): String {
+    explicitTitle?.let { return it }
+    val clean = label.trim().trimEnd('…', '.')
+    return when {
+        clean.startsWith("Deleting", ignoreCase = true) -> clean
+        clean.contains("import", ignoreCase = true) ||
+                clean.equals("Reading file", ignoreCase = true) -> "Importing file"
+
+        clean.contains("export", ignoreCase = true) -> "Exporting file"
+        clean.isBlank() -> "Please wait"
+        else -> clean
+    }
+}
+
+@Composable
+fun TransferProgressDialog(
+    label: String,
+    processed: Int,
+    total: Int,
+    inPane: Boolean = false,
+    title: String? = null
+) {
+    val dialogTitle = transferDialogTitle(label, title)
+    val body: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (total > 0) {
+                val fraction = (processed.toFloat() / total).coerceIn(0f, 1f)
+                AppProgressBar(progress = fraction, label = label)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("$processed of $total records")
+                    Text(
+                        "${(fraction * 100).toInt()}%",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                AppProgressBar(progress = null, label = label)
+                Spacer(Modifier.height(12.dp))
+                Text(label, textAlign = TextAlign.Center)
             }
         }
     }
     if (inPane) {
-        PaneDialog("Please wait…", onDismiss = {}, content = body)
+        PaneDialog(dialogTitle, onDismiss = {}, content = body)
     } else {
         AlertDialog(
-            onDismissRequest = { /* wait for the transfer to finish */ },
-            title = { Text("Please wait…") },
+            onDismissRequest = { },
+            title = { Text(dialogTitle) },
             text = { body() },
             confirmButton = {},
             dismissButton = {}
@@ -1021,47 +1113,51 @@ private data class PendingTableExport(
     val format: TransferFormat
 )
 
-/**
- * One-shot table exporter for single-register screens (vouchers, stock, ...):
- * shows the CSV/Excel choice, then a progress dialog while the file is written.
- * Returns a trigger lambda: (baseName, sheetName, headers, rows, target) -> Unit.
- */
 @Composable
 fun rememberTableExporter(
     context: Context,
     target: ExportTarget = ExportTarget.Exports,
     onDone: () -> Unit = {}
 ): (baseName: String, sheetName: String, headers: List<String>, rows: List<List<String>>) -> Unit {
-    var pending by remember { mutableStateOf<PendingTableExport?>(null) }
+    var pending by remember { mutableStateOf<List<PendingTableExport>?>(null) }
     var awaitingFormat by remember { mutableStateOf<PendingTableExport?>(null) }
     var progress by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
     val currentOnDone by rememberUpdatedState(onDone)
 
     LaunchedEffect(pending) {
-        val job = pending ?: return@LaunchedEffect
-        progress = Triple("Preparing ${job.format.label} export", 0, 0)
-        try {
-            val result = withContext(Dispatchers.IO) {
-                CsvTransferManager.exportTable(
-                    context = context,
-                    baseName = job.baseName,
-                    sheetName = job.sheetName,
-                    headers = job.headers,
-                    rows = job.rows,
-                    format = job.format,
-                    target = job.target
-                ) { processed, total, label ->
-                    if (processed % 50 == 0 || processed == total) progress =
-                        Triple(label, processed, total)
+        val jobs = pending ?: return@LaunchedEffect
+        var allSucceeded = true
+        for (job in jobs) {
+            progress = Triple("Preparing ${job.format.label} export", 0, 0)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    CsvTransferManager.exportTable(
+                        context = context,
+                        baseName = job.baseName,
+                        sheetName = job.sheetName,
+                        headers = job.headers,
+                        rows = job.rows,
+                        format = job.format,
+                        target = job.target
+                    ) { processed, total, label ->
+                        if (processed % 50 == 0 || processed == total) progress =
+                            Triple(label, processed, total)
+                    }
                 }
+            }.onSuccess { result ->
+                Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG)
+                    .show()
+            }.onFailure { error ->
+                allSucceeded = false
+                Toast.makeText(
+                    context,
+                    "${job.format.label} export failed: ${error.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-            progress = null
-            Toast.makeText(context, "Saved to ${result.locationLabel}", Toast.LENGTH_LONG).show()
-            currentOnDone()
-        } catch (e: Exception) {
-            progress = null
-            Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
+        progress = null
+        if (allSucceeded) currentOnDone()
         pending = null
     }
 
@@ -1071,11 +1167,17 @@ fun rememberTableExporter(
             onDismiss = { awaitingFormat = null },
             onChoose = { format ->
                 awaitingFormat = null
-                pending = job.copy(format = format)
+                pending = listOf(job.copy(format = format))
+            },
+            onChooseFormats = { formats ->
+                awaitingFormat = null
+                pending = formats.map { format -> job.copy(format = format) }
             }
         )
     }
-    progress?.let { (label, processed, total) -> TransferProgressDialog(label, processed, total) }
+    progress?.let { (label, processed, total) ->
+        TransferProgressDialog(label, processed, total, title = "Exporting file")
+    }
 
     return remember {
         { baseName: String, sheetName: String, headers: List<String>, rows: List<List<String>> ->
@@ -1093,14 +1195,45 @@ fun ImportSummaryDialog(
     onDismiss: () -> Unit,
     inPane: Boolean = false
 ) {
+    val sourceText = when {
+        summary.typeLabel.contains("Excel", ignoreCase = true) -> "from Excel file"
+        summary.typeLabel.contains("CSV", ignoreCase = true) -> "from CSV file"
+        else -> "from ${summary.typeLabel}"
+    }
+    val title = "Import complete — $sourceText"
     val body: @Composable () -> Unit = {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            Text("Imported: ${summary.importedCount}")
-            if (summary.mergedCount > 0) Text("Merged with existing: ${summary.mergedCount}")
-            if (summary.skippedCount > 0) Text("Skipped (duplicate/invalid): ${summary.skippedCount}")
-            if (summary.detail.isNotBlank()) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text("Imported: ${summary.importedCount}", fontWeight = FontWeight.SemiBold)
+            if (summary.mergedCount > 0) {
+                Text("Merged with existing: ${summary.mergedCount}")
+            }
+            if (summary.skippedCount > 0) {
                 Spacer(Modifier.height(8.dp))
-                Text(summary.detail)
+                Text("Skipped: ${summary.skippedCount}", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Duplicates: ${summary.duplicateCount}",
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+                Text(
+                    "Invalid: ${summary.invalidCount}",
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+            }
+            if (summary.invalidItems.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Invalid rows", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                summary.invalidItems.forEachIndexed { index, item ->
+                    Text("${index + 1}. $item", fontSize = 13.sp)
+                }
+                val remaining = summary.invalidCount - summary.invalidItems.size
+                if (remaining > 0) {
+                    Text("…and $remaining more invalid row(s)", fontSize = 13.sp)
+                }
             }
         }
     }
@@ -1108,11 +1241,11 @@ fun ImportSummaryDialog(
         Button(onClick = onDismiss) { Text("Done") }
     }
     if (inPane) {
-        PaneDialog("Import complete", onDismiss, body, done)
+        PaneDialog(title, onDismiss, body, done)
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Import complete") },
+            title = { Text(title) },
             text = { body() },
             confirmButton = { done() }
         )
@@ -1121,7 +1254,6 @@ fun ImportSummaryDialog(
 
 private const val HOLD_TO_DELETE_MS = 4000
 
-/** Hoisted state so the delete card and its popup can render in different layout slots. */
 @Stable
 class DeleteAllDataState {
     var armed by mutableStateOf(false)
@@ -1135,14 +1267,6 @@ class DeleteAllDataState {
 @Composable
 fun rememberDeleteAllDataState(): DeleteAllDataState = remember { DeleteAllDataState() }
 
-/**
- * Red "delete all business data" card for Data Management. First tap opens the
- * warning; after that the button must be held for 4 seconds, with the red fill
- * and countdown showing the remaining time. Nothing is deleted on a short tap.
- *
- * The card does not render its popups: call [DeleteAllDataDialogs] where they
- * belong (a window dialog on phones, the right pane on tablet).
- */
 @Composable
 fun DeleteAllDataCard(
     state: DeleteAllDataState,
@@ -1228,7 +1352,6 @@ fun DeleteAllDataCard(
     }
 }
 
-/** Warning / nothing-to-delete popups for [DeleteAllDataCard]. */
 @Composable
 fun DeleteAllDataDialogs(
     state: DeleteAllDataState,
@@ -1250,8 +1373,8 @@ fun DeleteAllDataDialogs(
                         onBackup()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF16181D),
-                        contentColor = Color.White
+                        containerColor = OverlayTokens.backupButtonBg,
+                        contentColor = OverlayTokens.backupButtonContent
                     )
                 ) { Text("Backup my data first") }
             }
@@ -1344,7 +1467,6 @@ private fun DeletedSuccessBanner(visible: Boolean) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(16.dp))
-            // Layer 3: the tick draws itself in on success (200ms, once).
             AnimatedSuccessCheck(
                 visible = visible,
                 modifier = Modifier.size(20.dp),
@@ -1380,12 +1502,10 @@ private fun HoldToDeleteButton(
         }
     }
 
-    // A failed delete leaves the button armed; clear the fill so it can be held again.
     LaunchedEffect(armed, deleting) {
         if (!armed || deleting) progress.snapTo(0f)
     }
 
-    // No interaction for 4s: go back to the plain "Delete app data" state.
     LaunchedEffect(armed, deleting, isHolding) {
         if (armed && !deleting && !isHolding) {
             delay(4000)
@@ -1394,12 +1514,14 @@ private fun HoldToDeleteButton(
     }
 
     val fillErrorColor = AppColors.error
+    val isDark = LocalAppTheme.current.isDark
+    val armedIdleBg = if (isDark) Ink.armedIdleDark else AppColors.errorBg
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (armed && !deleting) AppColors.errorBg else AppColors.error)
+            .background(if (armed && !deleting) armedIdleBg else AppColors.error)
             .drawBehind {
                 val p = progress.value
                 if (armed && !deleting && p > 0f) {
@@ -1455,7 +1577,7 @@ private fun HoldToDeleteButton(
                 else -> "Press and hold for 4 seconds to delete data"
             },
             color = if (armed && !deleting) {
-                if (isHolding) Color.White else AppColors.error
+                if (progress.value >= 0.5f || isDark) Color.White else AppColors.error
             } else Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
@@ -1465,10 +1587,6 @@ private fun HoldToDeleteButton(
     }
 }
 
-/**
- * In-pane AlertDialog replacement for tablet two-pane layouts: the scrim and
- * card stay inside the detail pane instead of covering the whole window.
- */
 @Composable
 fun PaneDialog(
     title: String,

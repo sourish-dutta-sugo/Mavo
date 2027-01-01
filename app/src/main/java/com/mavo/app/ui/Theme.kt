@@ -44,18 +44,15 @@ import com.composables.icons.lucide.Building2
 import com.composables.icons.lucide.Calculator
 import com.composables.icons.lucide.Calendar
 import com.composables.icons.lucide.CalendarDays
-import com.composables.icons.lucide.ChartColumn
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.CircleAlert
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.ClipboardList
 import com.composables.icons.lucide.Clock
 import com.composables.icons.lucide.CreditCard
 import com.composables.icons.lucide.Database
 import com.composables.icons.lucide.Download
-import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Github
@@ -64,7 +61,6 @@ import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Image
-import com.composables.icons.lucide.ImagePlus
 import com.composables.icons.lucide.IndianRupee
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Landmark
@@ -85,7 +81,6 @@ import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Printer
 import com.composables.icons.lucide.Receipt
 import com.composables.icons.lucide.ReceiptText
-import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.ScrollText
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Send
@@ -128,11 +123,6 @@ data class AppTheme(
     val isDark: Boolean = false
 ) {
     companion object {
-        // Cross-Platform 60:30:10 Single Canonical Theme (Electric Lime)
-        // 60% Soft Off-White canvas (#F9F9F6), elev-1 card (#F8F9FA), elev-2 (#F1F3F5)
-        // 30% Structural Deep Blacks (#1A1D20 headings, #2B3035 body, #121212 icons)
-        // 10% Electric Lime: primary = lime-500 flow CTA (#8CE025);
-        //     hero creation FABs use lime-400 (#A8F542) via Lime.lime400.
         val MAVO = AppTheme(
             name = "MAVO",
             backgroundPrimary = Color(0xFFF9F9F6),
@@ -147,13 +137,8 @@ data class AppTheme(
             statusBarDarkIcons = true
         )
 
-        // Dark-mode twin (same MAJOR scheme, inverted neutrals per dark spec).
-        // Selected only via the Appearance toggle, never via legacy theme names.
         val DARK = AppTheme(
             name = "MAVO",
-            // One shade step lighter than pure-black obsidian (canvas reads
-            // as deep charcoal, not a black hole); whites dimmed one step
-            // so text sits with the background instead of shouting.
             backgroundPrimary = Color(0xFF16181D),
             backgroundSecondary = Color(0xFF1F2228),
             backgroundTertiary = Color(0xFF272B33),
@@ -193,9 +178,6 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     fun setDarkMode(dark: Boolean) {
         viewModelScope.launch {
             prefs.edit().putBoolean("dark_mode", dark).apply()
-            // ThemeRuntime (read by design tokens) is deliberately NOT flipped
-            // here: MainActivity flips it as the circular reveal from the
-            // toggle runs under the content.
             _currentTheme.value = AppTheme.forMode(dark)
         }
     }
@@ -247,23 +229,23 @@ fun MavoTheme(
         )
     } else {
         lightColorScheme(
-            primary = appTheme.accentPrimary,              // Lime-500 flow CTA
-            onPrimary = Color(0xFF121212),                 // Jet on Lime — never white
-            primaryContainer = appTheme.accentLight,       // Lime-100
-            onPrimaryContainer = Color(0xFF2C5204),        // Lime-900
-            secondary = Color(0xFF0B0E11),                 // Dark Accent utility actions
+            primary = appTheme.accentPrimary,
+            onPrimary = Color(0xFF121212),
+            primaryContainer = appTheme.accentLight,
+            onPrimaryContainer = Color(0xFF2C5204),
+            secondary = Color(0xFF0B0E11),
             onSecondary = Color(0xFFF9F9F6),
-            secondaryContainer = Color(0xFFF1F3F5),        // Elev-2 tonal fills / selected chips base
+            secondaryContainer = Color(0xFFF1F3F5),
             onSecondaryContainer = Color(0xFF121212),
-            tertiary = Color(0xFF5C9E10),                  // Lime-700 links & icons on light
+            tertiary = Color(0xFF5C9E10),
             onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFEBF3E3),         // Neutral Tint 100
+            tertiaryContainer = Color(0xFFEBF3E3),
             onTertiaryContainer = Color(0xFF2C5204),
-            background = appTheme.backgroundPrimary,       // 60% Soft Off-White
-            onBackground = appTheme.textPrimary,           // Charcoal headings
-            surface = appTheme.backgroundSecondary,        // Elev-1 cards
+            background = appTheme.backgroundPrimary,
+            onBackground = appTheme.textPrimary,
+            surface = appTheme.backgroundSecondary,
             onSurface = appTheme.textPrimary,
-            surfaceVariant = appTheme.backgroundTertiary,  // Elev-2 nested panels
+            surfaceVariant = appTheme.backgroundTertiary,
             onSurfaceVariant = appTheme.textSecondary,
             surfaceContainerLowest = Color(0xFFFFFFFF),
             surfaceContainerLow = Color(0xFFF9F9F6),
@@ -272,9 +254,9 @@ fun MavoTheme(
             surfaceContainerHighest = Color(0xFFE9ECEF),
             surfaceBright = Color(0xFFFFFFFF),
             surfaceDim = Color(0xFFF9F9F6),
-            surfaceTint = appTheme.backgroundSecondary,    // kill lime tonal tint on elevation
-            outline = Color(0xFFCED4DA),                   // Border Subtle
-            outlineVariant = Color(0xFFDEE2E6),            // Border Light
+            surfaceTint = appTheme.backgroundSecondary,
+            outline = Color(0xFFCED4DA),
+            outlineVariant = Color(0xFFDEE2E6),
             error = Warning.red,
             onError = Warning.onRed,
             errorContainer = Warning.red,
@@ -286,8 +268,6 @@ fun MavoTheme(
         )
     }
 
-    // One UI shape scale for components that take the Material shape (cards,
-    // dialogs, menus) instead of ShapeTokens directly.
     val shapes = Shapes(
         extraSmall = RoundedCornerShape(ShapeTokens.xs),
         small = RoundedCornerShape(ShapeTokens.small),
@@ -298,9 +278,6 @@ fun MavoTheme(
 
     CompositionLocalProvider(
         LocalAppTheme provides appTheme,
-        // Every Material 3 component (icon buttons, chips, tabs, switches)
-        // gets a touch target of at least 48dp — larger than the 44dp
-        // platform minimum, and independent of the glyph size inside it.
         LocalMinimumInteractiveComponentSize provides DimensionTokens.minTouchTarget
     ) {
         MaterialTheme(
@@ -337,19 +314,6 @@ object MavoTextFieldDefaults {
 @Composable
 fun mavoInputColors(): TextFieldColors = MavoTextFieldDefaults.colors()
 
-/**
- * Spacing and gap design tokens for consistent component layouts.
- * Change values here to update spacing, gaps, and margins globally.
- *
- * 8pt spacing theory (single scale for the whole app):
- * - Every margin, padding and gap is a multiple of 8: 8 / 16 / 24 / 32 / 48.
- * - 8dp inside a group (related elements), 24dp between groups.
- * - ONE outer screen margin (16dp) so every surface lines up on the same edge.
- * - Cards get equal padding on every side (16dp).
- * - Primary actions sit low / large for thumbs; touch targets >= 48dp
- *   (see DimensionTokens.minTouchTarget — the target, not the icon glyph).
- * Only exception: [hairline] 1dp, used for borders, never for spacing.
- */
 object LayoutTokens {
     val hairline: Dp = 1.dp
     val micro: Dp = 8.dp
@@ -375,14 +339,6 @@ object LayoutTokens {
     val dialogPadding: Dp = 16.dp
 }
 
-/**
- * Corner radii and shape design tokens. Radii sit on the same 8pt grid
- * as spacing (8 / 16 / 24 / 32, plus fully-rounded pills).
- * Concentric rule: inner radius = outer radius − padding, so nested
- * corners stay parallel — card 24 with 16 padding → inner 8 ([xs]);
- * dialog/sheet 32 with 16 padding → inner 16 ([inputRadius]).
- * Pressable controls (buttons, chips, nav indicators) are pills.
- */
 object ShapeTokens {
     val none: Dp = 0.dp
     val xs: Dp = 8.dp
@@ -394,13 +350,13 @@ object ShapeTokens {
     val xxl: Dp = 32.dp
     val pill: Dp = 999.dp
 
-    val cardRadius: Dp = large
+    val cardRadius: Dp = medium
     val buttonRadius: Dp = pill
     val inputRadius: Dp = 16.dp
     val chipRadius: Dp = pill
     val badgeRadius: Dp = pill
-    val dialogRadius: Dp = xxl
-    val sheetRadius: Dp = xxl
+    val dialogRadius: Dp = large
+    val sheetRadius: Dp = large
     val barRadius: Dp = xxl
 
     val card: Shape = RoundedCornerShape(cardRadius)
@@ -413,9 +369,6 @@ object ShapeTokens {
     val pillShape: Shape = RoundedCornerShape(pill)
 }
 
-/**
- * Icon size tokens across the app.
- */
 object IconTokens {
     val micro: Dp = 12.dp
     val small: Dp = 16.dp
@@ -427,13 +380,6 @@ object IconTokens {
     val hero: Dp = 64.dp
 }
 
-/**
- * Dimension tokens for heights, widths, borders, touch targets.
- * Primary controls are 56dp (One UI / Material large-button height).
- * Every interactive element has a touch target of at least 48dp —
- * the target is the full tappable area (and takes the component's own
- * shape), never just the icon glyph inside it.
- */
 object DimensionTokens {
     val borderThin: Dp = 1.dp
     val borderThick: Dp = 2.dp
@@ -451,11 +397,6 @@ object DimensionTokens {
     val fabSize: Dp = 56.dp
 }
 
-/**
- * Elevation tokens. Samsung polish is near-flat: cards lift 1dp with a
- * soft deep-shadow tint, sheets/dialogs lift further. Never stack a
- * heavy shadow on a bordered card.
- */
 object ElevationTokens {
     val none: Dp = 0.dp
     val card: Dp = 1.dp
@@ -464,13 +405,6 @@ object ElevationTokens {
     val spotShadowAlpha: Float = 0.10f
 }
 
-/**
- * Font size and line height design tokens for text hierarchy.
- * Type scale grows by a fixed ratio of 1.25 per step:
- * 10 → 13 → 16 → 20 → 25 → 31 → 39 sp (rounded).
- * Line height is ~1.5× the font size at every step.
- * Body text colours elsewhere in this file meet WCAG AA 4.5:1.
- */
 object TextSizeTokens {
     val micro: TextUnit = 10.sp
     val caption: TextUnit = 13.sp
@@ -503,18 +437,9 @@ object TextSizeTokens {
     val displayLargeLineHeight: TextUnit = 59.sp
 }
 
-// ---------------------------------------------------------------------------
-// Cross-Platform Color System (60-30-10), spec: color_design_system_specification.md
-// 60% Dominant: Soft Off-White #F9F9F6 canvas, elevating light neutrals
-// 30% Structural: Jet/Charcoal/Slate blacks for text, icons, dark buttons
-// 10% Accent: Electric Lime / Acid Green #A8F542 — one focal action per screen
-// Lime always pairs with Jet Black text (#121212), never white.
-// ---------------------------------------------------------------------------
 
 private fun isDarkMode(): Boolean = ThemeRuntime.currentTheme.value.isDark
 
-/** Electric Lime accent ramp. 400 = hero CTA, 500 = flow CTA, 600 = pressed/focus.
- * 50/100/700 have dark-mode variants per the dark spec (deep tints, luminous text). */
 object Lime {
     val lime50 get() = if (isDarkMode()) Color(0xFF19240D) else Color(0xFFF6FFE6)
     val lime100 get() = if (isDarkMode()) Color(0xFF263B11) else Color(0xFFE7FFB8)
@@ -528,7 +453,6 @@ object Lime {
     val lime900 = Color(0xFF2C5204)
 }
 
-/** Structural deep-black ramp for typography, icons, and utility (dark) actions. */
 object Ink {
     val jet = Color(0xFF121212)
     val charcoal = Color(0xFF1A1D20)
@@ -536,31 +460,15 @@ object Ink {
     val neutralDark = Color(0xFF495057)
     val muted = Color(0xFF5C636A)
     val darkAccent = Color(0xFF0B0E11)
+    val armedIdleDark = Color(0xFF101214)
     val borderDark = Color(0xFF212529)
 }
 
-// ponytail: legacy token names kept so existing call sites compile unchanged;
-// values now point at the Lime system above. New code should use Lime/Ink/Surface.
 object BrandColors {
-    val peachPaper get() = Surface.paperBackground
-    val peachSurface get() = Surface.card
-    val peachDarker get() = Surface.sectionHeaderBg
     val aubergineInk = Color(0xFF121212)
     val mangoPunch get() = Lime.lime400
 }
 
-/**
- * The only non-neutral hues allowed in the app: one solid colour per warning
- * level. No light/dark variants, no tints, no extra shades — the same solid
- * value is used everywhere, in both themes.
- *
- * - [red]    proper red     (error / danger / negative)
- * - [yellow] darker yellow  (warning / pending / attention)
- * - [green]  proper green   (success / positive / paid)
- *
- * Each fill pairs with a fixed readable foreground ([onRed] / [onYellow] /
- * [onGreen]); the warning colours are never used as a background without it.
- */
 object Warning {
     val red = Color(0xFFD32F2F)
     val yellow = Color(0xFFB8860B)
@@ -571,9 +479,6 @@ object Warning {
     val onGreen = Color(0xFFFFFFFF)
 }
 
-// Accounting status colors: one solid warning colour each, always paired with
-// a neutral (white/black shade) background so text and icons stay readable in
-// both themes. No tinted backgrounds and no per-mode shade variants.
 object Semantic {
     val success get() = Warning.green
     val successBg get() = Surface.sectionHeaderBg
@@ -599,11 +504,16 @@ object Semantic {
     val chartNeutral get() = TextColors.secondary
 }
 
+object OverlayTokens {
+    val darkScrimTop = Color(0xFF0A0A0E)
+    val darkScrimMid = Color(0xFF14141A)
+    val backupButtonBg = Color(0xFF16181D)
+    val backupButtonContent = Color(0xFFFFFFFF)
+    val ticketMutedLight = Color(0xFF666666)
+    val onAccentDark = Color(0xFF121212)
+}
+
 object Surface {
-    // 60% Dominant — elevation ladder, theme-aware.
-    // Light: Soft Off-White canvas -> white card -> Elev-2 wells -> Elev-3 inputs.
-    // Dark (spec): Deep Obsidian canvas -> Elev-1 card -> Elev-2 nested -> Elev-3 inputs,
-    // lightness increases with elevation instead of drop shadows.
     val background get() = if (isDarkMode()) Color(0xFF16181D) else Color(0xFFF9F9F6)
     val paperBackground get() = background
     val card get() = if (isDarkMode()) Color(0xFF1F2228) else Color(0xFFFFFFFF)
@@ -611,11 +521,9 @@ object Surface {
     val input get() = if (isDarkMode()) Color(0xFF2E343E) else Color(0xFFF1F3F5)
     val inputDisabled get() = if (isDarkMode()) Color(0xFF2E343E) else Color(0xFFE9ECEF)
 
-    // Inactive tint on the charcoal navigation bar/rail (both themes)
     val navInactive get() = if (isDarkMode()) Color(0xFFB9C0C8) else Color(0xFFE9ECEF)
     val inputBorder get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
 
-    // Light: lime-600 (lime-200 is <1.5:1 there). Dark: spec lime-200 focus border.
     val inputBorderFocus get() = if (isDarkMode()) Color(0xFFD3FF85) else Color(0xFF74C119)
     val divider get() = if (isDarkMode()) Color(0xFF2E343D) else Color(0xFFDEE2E6)
     val border get() = if (isDarkMode()) Color(0xFF3B424D) else Color(0xFFCED4DA)
@@ -628,7 +536,6 @@ object Surface {
     val tableRowEven get() = if (isDarkMode()) Color(0xFF1F2228) else Color(0xFFFFFFFF)
     val tableRowOdd get() = if (isDarkMode()) Color(0xFF272B33) else Color(0xFFF1F3F5)
 
-    // Lime-tinted surfaces for active/selected states (use sparingly, 10% rule)
     val tinted get() = if (isDarkMode()) Color(0xFF161D13) else Color(0xFFF4F8F0)
     val tintedStrong get() = if (isDarkMode()) Color(0xFF1E2918) else Color(0xFFEBF3E3)
 
@@ -636,7 +543,6 @@ object Surface {
 }
 
 object TextColors {
-    // 30% Structural hierarchy, theme-aware getters.
     val primary get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFF1A1D20)
     val secondary get() = if (isDarkMode()) Color(0xFF868E99) else Color(0xFF495057)
     val tertiary get() = if (isDarkMode()) Color(0xFF9AA2AC) else Color(0xFF5C636A)
@@ -646,17 +552,10 @@ object TextColors {
     val label get() = if (isDarkMode()) Color(0xFFB9C0C8) else Color(0xFF2B3035)
 }
 
-/**
- * Theme-aware action colours. Utility buttons invert per mode (dark pill with
- * white text in light, light-accent pill with obsidian text in dark — spec
- * §3.3.1); delete buttons use the solid warning red with white content;
- * progress uses Jet in light and Crisp White in dark.
- */
 object ThemeColors {
     val utilityBg get() = if (isDarkMode()) Color(0xFFD8DBDF) else Ink.darkAccent
     val utilityContent get() = if (isDarkMode()) Color(0xFF0E1012) else Color(0xFFFFFFFF)
 
-    // Solid warning red ground with white content: the one red, no shades.
     val deleteBg get() = Warning.red
     val deleteContent get() = Warning.onRed
     val progressActive get() = if (isDarkMode()) Color(0xFFE3E6EA) else Ink.jet
@@ -664,9 +563,6 @@ object ThemeColors {
     val chipSelectedContent get() = if (isDarkMode()) Color(0xFFD8DBDF) else Color(0xFFFFFFFF)
 }
 
-// Neutral chip ground + one solid warning colour for the label. The colour is
-// never duplicated into a background tint, so a badge text token also reads
-// correctly when used on its own over a neutral surface.
 object Badge {
     private val chipBg get() = Surface.sectionHeaderBg
 
@@ -696,11 +592,8 @@ object AppColors {
     val cardBg get() = theme.backgroundSecondary
     val inputBg get() = Surface.input
     val sectionHeaderBg get() = theme.backgroundTertiary
-    val tableHeaderBg get() = theme.backgroundTertiary
     val tableRowEven get() = theme.backgroundSecondary
     val tableRowOdd get() = theme.backgroundPrimary
-    val bottomBarBg get() = theme.backgroundSecondary
-    val topBarBg get() = theme.backgroundPrimary
     val divider get() = Surface.divider
     val shimmerBg get() = Surface.shimmer
 
@@ -709,28 +602,19 @@ object AppColors {
     val textTertiary get() = theme.textTertiary
     val textHint get() = theme.textTertiary
 
-    // Jet Black on Lime (12.5:1). Never white text on Lime!
     val textOnPrimary get() = if (theme.isDark) Color(0xFF0E1012) else Color(0xFF121212)
-    val textOnDark get() = if (theme.isDark) Color(0xFFE3E6EA) else Color(0xFFF9F9F6)
-    val textDisabled get() = if (theme.isDark) Color(0xFF5D646E) else Color(0xFFADB5BD)
 
-    // KPI amount colours: the same solid warning colours in both themes.
     val kpiPositive get() = success
     val kpiNegative get() = error
     val kpiWarning get() = warning
     val kpiCash get() = TextColors.primary
     val kpiBank get() = TextColors.secondary
 
-    // Filled-container accent (buttons, FABs, tracks): Lime-500 flow CTA.
-    // For text/icons/links on light surfaces use primaryText (Lime-700) —
-    // Lime-400/500 as text on the off-white canvas fall below 2:1 contrast.
     val primary get() = theme.accentPrimary
-    val primaryDark get() = Color(0xFF44770B)
     val primaryLight get() = theme.accentLight
     val primaryText get() = if (theme.isDark) Color(0xFFB5F75E) else Color(0xFF44770B)
 
     val border get() = Surface.borderLight
-    val borderFocus get() = Surface.inputBorderFocus
     val borderLight get() = Surface.borderLight
 
     val debit = Semantic.debit
@@ -741,16 +625,8 @@ object AppColors {
     val gold get() = Lime.lime400
     val goldLight get() = Lime.lime100
 
-    val badgeSaleBg = Badge.saleBg
-    val badgeSaleText = Badge.saleText
-    val badgePurchaseBg = Badge.purchaseBg
-    val badgePurchaseText = Badge.purchaseText
-    val badgeReceiptBg = Badge.receiptBg
-    val badgeReceiptText = Badge.receiptText
     val badgePaymentBg = Badge.paymentBg
     val badgePaymentText = Badge.paymentText
-    val badgeReturnBg = Badge.returnBg
-    val badgeReturnText = Badge.returnText
     val badgeOverdueBg = Badge.overdueBg
     val badgeOverdueText = Badge.overdueText
     val badgePartialBg = Badge.partialBg
@@ -799,8 +675,6 @@ object AppIcons {
     val Tag: ImageVector get() = Lucide.Tag
     val Items: ImageVector get() = Lucide.Package
     val CheckCircle: ImageVector get() = Lucide.CircleCheck
-    val Error: ImageVector get() = Lucide.CircleAlert
-    val AddPhoto: ImageVector get() = Lucide.ImagePlus
     val Image: ImageVector get() = Lucide.Image
     val FilePdf: ImageVector get() = Lucide.FileText
     val Warning: ImageVector get() = Lucide.TriangleAlert
@@ -808,7 +682,6 @@ object AppIcons {
     val ClipboardText: ImageVector get() = Lucide.ClipboardList
     val Share: ImageVector get() = Lucide.Share2
     val Print: ImageVector get() = Lucide.Printer
-    val MoreHoriz: ImageVector get() = Lucide.EllipsisVertical
     val RequestQuote: ImageVector get() = Lucide.FileText
     val ArrowsLeftRight: ImageVector get() = Lucide.ArrowLeftRight
     val Truck: ImageVector get() = Lucide.Truck
@@ -837,7 +710,6 @@ object AppIcons {
     val Hash: ImageVector get() = Lucide.Hash
     val Map: ImageVector get() = Lucide.Map
     val ArrowRight: ImageVector get() = Lucide.ArrowRight
-    val Refresh: ImageVector get() = Lucide.RefreshCw
     val Send: ImageVector get() = Lucide.Send
     val ChevronRight: ImageVector get() = Lucide.ChevronRight
     val History: ImageVector get() = Lucide.History
@@ -845,15 +717,12 @@ object AppIcons {
     val Database: ImageVector get() = Lucide.Database
     val Info: ImageVector get() = Lucide.Info
     val ChartLine: ImageVector get() = Lucide.TrendingUp
-    val ChartBar: ImageVector get() = Lucide.ChartColumn
     val Bank: ImageVector get() = Lucide.Landmark
     val Percent: ImageVector get() = Lucide.Percent
     val Sale: ImageVector get() = Lucide.BadgePercent
     val Purchase: ImageVector get() = Lucide.ShoppingBag
     val Filter: ImageVector get() = Lucide.Filter
     val Sort: ImageVector get() = Lucide.ArrowUpDown
-    val ArrowDownward: ImageVector get() = Lucide.ArrowDown
-    val ArrowUpward: ImageVector get() = Lucide.ArrowUp
     val Shield: ImageVector get() = Lucide.Shield
     val ScrollText: ImageVector get() = Lucide.ScrollText
     val Github: ImageVector get() = Lucide.Github
@@ -861,11 +730,6 @@ object AppIcons {
     val Heart: ImageVector get() = Lucide.Heart
 }
 
-// SamsungOne-like pairing, bundled as static TTFs in res/font so type renders
-// identically offline and on first frame (downloadable Google Fonts silently
-// fell back to the device system font on some devices):
-// Manrope (geometric, open apertures) carries display and headings;
-// Inter carries body, labels, inputs and figures with tabular numerals.
 val ManropeFontFamily = FontFamily(
     Font(R.font.manrope_regular, FontWeight.Normal),
     Font(R.font.manrope_medium, FontWeight.Medium),
@@ -1008,3 +872,4 @@ fun darkDropdownItemColors(): MenuItemColors = MenuDefaults.itemColors(
     trailingIconColor = AppColors.textPrimary,
     disabledTextColor = AppColors.textTertiary
 )
+

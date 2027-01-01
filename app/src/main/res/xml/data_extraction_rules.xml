@@ -1,25 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-   Hardened data extraction rules for Mavo to prevent database and credential leakage.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
--->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude database containing PII, financial history, and credentials from cloud backups -->
-        <exclude domain="database" path="Mavo.db"/>
-        <exclude domain="database" path="Mavo.db-shm"/>
-        <exclude domain="database" path="Mavo.db-wal"/>
-        <exclude domain="database" path="ZeroBook.db"/>
-        <exclude domain="database" path="ZeroBook.db-shm"/>
-        <exclude domain="database" path="ZeroBook.db-wal"/>
+        <exclude
+            domain="database"
+            path="." />
+        <exclude
+            domain="sharedpref"
+            path="." />
+        <exclude
+            domain="file"
+            path="datastore/" />
+        <exclude
+            domain="file"
+            path="crash_logs/" />
+        <exclude
+            domain="file"
+            path="vault/" />
+        <exclude
+            domain="file"
+            path="drafts/" />
     </cloud-backup>
     <device-transfer>
-        <!-- Exclude database containing PII, financial history, and credentials from device-to-device transfer -->
-        <exclude domain="database" path="Mavo.db"/>
-        <exclude domain="database" path="Mavo.db-shm"/>
-        <exclude domain="database" path="Mavo.db-wal"/>
-        <exclude domain="database" path="ZeroBook.db"/>
-        <exclude domain="database" path="ZeroBook.db-shm"/>
-        <exclude domain="database" path="ZeroBook.db-wal"/>
+        <exclude
+            domain="database"
+            path="." />
+        <exclude
+            domain="sharedpref"
+            path="." />
+        <exclude
+            domain="file"
+            path="datastore/" />
+        <exclude
+            domain="file"
+            path="crash_logs/" />
+        <exclude
+            domain="file"
+            path="vault/" />
+        <exclude
+            domain="file"
+            path="drafts/" />
     </device-transfer>
 </data-extraction-rules>

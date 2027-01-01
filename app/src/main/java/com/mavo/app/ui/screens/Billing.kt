@@ -25,6 +25,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -45,7 +46,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,12 +59,15 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mavo.app.data.Product
 import com.mavo.app.data.Utils
 import com.mavo.app.data.Voucher
 import com.mavo.app.data.VoucherItem
+import com.mavo.app.data.isServicesBusiness
 import com.mavo.app.ui.AppIcons
 import com.mavo.app.ui.AppViewModel
+import com.mavo.app.ui.ElevationTokens
 import com.mavo.app.ui.LayoutTokens
 import com.mavo.app.ui.LocalAppTheme
 import com.mavo.app.ui.LocalAppWindowSizeClass
@@ -90,11 +93,12 @@ fun BillingScreen(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
-    val productsReadState by viewModel.productsUiState.collectAsState()
-    val partiesReadState by viewModel.partiesUiState.collectAsState()
+    val productsReadState by viewModel.productsUiState.collectAsStateWithLifecycle()
+    val partiesReadState by viewModel.partiesUiState.collectAsStateWithLifecycle()
     val products = productsReadState.valueOrEmpty()
     val parties = partiesReadState.valueOrEmpty()
-    val profile by viewModel.profile.collectAsState()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val isServices = profile.isServicesBusiness()
     val cart = remember { mutableStateListOf<VoucherItem>() }
     var selectedUnitFilter by remember { mutableStateOf("ALL") }
     var walkInCustomer by remember { mutableStateOf(true) }
@@ -103,7 +107,6 @@ fun BillingScreen(
     var search by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    // Use the app-provided (real) window size class.
     val widthSizeClass = LocalAppWindowSizeClass.current
 
     val filteredProducts = remember(products, selectedUnitFilter, search) {
@@ -211,11 +214,10 @@ fun BillingScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Customer Type & Party Selection Section
             ElevatedCard(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.elevatedCardColors(containerColor = theme.backgroundSecondary),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = ElevationTokens.card),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -309,12 +311,10 @@ fun BillingScreen(
                 }
             }
 
-            // Products Grid vs Cart Summary
             ResponsivePaneLayout(
                 widthSizeClass = widthSizeClass,
                 modifier = Modifier.weight(1f),
                 productContent = {
-                    // Product Selection Column
                     val productPickerScroll = rememberScrollState()
                     Column(
                         modifier = Modifier
@@ -361,13 +361,14 @@ fun BillingScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Unit Filter Chips
-                        Row(
+                        if (!isServices) Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             listOf("ALL" to "All")
-                                .plus(products.map { it.unit }.distinct().take(3).map { it to it })
+                                .plus(
+                                    products.map { it.unit }.filter { it.isNotBlank() }.distinct()
+                                        .take(3).map { it to it })
                                 .forEach { (value, label) ->
                                     val isSelected = selectedUnitFilter == value
                                     FilterChip(
@@ -390,13 +391,14 @@ fun BillingScreen(
                             Spacer(modifier = Modifier.height(32.dp))
                         } else if (filteredProducts.isEmpty()) {
                             Text(
-                                if (products.isEmpty()) "No products available." else "No matching products.",
+                                if (products.isEmpty()) {
+                                    if (isServices) "No services available." else "No products available."
+                                } else if (isServices) "No matching services." else "No matching products.",
                                 color = theme.textTertiary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(vertical = 16.dp)
                             )
                         } else {
-                            // Products list
                             filteredProducts.forEach { product ->
                                 ElevatedCard(
                                     shape = RoundedCornerShape(16.dp),
@@ -433,7 +435,7 @@ fun BillingScreen(
                                                 fontSize = 13.sp,
                                                 color = theme.textPrimary
                                             )
-                                            Text(
+                                            if (!isServices) Text(
                                                 "Stock: ${product.currentStock} ${product.unit}",
                                                 fontSize = 10.sp,
                                                 color = theme.textTertiary
@@ -470,7 +472,6 @@ fun BillingScreen(
                 },
                 cartContent = {
 
-                    // Cart & Payment Column
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -516,7 +517,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Cart Items List
                         val cartListState = rememberLazyListState()
                         LazyColumn(
                             state = cartListState,
@@ -618,7 +618,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Payment Mode Selector
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -664,13 +663,12 @@ fun BillingScreen(
                             }
                         }
 
-                        // Total Amount Display
                         ElevatedCard(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.elevatedCardColors(
                                 containerColor = theme.accentLight
                             ),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = ElevationTokens.card),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -703,7 +701,6 @@ fun BillingScreen(
                             }
                         }
 
-                        // Final Submit Button
                         Button(
                             enabled = !isSaving,
                             onClick = {
@@ -792,13 +789,20 @@ fun BillingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    AppIcons.PointOfSale,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                if (isSaving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        AppIcons.PointOfSale,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Text(
-                                    "GENERATE BILL",
+                                    if (isSaving) "Saving..." else "GENERATE BILL",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
                                     letterSpacing = 0.5.sp

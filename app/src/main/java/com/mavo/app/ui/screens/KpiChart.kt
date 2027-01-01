@@ -58,7 +58,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** One real bucket on the analytics chart: its date/time label, tooltip text and money value. */
 data class AnalyticsPoint(
     val label: String,
     val tooltip: String,
@@ -66,25 +65,18 @@ data class AnalyticsPoint(
     val value: Double
 )
 
-/**
- * Real dated buckets for a KPI title + period filter (one shared series for the
- * phone and tablet analytics popups):
- * - Today: every hour of today (labelled by hour)
- * - This Week: the last 7 days, one point per day
- * - This Month: every day of the current month up to today
- * - This Quarter: 7-day buckets from the quarter start up to today
- * - This Year: every month of the current year up to now
- *
- * Values use the same per-title sums as before, so Profit (and Cash/Bank) can be
- * negative; [AnalyticsChart] plots those below the zero line.
- */
 fun computeAnalyticsPoints(
     title: String,
     filter: AnalyticsFilter,
     vouchers: List<Voucher>,
     products: List<Product>,
     ledgerEntries: List<LedgerEntry>,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    cashOpening: Double = 0.0,
+    bankOpening: Double = 0.0,
+    partyOpenings: Map<String, Double> = emptyMap(),
+    partyHeadToId: Map<String, String> = emptyMap(),
+    voucherItems: List<com.mavo.app.data.VoucherItem> = emptyList()
 ): List<AnalyticsPoint> {
     val locale = Locale.ENGLISH
     fun calendarAt(block: Calendar.() -> Unit): Calendar =
@@ -165,8 +157,6 @@ fun computeAnalyticsPoints(
         return cal.timeInMillis
     }
 
-    // One pass: assign each record to its bucket once instead of
-    // rescanning every list for every bucket.
     fun bucketIndexOf(date: Long): Int? {
         val found = starts.binarySearch(date)
         val index = if (found >= 0) found else -found - 2
@@ -180,28 +170,42 @@ fun computeAnalyticsPoints(
     val salesTaxable = DoubleArray(bucketCount)
     val purchaseTaxable = DoubleArray(bucketCount)
     val purchaseReturnTaxable = DoubleArray(bucketCount)
-    val receivableOutstanding = DoubleArray(bucketCount)
-    val payableOutstanding = DoubleArray(bucketCount)
     val cashFlow = DoubleArray(bucketCount)
     val bankFlow = DoubleArray(bucketCount)
     val gstSigned = DoubleArray(bucketCount)
+    var purchaseTaxablePre = 0.0
+    var purchaseReturnTaxablePre = 0.0
     vouchers.forEach { voucher ->
         if (voucher.status != "POSTED") return@forEach
+        if (voucher.date < starts.first()) {
+            when (voucher.type) {
+                "PURCHASE" -> purchaseTaxablePre += voucher.taxableAmount
+                "PURCHASE_RETURN" -> purchaseReturnTaxablePre += voucher.taxableAmount
+            }
+            return@forEach
+        }
         val index = bucketIndexOf(voucher.date) ?: return@forEach
         when (voucher.type) {
             "SALE" -> {
                 salesNet[index] += voucher.netAmount
                 salesTaxable[index] += voucher.taxableAmount
-                receivableOutstanding[index] += voucher.outstandingAmount
+            }
+
+            "SALE_RETURN" -> {
+                salesNet[index] -= voucher.netAmount
+                salesTaxable[index] -= voucher.taxableAmount
             }
 
             "PURCHASE" -> {
                 purchaseNet[index] += voucher.netAmount
                 purchaseTaxable[index] += voucher.taxableAmount
-                payableOutstanding[index] += voucher.outstandingAmount
             }
 
-            "PURCHASE_RETURN" -> purchaseReturnTaxable[index] += voucher.taxableAmount
+            "PURCHASE_RETURN" -> {
+                purchaseNet[index] -= voucher.netAmount
+                purchaseTaxable[index] -= voucher.taxableAmount
+                purchaseReturnTaxable[index] += voucher.taxableAmount
+            }
         }
         val tax = voucher.cgst + voucher.sgst + voucher.igst
         gstSigned[index] += when (voucher.type) {
@@ -210,34 +214,113 @@ fun computeAnalyticsPoints(
             else -> 0.0
         }
     }
+    var cashPre = 0.0
+    var bankPre = 0.0
+    val partyPre = mutableMapOf<String, Double>()
+    val partyFlowByBucket = List(bucketCount) { mutableMapOf<String, Double>() }
     ledgerEntries.forEach { entry ->
-        val index = bucketIndexOf(entry.date) ?: return@forEach
-        when (entry.accountHead) {
-            "Cash" -> cashFlow[index] += entry.debit - entry.credit
-            "Bank" -> bankFlow[index] += entry.debit - entry.credit
+        val change = entry.debit - entry.credit
+        val prePeriod = entry.date < starts.first()
+        val index = if (prePeriod) -1 else bucketIndexOf(entry.date) ?: return@forEach
+        when {
+            entry.accountHead == "Cash" ->
+                if (prePeriod) cashPre += change else cashFlow[index] += change
+
+            entry.accountHead == "Bank" ->
+                if (prePeriod) bankPre += change else bankFlow[index] += change
+
+            entry.partyId != null || entry.accountHead.startsWith("Party:") -> {
+                val key = entry.partyId ?: partyHeadToId[entry.accountHead] ?: entry.accountHead
+                if (partyOpenings.isEmpty() || key in partyOpenings) {
+                    if (prePeriod) {
+                        partyPre[key] = (partyPre[key] ?: 0.0) + change
+                    } else {
+                        val bucket = partyFlowByBucket[index]
+                        bucket[key] = (bucket[key] ?: 0.0) + change
+                    }
+                }
+            }
         }
     }
     val openingStockByBucket = DoubleArray(bucketCount)
+    var openingStockPre = 0.0
     products.forEach { product ->
+        val value = product.openingStock * product.purchaseRate
+        if (product.createdAt < starts.first()) {
+            openingStockPre += value
+            return@forEach
+        }
         val index = bucketIndexOf(product.createdAt) ?: return@forEach
-        openingStockByBucket[index] += product.openingStock * product.purchaseRate
+        openingStockByBucket[index] += value
+    }
+
+    val cashBalance = DoubleArray(bucketCount)
+    val bankBalance = DoubleArray(bucketCount)
+    val receivableBalance = DoubleArray(bucketCount)
+    val payableBalance = DoubleArray(bucketCount)
+    val inventoryBalance = DoubleArray(bucketCount)
+    var cashRun = cashOpening + cashPre
+    var bankRun = bankOpening + bankPre
+    val partyBalances = partyOpenings.toMutableMap()
+    partyPre.forEach { (key, change) -> partyBalances[key] = (partyBalances[key] ?: 0.0) + change }
+    val inventoryItemFlow = DoubleArray(bucketCount)
+    var inventoryItemPre = 0.0
+    if (voucherItems.isNotEmpty()) {
+        val voucherById = vouchers.filter { it.status == "POSTED" }.associateBy { it.id }
+        val purchaseRateByProduct = products.associateBy({ it.id }) { it.purchaseRate }
+        voucherItems.forEach { item ->
+            val voucher = voucherById[item.voucherId] ?: return@forEach
+            val sign = when (voucher.type) {
+                "PURCHASE", "SALE_RETURN" -> 1.0
+                "SALE", "PURCHASE_RETURN" -> -1.0
+                else -> return@forEach
+            }
+            val rate = purchaseRateByProduct[item.productId] ?: item.rate
+            val value = sign * item.qty * rate
+            if (voucher.date < starts.first()) {
+                inventoryItemPre += value
+                return@forEach
+            }
+            val index = bucketIndexOf(voucher.date) ?: return@forEach
+            inventoryItemFlow[index] += value
+        }
+    }
+    var inventoryRun = openingStockPre + inventoryItemPre +
+            if (voucherItems.isEmpty()) purchaseTaxablePre - purchaseReturnTaxablePre else 0.0
+    for (i in 0 until bucketCount) {
+        cashRun += cashFlow[i]
+        bankRun += bankFlow[i]
+        cashBalance[i] = cashRun
+        bankBalance[i] = bankRun
+        partyFlowByBucket[i].forEach { (key, change) ->
+            partyBalances[key] = (partyBalances[key] ?: 0.0) + change
+        }
+        var rec = 0.0
+        var pay = 0.0
+        partyBalances.values.forEach { balance ->
+            if (balance > 0.0) rec += balance else if (balance < 0.0) pay += abs(balance)
+        }
+        receivableBalance[i] = rec
+        payableBalance[i] = pay
+        inventoryRun += openingStockByBucket[i] +
+                if (voucherItems.isEmpty()) purchaseTaxable[i] - purchaseReturnTaxable[i]
+                else inventoryItemFlow[i]
+        inventoryBalance[i] = inventoryRun
     }
 
     fun valueFor(index: Int): Double = when (title) {
         "Sales" -> salesNet[index]
         "Purchase" -> purchaseNet[index]
-        "Profit", "Gross margin" -> salesTaxable[index] - purchaseTaxable[index]
-        "Receivables" -> receivableOutstanding[index]
-        "Payables" -> payableOutstanding[index]
-        "Cash Account" -> cashFlow[index]
-        "Bank & UPI" -> bankFlow[index]
-        "Inventory" -> openingStockByBucket[index] + purchaseTaxable[index] - purchaseReturnTaxable[index]
+        "Profit", "Gross margin", "Profit & Loss" -> salesTaxable[index] - purchaseTaxable[index]
+        "Receivables" -> receivableBalance[index]
+        "Payables" -> payableBalance[index]
+        "Cash Account" -> cashBalance[index]
+        "Bank & UPI" -> bankBalance[index]
+        "Inventory" -> inventoryBalance[index]
         "GST" -> gstSigned[index]
         else -> 0.0
     }
 
-    // Tooltip labels carry no year (the axis/filter already gives the
-    // period): "16 Dec", "16 Dec, 7 PM", "Dec".
     val dayFmt = SimpleDateFormat("dd MMM", locale)
     val hourFmt = SimpleDateFormat("h a", locale)
     val hourFullFmt = SimpleDateFormat("dd MMM, h a", locale)
@@ -256,7 +339,6 @@ fun computeAnalyticsPoints(
     }
 }
 
-/** Compact axis money: ₹999, ₹3.4k, ₹1.2L — negatives keep the minus sign. */
 internal fun formatShortMoney(value: Double): String {
     val roundedAbs = kotlin.math.round(abs(value))
     val sign = if (value < 0 && roundedAbs > 0.0) "-" else ""
@@ -269,26 +351,6 @@ internal fun formatShortMoney(value: Double): String {
     }
 }
 
-/**
- * Interactive stock/Power-BI style chart shared by the phone and tablet KPI
- * analytics popups (same behaviour in portrait and landscape on both):
- * - X axis is time only: real date/hour labels under the plot.
- * - Y axis is money and always spans negatives through zero to positives when
- *   the visible values cross zero; the zero line is drawn stronger than the
- *   gridlines. A handful of compact ₹ labels sit on the left.
- * - Pinch (2 fingers) zooms the time window around the fingers, a 2-finger
- *   drag pans it, a 1-finger drag/tap scrubs a crosshair to the nearest point
- *   (date + exact ₹ in the tooltip pill), double-tap or the Reset chip
- *   restores the full range. Selected point defaults to the latest bucket.
- * - Line draws one solid path (dots only as points when few are visible,
- *   with a marker at every zero crossing); Bar grows from the zero line
- *   up/down with a pill-shaped far end. No hint line under the chart.
- * - Plot padding hugs the card on phones: the left pad is sized from the
- *   widest ₹ label so the axis text sits ~8dp from the card border (tablet
- *   keeps a fixed 58dp/10dp). X labels are vertical so adjacent dates fit
- *   side by side when zoomed; a one-finger drag pans the window whenever
- *   zoomed in (at full fit it scrubs the crosshair instead).
- */
 @Composable
 fun AnalyticsChart(
     points: List<AnalyticsPoint>,
@@ -303,10 +365,6 @@ fun AnalyticsChart(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val axisLabelStyle = TextStyle(fontSize = axisFontSize, color = axisTextColor)
-    // Phone plot hugs the card border: left pad is sized from the widest ₹
-    // label of the full range so the text sits ~8dp from the card border
-    // (6dp card padding + 2dp canvas margin) with a 4dp gap to the axis.
-    // Tablet keeps its fixed 58dp pad (already proportionally right there).
     val phonePlotLeftPx = remember(points, isTabletClass) {
         if (isTabletClass || points.isEmpty()) 0f else {
             val fMin = points.minOf { it.value }
@@ -328,8 +386,6 @@ fun AnalyticsChart(
         else phonePlotLeftPx.coerceAtLeast(with(density) { 28.dp.toPx() })
 
     val fullSpan = remember(points) { (points.size - 1).coerceAtLeast(1).toFloat() }
-    // Points sit this far (in bucket units) inside both plot edges, so the
-    // first/last points and the crosshair never stick to or clip at the sides.
     val insetPoints = (fullSpan * 0.04f).coerceIn(0.3f, 0.6f)
     var windowStart by remember(points, chartType) { mutableFloatStateOf(0f) }
     var windowSpan by remember(points, chartType) { mutableFloatStateOf(fullSpan) }
@@ -357,7 +413,6 @@ fun AnalyticsChart(
                     .then(
                         if (points.isEmpty()) Modifier
                         else Modifier.pointerInput(points, isTabletClass, phonePlotLeftPx) {
-                            // Plot geometry must match the draw below.
                             fun plotLeftPx() = plotLeftPxValue()
                             fun plotWidthPx() =
                                 (canvasSize.width - plotLeftPx() - with(density) { plotRightDp.toPx() }).coerceAtLeast(
@@ -395,9 +450,6 @@ fun AnalyticsChart(
 
                                         event.type == PointerEventType.Move && pressed.size == 1 && !wasPinch -> {
                                             val cur = pressed.first()
-                                            // Zoomed in: a deliberate one-finger drag pans
-                                            // the window (chart follows the finger);
-                                            // at full fit the drag scrubs instead.
                                             if (!panMode && windowSpan < fullSpan - 0.01f &&
                                                 abs(cur.position.x - downX) > with(density) { 8.dp.toPx() }
                                             ) panMode = true
@@ -492,10 +544,6 @@ fun AnalyticsChart(
                 val lastVisible =
                     floor(windowStart + windowSpan).toInt().coerceIn(0, points.lastIndex)
                 val visible = points.subList(firstVisible, lastVisible + 1)
-                // Zero stays pinned to the plot edge for one-sided data (all
-                // values >= 0 -> zero at the bottom, all <= 0 -> zero at the
-                // top); mixed data pads both ends so the zero line sits
-                // between the positive (above) and negative (below) values.
                 val visibleMin = visible.minOf { it.value }
                 val visibleMax = visible.maxOf { it.value }
                 var minValue: Double
@@ -520,9 +568,6 @@ fun AnalyticsChart(
                 }
                 val range = maxValue - minValue
 
-                // X ticks: vertical date labels, as dense as the spacing
-                // between points allows, so adjacent dates sit together
-                // when zoomed in. Bottom pad fits the longest vertical label.
                 val visibleCount = (lastVisible - firstVisible + 1).coerceAtLeast(1)
                 val tickSpacingDp = (plotW / (windowSpan + 2 * insetPoints)).toDp().value
                 val labelThicknessDp = axisFontSize.value * 1.35f + 4f
@@ -532,8 +577,6 @@ fun AnalyticsChart(
                 )
                 val ticks = (firstVisible..lastVisible step step).toMutableList()
                 if (ticks.lastOrNull() != lastVisible) {
-                    // Replace the last tick when it's close to the edge point,
-                    // so the final two labels never overlap at the right side.
                     if (lastVisible - ticks.last() < step) ticks[ticks.lastIndex] =
                         lastVisible else ticks += lastVisible
                 }
@@ -555,7 +598,6 @@ fun AnalyticsChart(
 
                 val zeroY = yFor(0.0).coerceIn(top, top + plotH)
 
-                // Horizontal gridlines + compact ₹ labels (max .. min, incl. negative side).
                 val gridSteps = 4
                 for (i in 0..gridSteps) {
                     val value = minValue + range * i / gridSteps
@@ -566,8 +608,6 @@ fun AnalyticsChart(
                         Offset(left + plotW, y),
                         1.dp.toPx()
                     )
-                    // Top/bottom steps only; an explicit ₹0 label marks the
-                    // zero line below when the range crosses zero.
                     val text = if (i == 0 || i == gridSteps) formatShortMoney(value) else null
                     if (text != null) {
                         val layout = textMeasurer.measure(text, axisStyle)
@@ -581,8 +621,6 @@ fun AnalyticsChart(
                         )
                     }
                 }
-                // Zero line: the strongest line in the chart, so a crossing
-                // from positive to negative (or back) reads clearly.
                 drawLine(
                     AppColors.textPrimary.copy(alpha = 0.6f),
                     Offset(left, zeroY),
@@ -601,7 +639,6 @@ fun AnalyticsChart(
                     )
                 }
 
-                // Axes frame.
                 drawLine(
                     axisTextColor.copy(alpha = 0.55f),
                     Offset(left, top),
@@ -615,8 +652,6 @@ fun AnalyticsChart(
                     1.25.dp.toPx()
                 )
 
-                // X tick labels drawn vertically (reading top-to-bottom),
-                // centred under their tick.
                 ticks.forEach { idx ->
                     val x = xFor(idx.toFloat())
                     if (idx != firstVisible && idx != lastVisible) {
@@ -629,9 +664,6 @@ fun AnalyticsChart(
                     }
                     val layout = textMeasurer.measure(points[idx].label, axisStyle)
                     val labelY = top + plotH + 4.dp.toPx()
-                    // Rotate +90° around the tick point: the text hangs
-                    // below the axis reading top-to-bottom (date first at
-                    // the top, e.g. "01" then "Dec"), centred on the tick.
                     withTransform({
                         rotate(90f, pivot = Offset(x, labelY))
                     }) {
@@ -663,10 +695,6 @@ fun AnalyticsChart(
                     drawCircle(AppColors.cardBg, 3.dp.toPx(), Offset(sx, sy))
                 }
 
-                // Data is clipped to the plot rect; one neighbour point on
-                // each side is included so segments/bars at a zoomed or
-                // panned edge run right up to the border instead of stopping
-                // short with a missing half.
                 val extFirst = max(0, firstVisible - 1)
                 val extLast = min(points.lastIndex, lastVisible + 1)
                 clipRect(left, top, left + plotW, top + plotH) {
@@ -722,7 +750,6 @@ fun AnalyticsChart(
                                     drawCircle(AppColors.cardBg, 1.5.dp.toPx(), pt)
                                 }
                             }
-                            // Mark every zero crossing so + to − (or back) is unmistakable.
                             pts.zipWithNext().forEachIndexed { i, (a, b) ->
                                 val v1 = points[extFirst + i].value
                                 val v2 = points[extFirst + i + 1].value
@@ -745,8 +772,6 @@ fun AnalyticsChart(
                                 val yv = yFor(p.value)
                                 val barTop = min(yv, zeroY)
                                 val barH = abs(yv - zeroY).coerceAtLeast(2.dp.toPx())
-                                // Pill-shaped far end (top for positives, bottom
-                                // for negatives), square at the zero line.
                                 val r = min(barW / 2f, min(6.dp.toPx(), barH / 2f))
                                 val x0 = cx - barW / 2f
                                 val x1 = cx + barW / 2f
@@ -774,7 +799,6 @@ fun AnalyticsChart(
                     }
                 }
 
-                // Selected point tooltip pill (date/time + exact ₹), defaults to latest bucket.
                 val sel = selectedIndex.coerceIn(firstVisible, lastVisible)
                 if (points.isNotEmpty()) {
                     val sx = xFor(sel.toFloat())
@@ -790,7 +814,6 @@ fun AnalyticsChart(
                     val layout = textMeasurer.measure(tipText, tipStyle)
                     val pillW = layout.size.width + 16.dp.toPx()
                     val pillH = layout.size.height + 8.dp.toPx()
-                    // Top-right corner; drops below the Reset chip when zoomed.
                     val pillX = (left + plotW - pillW).coerceAtLeast(left)
                     val pillY = if (windowSpan < fullSpan - 0.01f) 38.dp.toPx() else 2.dp.toPx()
                     drawRoundRect(

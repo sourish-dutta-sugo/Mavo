@@ -1,6 +1,6 @@
 # DECISIONS.md — Mavo
 
-> Last updated: 2026-11-04  
+> Last updated: 2026-12-30  
 > Purpose: Document architectural decisions and technical trade-offs so future development stays aligned.
 
 ## D1: Single Activity + Jetpack Navigation Compose
@@ -66,11 +66,16 @@ Supersedes the previous Mavo Loop peach/aubergine/mango palette (2026-12-13). Tw
 
 ---
 
-## D8: Direct JavaMail SMTP & OAuth for Email Dispatch
+## D8: No In-App Email Sending (supersedes the original JavaMail/OAuth plan)
 
-**Chose:** Direct SMTP transport via JavaMail (`com.sun.mail:android-mail`) + Google OAuth 2.0.  
-**Over:** Delegating email sending to external mail apps via `Intent.ACTION_SEND`.  
-**Why:** Background email automation (scheduled customer statement reminders via WorkManager) requires unattended sending without interactive user intervention.
+**Chose:** System share intents for invoice delivery (`emailInvoicePdf` opens the mail/chooser app
+with the PDF attached). There is no JavaMail sender, no OAuth linking and no WorkManager reminder
+job in the app; the `email_accounts`, `email_automation_rules` and `email_history` tables and the
+SMTP columns on `business_profile` are legacy schema kept for compatibility only.  
+**Over:** Direct SMTP transport via JavaMail + Google OAuth 2.0 (the original plan).  
+**Why:** Unattended background sending needs stored credentials and a scheduler the app does not
+ship; the share-sheet route works offline, needs no permissions, and keeps credential handling out
+of the app. Revisit only with a dedicated email-automation milestone.
 
 ---
 
@@ -100,9 +105,77 @@ Supersedes the previous Mavo Loop peach/aubergine/mango palette (2026-12-13). Tw
 
 ---
 
-## D12: Room Schema Version 16 With Registered Migrations, No Destructive Fallback
+## D12: Room Schema Versioning With Registered Migrations, No Destructive Fallback
 
-**Chose:** `@Database(version = 16, exportSchema = true)` with every migration registered (`MIGRATION_1_16` composite for databases created while the version was pinned at 1, plus `4_5`…`15_16`), and `fallbackToDestructiveMigration` removed. The defensive `ensure*` helpers still run on open for columns they own.
-**Over:** The previous `version = 1` + destructive fallback, which would drop all tables on any schema mismatch and never ran the written migrations.
-**Why:** A mismatch must fail loudly instead of erasing books. The composite migration reuses the idempotent `ensure*` helpers, so v1-era databases gain missing columns/tables without data loss. Schema JSON is exported to `app/schemas/` for review.
-**Verified:** `testDebugUnitTest` + `assembleDebug` pass. Not yet verified on a real device upgrade from a v1 database — do that before shipping.
+**Chose:** `@Database(version = 19, exportSchema = true)` (bumped 16 → 17 → … → 19 as columns/tables
+were added, including the `godowns` table) with every migration registered, and
+`fallbackToDestructiveMigration` removed. The defensive `ensure*` helpers still run on open for
+columns they own.  
+**Over:** The previous `version = 1` + destructive fallback, which would drop all tables on any
+schema mismatch and never ran the written migrations.  
+**Why:** A mismatch must fail loudly instead of erasing books. The migrations reuse the idempotent
+`ensure*` helpers, so older databases gain missing columns/tables without data loss. Schema JSON is
+exported to `app/schemas/` for review. **Verified:** `testDebugUnitTest` passes (2026-12-30).
+Real-device upgrade verification from the oldest databases remains a pre-ship check.
+
+---
+
+## D13: Godowns Are Business Data for Delete-All, With a Seeded Default on Fresh Install
+
+**Chose:** `deleteAllBusinessData` deletes every row in `godowns` along with all other business
+tables. A fresh install (and each launch via `ensureDefaultGodown()`) seeds one "Main Godown" marked
+default when the table is empty; saving any godown as default clears the flag on all others.
+`hasBusinessData()` does not count godowns, so the seeded default alone never makes the app report
+"has data" (which would block the sample-data guard and the delete-all "no data to clear" check).  
+**Over:** Excluding godowns from delete-all (the previous behaviour — user godowns silently survived
+a full data wipe).  
+**Why:** "Delete app data" must leave no user-created locations behind, while the seeded-default
+behaviour keeps first-run product/voucher godown fields functional without setup.
+
+---
+
+## D14: Reports Card Analytics Show All 12 Financial-Year Months
+
+**Chose:** The monthly series behind the tablet report cards (`MinimalReportsMenuContent` in
+`Reports.kt`) buckets posted vouchers into the 12 months of the current financial year (Apr–Mar),
+zero-filled. Phone report cards deliberately show **no analytics** (title, description, View Report
+only) — corrected 2026-12-31 after briefly shipping the chart on phones too.  
+**Over:** The previous rolling last-6-months series.  
+**Why:** The tablet card figure is a yearly total; a full-year monthly breakdown (some months
+legitimately ₹0) is the honest companion to it. On phones the compact 2-column cards have no room
+for a legible 12-bar chart, so they stay analytics-free.
+
+---
+
+## D15: Scrollbars Draw On Top and Are Draggable — currently unwired from the UI (2026-12-31)
+
+**Update (2026-12-31):** By owner instruction the scrollbar is no longer shown anywhere in the UI.
+All screen call sites of `lazyListScrollbar` / `lazyGridScrollbar` / `verticalListScrollbar` were
+removed; the implementations below stay in `Controls.kt` unwired, ready to re-wire. The decision
+record below is the implementation history.
+
+**Chose:** The shared scrollbar modifiers (`lazyListScrollbar`, `lazyGridScrollbar`,
+`verticalListScrollbar` in `ui/Controls.kt`) draw with `drawWithContent` **after** the content, stay
+visible whenever the surface is scrollable (no fade-out timer), and handle pointer input in the
+Initial pass on the right-edge hot zone: dragging the thumb scrolls proportionally
+(`ScrollableState.scroll { scrollBy(...) }` fed by a channel, since pointer scopes are
+restricted-suspend), tapping the track pages toward the tap. Presses outside the hot zone are
+untouched.  
+**Over:** The previous `drawBehind` thumb, which cards/content painted over (e.g. the voucher
+scrollbar sat under the list), faded after 800ms on voucher lists, and could not be dragged.  
+**Why:** A scrollbar hidden under opaque rows reads as broken; an always-visible, draggable thumb
+matches desktop/web expectations and was verified on a Galaxy A34 (SM-A346E) with screenshots +
+simulated thumb drags on Vouchers, Reports grid, Home and ledgers.
+
+---
+
+## D16: Chart of Accounts Menu Cards Use the Report Grid; Inner Screens Stay Lists
+
+**Chose:** The two Chart of Accounts entry cards ("Ledger accounts" and "Godowns / Warehouses") are
+report-style cards in a fixed 2-column grid (`LazyVerticalGrid`, like the Reports menu). Inside,
+*Ledger accounts* is its own screen (heading "Ledger accounts", grouped list of ledger rows) and
+*Godowns / Warehouses* keeps its row list.  
+**Over:** Gridding the ledger/godown items themselves (shipped briefly on 2026-12-30 and reverted
+2026-12-31).  
+**Why:** The grid belongs to the menu level, matching Reports; dense account/godown rows scan and
+edit better as full-width lists.

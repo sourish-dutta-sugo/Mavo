@@ -6,6 +6,7 @@ data class HsnResult(
 )
 
 object HsnLookup {
+    // Limited offline search hints, not a complete CBIC tariff catalog. Users confirm exact classification.
     private val HSN_KEYWORD_MAP = mapOf(
         "rice" to "1006",
         "wheat" to "1001",
@@ -14,7 +15,8 @@ object HsnLookup {
         "maida" to "1101",
         "sugar" to "1701",
         "salt" to "2501",
-        "oil" to "1511",
+        "groundnut oil" to "1508",
+        "coconut oil" to "1513",
         "sunflower" to "1512",
         "mustard" to "1514",
         "milk" to "0401",
@@ -123,7 +125,6 @@ object HsnLookup {
         "potato" to "0701",
         "onion" to "0703",
         "tomato" to "0702",
-        "fruit" to "0811",
         "banana" to "0803",
         "mango" to "0804",
         "fish" to "0302",
@@ -160,50 +161,149 @@ object HsnLookup {
             }
     }
 
-    /**
-     * Single-pass O(N) lookup.
-     * - Avoids Sequence/Map/Filter/Sorting allocations (e.g., intermediate Pair objects, Sequence wrappers,
-     *   iterator instances, and sorted copy arrays/lists), resulting in zero extra garbage per keystroke lookup.
-     * - Implements an O(1) early exit if an exact match (score 0) is found during iteration.
-     */
-    fun suggest(keyword: String, products: List<Product>): HsnResult? {
-        val query = keyword.trim()
-        if (query.length < 2) return null
+}
 
-        val normalizedQuery = query.lowercase()
-        var bestProduct: Product? = null
-        var bestScore = 3 // We only care about scores 0, 1, 2
+/**
+ * GST services accounting codes (SAC, chapter 99), mirroring [HsnLookup]
+ * for goods. Codes are the 6-digit SACs from the GST rate schedule
+ * (Notification 11/2017-CT(R) headings 9971–9997); services businesses use
+ * these in place of HSN codes on invoices.
+ */
+object SacLookup {
+    // Codes verified against the CBIC GST services classification (chapter 99)
+    // list at learn.cspratik.com/docs/other-resources/sac-codes-gst/ (2026-12-30).
+    private val SAC_KEYWORD_MAP = mapOf(
+        "accounting" to "998222",
+        "bookkeeping" to "998222",
+        "auditing" to "998221",
+        "audit" to "998221",
+        "payroll" to "998223",
+        "tax consulting" to "998231",
+        "taxation" to "998231",
+        "tax filing" to "998232",
+        "legal" to "998212",
+        "advocate" to "998212",
+        "lawyer" to "998212",
+        "consulting" to "998311",
+        "management consulting" to "998311",
+        "business consulting" to "998312",
+        "public relations" to "998312",
+        "it consulting" to "998313",
+        "software service" to "998313",
+        "software development" to "998314",
+        "software" to "998314",
+        "website hosting" to "998315",
+        "hosting" to "998315",
+        "website" to "998315",
+        "network management" to "998316",
+        "data processing" to "998319",
+        "advertising" to "998361",
+        "marketing" to "998361",
+        "market research" to "998371",
+        "design" to "998391",
+        "interior design" to "998391",
+        "fashion design" to "998391",
+        "architecture" to "998321",
+        "engineering" to "998338",
+        "technical testing" to "998346",
+        "research" to "998130",
+        "rental of machinery" to "997319",
+        "machinery rental" to "997319",
+        "equipment rental" to "997319",
+        "leasing" to "997319",
+        "office equipment rental" to "997314",
+        "computer rental" to "997315",
+        "vehicle rental" to "996601",
+        "car rental" to "996601",
+        "rent" to "997212",
+        "property rental" to "997212",
+        "transport" to "996511",
+        "goods transport" to "996511",
+        "courier" to "996812",
+        "cargo handling" to "996719",
+        "logistics" to "996719",
+        "warehousing" to "996729",
+        "storage" to "996729",
+        "construction" to "995411",
+        "building construction" to "995411",
+        "contractor" to "995411",
+        "maintenance" to "998717",
+        "repair" to "998729",
+        "computer repair" to "998713",
+        "installation" to "998732",
+        "cleaning" to "998533",
+        "disinfecting" to "998531",
+        "security" to "998525",
+        "guard services" to "998525",
+        "manpower supply" to "998513",
+        "staffing" to "998513",
+        "contract staffing" to "998513",
+        "placement" to "998512",
+        "training" to "999294",
+        "coaching" to "999293",
+        "education" to "999294",
+        "tuition" to "999294",
+        "healthcare" to "999312",
+        "medical" to "999312",
+        "doctor" to "999312",
+        "hospital" to "999311",
+        "restaurant" to "996331",
+        "catering" to "996334",
+        "hotel" to "996311",
+        "taxi" to "996412",
+        "travel" to "998555",
+        "tour operator" to "998555",
+        "insurance" to "997132",
+        "commission agent" to "996111",
+        "wholesale commission" to "996111",
+        "retail commission" to "996211",
+        "franchise" to "997336",
+        "royalty" to "997336",
+        "telecom" to "998413",
+        "mobile telecom" to "998413",
+        "internet service" to "998422",
+        "internet access" to "998422",
+        "photography" to "998387",
+        "event photography" to "998383",
+        "translation" to "998395",
+        "packaging services" to "998540",
+        "travel arrangement" to "998559",
+        "office administrative" to "998594",
+        "event organisation" to "998596"
+    )
 
-        for (i in 0 until products.size) {
-            val product = products[i]
-            if (product.hsnCode.isBlank()) continue
-
-            val normalizedName = product.name.trim().lowercase()
-            val score = when {
-                normalizedName == normalizedQuery -> 0
-                normalizedName.startsWith(normalizedQuery) -> 1
-                normalizedQuery in normalizedName -> 2
-                else -> 3
+    fun search(keyword: String): List<HsnResult> {
+        if (keyword.isBlank()) return emptyList()
+        val q = keyword.lowercase().trim()
+        val byKeyword =
+            SAC_KEYWORD_MAP.entries.filter { (key, _) -> key.contains(q) || q.contains(key) }
+        val byCodeDigits = if (q.any { it.isDigit() }) {
+            SAC_KEYWORD_MAP.entries.filter { (_, code) -> code.contains(q.filter(Char::isDigit)) }
+        } else emptyList()
+        return (byKeyword + byCodeDigits)
+            .distinctBy { it.value }
+            .take(5)
+            .map { (key, code) ->
+                HsnResult(
+                    hsnCode = code,
+                    description = key.replaceFirstChar { it.uppercase() })
             }
-
-            if (score < bestScore) {
-                bestScore = score
-                bestProduct = product
-                if (bestScore == 0) {
-                    break // exact match found
-                }
-            }
-        }
-
-        if (bestProduct != null) {
-            return HsnResult(
-                hsnCode = bestProduct.hsnCode,
-                description = bestProduct.name
-            )
-        }
-
-        return search(query).firstOrNull()
     }
+}
+
+/** HSN codes are 4/6/8 digits; SAC codes (chapter 99) are exactly 6. */
+fun isValidCodeDigits(
+    code: String,
+    isService: Boolean,
+    previousFyAggregateTurnover: Double = 0.0
+): Boolean {
+    val digits = code.filter(Char::isDigit)
+    return digits.length == code.length && if (isService) digits.length == 6
+    else digits.length in if (previousFyAggregateTurnover > 50_000_000.0) setOf(6, 8) else setOf(
+        4,
+        6,
+        8
+    )
 }
 
 fun filterDecimalInput(input: String): String {
@@ -220,3 +320,4 @@ fun filterDecimalInput(input: String): String {
 }
 
 fun filterHsnInput(input: String): String = input.filter { it.isDigit() }
+
