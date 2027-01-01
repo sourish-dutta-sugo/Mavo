@@ -3,24 +3,30 @@ package com.mavo.app.ui.screens
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.animation.ValueAnimator
 import android.location.Geocoder
 import android.location.Location
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,9 +34,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,16 +72,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -111,6 +127,7 @@ import kotlinx.coroutines.withContext
 import java.io.Serializable
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 @Composable
 fun SplashScreen(
@@ -267,103 +284,163 @@ private fun OnboardingNotesScreen(
         )
     }
 
-    val notes = listOf(
-        Triple(
-            AppIcons.BookOpen,
-            "Your business, in a single ledger.",
-            "Mavo is a fast, offline-first accounting companion built for shopkeepers, traders and small businesses in India."
-        ),
-        Triple(
-            AppIcons.ReceiptLong,
-            "Post vouchers. Print invoices. Done.",
-            "Sales, purchase, receipts, payments and journals \u2014 all posted to the correct ledger automatically with GST, PDF export and party ledgers."
-        ),
-        Triple(
-            AppIcons.Check,
-            "A quick note before you begin.",
-            "Please review our terms and privacy practices. Your data stays on your device unless you choose to back it up."
-        )
+    // Keywords split from the previous onboarding copy; they loop forever
+    // on the slot-machine wheel instead of sitting on swipeable pages.
+    val words = listOf(
+        "Single Ledger",
+        "Post Vouchers",
+        "Print Invoices",
+        "GST Ready",
+        "Offline-First",
+        "Party Ledgers",
+        "PDF Export",
+        "Sales",
+        "Purchase",
+        "Receipts",
+        "Payments",
+        "Journals"
     )
-
-    val pagerState = rememberPagerState(pageCount = { notes.size })
-    val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
-
-    LaunchedEffect(pagerState, isPagerDragged) {
-        while (!isPagerDragged) {
-            delay(2500)
-            if (!pagerState.isScrollInProgress && !isPagerDragged) {
-                val nextPage = (pagerState.currentPage + 1) % notes.size
-                pagerState.animateScrollToPage(nextPage)
-            }
-        }
-    }
+    val symbols = listOf(
+        "\u20B9", "%", "+", "\u2713", "\u2022", "%",
+        "\u20B9", "+", "\u2713", "%", "\u2022", "\u20B9"
+    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(AppColors.screenBg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
     ) {
+        // Nothing-style dotted matrix behind everything. Dots fade out at
+        // the top and bottom edges so the pattern dissolves into screenBg
+        // exactly where the wheel's own gradient fades take over.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val spacing = 24.dp.toPx()
+            val radius = 1.3.dp.toPx()
+            val dotColor = AppColors.textPrimary
+            var y = spacing / 2f
+            while (y < size.height) {
+                val fadeBand = size.height * 0.18f
+                val edgeFade = minOf(y / fadeBand, (size.height - y) / fadeBand, 1f)
+                    .coerceIn(0f, 1f)
+                var x = spacing / 2f
+                while (x < size.width) {
+                    drawCircle(
+                        color = dotColor.copy(alpha = 0.16f * edgeFade),
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                    x += spacing
+                }
+                y += spacing
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OnboardingDots(activeIndex = pagerState.currentPage, count = notes.size)
+                Image(
+                    painter = painterResource(
+                        if (LocalAppTheme.current.isDark) R.drawable.ic_mavo_logo_on_dark
+                        else R.drawable.ic_mavo_logo
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Mavo",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.textPrimary,
+                    letterSpacing = (-0.5).sp
+                )
             }
 
-            HorizontalPager(
-                state = pagerState,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-            ) { page ->
-                val note = notes[page]
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier.size(128.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = note.first,
-                            contentDescription = null,
-                            tint = AppColors.textPrimary,
-                            modifier = Modifier.size(56.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = note.second,
-                            fontSize = 31.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textPrimary,
-                            lineHeight = 38.sp
-                        )
-                        Text(
-                            text = note.third,
-                            fontSize = 16.sp,
-                            color = AppColors.textSecondary,
-                            lineHeight = 25.sp
-                        )
-                    }
+                    SlotWheel(
+                        items = symbols,
+                        movingDown = false,
+                        itemHeight = 64.dp,
+                        fontSize = 25.sp,
+                        millisPerItem = 1600,
+                        modifier = Modifier
+                            .width(52.dp)
+                            .fillMaxHeight()
+                            .clearAndSetSemantics { }
+                    )
+                    SlotWheel(
+                        items = words,
+                        movingDown = true,
+                        itemHeight = 92.dp,
+                        fontSize = 34.sp,
+                        millisPerItem = 1600,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics {
+                                contentDescription =
+                                    "Mavo - " + words.joinToString(", ")
+                            }
+                    )
+                    SlotWheel(
+                        items = symbols,
+                        movingDown = false,
+                        itemHeight = 64.dp,
+                        fontSize = 25.sp,
+                        millisPerItem = 1600,
+                        modifier = Modifier
+                            .width(52.dp)
+                            .fillMaxHeight()
+                            .clearAndSetSemantics { }
+                    )
                 }
+
+                // Edge fades: items melt into the background top and bottom.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(AppColors.screenBg, Color.Transparent)
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, AppColors.screenBg)
+                            )
+                        )
+                )
             }
 
             Row(
@@ -450,34 +527,138 @@ private fun OnboardingNotesScreen(
                 }
             }
         }
+        }
     }
 }
 
+/**
+ * Infinite Rolodex/slot-machine wheel. The item list is rendered in several
+ * height-covering copies and
+ * translated by one list height, then snapped back — seamless because the
+ * second copy is identical. Each item's alpha/scale/colour follows its
+ * distance from the centre, so it swells to full prominence mid-wheel and
+ * melts away at the edges. Never stops, never lands on a page.
+ */
 @Composable
-private fun OnboardingDots(
-    activeIndex: Int,
-    count: Int,
+private fun SlotWheel(
+    items: List<String>,
+    movingDown: Boolean,
+    itemHeight: Dp,
+    fontSize: TextUnit,
+    millisPerItem: Int,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val density = LocalDensity.current
+    val itemHeightPx = with(density) { itemHeight.toPx() }
+    val totalPx = itemHeightPx * items.size
+    // ponytail: reduced-motion (animator scale 0) freezes the wheel centred
+    // on a middle item instead of adding a settings plumbing layer.
+    val reducedMotion = remember { ValueAnimator.getDurationScale() == 0f }
+    val progress = remember { Animatable(0f) }
+    var started by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(
+        modifier = modifier.clipToBounds(),
+        contentAlignment = Alignment.TopStart
     ) {
-        repeat(count) { index ->
-            if (index == activeIndex) {
+        val containerHeightPx = with(density) { maxHeight.toPx() }
+
+        // The wheel must look like it has always been running: on the very
+        // first frame an item is already exactly centred and the loop is
+        // already mid-cycle, so there is no visible start (or end) point.
+        // Left/right wheels share items, height and speed, so this same
+        // start translation keeps them perfectly in sync with each other.
+        val midIndex = items.size / 2
+        val rawStart = containerHeightPx / 2f -
+            (midIndex * itemHeightPx + itemHeightPx / 2f)
+        val startMod = ((rawStart % totalPx) + totalPx) % totalPx
+        val computedStart = if (startMod == 0f) 0f else startMod - totalPx
+        // Freeze the start offset at the first real height: window insets
+        // are still settling during the first frames, and recomputing this
+        // (or relaunching the animation below) on every height change made
+        // the wheels visibly stick/shift for a few hundred ms at startup,
+        // then run perfectly smooth once layout settled.
+        val startTranslation = remember(containerHeightPx > 0f) { computedStart }
+        val startProgress = if (movingDown) {
+            (startTranslation + totalPx) / totalPx
+        } else {
+            -startTranslation / totalPx
+        }
+
+        LaunchedEffect(totalPx, movingDown, reducedMotion) {
+            if (reducedMotion) return@LaunchedEffect
+            if (!started) {
+                progress.snapTo(startProgress.coerceIn(0f, 1f))
+                started = true
+            }
+            while (true) {
+                val fullMillis = items.size * millisPerItem
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = ((1f - progress.value) * fullMillis)
+                            .toInt().coerceAtLeast(1),
+                        easing = LinearEasing
+                    )
+                )
+                progress.snapTo(0f)
+            }
+        }
+
+        val translationY = when {
+            reducedMotion || !started -> startTranslation
+            movingDown -> -totalPx + progress.value * totalPx
+            else -> -progress.value * totalPx
+        }
+
+        // Copies enough to cover any screen height at every translation, so
+        // there is never a visible end to the loop — and no extra copy beyond
+        // that minimum, to keep the first layout (all items measured before
+        // the first frame) as cheap as possible: excess measured-but-clipped
+        // items are what made the first few frames hitch at startup.
+        val copies = (((containerHeightPx / totalPx).toInt() +
+            if (containerHeightPx % totalPx > 0f) 1 else 0) + 1).coerceAtLeast(2)
+
+        // Items are placed by absolute offset, NOT in a Column: a column
+        // inside this height-capped box either collapses items past the
+        // first screenful to 0dp (the blank-centre bug), or — if measured
+        // unbounded — gets centred by the box and every visible item's
+        // fade maths is then wrong (wheels rendered at ~10% alpha,
+        // effectively invisible). Offsetting each item by the same
+        // translationY used for its prominence keeps layout and maths
+        // identical by construction.
+        repeat(copies) { copy ->
+            items.forEachIndexed { index, item ->
+                val itemTopPx =
+                    (copy * items.size + index) * itemHeightPx + translationY
+                val itemCentrePx = itemTopPx + itemHeightPx / 2f
+                val distanceNorm = ((itemCentrePx - containerHeightPx / 2f).let {
+                    if (it < 0f) -it else it
+                } / (containerHeightPx / 2f)).coerceIn(0f, 1f)
+                val prominence = 1f - distanceNorm
+                val scale = 0.6f + 0.4f * prominence
+
                 Box(
                     modifier = Modifier
-                        .width(24.dp)
-                        .height(8.dp)
-                        .background(AppColors.textPrimary, RoundedCornerShape(8.dp))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(AppColors.border, CircleShape)
-                )
+                        .fillMaxWidth()
+                        .offset { IntOffset(0, itemTopPx.roundToInt()) }
+                        .height(itemHeight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = item,
+                        fontSize = fontSize,
+                        fontWeight = FontWeight.Bold,
+                        color = lerp(AppColors.border, AppColors.textPrimary, prominence),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = 0.1f + 0.9f * prominence
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    )
+                }
             }
         }
     }
