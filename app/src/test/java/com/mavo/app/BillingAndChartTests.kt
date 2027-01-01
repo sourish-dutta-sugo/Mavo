@@ -13,6 +13,7 @@ import com.mavo.app.ui.screens.RequiredBusinessField
 import com.mavo.app.ui.screens.SetupDraft
 import com.mavo.app.ui.screens.SetupStep
 import com.mavo.app.ui.screens.formatShortMoney
+import com.mavo.app.ui.wrapAtCharLimit
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -255,5 +256,18 @@ class SetupStepValidationTest {
         assertEquals("1234567890", profile.accountNo)
         assertEquals("HDFC0000123", profile.ifsc)
         assertEquals("Andheri", profile.branchName)
+    }
+
+    @Test
+    fun businessNameWrapsAt18Chars() {
+        // Breaks at the last space within 18 chars, no ellipsis truncation.
+        assertEquals(
+            "Mavo Test Store\nand building new\nitems",
+            wrapAtCharLimit("Mavo Test Store and building new items")
+        )
+        assertEquals("Mavo Traders", wrapAtCharLimit("Mavo Traders"))
+        // A continuous word longer than 18 chars is hard-broken mid-word.
+        assertEquals("MavoTestStoreAndBu\nildingNewItemsNow", wrapAtCharLimit("MavoTestStoreAndBuildingNewItemsNow"))
+        assertTrue(wrapAtCharLimit("a ".repeat(30)).lines().all { it.length <= 18 })
     }
 }

@@ -2077,6 +2077,30 @@ fun PinAutoFillEffect(
 fun normalizeIfsc(input: String): String =
     input.uppercase(java.util.Locale.ROOT).replace("\\s".toRegex(), "")
 
+/**
+ * Wraps [text] into lines of at most [charsPerLine] characters (spaces and
+ * dashes count). Breaks at the last space inside the limit; a continuous
+ * word longer than the limit is hard-broken mid-word.
+ */
+fun wrapAtCharLimit(text: String, charsPerLine: Int = 18): String {
+    require(charsPerLine > 0)
+    val lines = mutableListOf<String>()
+    var rest = text.trim()
+    while (rest.length > charsPerLine) {
+        val window = rest.take(charsPerLine + 1)
+        val breakAt = window.lastIndexOf(' ')
+        if (breakAt > 0) {
+            lines += rest.substring(0, breakAt).trimEnd()
+            rest = rest.substring(breakAt + 1).trimStart()
+        } else {
+            lines += rest.take(charsPerLine)
+            rest = rest.drop(charsPerLine).trimStart()
+        }
+    }
+    if (rest.isNotEmpty()) lines += rest
+    return lines.joinToString("\n")
+}
+
 fun ifscVerifiedMessage(bankName: String, branchName: String): String = buildString {
     append("Bank verified: ")
     append(bankName)

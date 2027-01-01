@@ -119,6 +119,7 @@ import com.mavo.app.ui.ShapeTokens
 import com.mavo.app.ui.Surface
 import com.mavo.app.ui.UiLoadState
 import com.mavo.app.ui.ZbCard
+import com.mavo.app.ui.wrapAtCharLimit
 import com.mavo.app.ui.captureMorphOrigin
 import com.mavo.app.ui.dashboardMaxWidthDp
 import com.mavo.app.ui.horizontalFadeEdges
@@ -457,14 +458,17 @@ fun DashboardScreenContent(
             gstin = profile?.gstin.orEmpty()
         )
     }
+    val shortFyLabel = headerState.fyLabel.split("-").let { parts ->
+        if (parts.size == 2) "${parts[0].takeLast(2)}-${parts[1]}" else headerState.fyLabel
+    }
 
     var currentDateText by remember {
-        mutableStateOf(SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date()))
+        mutableStateOf(SimpleDateFormat("d MMM", Locale.getDefault()).format(Date()))
     }
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000L)
-            currentDateText = SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date())
+            currentDateText = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date())
         }
     }
 
@@ -644,29 +648,46 @@ fun DashboardScreenContent(
                         modifier = Modifier.size(if (isTablet) 60.dp else 52.dp)
                     )
                     Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "FY ${headerState.fyLabel}",
-                            fontSize = if (isTablet) 20.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textPrimary
-                        )
-                        Text(
-                            text = currentDateText,
-                            fontSize = if (isTablet) 20.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.textSecondary
-                        )
+                    Column(
+                        modifier = if (isTablet) Modifier else Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 4.dp)
+                    ) {
+                        if (isTablet) {
+                            Text(
+                                text = "FY ${headerState.fyLabel}",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            Text(
+                                text = currentDateText,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textSecondary
+                            )
+                        } else {
+                            Text(
+                                text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AppColors.textPrimary
+                            )
+                            Text(
+                                text = "$currentDateText, FY $shortFyLabel",
+                                fontSize = 14.sp,
+                                color = AppColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.weight(1f))
                     if (isTablet) {
                         Text(
-                            text = headerState.businessName.ifBlank { "Mavo" },
+                            text = wrapAtCharLimit(headerState.businessName.ifBlank { "Mavo" }),
                             fontSize = 25.sp,
                             fontWeight = FontWeight.Bold,
                             color = AppColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.End,
                             modifier = Modifier.weight(1f)
                         )
@@ -889,14 +910,6 @@ fun DashboardScreenContent(
                     }
                 }
 
-                if (!isTablet) {
-                    Text(
-                        text = headerState.businessName.ifBlank { "Mavo" },
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary
-                    )
-                }
             }
 
             Column(

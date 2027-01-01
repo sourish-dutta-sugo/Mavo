@@ -1556,11 +1556,6 @@ fun SetupTaxBankScreen(
                             color = AppColors.textSecondary,
                             fontSize = 14.sp
                         )
-                        Text(
-                            "•  Or use the test data to see how the app works.",
-                            color = AppColors.textSecondary,
-                            fontSize = 14.sp
-                        )
                     }
                 }
             },
@@ -1570,27 +1565,6 @@ fun SetupTaxBankScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 8.dp, end = 8.dp)
-                            .size(48.dp)
-                            .clickable(enabled = !isSaving) { finishWith(true) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .border(1.5.dp, AppColors.textPrimary, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "!",
-                                color = AppColors.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                     OutlinedButton(
                         enabled = !isSaving,
                         onClick = {
@@ -1612,13 +1586,13 @@ fun SetupTaxBankScreen(
                     Button(
                         enabled = !isSaving,
                         onClick = { finishWith(false) },
-                        modifier = Modifier.width(122.dp),
+                        modifier = Modifier.width(156.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Black,
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Start", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Start clean", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             },

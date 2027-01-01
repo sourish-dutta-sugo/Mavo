@@ -124,6 +124,7 @@ import com.mavo.app.ui.saveDividerWidth
 import com.mavo.app.ui.screenSwapTransition
 import com.mavo.app.ui.valueOrEmpty
 import com.mavo.app.ui.verticalFadeEdges
+import com.mavo.app.ui.wrapAtCharLimit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1161,12 +1162,10 @@ fun SettingsMenuSection(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = profile?.businessName?.ifBlank { "Mavo Store" } ?: "Mavo Store",
+                        text = wrapAtCharLimit(profile?.businessName?.ifBlank { "Mavo Store" } ?: "Mavo Store"),
                         fontSize = if (isTablet) 25.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = AppColors.textPrimary
                     )
                     Text(
                         text = "Financial Year $fyDisplayLabel",
@@ -1597,11 +1596,9 @@ private fun SettingsRow(
             )
             if (isTablet && subtitle != null) {
                 Text(
-                    text = subtitle,
+                    text = wrapAtCharLimit(subtitle),
                     fontSize = 16.sp,
-                    color = AppColors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = AppColors.textSecondary
                 )
             }
         }
